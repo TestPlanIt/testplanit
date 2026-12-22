@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { getServerAuthSession } from "~/server/auth";
 
@@ -8,7 +9,7 @@ const RequestBodySchema = z.object({
   caseIds: z.array(z.int().positive()).min(1),
 });
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = await getServerAuthSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -115,3 +116,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

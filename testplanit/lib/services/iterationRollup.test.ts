@@ -99,26 +99,14 @@ const MAP = new Map<number, RollupStatus>(
 const iter = (id: number | null): RollupIteration => ({ statusId: id });
 
 describe("computeWorstOfStatus — Rule 1: no recorded results", () => {
-  it("returns the first untested status (lowest order) when iterations is empty", () => {
-    expect(computeWorstOfStatus([], MAP)).toBe(STATUSES.untestedA.id);
+  it("returns null when there are no iterations", () => {
+    expect(computeWorstOfStatus([], MAP)).toBeNull();
   });
 
-  it("returns the first untested status when all iteration statusIds are null", () => {
+  it("returns null when no iteration holds a status, so the case stays Pending", () => {
     expect(
       computeWorstOfStatus([iter(null), iter(null), iter(null)], MAP)
-    ).toBe(STATUSES.untestedA.id);
-  });
-
-  it("picks the lowest-order untested-shape status (untestedA.order=3 vs untestedB.order=5)", () => {
-    expect(computeWorstOfStatus([], MAP)).toBe(STATUSES.untestedA.id);
-  });
-
-  it("returns null when no untested-shape status exists in the project", () => {
-    const noUntestedMap = new Map<number, RollupStatus>([
-      [STATUSES.passed.id, STATUSES.passed],
-      [STATUSES.failed.id, STATUSES.failed],
-    ]);
-    expect(computeWorstOfStatus([], noUntestedMap)).toBeNull();
+    ).toBeNull();
   });
 });
 
@@ -219,6 +207,36 @@ describe("computeWorstOfStatus — Rule 4: some recorded, no success/failure →
   });
 });
 
+describe("computeWorstOfStatus — an iteration recorded as Untested is not a result", () => {
+  it("lets a single real outcome win over any number of Untested iterations", () => {
+    const iters = [
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.blocked.id),
+    ];
+    expect(computeWorstOfStatus(iters, MAP)).toBe(STATUSES.blocked.id);
+  });
+
+  it("returns the Untested status when it is the only status held, even when another untested-shape status sorts first", () => {
+    const first = { ...STATUSES.untestedB, order: 0 };
+    const map = new Map<number, RollupStatus>(
+      [STATUSES.untestedA, first, STATUSES.passed].map((s) => [s.id, s])
+    );
+    const iters = [iter(STATUSES.untestedA.id), iter(null)];
+    expect(computeWorstOfStatus(iters, map)).toBe(STATUSES.untestedA.id);
+  });
+
+  it("matches the Untested status by system name, not by its flags", () => {
+    const iters = [
+      iter(STATUSES.untestedB.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+    ];
+    expect(computeWorstOfStatus(iters, MAP)).toBe(STATUSES.untestedB.id);
+  });
+});
+
 describe("computeWorstOfStatus — defensive cases", () => {
   it("ignores iterations whose statusId isn't in the statusMap", () => {
     const iterations = [
@@ -228,16 +246,7 @@ describe("computeWorstOfStatus — defensive cases", () => {
     expect(computeWorstOfStatus(iterations, MAP)).toBe(STATUSES.passed.id);
   });
 
-  it("returns null when all iterations have unknown statusIds and no untested fallback exists", () => {
-    const noUntested = new Map<number, RollupStatus>([
-      [STATUSES.passed.id, STATUSES.passed],
-    ]);
-    expect(
-      computeWorstOfStatus([iter(99998), iter(99999)], noUntested)
-    ).toBeNull();
-  });
-
-  it("returns null when all iterations have unknown statusIds even if untested exists", () => {
+  it("returns null when all iterations have unknown statusIds", () => {
     // Iterations with statusId set (but unknown) are NOT 'no result' — they
     // count as recorded but resolve to no known status, so the dominant-by-tier
     // logic finds no candidate and returns null.

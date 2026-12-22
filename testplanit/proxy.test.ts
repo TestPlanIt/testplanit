@@ -1143,31 +1143,31 @@ describe("Content-Security-Policy", () => {
     delete process.env.CSP_MODE;
   });
 
-  it("reports by default: a page response carries the report-only header with a nonce", async () => {
+  it("enforces by default: a page response carries the policy with a nonce", async () => {
     const response = await middlewareWithPreferences(
       createMockRequest("/en-US/projects", pageHeaders)
     );
 
-    const policy = response.headers.get("Content-Security-Policy-Report-Only");
+    const policy = response.headers.get("Content-Security-Policy");
     expect(policy).toMatch(
       /script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/
     );
     expect(policy).toContain("report-uri /api/csp-report");
-    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+    expect(
+      response.headers.get("Content-Security-Policy-Report-Only")
+    ).toBeNull();
   });
 
-  it("enforces when CSP_MODE=enforce", async () => {
-    process.env.CSP_MODE = "enforce";
+  it("only reports when CSP_MODE=report-only", async () => {
+    process.env.CSP_MODE = "report-only";
     const response = await middlewareWithPreferences(
       createMockRequest("/en-US/projects", pageHeaders)
     );
 
-    expect(response.headers.get("Content-Security-Policy")).toContain(
-      "script-src 'self' 'nonce-"
-    );
     expect(
       response.headers.get("Content-Security-Policy-Report-Only")
-    ).toBeNull();
+    ).toContain("script-src 'self' 'nonce-");
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
   });
 
   it("sends no policy when CSP_MODE=off", async () => {
@@ -1187,7 +1187,7 @@ describe("Content-Security-Policy", () => {
       createMockRequest("/en-US/projects", pageHeaders)
     );
 
-    const policy = response.headers.get("Content-Security-Policy-Report-Only")!;
+    const policy = response.headers.get("Content-Security-Policy")!;
     const nonce = /'nonce-([^']+)'/.exec(policy)![1];
     // NextResponse.next({ request }) forwards request headers to the route
     // as x-middleware-request-* headers.
@@ -1204,8 +1204,8 @@ describe("Content-Security-Policy", () => {
     const second = await middlewareWithPreferences(
       createMockRequest("/en-US/projects", pageHeaders)
     );
-    expect(first.headers.get("Content-Security-Policy-Report-Only")).not.toBe(
-      second.headers.get("Content-Security-Policy-Report-Only")
+    expect(first.headers.get("Content-Security-Policy")).not.toBe(
+      second.headers.get("Content-Security-Policy")
     );
   });
 
@@ -1246,9 +1246,71 @@ describe("Content-Security-Policy", () => {
     expect(new URL(response.headers.get("location")!).pathname).toBe(
       "/testplanit/en-US/signin"
     );
-    expect(
-      response.headers.get("Content-Security-Policy-Report-Only")
-    ).toContain("'nonce-");
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "'nonce-"
+    );
+  });
+});
+
+describe("Read replicas: pinning reads after a server action", () => {
+  const pageHeaders = { "sec-fetch-site": "same-origin" };
+
+  function actionRequest(headers: Record<string, string> = {}): NextRequest {
+    return new NextRequest(
+      new URL("/en-US/projects/overview/1", "http://localhost:3000"),
+      { method: "POST", headers: new Headers({ ...pageHeaders, ...headers }) }
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXTAUTH_SECRET = "test-secret";
+    mockGetCachedSessionUser.mockResolvedValue(null);
+    mockGetToken.mockResolvedValue({ sub: "user-123", access: "USER" });
+  });
+
+  afterEach(() => {
+    delete process.env.NEXTAUTH_SECRET;
+    delete process.env.DATABASE_REPLICA_URLS;
+    delete process.env.DATABASE_PRIMARY_STICKY_MS;
+  });
+
+  it("sets the stickiness cookie on a server action when replicas are configured", async () => {
+    process.env.DATABASE_REPLICA_URLS = "postgresql://replica/db";
+    const response = await middlewareWithPreferences(
+      actionRequest({ "next-action": "abc123" })
+    );
+    expect(response.headers.get("set-cookie")).toContain("tpi_rw_primary=1");
+  });
+
+  it("leaves a server action alone without replicas", async () => {
+    const response = await middlewareWithPreferences(
+      actionRequest({ "next-action": "abc123" })
+    );
+    expect(response.headers.get("set-cookie") ?? "").not.toContain(
+      "tpi_rw_primary"
+    );
+  });
+
+  it("leaves an ordinary page request alone", async () => {
+    process.env.DATABASE_REPLICA_URLS = "postgresql://replica/db";
+    const response = await middlewareWithPreferences(
+      createMockRequest("/en-US/projects/overview/1", pageHeaders)
+    );
+    expect(response.headers.get("set-cookie") ?? "").not.toContain(
+      "tpi_rw_primary"
+    );
+  });
+
+  it("sets nothing when stickiness is turned off", async () => {
+    process.env.DATABASE_REPLICA_URLS = "postgresql://replica/db";
+    process.env.DATABASE_PRIMARY_STICKY_MS = "0";
+    const response = await middlewareWithPreferences(
+      actionRequest({ "next-action": "abc123" })
+    );
+    expect(response.headers.get("set-cookie") ?? "").not.toContain(
+      "tpi_rw_primary"
+    );
   });
 });
 

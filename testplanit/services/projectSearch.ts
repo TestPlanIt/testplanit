@@ -197,7 +197,7 @@ export async function syncAllProjectsToElasticsearch(
   }
 
   try {
-    const response = await client.bulk({ body: bulkBody, refresh: true });
+    const response = await client.bulk({ operations: bulkBody, refresh: true });
     if (response.errors) {
       console.error("Bulk indexing errors:", response.errors);
     }

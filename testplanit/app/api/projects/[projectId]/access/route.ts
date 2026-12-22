@@ -8,18 +8,20 @@
  * display: Server Actions run one at a time per client and would queue
  * behind any other action the page issues.
  *
- * Callers must hold project-admin authority on the project, the same bar the
- * rest of the settings pages gate on (`authorizeProjectAdminForProject`).
+ * Callers must hold project-admin authority on the project, the bar the rest
+ * of the settings pages gate on, or the ProjectAccessControl permission there,
+ * which lets them change what this lists.
  */
 
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
-import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
+import { authorizeProjectAccessViewerForProject } from "~/lib/integrations/importAuthorization";
 import { getProjectAccessRoster } from "~/lib/services/projectAccessRoster";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export async function GET(
+async function handleGET(
   _request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -34,7 +36,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid project id" }, { status: 400 });
   }
 
-  const authorization = await authorizeProjectAdminForProject(
+  const authorization = await authorizeProjectAccessViewerForProject(
     session,
     parsedProjectId
   );
@@ -57,3 +59,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import enUS from "~/messages/en-US.json";
 

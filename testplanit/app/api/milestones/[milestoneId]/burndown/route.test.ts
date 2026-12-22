@@ -113,6 +113,26 @@ describe("GET /api/milestones/[milestoneId]/burndown", () => {
     ]);
   });
 
+  it("does not burn a case down on a result recorded as Untested", async () => {
+    (getServerSession as any).mockResolvedValue(adminSession);
+    mockGetVisibleMilestone.mockResolvedValue({ id: 5, projectId: 1 });
+    (baseDb.milestones.findFirst as any).mockResolvedValue({
+      startedAt: new Date("2026-03-01T00:00:00.000Z"),
+      completedAt: new Date("2026-03-05T00:00:00.000Z"),
+      createdAt: new Date("2026-02-20T00:00:00.000Z"),
+    });
+
+    const [req, params] = createRequest("5");
+    await GET(req, params);
+
+    // Third statement: the first execution day of each manual case.
+    const [strings, ...values] = (baseDb.$queryRaw as any).mock.calls[2];
+    const manualCaseDaySql = (strings as string[]).join("?");
+    expect(manualCaseDaySql).toContain('JOIN "Status" st');
+    expect(manualCaseDaySql).toContain('st."systemName" <> ?');
+    expect(values).toContain("untested");
+  });
+
   it("returns an empty series when the milestone has no executable scope", async () => {
     (getServerSession as any).mockResolvedValue(adminSession);
     mockGetVisibleMilestone.mockResolvedValue({ id: 5, projectId: 1 });

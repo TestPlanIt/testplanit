@@ -169,6 +169,20 @@ module.exports = {
       },
     },
     {
+      name: "qase-import-worker",
+      script: isDev ? "tsx" : "node",
+      args: isDev
+        ? "workers/qaseImportWorker.ts"
+        : "dist/workers/qaseImportWorker.js",
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      ...memoryLimits("1G"),
+      env: {
+        NODE_ENV: "production",
+      },
+    },
+    {
       name: "sync-worker",
       script: isDev ? "tsx" : "node",
       args: isDev ? "workers/syncWorker.ts" : "dist/workers/syncWorker.js",
@@ -374,6 +388,22 @@ module.exports = {
       autorestart: true,
       watch: false,
       ...memoryLimits("512M", { shared: true }),
+      env: {
+        NODE_ENV: "production",
+      },
+    },
+    {
+      name: "storage-scan-worker",
+      script: isDev ? "tsx" : "node",
+      args: isDev
+        ? "workers/storageScanWorker.ts"
+        : "dist/workers/storageScanWorker.js",
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      // Checks every attachment against the bucket in batches; the churn
+      // pushes a 512M worker over its ceiling on ~1M attachments.
+      ...memoryLimits("1G", { prefix: "STORAGE_SCAN" }),
       env: {
         NODE_ENV: "production",
       },

@@ -10,12 +10,25 @@
  * renders a metadata-only document. Nothing from the app shell, and no record
  * data unless the instance opts in (see {@link getLinkPreviewMode}).
  *
- * Previews carry no `og:image` — the card is title and description only, which
- * is what chat clients headline anyway.
+ * Every card carries the square logo: Slack draws an empty thumbnail box for a
+ * card that declares no image.
  *
  * Everything here is pure string handling so it can run in the middleware
  * runtime — no Prisma, no Node built-ins.
  */
+
+/**
+ * The thumbnail every preview card declares. The URL is relative to the app's
+ * base URL, path prefix included: Next joins it onto `metadataBase`, so it must
+ * not be passed through `withBasePath`.
+ */
+export const PREVIEW_IMAGE = {
+  url: "/tpi_logo_square.png",
+  width: 180,
+  height: 180,
+  type: "image/png",
+  alt: "TestPlanIt",
+};
 
 /** Entity kinds that get a tailored preview card. */
 export type PreviewEntity =

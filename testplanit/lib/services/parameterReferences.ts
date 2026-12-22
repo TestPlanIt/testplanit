@@ -231,6 +231,65 @@ export async function rewriteParameterReferences(
     await tx.steps.update({ where: { id: s.id }, data });
   }
 
+  // A run shows the steps as they are now, with the values it was made with.
+  await tx.$executeRaw`
+    UPDATE "TestRunCaseIteration" AS it
+       SET "valuesJson" = (it."valuesJson" - ${oldName}::text)
+             || jsonb_build_object(${newName}::text, it."valuesJson" -> ${oldName}::text)
+      FROM "TestRunCases" AS trc
+     WHERE trc.id = it."testRunCaseId"
+       AND trc."repositoryCaseId" = ${caseId}
+       AND jsonb_exists(it."valuesJson", ${oldName}::text)
+  `;
+  await tx.$executeRaw`
+    UPDATE "TestRunCaseDataSetSnapshot" AS s
+       SET "parametersJson" = (
+             SELECT COALESCE(jsonb_agg(
+                      CASE WHEN p.value ->> 'name' = ${oldName}::text
+                           THEN jsonb_set(p.value, '{name}', to_jsonb(${newName}::text))
+                           ELSE p.value END
+                      ORDER BY p.place), '[]'::jsonb)
+               FROM jsonb_array_elements(s."parametersJson")
+                    WITH ORDINALITY AS p(value, place)),
+           "rowsJson" = (
+             SELECT COALESCE(jsonb_agg(
+                      CASE WHEN jsonb_exists(r.value -> 'valuesJson', ${oldName}::text)
+                           THEN jsonb_set(r.value, '{valuesJson}',
+                                  ((r.value -> 'valuesJson') - ${oldName}::text)
+                                  || jsonb_build_object(${newName}::text,
+                                       r.value -> 'valuesJson' -> ${oldName}::text))
+                           ELSE r.value END
+                      ORDER BY r.place), '[]'::jsonb)
+               FROM jsonb_array_elements(s."rowsJson")
+                    WITH ORDINALITY AS r(value, place))
+      FROM "TestRunCases" AS trc
+     WHERE trc.id = s."testRunCaseId"
+       AND trc."repositoryCaseId" = ${caseId}
+       AND jsonb_typeof(s."parametersJson") = 'array'
+       AND jsonb_typeof(s."rowsJson") = 'array'
+       AND EXISTS (
+             SELECT 1 FROM jsonb_array_elements(s."parametersJson") AS p
+              WHERE p ->> 'name' = ${oldName}::text)
+  `;
+
+  // The columns of an assigned shared dataset are mapped to parameter names.
+  await tx.$executeRaw`
+    UPDATE "CaseSharedDataSetAssignment"
+       SET "mappingJson" = (
+             SELECT jsonb_object_agg(
+                      key,
+                      CASE WHEN value = to_jsonb(${oldName}::text)
+                           THEN to_jsonb(${newName}::text)
+                           ELSE value END)
+               FROM jsonb_each("mappingJson")),
+           "updatedAt" = now()
+     WHERE "caseId" = ${caseId}
+       AND jsonb_typeof("mappingJson") = 'object'
+       AND EXISTS (
+             SELECT 1 FROM jsonb_each("mappingJson")
+              WHERE value = to_jsonb(${oldName}::text))
+  `;
+
   const dataset = await tx.dataSet.findFirst({
     where: { ownerCaseId: caseId, isDeleted: false },
     select: { id: true },
@@ -258,9 +317,32 @@ export async function rewriteParameterReferences(
     const next: JsonObject = { ...values };
     next[newName] = next[oldName];
     delete next[oldName];
-    await tx.dataSetRow.update({
-      where: { id: row.id },
-      data: { valuesJson: next },
-    });
+    // Written with raw SQL too. Renaming a parameter is a change to the test
+    // case, which the caller has already been allowed; the row keeps its
+    // values, so the right to edit datasets is not asked for.
+    await tx.$executeRaw`
+      UPDATE "DataSetRow"
+         SET "valuesJson" = ${JSON.stringify(next)}::jsonb
+       WHERE id = ${row.id}
+    `;
   }
+}
+
+/**
+ * Drops `paramName` from the rows of the case's own dataset. Used when the
+ * name passes to another parameter, which must not take over the old values.
+ */
+export async function removeParameterValues(
+  tx: TxClient,
+  caseId: number,
+  paramName: string
+): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE "DataSetRow" AS r
+       SET "valuesJson" = r."valuesJson" - ${paramName}::text
+      FROM "DataSet" AS d
+     WHERE d.id = r."dataSetId"
+       AND d."ownerCaseId" = ${caseId}
+       AND jsonb_exists(r."valuesJson", ${paramName}::text)
+  `;
 }

@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { RowSelectCheckbox } from "@/components/tables/RowSelectCheckbox";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -39,13 +40,11 @@ import { RelativeTimeTooltip } from "~/components/RelativeTimeTooltip";
 import {
   userTrashItemTypes,
   type UserTrashItem,
+  type UserTrashList,
 } from "~/lib/userTrash/itemTypes";
 import { apiFetch } from "~/lib/basePath";
 
-interface TrashResponse {
-  windowDays: number;
-  items: UserTrashItem[];
-}
+type TrashResponse = UserTrashList;
 
 interface TrashRow extends UserTrashItem {
   /** DataTable row key: item types have overlapping numeric ids. */
@@ -238,11 +237,10 @@ export function UserTrash({ userId }: { userId: string }) {
             data-testid="user-trash-select-all"
           />
         ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            onClick={(e) => e.stopPropagation()}
+        cell: ({ row, table }) => (
+          <RowSelectCheckbox
+            row={row}
+            table={table}
             aria-label={tGlobal("common.bulk.selectItem")}
             data-testid={`user-trash-select-${row.original.rowId}`}
           />
@@ -371,6 +369,14 @@ export function UserTrash({ userId }: { userId: string }) {
   return (
     <div className="flex flex-col gap-3" data-testid="user-trash">
       <p className="text-sm text-muted-foreground">{t("description")}</p>
+      {data.truncated && (
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="user-trash-truncated"
+        >
+          {t("truncated", { count: data.listLimit })}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Filter
           placeholder={tGlobal("common.placeholders.filterByName")}

@@ -1,6 +1,10 @@
 import { baseDb } from "@/lib/db";
 import { resolveStoredCredentials } from "@/lib/integrations/credentials";
 import {
+  githubApiRoot,
+  mintGitHubInstallationToken,
+} from "@/lib/integrations/githubApp";
+import {
   isIntegrationApiError,
   responseStatusForIntegrationError,
 } from "@/lib/integrations/errors";
@@ -17,6 +21,7 @@ import {
   resolveAuthScheme,
   withoutJiraDetectedSettings,
 } from "@/lib/integrations/adapters/jiraDeployment";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { trackerFetch } from "~/lib/integrations/trackerFetch";
 import { withoutForgeApiKey } from "~/lib/integrations/forgeApiKey";
 
@@ -349,6 +354,70 @@ function checkOAuthClientConfig(
   };
 }
 
+/**
+ * A GitHub App has no user, so the personal access token probes do not
+ * apply: `/user` and `/issues` refuse an installation token. The App is
+ * tested by what it must be able to do instead: buy an installation token
+ * with its private key, list the repositories it was installed on, and
+ * search issues.
+ */
+async function testGithubAppConnection(
+  credentials: Record<string, string>,
+  settings: Record<string, string>
+): Promise<TestConnectionResult> {
+  let token: string;
+  try {
+    ({ token } = await mintGitHubInstallationToken({
+      baseUrl: settings?.baseUrl,
+      appId: settings?.appId,
+      installationId: settings?.installationId,
+      privateKey: credentials?.privateKey,
+    }));
+  } catch (error) {
+    const connection: CapabilityProbe = {
+      ok: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+    return {
+      success: false,
+      error: summarizeProbeFailures("GitHub App", { connection }),
+      capabilities: { connection },
+    };
+  }
+
+  const baseUrl = githubApiRoot(settings?.baseUrl);
+  const headers = {
+    Authorization: `token ${token}`,
+    Accept: "application/vnd.github+json",
+  };
+
+  const connection = await probe(
+    `${baseUrl}/installation/repositories?per_page=1`,
+    { headers }
+  );
+  if (!connection.ok) {
+    return {
+      success: false,
+      error: summarizeProbeFailures("GitHub App", { connection }),
+      capabilities: { connection },
+    };
+  }
+
+  const searchIssues = await probe(
+    `${baseUrl}/search/issues?q=is:issue&per_page=1`,
+    { headers }
+  );
+
+  const success = connection.ok && searchIssues.ok;
+  return {
+    success,
+    error: success
+      ? undefined
+      : summarizeProbeFailures("GitHub App", { connection, searchIssues }),
+    capabilities: { connection, searchIssues },
+  };
+}
+
 async function testGithubConnection(
   credentials: Record<string, string>,
   settings: Record<string, string>
@@ -667,6 +736,61 @@ async function testRedmineConnection(
   };
 }
 
+async function testOpenProjectConnection(
+  credentials: Record<string, string>,
+  settings: Record<string, string>
+): Promise<TestConnectionResult> {
+  const apiToken = credentials.apiToken || credentials.personalAccessToken;
+  const { baseUrl } = settings;
+
+  if (!apiToken || !baseUrl) {
+    return {
+      success: false,
+      error: "Missing required OpenProject configuration (API token, URL)",
+    };
+  }
+
+  const root = `${baseUrl.replace(/\/$/, "")}/api/v3`;
+  const headers = {
+    Authorization: `Bearer ${apiToken}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+
+  // Auth probe — /users/me returns the token's owner.
+  const connection = await probe(`${root}/users/me`, { headers });
+  if (!connection.ok) {
+    return {
+      success: false,
+      error: summarizeProbeFailures("OpenProject", { connection }),
+      capabilities: { connection },
+    };
+  }
+
+  // Search probe — listing work packages proves the account may view them.
+  const searchIssues = await probe(
+    `${root}/work_packages?pageSize=1&filters=${encodeURIComponent("[]")}`,
+    { headers }
+  );
+
+  // Read probe — listing projects proves project read scope (needed to pick a
+  // project when creating or linking work packages).
+  const readIssue = await probe(`${root}/projects?pageSize=1`, { headers });
+
+  const success = connection.ok && searchIssues.ok && readIssue.ok;
+  return {
+    success,
+    error: success
+      ? undefined
+      : summarizeProbeFailures("OpenProject", {
+          connection,
+          searchIssues,
+          readIssue,
+        }),
+    capabilities: { connection, searchIssues, readIssue },
+  };
+}
+
 async function testMantisBTConnection(
   credentials: Record<string, string>,
   settings: Record<string, string>
@@ -766,7 +890,7 @@ async function testSimpleUrlConnection(
   }
 }
 
-export const POST = withAuditContext(async (req: NextRequest) => {
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -892,7 +1016,9 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         result =
           authType === "OAUTH2"
             ? checkOAuthClientConfig(testCredentials)
-            : await testGithubConnection(testCredentials, testSettings);
+            : authType === "GITHUB_APP"
+              ? await testGithubAppConnection(testCredentials, testSettings)
+              : await testGithubConnection(testCredentials, testSettings);
         break;
       case IntegrationProvider.AZURE_DEVOPS:
         result = await testAzureDevOpsConnection(testCredentials, testSettings);
@@ -917,6 +1043,12 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         break;
       case IntegrationProvider.SIMPLE_URL:
         result = await testSimpleUrlConnection(testCredentials, testSettings);
+        break;
+      case IntegrationProvider.OPENPROJECT:
+        result =
+          authType === "OAUTH2"
+            ? checkOAuthClientConfig(testCredentials)
+            : await testOpenProjectConnection(testCredentials, testSettings);
         break;
       case IntegrationProvider.CLICKUP:
         // ClickUp is OAuth-only — same "credentials present, user
@@ -966,3 +1098,5 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

@@ -203,7 +203,7 @@ export function ApproveDialog({
                   // case names wrap mid-string so a 200-char title
                   // without a breakable character can't blow the dialog
                   // out horizontally. `font-medium` flags it visually.
-                  <span className="font-medium text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium [overflow-wrap:anywhere] text-foreground">
                     {entityName}
                   </span>
                 ),
@@ -340,7 +340,7 @@ export function RequestChangesDialog({
           >
             {t("commentLabel")}
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           </Label>
           <Textarea
@@ -446,7 +446,7 @@ export function RejectDialog({
                   // case names wrap mid-string so a 200-char title
                   // without a breakable character can't blow the dialog
                   // out horizontally. `font-medium` flags it visually.
-                  <span className="font-medium text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium [overflow-wrap:anywhere] text-foreground">
                     {entityName}
                   </span>
                 ),
@@ -481,7 +481,7 @@ export function RejectDialog({
           >
             {t("commentLabel")}
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           </Label>
           <Textarea

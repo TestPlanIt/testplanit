@@ -2,6 +2,12 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
+import { cn } from "~/utils";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
 import { DataTable } from "@/components/tables/DataTable";
@@ -54,6 +60,9 @@ export function UserAuditLog({ userId }: UserAuditLogProps) {
   }>({ column: "timestamp", direction: "desc" });
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [actionFilter, setActionFilter] = useState<AuditAction | "all">("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -266,8 +275,13 @@ export function UserAuditLog({ userId }: UserAuditLogProps) {
   return (
     <div className="flex flex-col gap-4">
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[260px] flex-1">
+      <div ref={filterRowRef} className="flex flex-wrap items-center gap-2">
+        <div
+          className={cn(
+            "flex-1",
+            isFilterRowNarrow ? "min-w-[160px]" : "min-w-[260px]"
+          )}
+        >
           <Filter
             key="user-audit-log-filter"
             placeholder={t("filterPlaceholder")}
@@ -276,65 +290,77 @@ export function UserAuditLog({ userId }: UserAuditLogProps) {
           />
         </div>
 
-        <div className="w-[240px]">
+        <div
+          className={isFilterRowNarrow ? "min-w-[180px] flex-1" : "w-[240px]"}
+        >
           <Label className="sr-only">{t("timeRange")}</Label>
           <Form {...dateForm}>
             <DateRangePickerField control={dateForm.control} name="dateRange" />
           </Form>
         </div>
 
-        <div className="w-[170px]">
-          <Select
-            value={actionFilter}
-            onValueChange={(value) =>
-              setActionFilter(value as AuditAction | "all")
-            }
-          >
-            <SelectTrigger aria-label={t("filterAction")}>
-              <SelectValue placeholder={t("allActions")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allActions")}</SelectItem>
-              {actionRows?.map((row) => (
-                <SelectItem key={row.action} value={row.action}>
-                  {row.action.replace(/_/g, " ")}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <CollapsibleFilters
+          collapsed={isFilterRowNarrow}
+          active={[
+            actionFilter !== "all",
+            typeFilter !== "all",
+            projectFilter !== "all",
+          ]}
+          testIdPrefix="user-audit-log"
+        >
+          <div className="w-[170px]">
+            <Select
+              value={actionFilter}
+              onValueChange={(value) =>
+                setActionFilter(value as AuditAction | "all")
+              }
+            >
+              <SelectTrigger aria-label={t("filterAction")}>
+                <SelectValue placeholder={t("allActions")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("allActions")}</SelectItem>
+                {actionRows?.map((row) => (
+                  <SelectItem key={row.action} value={row.action}>
+                    {row.action.replace(/_/g, " ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="w-[170px]">
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger aria-label={t("filterEntityType")}>
-              <SelectValue placeholder={t("allEntityTypes")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allEntityTypes")}</SelectItem>
-              {typeRows?.map((row) => (
-                <SelectItem key={row.entityType} value={row.entityType}>
-                  {row.entityType}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+          <div className="w-[170px]">
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger aria-label={t("filterEntityType")}>
+                <SelectValue placeholder={t("allEntityTypes")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("allEntityTypes")}</SelectItem>
+                {typeRows?.map((row) => (
+                  <SelectItem key={row.entityType} value={row.entityType}>
+                    {row.entityType}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="w-[170px]">
-          <Select value={projectFilter} onValueChange={setProjectFilter}>
-            <SelectTrigger aria-label={tCommon("fields.project")}>
-              <SelectValue placeholder={t("allProjects")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allProjects")}</SelectItem>
-              {projectOptions.map((project) => (
-                <SelectItem key={project.id} value={project.id.toString()}>
-                  {project.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+          <div className="w-[170px]">
+            <Select value={projectFilter} onValueChange={setProjectFilter}>
+              <SelectTrigger aria-label={tCommon("fields.project")}>
+                <SelectValue placeholder={t("allProjects")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("allProjects")}</SelectItem>
+                {projectOptions.map((project) => (
+                  <SelectItem key={project.id} value={project.id.toString()}>
+                    {project.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CollapsibleFilters>
       </div>
 
       {/* Data Table — virtualized, infinite scroll. */}
@@ -365,7 +391,7 @@ export function UserAuditLog({ userId }: UserAuditLogProps) {
       </div>
 
       {rows.length > 0 && (
-        <p className="text-xs text-muted-foreground text-end">
+        <p className="text-end text-xs text-muted-foreground">
           {tProfile("showing", {
             loaded: rows.length.toLocaleString(locale),
             total: (totalCount ?? rows.length).toLocaleString(locale),

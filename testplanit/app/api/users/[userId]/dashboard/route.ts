@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAccessibleProjectIds } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 export type UserDashboardData = {
   untestedStatusId: number | null;
@@ -37,7 +38,7 @@ export type UserDashboardData = {
   }>;
 };
 
-export async function GET(
+async function handleGET(
   req: NextRequest,
   { params }: { params: Promise<{ userId: string }> }
 ) {
@@ -129,8 +130,16 @@ export async function GET(
         LIMIT 1
       ) latest_result ON true
       LEFT JOIN "Status" latest_result_status ON latest_result."statusId" = latest_result_status.id
+      LEFT JOIN "EffectiveCaseStatus" ecs ON ecs."testRunCaseId" = trc.id
       WHERE trc."assignedToId" = ${userId}
-        AND trc."isCompleted" = false
+        -- A hybrid run marks a case completed when a result lands on it. A
+        -- case recorded as Untested, or left with nothing recorded once that
+        -- result is deleted, is still to do whatever the flag says.
+        AND (
+          trc."isCompleted" = false
+          OR ecs."statusId" IS NULL
+          OR ecs."statusId" = ${untestedStatus?.id ?? null}
+        )
         -- Removing a case from a run soft-deletes its TestRunCases row rather
         -- than dropping it, so without this the assignee keeps seeing work that
         -- is no longer part of any run.
@@ -203,3 +212,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

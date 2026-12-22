@@ -16,8 +16,12 @@ import {
 } from "@/components/ui/tooltip";
 import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { allowedValuesOf } from "~/lib/schemas/datasetRowSchema";
 import { cn } from "~/utils";
+
+/** Radix takes no empty item value; this one stands for "no value". */
+const NO_VALUE = "__no_value__";
 
 export type DatasetCellParameterType =
   "STRING" | "INTEGER" | "BOOLEAN" | "SELECT";
@@ -42,16 +46,21 @@ export interface DatasetCellProps {
   draftValue: unknown;
   error?: string;
   viewerCanReadSensitive: boolean;
+  /**
+   * The grid cannot be edited. A sensitive value the viewer may read is then
+   * shown in place on click, since there is no edit mode to show it in.
+   */
+  readOnly?: boolean;
   onEdit: () => void;
   onChange: (v: unknown) => void;
   onCommit: () => void;
   /**
    * Commits a value directly, bypassing the parent's draftValue state.
-   * Required for direct-toggle cells (e.g. BOOLEAN) whose checkbox fires
-   * onCheckedChange synchronously — at that point setDraftValue(v) is
-   * queued but not flushed, so safeCommit()'s read of draftValue is stale.
+   * For controls that choose and commit in one event, a checkbox or a
+   * SELECT option: setDraftValue(v) is queued but not flushed at that point,
+   * so safeCommit()'s read of draftValue is the value from before.
    */
-  onCommitValue?: (value: unknown) => void;
+  onCommitValue: (value: unknown) => void;
   onCancel: () => void;
   onTab: (direction: "left" | "right") => void;
   onMoveDown: () => void;
@@ -78,6 +87,7 @@ export function DatasetCell({
   draftValue,
   error,
   viewerCanReadSensitive,
+  readOnly = false,
   onEdit,
   onChange,
   onCommit,
@@ -87,7 +97,9 @@ export function DatasetCell({
   onMoveDown,
 }: DatasetCellProps) {
   const t = useTranslations("parameters");
+  const tFields = useTranslations("repository.fields");
   const committedRef = useRef(false);
+  const [isRevealed, setIsRevealed] = useState(false);
 
   useEffect(() => {
     if (isEditing) committedRef.current = false;
@@ -130,8 +142,13 @@ export function DatasetCell({
         return (
           <Tooltip>
             <TooltipTrigger asChild>
+              {/* A new value can be entered without seeing the stored one. */}
               <span
-                className="text-muted-foreground font-mono cursor-not-allowed"
+                className={cn(
+                  "font-mono text-muted-foreground",
+                  readOnly ? "cursor-not-allowed" : "cursor-pointer"
+                )}
+                onClick={readOnly ? undefined : onEdit}
                 data-testid="dataset-cell-sensitive-masked"
               >
                 {"••••••"}
@@ -143,12 +160,30 @@ export function DatasetCell({
           </Tooltip>
         );
       }
+      if (readOnly) {
+        return (
+          <button
+            type="button"
+            className="cursor-pointer font-mono text-muted-foreground"
+            onClick={() => setIsRevealed((shown) => !shown)}
+            aria-pressed={isRevealed}
+            title={isRevealed ? undefined : t("chipClickToReveal")}
+            data-testid="dataset-cell-sensitive-reveal"
+          >
+            {isRevealed
+              ? value === null || value === undefined
+                ? ""
+                : String(value)
+              : "••••••"}
+          </button>
+        );
+      }
       // Permitted user — show mask until clicked; click triggers edit
       // mode which reveals plaintext (handled by the parent state seeding
       // draftValue from the row's actual value).
       return (
         <span
-          className="text-muted-foreground font-mono cursor-pointer"
+          className="cursor-pointer font-mono text-muted-foreground"
           onClick={onEdit}
           data-testid="dataset-cell-sensitive-clickable"
         >
@@ -162,14 +197,9 @@ export function DatasetCell({
       return (
         <Checkbox
           checked={Boolean(value)}
-          onCheckedChange={(v) => {
-            if (onCommitValue) {
-              onCommitValue(Boolean(v));
-            } else {
-              onChange(v);
-              safeCommit();
-            }
-          }}
+          disabled={readOnly}
+          onCheckedChange={(v) => onCommitValue(Boolean(v))}
+          aria-label={parameter.name}
         />
       );
     }
@@ -191,23 +221,26 @@ export function DatasetCell({
               onClick={onEdit}
               onFocus={onEdit}
               tabIndex={0}
+              aria-invalid={error ? true : undefined}
               className={cn(
-                "truncate border-transparent cursor-text hover:border-input shadow-none focus-visible:ring-0",
+                "cursor-text truncate border-transparent shadow-none hover:border-input focus-visible:ring-0",
+                error && "border-destructive",
                 isEmpty && "text-muted-foreground/50 italic",
                 parameter?.type === "INTEGER" &&
-                  "font-mono tabular-nums text-end"
+                  "text-end font-mono tabular-nums"
               )}
               data-testid="dataset-cell-display"
             />
           </TooltipTrigger>
           {display.length > 30 && <TooltipContent>{display}</TooltipContent>}
         </Tooltip>
+        {error ? <CellError message={error} /> : null}
       </div>
     );
   }
 
   // ---------- Edit mode ----------
-  const cellWrapperClass = cn("relative", error && "border border-destructive");
+  const cellWrapperClass = "relative";
 
   // Label cell defaults to STRING editor when no parameter is provided
   const effectiveType: DatasetCellParameterType = isLabel
@@ -245,21 +278,55 @@ export function DatasetCell({
           {error ? <CellError message={error} /> : null}
         </div>
       );
+    case "BOOLEAN":
+      return (
+        // Keyed apart from the read-mode checkbox, so it mounts and takes focus.
+        <Checkbox
+          key="edit"
+          autoFocus
+          checked={Boolean(draftValue)}
+          onCheckedChange={(v) => onChange(Boolean(v))}
+          onKeyDown={handleKeyDown}
+          onBlur={safeCommit}
+          aria-label={parameter?.name}
+          data-testid="dataset-cell-input-boolean"
+        />
+      );
     case "SELECT": {
-      const options = inferSelectOptions(parameter);
+      const options = parameter ? allowedValuesOf(parameter) : [];
+      const current = String(draftValue ?? "");
       return (
         <div className={cellWrapperClass}>
           <Select
-            value={String(draftValue ?? "")}
+            defaultOpen
+            value={current}
             onValueChange={(v) => {
-              onChange(v);
-              safeCommit();
+              committedRef.current = true;
+              onCommitValue(v === NO_VALUE ? null : v);
+            }}
+            onOpenChange={(open) => {
+              // Closed without a choice. Deferred, as a choice closes the
+              // list too and is reported after this.
+              if (open) return;
+              setTimeout(() => {
+                if (!committedRef.current) onCancel();
+              });
             }}
           >
-            <SelectTrigger data-testid="dataset-cell-input-select">
-              <SelectValue />
+            <SelectTrigger
+              data-testid="dataset-cell-input-select"
+              aria-label={parameter?.name}
+            >
+              <SelectValue placeholder={current} />
             </SelectTrigger>
             <SelectContent>
+              {!parameter?.required && (
+                <SelectItem value={NO_VALUE}>
+                  <span className="text-muted-foreground italic">
+                    {tFields("noValue")}
+                  </span>
+                </SelectItem>
+              )}
               {options.map((o) => (
                 <SelectItem key={o} value={o}>
                   {o}
@@ -276,32 +343,15 @@ export function DatasetCell({
   }
 }
 
-function inferSelectOptions(p?: DatasetCellParameter): string[] {
-  if (!p) return [];
-  if (
-    Array.isArray(p.lookupAllowedValues) &&
-    p.lookupAllowedValues.length > 0
-  ) {
-    return p.lookupAllowedValues.map(String);
-  }
-  if (Array.isArray(p.allowedValuesJson)) {
-    return (p.allowedValuesJson as unknown[]).map(String);
-  }
-  return [];
-}
-
 function CellError({ message }: { message: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="absolute top-0 end-0 p-0.5">
-          <AlertCircle
-            className="text-destructive w-3 h-3"
-            data-testid="dataset-cell-error"
-          />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{message}</TooltipContent>
-    </Tooltip>
+    <p
+      role="alert"
+      className="mt-1 flex items-center gap-1 text-xs text-destructive"
+      data-testid="dataset-cell-error"
+    >
+      <AlertCircle className="h-3 w-3 shrink-0" />
+      {message}
+    </p>
   );
 }

@@ -21,7 +21,7 @@ Pre-built reports have fixed configurations and don't require dimension or metri
 | [Execution Log](./execution-log.md) | Chronological log of individual test result records, with expandable step-level detail. |
 | [Flaky Tests](./flaky-tests.md) | Test cases whose pass/fail outcomes flip across recent runs, with the flip count and timeline. |
 | [Impact Analysis History](./impact-analysis-history.md) | Every Impact analysis with its trigger, selected cases, and the outcome of the run it composed. |
-| [Issue Test Coverage](./issue-test-coverage.md) | Coverage of external issues (Jira, GitHub, Azure DevOps, GitLab, Gitea/Forgejo) by linked test cases. |
+| [Issue Test Coverage](./issue-test-coverage.md) | Coverage of external issues (Azure DevOps, Gitea/Forgejo, GitHub, GitLab, Jira) by linked test cases. |
 | [Iteration Matrix](./iteration-matrix.md) | Parameterized cases × configurations × parameter rows, with a worst-of status per cell. |
 | [Requirement Coverage Changes](../requirements-traceability.md#comparing-snapshots) | What changed between a saved [traceability snapshot](../requirements-traceability.md#snapshots) and a later snapshot or the live matrix — one row per requirement whose coverage differs, classified by what changed. Appears only when the project has [requirements enabled](../requirements.md#enabling-requirements). |
 | [Requirement Coverage Gaps](../requirements-traceability.md#reports) | Every requirement with zero linked test cases — and, by default, those whose linked tests have never run — with priority, status, and age, so coverage debt is visible without opening the requirements tree. Appears only when the project has [requirements enabled](../requirements.md#enabling-requirements). |

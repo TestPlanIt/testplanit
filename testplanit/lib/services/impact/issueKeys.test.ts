@@ -359,6 +359,22 @@ describe("importableIssueKeys", () => {
     expect(importableIssueKeys("REDMINE", tokens)).toEqual(["#9", "#7", "#4"]);
   });
 
+  it("asks OpenProject for both, since it shows either a number or a project key", () => {
+    expect(importableIssueKeys("OPENPROJECT", tokens)).toEqual([
+      "PROJ-12",
+      "#9",
+      "#7",
+      "#4",
+    ]);
+  });
+
+  it("reads a work package number from a pasted OpenProject link", () => {
+    const pasted = extractIssueTokens(
+      "see https://op.example.com/work_packages/321"
+    );
+    expect(importableIssueKeys("OPENPROJECT", pasted)).toEqual(["#321"]);
+  });
+
   it("asks GitLab and Gitea only for scoped keys", () => {
     expect(importableIssueKeys("GITLAB", tokens)).toEqual(["acme/app#9"]);
     expect(importableIssueKeys("GITEA", tokens)).toEqual(["acme/app#9"]);

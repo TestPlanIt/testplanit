@@ -130,7 +130,7 @@ export function ManualSharedStepsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-h-[80vh] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {tGlobal("repository.steps.addSharedSteps")}
@@ -143,7 +143,7 @@ export function ManualSharedStepsDialog({
             <Label htmlFor="group-name" className="flex items-center">
               {tCommon("fields.groupName")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
             <Input
@@ -159,7 +159,7 @@ export function ManualSharedStepsDialog({
             <Label className="flex items-center">
               {tGlobal("common.fields.steps")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
             <FormProvider {...form}>

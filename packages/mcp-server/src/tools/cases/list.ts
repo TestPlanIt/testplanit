@@ -80,14 +80,17 @@ const CASE_ROW_INCLUDE = {
   },
 } as const satisfies RepositoryCasesInclude;
 
-export function registerCasesList(server: McpServer, deps: CasesListDeps): void {
+export function registerCasesList(
+  server: McpServer,
+  deps: CasesListDeps
+): void {
   server.registerTool(
     "testplanit_cases_list",
     {
       annotations: READS,
       description:
         "List test cases scoped to a project. Filters: folderId (exact folder; add includeDescendants:true to cover the folder's entire subtree), tagIds, name (case-insensitive substring), stateId, customField, issueId (linked Issue numeric id — see issues_list for resolution from external keys). customField takes {name} to match cases that have the field set, or {name, value} to match by value (Dropdown/Multi-Select accept the option name or id; an unknown field name or option returns a validation error rather than unfiltered results). Cursor pagination via the `cursor` returned in `nextCursor`. " +
-        "Maintenance filters: automated (user-controlled intent flag), source (single or array of RepositoryCaseSource), repositoryId, hasNeverExecuted (no junitResults AND no TestRunResults via TestRunCases), staleSinceUpdate (handler-side post-filter — bounded scan of POST_FILTER_SCAN_CAP=400; surfaces truncated:true when scan cap hit), updatedAfter/updatedBefore (filter via the repositoryCaseVersions relation since RepositoryCases has no updatedAt column; YYYY-MM-DD or ISO 8601 — a date-only updatedBefore covers that whole UTC day). Each row carries lastUpdatedAt, latestResult (union of latest junitResults / TestRunResults), plus the automation-reality pair hasAutomatedResults / lastAutomatedResultAt (JUnit result rows — execution evidence, distinct from the user-set `automated` flag). " +
+        "Maintenance filters: automated (user-controlled intent flag), source (single or array of RepositoryCaseSource), repositoryId, hasNeverExecuted (no automated result and no live manual result; a result recorded as Untested does not count), staleSinceUpdate (handler-side post-filter — bounded scan of POST_FILTER_SCAN_CAP=400; surfaces truncated:true when scan cap hit), updatedAfter/updatedBefore (filter via the repositoryCaseVersions relation since RepositoryCases has no updatedAt column; YYYY-MM-DD or ISO 8601 — a date-only updatedBefore covers that whole UTC day). Each row carries lastUpdatedAt, latestResult (union of latest junitResults / TestRunResults), plus the automation-reality pair hasAutomatedResults / lastAutomatedResultAt (JUnit result rows — execution evidence, distinct from the user-set `automated` flag). " +
         "Automation-reality filters: hasAutomatedResults (a JUnit result row exists), automatedResultSince (has a JUnit result at/after the timestamp; YYYY-MM-DD means the start of that UTC day), noAutomatedResultSince (NO JUnit result at/after the timestamp — with automated:true this finds flagged-automated cases whose automation has gone quiet). " +
         "Creator and date filters: creatorIds (array of user ids — matches any; deliberately array-shaped while runs_list/sessions_list use single-string createdById), from/to (createdAt range; YYYY-MM-DD or an ISO 8601 timestamp — a date-only `to` covers that whole UTC day). " +
         "Set includeFolderPath:true to expand each row's folder to {id, name, path, ancestorIds, rootId, rootName} — a full leaf-to-area mapping with no extra folders_get calls. For counts and per-folder rollups use testplanit_cases_count instead of paginating this tool.",
@@ -111,7 +114,7 @@ export function registerCasesList(server: McpServer, deps: CasesListDeps): void 
         let folderIndex: FolderIndex | null = null;
         if (wantsSubtree || input.includeFolderPath) {
           folderIndex = buildFolderIndex(
-            await fetchProjectFolders(input.projectId, deps.env),
+            await fetchProjectFolders(input.projectId, deps.env)
           );
         }
         if (wantsSubtree && folderIndex) {
@@ -164,12 +167,13 @@ export function registerCasesList(server: McpServer, deps: CasesListDeps): void 
           body.skip = 1;
         }
 
-        const rows = (await zenstack<unknown[]>(
-          "repositoryCases",
-          "findMany",
-          body,
-          deps.env,
-        )) ?? [];
+        const rows =
+          (await zenstack<unknown[]>(
+            "repositoryCases",
+            "findMany",
+            body,
+            deps.env
+          )) ?? [];
 
         let scanned: unknown[] = rows;
         let staleTruncated = false;
@@ -232,6 +236,6 @@ export function registerCasesList(server: McpServer, deps: CasesListDeps): void 
       } catch (err) {
         return mapHttpErrorToToolResult(err);
       }
-    },
+    }
   );
 }

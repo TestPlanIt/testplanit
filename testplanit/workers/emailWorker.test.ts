@@ -363,6 +363,37 @@ describe("EmailWorker", () => {
       expect(callArgs.htmlMessage).toBe("<h1>Important Update</h1>");
     });
 
+    it("localizes the Magic Link send ceiling alert", async () => {
+      mockDb.notification.findUnique.mockResolvedValue({
+        ...baseNotification,
+        type: "SYSTEM_ANNOUNCEMENT",
+        data: { alert: "magicLinkSendCeiling", ceiling: 200 },
+      });
+
+      const { processor } = await import("./emailWorker");
+      const { getServerTranslation } =
+        await import("../lib/server-translations");
+
+      await processor({
+        id: "job-8b",
+        name: "send-notification-email",
+        data: { notificationId: "notif-1", userId: "user-1", immediate: true },
+      } as Job);
+
+      expect(getServerTranslation).toHaveBeenCalledWith(
+        expect.any(String),
+        "components.notifications.content.magicLinkSendCeilingMessage",
+        { ceiling: 200 }
+      );
+      const callArgs = mockSendNotificationEmail.mock.calls[0][0];
+      expect(callArgs.notificationTitle).toBe(
+        "components.notifications.content.magicLinkSendCeilingTitle"
+      );
+      expect(callArgs.notificationMessage).toBe(
+        "components.notifications.content.magicLinkSendCeilingMessage"
+      );
+    });
+
     it("should process SYSTEM_ANNOUNCEMENT with richContent via tiptapToHtml", async () => {
       const richContent = { type: "doc", content: [] };
       mockDb.notification.findUnique.mockResolvedValue({
@@ -786,6 +817,78 @@ describe("EmailWorker", () => {
       const urls = digestArgs.notifications.map((n: any) => n.url);
       expect(urls[0]).toContain("/en-US/projects/repository/proj-1/rc-1");
       expect(urls[1]).toContain("/en-US/projects/milestones/proj-1/ms-1");
+    });
+  });
+
+  describe("send failures", () => {
+    const smtpError = (message: string, permanent?: boolean) =>
+      Object.assign(new Error(message), { permanent });
+
+    const notificationJob = {
+      id: "job-smtp",
+      name: "send-notification-email",
+      data: { notificationId: "notif-1", userId: "user-1", immediate: true },
+    } as Job;
+
+    const digestJob = {
+      id: "job-smtp-digest",
+      name: "send-digest-email",
+      data: {
+        userId: "user-1",
+        notifications: [{ id: "notif-1", title: "t", message: "m" }],
+      },
+    } as Job;
+
+    beforeEach(() => {
+      mockDb.notification.findUnique.mockResolvedValue(baseNotification);
+      mockDb.notification.findMany.mockResolvedValue([baseNotification]);
+      mockDb.user.findUnique.mockResolvedValue(baseNotification.user);
+    });
+
+    it("fails a notification email without retrying when the SMTP rejection is permanent", async () => {
+      mockSendNotificationEmail.mockRejectedValue(
+        smtpError("550 5.1.1 No such user", true)
+      );
+      const { UnrecoverableError } = await import("bullmq");
+      const { processor } = await import("./emailWorker");
+
+      const failure = await processor(notificationJob).catch((error) => error);
+
+      expect(failure).toBeInstanceOf(UnrecoverableError);
+      expect(failure.message).toBe("550 5.1.1 No such user");
+    });
+
+    it("leaves a transient SMTP failure retryable", async () => {
+      const transient = smtpError("421 4.7.0 Try again later", false);
+      mockSendNotificationEmail.mockRejectedValue(transient);
+      const { UnrecoverableError } = await import("bullmq");
+      const { processor } = await import("./emailWorker");
+
+      const failure = await processor(notificationJob).catch((error) => error);
+
+      expect(failure).toBe(transient);
+      expect(failure).not.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it("leaves a non-SMTP failure retryable", async () => {
+      const network = new Error("connect ECONNREFUSED");
+      mockSendNotificationEmail.mockRejectedValue(network);
+      const { processor } = await import("./emailWorker");
+
+      await expect(processor(notificationJob)).rejects.toBe(network);
+    });
+
+    it("fails a digest email without retrying when the SMTP rejection is permanent", async () => {
+      mockSendDigestEmail.mockRejectedValue(
+        smtpError("550 5.1.1 No such user", true)
+      );
+      const { UnrecoverableError } = await import("bullmq");
+      const { processor } = await import("./emailWorker");
+
+      const failure = await processor(digestJob).catch((error) => error);
+
+      expect(failure).toBeInstanceOf(UnrecoverableError);
+      expect(mockDb.notification.updateMany).not.toHaveBeenCalled();
     });
   });
 

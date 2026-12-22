@@ -5,10 +5,13 @@ import { ZodError } from "zod/v4";
 import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
 import { parameterUpdateSchema } from "~/lib/schemas/parameterSchema";
 import {
+  ParameterNameInUseError,
   softDeleteParameterInTransaction,
   updateParameterInTransaction,
 } from "~/lib/services/parameterMutations";
+import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Phase 2 Plan 02-02 — PATCH /api/repository/cases/[caseId]/parameters/[paramId]
@@ -18,7 +21,7 @@ import { authOptions } from "~/server/auth";
  * atomically rewrite every Tiptap step JSON reference and DataSet row key
  * inside the same `$transaction` (PARAM-05 atomic rename).
  */
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ caseId: string; paramId: string }> }
 ) {
@@ -54,10 +57,27 @@ export async function PATCH(
         { status: 400 }
       );
     }
+    if (err instanceof ParameterNameInUseError) {
+      return NextResponse.json(
+        { error: err.message, code: "NAME_IN_USE" },
+        { status: 409 }
+      );
+    }
+    if (isAccessPolicyError(err) || isNotFoundError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this test case.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[parameters PATCH]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export const PATCH = withRequestRouting(handlePATCH);
 
 /**
  * Phase 2 Plan 02-02 — DELETE /api/repository/cases/[caseId]/parameters/[paramId]
@@ -66,7 +86,7 @@ export async function PATCH(
  * The helper bumps version + updates hasParameters (which recomputes false
  * if this was the last non-deleted param).
  */
-export async function DELETE(
+async function handleDELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ caseId: string; paramId: string }> }
 ) {
@@ -93,7 +113,18 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (isAccessPolicyError(err) || isNotFoundError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this test case.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[parameters DELETE]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export const DELETE = withRequestRouting(handleDELETE);

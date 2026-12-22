@@ -189,6 +189,43 @@ describe("MilestoneSummary — paired issue count chips", () => {
   });
 });
 
+describe("MilestoneSummary — pending segments", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  const unexecutedSegment = (runIsCompleted: boolean) => ({
+    ...baseSummary().segments[0],
+    id: "test-run-1-null-0",
+    statusId: null,
+    statusName: runIsCompleted ? "Untested" : "Pending",
+    colorValue: "#9ca3af",
+    isPending: true,
+    runIsCompleted,
+  });
+
+  it("draws an open run's no-status segment as an outline", async () => {
+    mockSummaryFetch(baseSummary({ segments: [unexecutedSegment(false)] }));
+
+    renderWithQueryClient(<MilestoneSummary milestoneId={42} projectId={7} />);
+
+    const bar = await screen.findByTestId("milestone-summary-bar");
+    const segment = bar.querySelector("[data-pending-segment]");
+    expect(segment).toHaveClass("border-dashed");
+    expect((segment as HTMLElement).style.backgroundColor).toBe("");
+  });
+
+  it("fills a completed run's no-status segment", async () => {
+    mockSummaryFetch(baseSummary({ segments: [unexecutedSegment(true)] }));
+
+    renderWithQueryClient(<MilestoneSummary milestoneId={42} projectId={7} />);
+
+    const bar = await screen.findByTestId("milestone-summary-bar");
+    expect(bar.querySelector("[data-pending-segment]")).toBeNull();
+    expect(bar.firstElementChild).toHaveStyle({ backgroundColor: "#9ca3af" });
+  });
+});
+
 describe("MilestoneSummary — meta slot", () => {
   beforeEach(() => {
     mockFetch.mockReset();

@@ -5,7 +5,17 @@ import {
   isProjectAdminFor,
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
-import { resolveEditorMediaAttachments } from "@/lib/integrations/editorMediaAttachments";
+import {
+  discardFormUploads,
+  type FormAttachmentRef,
+  resolveEditorMediaAttachments,
+  resolveFormAttachments,
+} from "@/lib/integrations/editorMediaAttachments";
+import {
+  issueFormAttachmentPrefix,
+  MAX_ISSUE_FORM_ATTACHMENTS,
+} from "@/lib/integrations/issueAttachmentProviders";
+import { sanitizeKeyPrefix, UPLOAD_CONFIGS } from "~/lib/storageUploads";
 import {
   integrationErrorBody,
   isIntegrationApiError,
@@ -13,15 +23,24 @@ import {
   reauthorizationBody,
   responseStatusForIntegrationError,
   toIntegrationError,
+  trackerRefusalMessage,
 } from "~/lib/integrations/errors";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
-import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { EXTERNAL_PROJECT_NOT_LINKED_MESSAGE } from "~/lib/integrations/externalProjectScope";
+import { hasRepositoryScopedIssueIds } from "~/lib/integrations/repositoryIssueId";
+import {
+  linkedExternalProjectNames,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 const createIssueSchema = z.object({
@@ -45,6 +64,12 @@ const createIssueSchema = z.object({
   labels: z.array(z.string()).optional(),
   milestone: z.string().optional(),
   customFields: z.record(z.string(), z.any()).optional(),
+  // Files the create form uploaded to TestPlanIt storage, to attach to the
+  // created issue.
+  attachments: z
+    .array(z.object({ url: z.string(), name: z.string() }))
+    .max(MAX_ISSUE_FORM_ATTACHMENTS)
+    .optional(),
   testCaseId: z.string().optional(),
   testRunId: z.string().optional(),
   sessionId: z.string().optional(),
@@ -155,7 +180,7 @@ async function resolveLinkedItems(
   return items;
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -163,6 +188,11 @@ export async function POST(
   // known. Surfaced on 401s so the client can prompt the user to re-authorize.
   let authUrl: string | undefined;
   let provider = "";
+  // Files the form uploaded to storage for this request. They are only in
+  // storage on their way to the tracker, so every way out of this handler
+  // removes them.
+  let formUploads: { files: FormAttachmentRef[]; keyPrefix: string } | null =
+    null;
   try {
     // Check authentication
     const session = await getServerSession(authOptions);
@@ -178,6 +208,17 @@ export async function POST(
     // Parse and validate request body
     const body = await request.json();
     const validatedData = createIssueSchema.parse(body);
+    if (validatedData.attachments?.length) {
+      formUploads = {
+        files: validatedData.attachments,
+        keyPrefix: `${UPLOAD_CONFIGS.attachment.folder}/${sanitizeKeyPrefix(
+          issueFormAttachmentPrefix(
+            validatedData.testplanitProjectId ?? 0,
+            session.user.id
+          )
+        )}_`,
+      };
+    }
 
     // First try to get user's integration auth
     const userIntegrationAuth = await baseDb.userIntegrationAuth.findFirst({
@@ -302,9 +343,9 @@ export async function POST(
 
     // The issue belongs to one TestPlanIt project: the one the request names,
     // the failure pattern's, and every linked item's. The user has to be able
-    // to open it, the integration has to be its active tracker, and linking an
-    // item needs Add/Edit where that item lives. All of it is checked before
-    // anything is created in the tracker.
+    // to open it and to add issues in it, the integration has to be its
+    // active tracker, and linking an item needs Add/Edit where that item
+    // lives. All of it is checked before anything is created in the tracker.
     const linked = await resolveLinkedItems(validatedData);
     if (linked === null) {
       return NextResponse.json(
@@ -337,6 +378,12 @@ export async function POST(
         { status: 403 }
       );
     }
+    if (!(await userMayEditIssues(session.user.id, internalProjectId))) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE },
+        { status: 403 }
+      );
+    }
     const projectIntegration = await baseDb.projectIntegration.findFirst({
       where: {
         projectId: internalProjectId,
@@ -350,6 +397,32 @@ export async function POST(
         { error: "This integration is not active on the project" },
         { status: 400 }
       );
+    }
+    // On the integration's own credentials an issue goes only to an external
+    // project this project links, and a repository named without its owner
+    // is the linked one. A user's own authorization is limited by the
+    // tracker itself.
+    let externalProjectId = validatedData.externalProjectId;
+    if (!userIntegrationAuth && session.user.access !== "ADMIN") {
+      const linkedNames = await linkedExternalProjectNames(
+        internalProjectId,
+        parseInt(integrationId),
+        [validatedData.projectId, validatedData.externalProjectId].filter(
+          (ref): ref is string => !!ref
+        )
+      );
+      if (!linkedNames) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      if (!externalProjectId && validatedData.projectId) {
+        externalProjectId =
+          linkedNames[0] === validatedData.projectId
+            ? undefined
+            : linkedNames[0];
+      }
     }
     for (const area of new Set(linked.map((item) => item.area))) {
       if (
@@ -535,7 +608,7 @@ export async function POST(
       title: validatedData.title,
       description: validatedData.description,
       projectId: validatedData.projectId,
-      externalProjectId: validatedData.externalProjectId,
+      externalProjectId,
       issueType: validatedData.issueType,
       priority: validatedData.priority,
       assigneeId: validatedData.assigneeId,
@@ -563,6 +636,9 @@ export async function POST(
     // TestPlanIt storage — the tracker only receives the converted description
     // text. Transfer it as attachments on the created issue. Failures are
     // non-fatal: the issue itself was created and linked.
+    // Names of the form's files that did not reach the tracker, so the form
+    // can say so.
+    const attachmentFailures: string[] = [];
     if (adapter.uploadAttachment && adapter.getCapabilities().attachments) {
       const externalIssueId = createdIssue.key || createdIssue.id;
       const embeddedMedia = await resolveEditorMediaAttachments(
@@ -579,7 +655,30 @@ export async function POST(
           );
         }
       }
+
+      if (formUploads) {
+        const { attachments, unreadable } = await resolveFormAttachments(
+          formUploads.files,
+          formUploads.keyPrefix
+        );
+        attachmentFailures.push(...unreadable);
+        for (const { filename, buffer } of attachments) {
+          try {
+            await adapter.uploadAttachment(externalIssueId, buffer, filename);
+          } catch (error) {
+            console.error(
+              `[CREATE-ISSUE] Failed to attach "${filename}" to ${externalIssueId}:`,
+              error
+            );
+            attachmentFailures.push(filename);
+          }
+        }
+      }
+    } else if (formUploads) {
+      attachmentFailures.push(...formUploads.files.map((file) => file.name));
     }
+    const attachmentReport =
+      attachmentFailures.length > 0 ? { attachmentFailures } : {};
 
     // If linked to TestPlanit entities, create the link in our database
     if (
@@ -648,13 +747,17 @@ export async function POST(
         } as JsonValue,
       };
 
+      const externalId = hasRepositoryScopedIssueIds(provider)
+        ? createdIssue.id
+        : createdIssue.key || createdIssue.id;
+
       // Use upsert to handle cases where the issue already exists
       const issue = await upsertLinkedIssueShell(baseDb, {
-        externalId: createdIssue.key || createdIssue.id,
+        externalId,
         integrationId: parseInt(integrationId),
         create: {
           ...trackerFields,
-          externalId: createdIssue.key || createdIssue.id,
+          externalId,
           integrationId: parseInt(integrationId),
           // Use the internal TestPlanIt project ID (from request or derived from linked entities)
           projectId: internalProjectId,
@@ -695,11 +798,12 @@ export async function POST(
 
       return NextResponse.json({
         ...createdIssue,
+        ...attachmentReport,
         internalId: issue.id,
       });
     }
 
-    return NextResponse.json(createdIssue);
+    return NextResponse.json({ ...createdIssue, ...attachmentReport });
   } catch (error) {
     console.error("Error creating issue:", error);
 
@@ -732,7 +836,11 @@ export async function POST(
       return NextResponse.json(
         {
           error: "Failed to create issue",
-          details: error instanceof Error ? error.message : String(error),
+          details: refusedByTracker
+            ? trackerRefusalMessage(error)
+            : error instanceof Error
+              ? error.message
+              : String(error),
         },
         {
           status: ownFailure
@@ -745,5 +853,16 @@ export async function POST(
     return NextResponse.json(integrationErrorBody(integrationError), {
       status: responseStatusForIntegrationError(integrationError),
     });
+  } finally {
+    if (formUploads) {
+      // Cleanup must never replace the answer already chosen above.
+      try {
+        await discardFormUploads(formUploads.files, formUploads.keyPrefix);
+      } catch (error) {
+        console.error("[CREATE-ISSUE] Failed to remove form uploads:", error);
+      }
+    }
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

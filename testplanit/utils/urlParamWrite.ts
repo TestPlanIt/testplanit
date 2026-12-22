@@ -51,6 +51,45 @@ export function composeUrlSearch(
 }
 
 /**
+ * Compose a write the caller applies to the URL at once, with a raw
+ * `history.replaceState`, instead of through the router.
+ *
+ * Next.js discards the router navigation in flight when it sees such a write,
+ * and the browser's URL does not hold that navigation's params yet. A raw write
+ * composed from the browser's URL therefore loses them for good, unless their
+ * writer happens to retry. This composes onto the pending write instead, so
+ * the URL the caller writes carries them, and spends the overlay: once the
+ * caller has written, nothing is pending.
+ *
+ * `browserPath` is `window.location.pathname`. It carries the locale prefix
+ * and base path that the router pathname the overlay is keyed on leaves out,
+ * so the two are matched by suffix.
+ *
+ * Returns the new search string without its leading `?`, or `null` when the
+ * mutation changed nothing: the caller should not write, which also leaves the
+ * navigation in flight alone.
+ */
+export function composeImmediateUrlSearch(
+  browserPath: string,
+  currentSearch: string,
+  mutate: (params: URLSearchParams) => void
+): string | null {
+  const base =
+    pending &&
+    browserPath.endsWith(pending.path) &&
+    pending.from === currentSearch
+      ? pending.to
+      : currentSearch;
+  const query = new URLSearchParams(base);
+  const before = query.toString();
+  mutate(query);
+  const after = query.toString();
+  if (after === before) return null;
+  pending = null;
+  return after;
+}
+
+/**
  * Drop the overlay once the browser has moved off the URL it was composed
  * against. Keeping it past that point would let a later back-navigation that
  * happens to land on the same URL replay a write the user already undid.

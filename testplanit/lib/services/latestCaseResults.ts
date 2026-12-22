@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 
 import { baseDb } from "~/lib/db";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 /**
  * The shared "latest result for a test case" definition for the
@@ -40,6 +41,14 @@ import { baseDb } from "~/lib/db";
  * older, more "meaningful" one. That behavior is not reused here — this
  * fragment's two consumers need "the most recent execution, full stop,"
  * not "the most recent execution that wasn't a skip."
+ *
+ * A result recorded as Untested is the one exception on both sides: it is
+ * not an execution, so it never stands as a case's latest result and an
+ * earlier real result keeps that place. A deleted result is never a
+ * candidate either.
+ *
+ * Results that share a timestamp are ordered by id, so the one recorded last
+ * wins and the answer does not change from one query to the next.
  */
 
 /**
@@ -147,15 +156,16 @@ latest_manual_results AS (
   FROM "RepositoryCases" rc
   INNER JOIN "TestRunCases" trc ON trc."repositoryCaseId" = rc.id
   INNER JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
-  INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id
+  INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
   INNER JOIN "Status" s ON s.id = trr."statusId"
   LEFT JOIN "Color" c ON c.id = s."colorId"
   WHERE rc."isDeleted" = false
     AND rc."isArchived" = false
     AND trr."executedAt" IS NOT NULL
+    AND s."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
-  ORDER BY rc.id, trr."executedAt" DESC
+  ORDER BY rc.id, trr."executedAt" DESC, trr.id DESC
 ),
 latest_junit_results AS (
   -- Get the latest JUnit result for each repository case
@@ -193,9 +203,10 @@ latest_junit_results AS (
     AND rc."isArchived" = false
     AND jr."executedAt" IS NOT NULL
     AND jr.type != 'SKIPPED'
+    AND s."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
-  ORDER BY rc.id, jr."executedAt" DESC
+  ORDER BY rc.id, jr."executedAt" DESC, jr.id DESC
 ),
 latest_results AS (
   -- Combine and get the most recent result for each test case
@@ -214,7 +225,7 @@ latest_results AS (
     UNION ALL
     SELECT * FROM latest_junit_results
   ) all_results
-  ORDER BY test_case_id, executed_at DESC
+  ORDER BY test_case_id, executed_at DESC, test_run_id DESC
 )
 `;
 }
@@ -269,6 +280,61 @@ export async function getCaseLatestExecutedAt(
       Number(row.test_case_id),
       row.executed_at ? new Date(row.executed_at) : null
     );
+  }
+
+  return result;
+}
+
+/** A case's latest result, with the run it was recorded against. */
+export interface CaseLatestResultRun {
+  testRunId: number;
+  testRunName: string;
+  statusName: string | null;
+  executedAt: Date;
+}
+
+interface CaseLatestResultRunRow {
+  test_case_id: number | bigint;
+  test_run_id: number | bigint;
+  test_run_name: string;
+  status_name: string | null;
+  executed_at: Date | string;
+}
+
+/**
+ * The run where each case last had a result, by the same definition of
+ * "latest" as `getCaseLatestExecutedAt`. A case that has never been executed
+ * has no entry.
+ */
+export async function getCaseLatestResultRuns(
+  caseIds: number[],
+  db: Pick<typeof baseDb, "$qb"> = baseDb
+): Promise<Map<number, CaseLatestResultRun>> {
+  const result = new Map<number, CaseLatestResultRun>();
+  if (caseIds.length === 0) {
+    return result;
+  }
+
+  const { rows } = await sql<CaseLatestResultRunRow>`
+    WITH ${latestCaseResultsCte()}
+    SELECT
+      lr.test_case_id,
+      lr.test_run_id,
+      tr.name AS test_run_name,
+      lr.status_name,
+      lr.executed_at
+    FROM latest_results lr
+    JOIN "TestRuns" tr ON tr.id = lr.test_run_id
+    WHERE lr.test_case_id = ANY(${caseIds}::int[])
+  `.execute(db.$qb);
+
+  for (const row of rows) {
+    result.set(Number(row.test_case_id), {
+      testRunId: Number(row.test_run_id),
+      testRunName: row.test_run_name,
+      statusName: row.status_name,
+      executedAt: new Date(row.executed_at),
+    });
   }
 
   return result;

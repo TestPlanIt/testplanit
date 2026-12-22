@@ -22,6 +22,10 @@ import { useTheme } from "next-themes";
 import { useParams } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { BatchTestRunSummaryResponse } from "~/app/api/test-runs/summaries/route";
+import {
+  fetchTestRunSummaries,
+  TEST_RUN_SUMMARIES_UPFRONT_LIMIT,
+} from "~/lib/runs/fetchTestRunSummaries";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import type { PendingReviewSummary } from "@/components/reviews/PendingReviewBadge";
 import { useReviewFeatureEnabled } from "~/hooks/useReviewFeatureEnabled";
@@ -55,7 +59,6 @@ import {
   contrastingTextColor,
   statusSurfaceVars,
 } from "~/utils/contrastingTextColor";
-import { apiFetch } from "~/lib/basePath";
 
 const _testRunPropSelect = {
   id: true,
@@ -156,10 +159,20 @@ const groupTestRuns = (
     milestones: {},
   };
 
-  const addTestRunsToMilestone = (
-    milestone: MilestonesWithTypes,
-    testRunsToGroup: TestRunsWithDetails[]
-  ) => {
+  // One pass over the runs, not one per milestone: a project with thousands
+  // of each would otherwise compare every run with every milestone.
+  const runsByMilestone = new Map<number, TestRunsWithDetails[]>();
+  currentTestRuns.forEach((testRun) => {
+    if (!testRun.milestoneId) {
+      grouped.unscheduled.push(testRun);
+      return;
+    }
+    const runs = runsByMilestone.get(testRun.milestoneId);
+    if (runs) runs.push(testRun);
+    else runsByMilestone.set(testRun.milestoneId, [testRun]);
+  });
+
+  const addTestRunsToMilestone = (milestone: MilestonesWithTypes) => {
     if (!grouped.milestones[milestone.id]) {
       grouped.milestones[milestone.id] = {
         milestone,
@@ -167,25 +180,17 @@ const groupTestRuns = (
       };
     }
 
-    testRunsToGroup.forEach((testRun) => {
-      if (testRun.milestoneId === milestone.id) {
-        grouped.milestones[milestone.id].testRuns.push(testRun);
-      }
-    });
+    for (const testRun of runsByMilestone.get(milestone.id) ?? []) {
+      grouped.milestones[milestone.id].testRuns.push(testRun);
+    }
 
     milestone.children.forEach((child) => {
-      addTestRunsToMilestone(child, testRunsToGroup);
+      addTestRunsToMilestone(child);
     });
   };
 
-  currentTestRuns.forEach((testRun) => {
-    if (!testRun.milestoneId) {
-      grouped.unscheduled.push(testRun);
-    }
-  });
-
   currentMilestoneTree.forEach((milestone) => {
-    addTestRunsToMilestone(milestone, currentTestRuns);
+    addTestRunsToMilestone(milestone);
   });
 
   // Remove milestone groups that have no testRuns
@@ -273,8 +278,10 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
 
   const testRunIds = useMemo(() => testRuns.map((run) => run.id), [testRuns]);
 
-  // Bulk-fetch PENDING ReviewRequests for the visible page (D-06; one round
-  // trip per page render — never per-row, per RESEARCH §"Pitfall 6").
+  // Bulk-fetch the project's PENDING run ReviewRequests (D-06; one round trip
+  // per page render — never per-row, per RESEARCH §"Pitfall 6"). Scoped by
+  // project, not by run id: this is a GET, and the ids of a long run list do
+  // not fit in its URL.
   const { enabled: reviewFeatureEnabled } =
     useReviewFeatureEnabled(numericProjectId);
   const { data: pendingReviewsForVisibleRuns } = useClientQueries(
@@ -282,8 +289,8 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
   ).reviewRequest.useFindMany(
     {
       where: {
+        projectId: numericProjectId,
         entityType: "RUN",
-        entityId: { in: testRunIds },
         status: "PENDING",
         isDeleted: false,
       },
@@ -312,22 +319,17 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
   }, [pendingReviewsForVisibleRuns]);
 
   // Batch-fetch test run summaries for all test runs
+  // Every summary up front for a list of ordinary length; past the limit each
+  // row asks for its own as it scrolls into view (the list is windowed), so a
+  // project with thousands of runs does not wait on thousands of summaries.
+  const summariesUpFront =
+    testRunIds.length > 0 &&
+    testRunIds.length <= TEST_RUN_SUMMARIES_UPFRONT_LIMIT;
   const { data: batchSummaries, isLoading: isBatchSummariesLoading } =
     useQuery<BatchTestRunSummaryResponse>({
       queryKey: ["batchTestRunSummaries", testRunIds],
-      queryFn: async () => {
-        if (testRunIds.length === 0) {
-          return { summaries: {} };
-        }
-        const response = await apiFetch(
-          `/api/test-runs/summaries?testRunIds=${testRunIds.join(",")}`
-        );
-        if (!response.ok) {
-          throw new Error("Failed to fetch batch test run summaries");
-        }
-        return response.json();
-      },
-      enabled: testRunIds.length > 0,
+      queryFn: () => fetchTestRunSummaries(testRunIds),
+      enabled: summariesUpFront,
       staleTime: 30000, // Cache for 30 seconds
     });
 
@@ -752,7 +754,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
       );
     });
     return (
-      <div className="flex flex-col items-center w-full">
+      <div className="flex w-full flex-col items-center">
         <div className="w-full">
           {bulkBar}
           <WindowVirtualizedList
@@ -793,7 +795,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
 
     if (row.kind === "item") {
       return (
-        <div className="pe-4 ps-4" style={indent}>
+        <div className="ps-4 pe-4" style={indent}>
           <TestRunItem
             selectable={bulkSelectable}
             selected={selectedRunIds.has(row.item.id)}
@@ -817,7 +819,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
     if (row.kind === "unscheduled-header") {
       const isOpen = !collapsedGroups.has(UNSCHEDULED_GROUP_KEY);
       return (
-        <div className="@container milestone-grid bg-primary/10 p-4">
+        <div className="milestone-grid @container bg-primary/10 p-4">
           <div className="milestone-name flex items-center gap-1">
             <MilestoneGroupChevron
               isOpen={isOpen}
@@ -827,11 +829,11 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
                 else setGroupOpen(UNSCHEDULED_GROUP_KEY, !isOpen);
               }}
             />
-            <DynamicIcon name="calendar-off" className="w-6 h-6 shrink-0" />
+            <DynamicIcon name="calendar-off" className="h-6 w-6 shrink-0" />
             <div className="truncate">{tSessions("noMilestone")}</div>
             <Badge
               variant="outline"
-              className="shrink-0 hidden @lg:inline-flex text-xs font-normal text-foreground"
+              className="hidden shrink-0 text-xs font-normal text-foreground @lg:inline-flex"
               data-testid="milestone-group-count-unscheduled"
             >
               {tCommon("configurationGroup.candidateInGroupRun", {
@@ -870,14 +872,14 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
 
     return (
       <div
-        className="@container milestone-grid bg-primary/10 p-2 pe-4"
+        className="milestone-grid @container bg-primary/10 p-2 pe-4"
         style={indent}
       >
-        <div className="flex items-center gap-1 justify-start min-w-0">
+        <div className="flex min-w-0 items-center justify-start gap-1">
           {row.depth > 0 && (
             <DynamicIcon
               name="corner-down-right"
-              className="w-6 h-6 text-primary shrink-0 bg-transparent"
+              className="h-6 w-6 shrink-0 bg-transparent text-primary"
             />
           )}
           {/* Only the chevron toggles: the header also holds the milestone
@@ -891,7 +893,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
               else setGroupOpen(groupKey, !isOpen);
             }}
           />
-          <div className="truncate min-w-0">
+          <div className="min-w-0 truncate">
             <MilestoneIconAndName
               collapsibleIcon
               milestone={milestone}
@@ -910,7 +912,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
           />
           <Badge
             variant="outline"
-            className="shrink-0 hidden @lg:inline-flex text-xs font-normal text-foreground"
+            className="hidden shrink-0 text-xs font-normal text-foreground @lg:inline-flex"
             data-testid={`milestone-group-count-${milestone.id}`}
           >
             {tCommon("configurationGroup.candidateInGroupRun", {
@@ -919,7 +921,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
           </Badge>
         </div>
 
-        <div className="milestone-status flex gap-2 justify-center">
+        <div className="milestone-status flex justify-center gap-2">
           <Badge
             data-status-surface
             style={{
@@ -962,11 +964,11 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
   };
 
   return (
-    <div className="flex flex-col items-center w-full">
+    <div className="flex w-full flex-col items-center">
       <div className="w-full">
-        <div className="flex flex-col w-full">
+        <div className="flex w-full flex-col">
           {bulkBar}
-          <div className="w-full bg-muted rounded-lg pb-2">
+          <div className="w-full rounded-lg bg-muted pb-2">
             <WindowVirtualizedList
               items={runListRows}
               getKey={(row) => row.key}

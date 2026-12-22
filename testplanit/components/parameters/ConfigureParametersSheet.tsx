@@ -5,6 +5,7 @@ import { schema } from "~/zenstack/schema";
 import { DatasetImportWizard } from "@/components/parameters/DatasetImportWizard";
 import { DatasetTab } from "@/components/parameters/DatasetTab";
 import { ParametersTab } from "@/components/parameters/ParametersTab";
+import { useParametersWithLookup } from "@/components/parameters/useParametersWithLookup";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -24,7 +25,7 @@ import { useTranslations } from "next-intl";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
-import { ApplicationArea } from "~/zenstack/models";
+import { ApplicationArea, type TestCaseParameter } from "~/zenstack/models";
 
 /**
  * Context exposed to descendants of the Sheet so the dataset-cell editor
@@ -53,6 +54,8 @@ export interface ConfigureParametersSheetProps {
   onOpenImportWizard?: () => void;
 }
 
+const NO_PARAMETERS: TestCaseParameter[] = [];
+
 export function ConfigureParametersSheet({
   isOpen,
   onClose,
@@ -64,21 +67,35 @@ export function ConfigureParametersSheet({
   const tCommon = useTranslations("common.actions");
   const [editingCell, setEditingCell] = useState(false);
   const [showImportWizard, setShowImportWizard] = useState(false);
+  const [importCount, setImportCount] = useState(0);
 
-  // Dataset rows are written under the Shared Steps area. A viewer without
-  // Add/Edit there gets a read-only grid, not cells whose saves are refused.
+  // Dataset rows take the Datasets permission. A viewer without Add/Edit
+  // there gets a read-only grid, not cells whose saves are refused.
   const { permissions: datasetPermissions, isLoading: datasetPermsLoading } =
-    useProjectPermissions(projectId, ApplicationArea.SharedSteps);
+    useProjectPermissions(projectId, ApplicationArea.Datasets);
   const canEditDataset =
     datasetPermsLoading || datasetPermissions?.canAddEdit === true;
 
-  const { data: parameters = [] } = useClientQueries(
+  const { data: storedParameters } = useClientQueries(
     schema
   ).testCaseParameter.useFindMany(
     {
       where: { testCaseId: caseId, isDeleted: false },
       orderBy: { order: "asc" },
     },
+    { enabled: isOpen }
+  );
+
+  const parameters = useParametersWithLookup(
+    storedParameters ?? NO_PARAMETERS,
+    isOpen
+  );
+
+  // The rename and delete dialogs name the version their change creates.
+  const { data: caseVersion } = useClientQueries(
+    schema
+  ).repositoryCases.useFindFirst(
+    { where: { id: caseId }, select: { currentVersion: true } },
     { enabled: isOpen }
   );
 
@@ -126,10 +143,10 @@ export function ConfigureParametersSheet({
       >
         <SheetContent
           side="right"
-          className="sm:max-w-3xl w-full p-0 flex flex-col"
+          className="flex w-full flex-col p-0 sm:max-w-3xl"
           data-testid="configure-parameters-sheet"
         >
-          <SheetHeader className="px-6 pt-6 pb-4 border-b">
+          <SheetHeader className="border-b px-6 pt-6 pb-4">
             <SheetTitle className="flex items-center gap-2">
               <SquareStack className="h-5 w-5" aria-hidden />
               {t("sheetTitle")}
@@ -139,7 +156,7 @@ export function ConfigureParametersSheet({
 
           <Tabs
             defaultValue="parameters"
-            className="flex-1 flex flex-col overflow-hidden"
+            className="flex flex-1 flex-col overflow-hidden"
           >
             <TabsList className="mx-6 mt-4 flex w-auto">
               <TabsTrigger
@@ -180,22 +197,24 @@ export function ConfigureParametersSheet({
 
             <TabsContent
               value="parameters"
-              className="flex-1 overflow-auto m-0"
+              className="m-0 flex-1 overflow-auto"
             >
               <ParametersTab
                 caseId={caseId}
                 projectId={projectId}
                 parameters={parameters}
+                currentCaseVersion={caseVersion?.currentVersion ?? 1}
               />
             </TabsContent>
 
-            <TabsContent value="dataset" className="flex-1 overflow-auto m-0">
+            <TabsContent value="dataset" className="m-0 flex-1 overflow-auto">
               {datasetTabDisabled ? null : (
                 <DatasetTab
                   caseId={caseId}
                   projectId={projectId}
                   parameters={parameters}
                   canEdit={canEditDataset}
+                  reloadKey={importCount}
                   onOpenImportWizard={() => {
                     setShowImportWizard(true);
                     onOpenImportWizard?.();
@@ -205,7 +224,7 @@ export function ConfigureParametersSheet({
             </TabsContent>
           </Tabs>
 
-          <div className="px-6 py-4 border-t flex justify-end">
+          <div className="flex justify-end border-t px-6 py-4">
             <Button
               variant="ghost"
               size="sm"
@@ -221,6 +240,7 @@ export function ConfigureParametersSheet({
       <DatasetImportWizard
         open={showImportWizard}
         onClose={() => setShowImportWizard(false)}
+        onImported={() => setImportCount((count) => count + 1)}
         caseId={caseId}
         projectId={projectId}
         parameters={parameters as never}

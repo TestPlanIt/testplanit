@@ -4,6 +4,11 @@ import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Filter } from "@/components/tables/Filter";
@@ -17,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
 import { IssueListFilters } from "@/components/issues/IssueListFilters";
 import type { VisibilityState } from "@/components/tables/tableFeatures";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +44,14 @@ import {
   type RequirementOverrideAction,
 } from "@/components/requirements/RequirementOverrideConfirmDialog";
 import { useIssueFilterOptions } from "~/hooks/useIssueFilterOptions";
+import { useProjectIssueLabels } from "~/hooks/useProjectIssueLabels";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
+import { PROVIDERS_WITHOUT_ISSUE_PRIORITY } from "~/lib/integrations/trackerIssueFields";
+import {
+  DEFAULT_ISSUE_LABEL_MATCH,
+  issueLabelConditions,
+  type IssueLabelMatch,
+} from "~/lib/issues/issueLabels";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import {
@@ -92,7 +106,7 @@ function IssueRowActionsMenu({
             onClick={onUseAsRequirement}
             data-testid="issue-use-as-requirement"
           >
-            <ClipboardCheck className="h-4 w-4 me-2" />
+            <ClipboardCheck className="me-2 h-4 w-4" />
             {useAsRequirementLabel}
           </DropdownMenuItem>
           {onResetOverride && (
@@ -100,7 +114,7 @@ function IssueRowActionsMenu({
               onClick={onResetOverride}
               data-testid="issue-requirement-override-reset"
             >
-              <RotateCcw className="h-4 w-4 me-2" />
+              <RotateCcw className="me-2 h-4 w-4" />
               {resetLabel}
             </DropdownMenuItem>
           )}
@@ -204,9 +218,16 @@ function ProjectIssues() {
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
 
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [statusFilter, setStatusFilter] = useState<IssueFacetValue[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<IssueFacetValue[]>([]);
   const [issueTypeFilter, setIssueTypeFilter] = useState<IssueFacetValue[]>([]);
+  const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [labelMatch, setLabelMatch] = useState<IssueLabelMatch>(
+    DEFAULT_ISSUE_LABEL_MATCH
+  );
 
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
@@ -222,6 +243,11 @@ function ProjectIssues() {
     scopeWhere: { ...projectFilterForGroupBy, ...DEFECT_SCOPE_WHERE },
     enabled: !!session?.user && projectId !== null,
   });
+
+  const { labels: labelOptions, colors: labelColors } = useProjectIssueLabels(
+    projectId,
+    !!session?.user
+  );
 
   // Build search filter for name, title, and description
   const searchFilter = useMemo(() => {
@@ -282,11 +308,20 @@ function ProjectIssues() {
         issueTypeName: issueTypeFilter,
       })
     );
+    conditions.push(...issueLabelConditions(labelFilter, labelMatch));
 
     return {
       AND: conditions,
     };
-  }, [projectId, searchFilter, statusFilter, priorityFilter, issueTypeFilter]);
+  }, [
+    projectId,
+    searchFilter,
+    statusFilter,
+    priorityFilter,
+    issueTypeFilter,
+    labelFilter,
+    labelMatch,
+  ]);
 
   const isCountSort = COUNT_SORT_COLUMNS.includes(sortConfig.column);
   // A deep link (?issueId=) also fetches the full set so the target row is
@@ -512,6 +547,23 @@ function ProjectIssues() {
     (projectIntegrations as any[]).every(
       (pi) => pi.integration?.provider === "SIMPLE_URL"
     );
+  const noTrackerPriority =
+    hasIntegrations &&
+    (projectIntegrations as any[]).every((pi) =>
+      PROVIDERS_WITHOUT_ISSUE_PRIORITY.has(pi.integration?.provider)
+    );
+
+  // Defaults the user's own choices override: Labels shows once the project
+  // has labelled issues, Priority hides when its trackers have no such field.
+  const hasLabels = labelOptions.length > 0;
+  const effectiveColumnVisibility = useMemo<VisibilityState>(
+    () => ({
+      labels: hasLabels,
+      ...(noTrackerPriority ? { priority: false } : {}),
+      ...columnVisibility,
+    }),
+    [hasLabels, noTrackerPriority, columnVisibility]
+  );
 
   // Every conversion confirms first (shared dialog); the menu items only
   // stage the request here.
@@ -577,6 +629,7 @@ function ProjectIssues() {
       description: t("common.fields.description"),
       status: t("common.actions.status"),
       priority: t("common.fields.priority"),
+      labels: t("common.fields.labels"),
       lastSyncedAt: t("common.fields.lastSyncedAt"),
       testCases: t("common.fields.testCases"),
       sessions: t("common.fields.sessions"),
@@ -647,31 +700,53 @@ function ProjectIssues() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full min-w-[250px]">
-              <div className="flex items-center gap-2 text-muted-foreground w-full flex-wrap">
+            <div className="flex w-full min-w-[250px] grow flex-col">
+              <div
+                ref={filterRowRef}
+                className="flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="issue-filter"
                   placeholder={t("Pages.Issues.filterPlaceholder")}
                   initialSearchString={searchString}
                   onSearchChange={setSearchString}
-                  className="grow shrink basis-[160px] min-w-[160px] max-w-lg"
+                  className="max-w-lg min-w-[160px] shrink grow basis-[160px]"
                 />
-                <IssueListFilters
-                  statuses={statuses}
-                  priorities={priorities}
-                  issueTypes={issueTypes}
-                  statusFilter={statusFilter}
-                  priorityFilter={priorityFilter}
-                  issueTypeFilter={issueTypeFilter}
-                  onStatusChange={setStatusFilter}
-                  onPriorityChange={setPriorityFilter}
-                  onIssueTypeChange={setIssueTypeFilter}
-                />
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    statusFilter.length > 0,
+                    priorityFilter.length > 0,
+                    issueTypeFilter.length > 0,
+                    labelFilter.length > 0,
+                  ]}
+                  testIdPrefix="issues"
+                >
+                  <IssueListFilters
+                    statuses={statuses}
+                    priorities={priorities}
+                    issueTypes={issueTypes}
+                    statusFilter={statusFilter}
+                    priorityFilter={priorityFilter}
+                    issueTypeFilter={issueTypeFilter}
+                    onStatusChange={setStatusFilter}
+                    onPriorityChange={setPriorityFilter}
+                    onIssueTypeChange={setIssueTypeFilter}
+                  />
+                  <IssueLabelFilter
+                    labels={labelOptions}
+                    colors={labelColors}
+                    selected={labelFilter}
+                    onChange={setLabelFilter}
+                    match={labelMatch}
+                    onMatchChange={setLabelMatch}
+                  />
+                </CollapsibleFilters>
               </div>
             </div>
 
             {mappedIssues.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {t("admin.auditLogs.showing", {
                   loaded: mappedIssues.length.toLocaleString(locale),
                   total: (issuesCount ?? mappedIssues.length).toLocaleString(
@@ -683,26 +758,28 @@ function ProjectIssues() {
           </div>
           <div className="mt-4 w-full">
             <CountsLoadingProvider value={isLoadingCounts}>
-              <DataTable
-                virtualized
-                columns={columns as any}
-                data={mappedIssues as any}
-                onSortChange={handleSortChange}
-                onSortColumn={handleSortColumn}
-                sortConfig={sortConfig}
-                isLoading={isLoadingIssues || isFetchingNextPage}
-                columnVisibility={columnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                hasMore={isFullSet ? false : !!hasNextPage}
-                onLoadMore={fetchNextPage}
-                estimateSize={60}
-                fillViewport
-                scrollToRowId={targetIssueId}
-                highlightRowId={targetIssueId}
-                resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${sortConfig.column}|${sortConfig.direction}`}
-                testIdPrefix="issues-table"
-                rowTestIdPrefix="issue-row"
-              />
+              <IssueLabelColorsContext.Provider value={labelColors}>
+                <DataTable
+                  virtualized
+                  columns={columns as any}
+                  data={mappedIssues as any}
+                  onSortChange={handleSortChange}
+                  onSortColumn={handleSortColumn}
+                  sortConfig={sortConfig}
+                  isLoading={isLoadingIssues || isFetchingNextPage}
+                  columnVisibility={effectiveColumnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  hasMore={isFullSet ? false : !!hasNextPage}
+                  onLoadMore={fetchNextPage}
+                  estimateSize={60}
+                  fillViewport
+                  scrollToRowId={targetIssueId}
+                  highlightRowId={targetIssueId}
+                  resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                  testIdPrefix="issues-table"
+                  rowTestIdPrefix="issue-row"
+                />
+              </IssueLabelColorsContext.Provider>
             </CountsLoadingProvider>
             {pendingOverride && (
               <RequirementOverrideConfirmDialog

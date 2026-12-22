@@ -12,7 +12,7 @@ const markdown = `## Steps to reproduce
 const lines = "Expected: saved\nActual: nothing\n\nSecond paragraph";
 
 describe("issueDescriptionMarkdownOptions", () => {
-  it.each(["GITHUB", "GITEA", "CLICKUP", "github"])(
+  it.each(["GITHUB", "GITEA", "CLICKUP", "OPENPROJECT", "github"])(
     "reads a %s description as Markdown that keeps single line breaks",
     (provider) => {
       expect(issueDescriptionMarkdownOptions(provider)).toEqual({
@@ -47,7 +47,7 @@ describe("issueDescriptionText", () => {
     );
   });
 
-  it.each(["GITHUB", "GITEA", "CLICKUP"])(
+  it.each(["GITHUB", "GITEA", "CLICKUP", "OPENPROJECT"])(
     "keeps single line breaks for %s, as that tracker shows them",
     (provider) => {
       expect(issueDescriptionText(lines, provider)).toBe(

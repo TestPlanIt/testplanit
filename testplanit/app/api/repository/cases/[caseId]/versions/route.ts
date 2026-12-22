@@ -16,6 +16,7 @@ import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 /**
@@ -63,7 +64,7 @@ const createVersionSchema = z.object({
   // Optional: override creator metadata (for imports)
   creatorId: z.string().optional(),
   creatorName: z.string().optional(),
-  createdAt: z.string().datetime().optional(),
+  createdAt: z.iso.datetime().optional(),
 
   // Optional: data to override in the version
   // If not provided, will copy from current test case
@@ -97,7 +98,7 @@ const createVersionSchema = z.object({
 
 type _CreateVersionRequest = z.infer<typeof createVersionSchema>;
 
-export const POST = withAuditContext(
+const handlePOST = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ caseId: string }> }
@@ -247,3 +248,5 @@ export const POST = withAuditContext(
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

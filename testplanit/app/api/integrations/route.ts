@@ -9,8 +9,9 @@ import {
   withoutForgeApiKey,
 } from "~/lib/integrations/forgeApiKey";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export const GET = withAuditContext(async (_request: NextRequest) => {
+const handleGET = withAuditContext(async (_request: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
@@ -55,7 +56,9 @@ export const GET = withAuditContext(async (_request: NextRequest) => {
   }
 });
 
-export const POST = withAuditContext(async (request: NextRequest) => {
+export const GET = withRequestRouting(handleGET);
+
+const handlePOST = withAuditContext(async (request: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
@@ -142,3 +145,5 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

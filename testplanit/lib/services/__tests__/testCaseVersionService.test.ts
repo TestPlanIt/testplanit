@@ -293,6 +293,7 @@ describe("createTestCaseVersionInTransaction", () => {
     (tx as any).caseFieldValues = {
       findMany: vi.fn(async () => [
         {
+          testCaseId: 1,
           value: 3,
           field: {
             displayName: "Priority",
@@ -301,6 +302,7 @@ describe("createTestCaseVersionInTransaction", () => {
           },
         },
         {
+          testCaseId: 1,
           value: "step blob",
           field: {
             displayName: "Steps",
@@ -331,6 +333,7 @@ describe("createTestCaseVersionInTransaction", () => {
     (tx as any).caseFieldValues = {
       findMany: vi.fn(async () => [
         {
+          testCaseId: 1,
           value: "step blob",
           field: {
             displayName: "Steps",

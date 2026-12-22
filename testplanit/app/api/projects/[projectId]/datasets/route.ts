@@ -11,6 +11,7 @@ import { sharedDatasetCreateSchema } from "~/lib/schemas/sharedDatasetCreateSche
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 /**
@@ -35,7 +36,7 @@ import { ApplicationArea } from "~/zenstack/models";
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -114,7 +115,9 @@ export async function GET(
   }
 }
 
-export const POST = withAuditContext(
+export const GET = withRequestRouting(handleGET);
+
+const handlePOST = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ projectId: string }> }
@@ -141,7 +144,7 @@ export const POST = withAuditContext(
 
       // The create below uses `baseDb`, which skips the access rules, so the
       // route checks what the DataSet rule would: the user opens the project
-      // and has Add/Edit on Shared Steps there.
+      // and has Add/Edit on Datasets there.
       const db = await getEnhancedDb(session);
       const project = await db.projects.findFirst({
         where: { id: projectId, isDeleted: false },
@@ -154,7 +157,7 @@ export const POST = withAuditContext(
         !(await userHasAreaPermission(
           session.user.id,
           projectId,
-          ApplicationArea.SharedSteps,
+          ApplicationArea.Datasets,
           "canAddEdit"
         ))
       ) {
@@ -209,3 +212,5 @@ export const POST = withAuditContext(
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

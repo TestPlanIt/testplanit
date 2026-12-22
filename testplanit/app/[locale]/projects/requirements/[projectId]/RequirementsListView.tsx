@@ -30,12 +30,17 @@ import {
   type CustomColumnDef,
 } from "@/components/tables/ColumnSelection";
 import { DataTable } from "@/components/tables/DataTable";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
 import type { CustomColumnMeta } from "@/components/tables/dataTableShared";
 import { useDebounce } from "@/components/Debounce";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import {
   invalidateRequirementCoverage,
@@ -48,7 +53,10 @@ import {
   type RequirementsTreeSort,
 } from "~/hooks/useRequirementsTree";
 import { ItemTypes } from "~/types/dndTypes";
-import { formatIssueDisplayText } from "~/utils/issueDisplayText";
+import {
+  formatIssueDisplayText,
+  formatIssueStatus,
+} from "~/utils/issueDisplayText";
 import type { RequirementExecutionScopeSelection } from "~/utils/requirementExecutionScope";
 import { CreateRequirementDialog } from "./CreateRequirementDialog";
 import { DeleteRequirementModal } from "./DeleteRequirementModal";
@@ -93,6 +101,9 @@ interface RequirementDragItem {
   requirementId: number;
   name: string;
 }
+
+/** Below this width a name wraps to two lines and drops its repository. */
+const NARROW_LIST_BELOW_PX = 400;
 
 interface RequirementsListViewProps extends RequirementSelection {
   projectId: string;
@@ -262,7 +273,19 @@ const RequirementsListView = forwardRef<
   // .tsx) only ever CALLS these two, never touches the DOM itself. Plain
   // functions, never a state setter: no React re-render can occur on the
   // dragstart/dragend path.
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [narrowListRef, isNarrowList] = useIsNarrow(NARROW_LIST_BELOW_PX);
+  const [filtersRef, areFiltersCollapsed] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
+  const setContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      containerRef.current = node;
+      narrowListRef(node);
+      filtersRef(node);
+    },
+    [narrowListRef, filtersRef]
+  );
   const markDragActive = useCallback((draggedId: number) => {
     const container = containerRef.current;
     if (!container) return;
@@ -524,7 +547,7 @@ const RequirementsListView = forwardRef<
     () =>
       requirementStatusOptions.map((status) => ({
         value: status,
-        label: status,
+        label: formatIssueStatus(status),
       })),
     [requirementStatusOptions]
   );
@@ -1159,6 +1182,7 @@ const RequirementsListView = forwardRef<
     projectId: Number(projectId),
     canAddEdit,
     isFiltering,
+    isNarrow: isNarrowList,
     normalizedFilter,
     coverage,
     expandedByIssueId,
@@ -1364,13 +1388,13 @@ const RequirementsListView = forwardRef<
         </div>
       ) : (
         <div
-          ref={containerRef}
-          className="flex h-full min-w-[220px] flex-col"
+          ref={setContainerRef}
+          className="@container flex h-full min-w-[220px] flex-col"
           data-testid="requirements-list-container"
         >
           <div className="my-1 ms-1 me-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="relative grow shrink basis-[120px] min-w-[120px] max-w-lg">
-              <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative max-w-lg min-w-[120px] shrink grow basis-[120px]">
+              <Search className="pointer-events-none absolute inset-s-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="text"
                 value={filterQuery}
@@ -1390,7 +1414,7 @@ const RequirementsListView = forwardRef<
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute end-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
+                  className="absolute inset-e-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
                   aria-label={t("common.aria.clearFilter")}
                   data-testid="requirements-filter-clear"
                   onClick={() => setFilterQuery("")}
@@ -1401,8 +1425,21 @@ const RequirementsListView = forwardRef<
             </div>
             {/* Filters live in their own group so the row can justify the
                 search input left and the whole filter set right
-                (operator UAT). */}
-            <div className="flex flex-wrap items-center gap-2">
+                (operator UAT). A pane too narrow for them beside each other
+                keeps its height for rows and opens them from one button. */}
+            <CollapsibleFilters
+              collapsed={areFiltersCollapsed}
+              active={[
+                filters.coverage.length > 0,
+                filters.status.length > 0,
+                filters.source.length > 0,
+                (executionScope?.milestoneIds.length ?? 0) > 0,
+                (executionScope?.configIds.length ?? 0) > 0,
+              ]}
+              inlineClassName="flex flex-wrap items-center gap-2"
+              testIdPrefix="requirements"
+              buttonClassName="h-7"
+            >
               <RequirementsFilterCombobox
                 testId="requirements-coverage-filter"
                 label={t("milestones.members.filterAllCoverage")}
@@ -1450,7 +1487,14 @@ const RequirementsListView = forwardRef<
                   so a scope-less harness mount stays unchanged. */}
               {onExecutionScopeChange && (
                 <>
-                  <div aria-hidden className="h-5 w-px bg-border" />
+                  <div
+                    aria-hidden
+                    className={
+                      areFiltersCollapsed
+                        ? "h-px w-full bg-border"
+                        : "h-5 w-px bg-border"
+                    }
+                  />
                   <RequirementsFilterCombobox<MilestoneScopeOption>
                     testId="requirements-scope-milestone"
                     label={t("milestones.browser.kindAll")}
@@ -1498,13 +1542,13 @@ const RequirementsListView = forwardRef<
                   />
                 </>
               )}
-            </div>
+            </CollapsibleFilters>
           </div>
           {/* Its own row beneath the filters (operator UAT): the column
               picker on the left, the count on the right, and the count
               rendered unconditionally so the reader never has to wonder
               whether the list is showing everything. */}
-          <div className="flex items-center justify-between gap-2 py-2 px-1">
+          <div className="flex items-center justify-between gap-2 px-1 py-2">
             <ColumnSelection
               key="requirements-list-column-selection"
               storageKey={`requirements-list:${projectId}`}
@@ -1514,7 +1558,7 @@ const RequirementsListView = forwardRef<
               onVisibilityChange={handleColumnVisibilityChange}
             />
             <span
-              className="whitespace-nowrap text-xs text-muted-foreground"
+              className="text-xs whitespace-nowrap text-muted-foreground"
               data-testid="requirements-list-showing"
             >
               {t("common.pagination.showing")}{" "}
@@ -1625,7 +1669,7 @@ const RequirementsListView = forwardRef<
                 // page scrolled (operator UAT, twice). `hidden` while idle via
                 // the same drag attribute, so it never blocks clicks on the
                 // rows it overlays and appears only while a drag is active.
-                className={`absolute bottom-2 left-1/2 z-10 hidden h-11 w-auto min-w-[280px] max-w-[90%] -translate-x-1/2 [[data-req-drag=active]_&]:block ${isOverBottom ? ROOT_STRIP_OVER_CLASSNAME : ROOT_STRIP_DRAG_CLASSNAME}`}
+                className={`absolute bottom-2 left-1/2 z-10 hidden h-11 w-auto max-w-[90%] min-w-[280px] -translate-x-1/2 [[data-req-drag=active]_&]:block ${isOverBottom ? ROOT_STRIP_OVER_CLASSNAME : ROOT_STRIP_DRAG_CLASSNAME}`}
                 data-testid="requirement-tree-end"
               >
                 {/* Always mounted; `hidden` by default, shown by the same

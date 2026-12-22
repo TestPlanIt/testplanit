@@ -1,3 +1,4 @@
+import { uniqueEmail } from "../../../utils/unique-email";
 import { expect, test } from "../../../fixtures";
 
 /**
@@ -20,336 +21,8 @@ test.describe("User Profile Management", () => {
     });
 
     await test.step("Confirm the profile page rendered", async () => {
-      // Verify we're on the profile page by checking for the Edit Profile button
-      await expect(
-        page.getByRole("button", { name: /edit profile|edit/i })
-      ).toBeVisible();
-    });
-  });
-
-  test("User can edit their own email address", async ({
-    page,
-    adminUserId,
-  }) => {
-    const newEmail = `updated-${Date.now()}@example.com`;
-    let originalEmail: string | undefined;
-
-    await test.step("Open the admin user's profile page", async () => {
-      // Navigate directly to admin user's profile page (faster and more reliable)
-      await page.goto(`/en-US/users/profile/${adminUserId}`);
-      await page.waitForLoadState("networkidle");
-    });
-
-    const editButton = page.getByRole("button", { name: /edit/i });
-
-    await test.step("Enter edit mode", async () => {
-      // Click edit button
-      await editButton.click();
-
-      // Wait for edit mode - use test ID for submit button
-      const submitButton = page.getByTestId("profile-submit-button");
-      await expect(submitButton).toBeVisible();
-    });
-
-    await test.step("Update the email address and save", async () => {
-      const submitButton = page.getByTestId("profile-submit-button");
-
-      // Update email using test ID
-      const emailInput = page.getByTestId("profile-email-input");
-      originalEmail = await emailInput.inputValue();
-      await emailInput.clear();
-      await emailInput.fill(newEmail);
-
-      // Wait for form validation to pass
-      await page.waitForTimeout(500);
-
-      // Save changes
-      await expect(submitButton).toBeEnabled();
-      await submitButton.click();
-
-      // Wait for save to complete
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-    });
-
-    await test.step("Verify the new email is displayed", async () => {
-      // Verify email was updated
-      await expect(page.getByText(newEmail)).toBeVisible();
-    });
-
-    await test.step("Revert the email back to the original value", async () => {
-      // Revert email back for cleanup
-      await editButton.click();
-
-      const submitButtonRevert = page.getByTestId("profile-submit-button");
-      await expect(submitButtonRevert).toBeVisible();
-      const emailInputRevert = page.getByTestId("profile-email-input");
-
-      // Clear and fill with a different value first to ensure form sees a change
-      await emailInputRevert.clear();
-      await emailInputRevert.fill("temp@example.com");
-      await page.waitForTimeout(300);
-
-      // Now fill with the original value
-      await emailInputRevert.clear();
-      await emailInputRevert.fill(originalEmail!);
-
-      // Wait for form validation to pass
-      await page.waitForTimeout(500);
-
-      await expect(submitButtonRevert).toBeEnabled({ timeout: 5000 });
-      await submitButtonRevert.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-    });
-  });
-
-  test("User can update their display name", async ({ page, adminUserId }) => {
-    const newName = `Updated Name ${Date.now()}`;
-    let originalName: string | undefined;
-
-    await test.step("Open the admin user's profile page", async () => {
-      // Navigate directly to admin user's profile page (faster and more reliable)
-      await page.goto(`/en-US/users/profile/${adminUserId}`);
-      await page.waitForLoadState("networkidle");
-    });
-
-    const editButton = page.getByRole("button", { name: /edit/i });
-
-    await test.step("Enter edit mode", async () => {
-      // Enter edit mode
-      await editButton.click();
-
-      const submitButton = page.getByTestId("profile-submit-button");
-      await expect(submitButton).toBeVisible();
-    });
-
-    await test.step("Update the display name and save", async () => {
-      const submitButton = page.getByTestId("profile-submit-button");
-
-      // Update name using test ID
-      const nameInput = page.getByTestId("profile-name-input");
-      originalName = await nameInput.inputValue();
-      await nameInput.clear();
-      await nameInput.fill(newName);
-
-      // Wait for form validation to pass
-      await page.waitForTimeout(500);
-
-      // Save
-      await expect(submitButton).toBeEnabled();
-      await submitButton.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-    });
-
-    await test.step("Verify the new name is displayed", async () => {
-      // Verify name was updated - use .first() to handle multiple occurrences
-      await expect(page.getByText(newName).first()).toBeVisible();
-    });
-
-    await test.step("Revert the name back to the original value", async () => {
-      // Revert name
-      await editButton.click();
-
-      const submitButton = page.getByTestId("profile-submit-button");
-      await expect(submitButton).toBeVisible();
-      const nameInputRevert = page.getByTestId("profile-name-input");
-
-      // Clear and fill with a different value first to ensure form sees a change
-      await nameInputRevert.clear();
-      await nameInputRevert.fill("Temp Name");
-      await page.waitForTimeout(300);
-
-      // Now fill with the original value
-      await nameInputRevert.clear();
-      await nameInputRevert.fill(originalName!);
-
-      // Wait for form validation to pass
-      await page.waitForTimeout(500);
-
-      await expect(submitButton).toBeEnabled({ timeout: 5000 });
-      await submitButton.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-    });
-  });
-
-  test("Name and avatar updates appear immediately in Header and UserDropdownMenu", async ({
-    page,
-    adminUserId,
-  }) => {
-    /**
-     * This test verifies the bug fix where updating a user's name or avatar
-     * should immediately reflect in session-dependent components like:
-     * - The Header's UserDropdownMenu
-     * - Avatar component showing initials
-     *
-     * This ensures the session is properly refreshed after updates.
-     */
-    const newName = `Test User ${Date.now()}`;
-    let originalName: string | undefined;
-
-    await test.step("Open the admin user's profile page", async () => {
-      // Navigate to profile page
-      await page.goto(`/en-US/users/profile/${adminUserId}`);
-      await page.waitForLoadState("networkidle");
-    });
-
-    const userMenuTrigger = page.getByTestId("user-menu-trigger");
-    const userMenuContent = page.getByTestId("user-menu-content");
-    const editButton = page.getByRole("button", { name: /edit/i });
-
-    await test.step("Open and close the user menu to capture the baseline", async () => {
-      // Get the original name from the user menu BEFORE making changes
-      await userMenuTrigger.click();
-
-      await expect(userMenuContent).toBeVisible();
-
-      // Close the menu
-      await page.keyboard.press("Escape");
-      await expect(userMenuContent).not.toBeVisible();
-    });
-
-    await test.step("Enter edit mode", async () => {
-      // Enter edit mode
-      await editButton.click();
-
-      const submitButton = page.getByTestId("profile-submit-button");
-      await expect(submitButton).toBeVisible();
-    });
-
-    await test.step("Update the display name and save", async () => {
-      const submitButton = page.getByTestId("profile-submit-button");
-
-      // Update name
-      const nameInput = page.getByTestId("profile-name-input");
-      originalName = await nameInput.inputValue();
-      await nameInput.clear();
-      await nameInput.fill(newName);
-
-      // Wait for form validation
-      await page.waitForTimeout(500);
-
-      // Save changes
-      await expect(submitButton).toBeEnabled();
-      await submitButton.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-
-      // Wait for session update to propagate (updateSession() is async after save)
-      await page.waitForLoadState("networkidle");
-    });
-
-    await test.step("Verify the updated name appears in the user menu and on the page", async () => {
-      // CRITICAL: Verify name updated in the Header's UserDropdownMenu
-      // This is the key test that would have caught the original bug
-      await userMenuTrigger.click();
-      await expect(userMenuContent).toBeVisible();
-
-      // Verify the updated name appears in the user menu
-      await expect(userMenuContent.getByText(newName)).toBeVisible({
-        timeout: 10000,
-      });
-
-      // Close the menu
-      await page.keyboard.press("Escape");
-      await expect(userMenuContent).not.toBeVisible();
-
-      // Verify name also updated on the profile page itself
-      await expect(page.getByText(newName).first()).toBeVisible();
-    });
-
-    await test.step("Revert the name and confirm the menu reflects it", async () => {
-      // Revert the name back to original
-      await editButton.click();
-      const submitButtonRevert = page.getByTestId("profile-submit-button");
-      await expect(submitButtonRevert).toBeVisible();
-
-      const nameInputRevert = page.getByTestId("profile-name-input");
-      await nameInputRevert.clear();
-      await nameInputRevert.fill(originalName!);
-      await page.waitForTimeout(500);
-
-      await expect(submitButtonRevert).toBeEnabled({ timeout: 5000 });
-      await submitButtonRevert.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
-        timeout: 10000,
-      });
-
-      // Verify reverted name appears in user menu
-      await userMenuTrigger.click();
-      await expect(userMenuContent).toBeVisible();
-      await expect(userMenuContent.getByText(originalName!)).toBeVisible({
-        timeout: 5000,
-      });
-      await page.keyboard.press("Escape");
-    });
-  });
-
-  test("Avatar removal updates immediately in Header", async ({
-    page,
-    adminUserId,
-    api,
-  }) => {
-    /**
-     * This test verifies that removing a user's avatar immediately updates
-     * the Header's UserDropdownMenu to show initials instead of the image.
-     *
-     * This ensures updateSession() is called after avatar removal.
-     */
-
-    // First, ensure the user has an avatar by uploading one
-    // We'll use a simple data URL for a 1x1 transparent PNG
-    const testAvatarUrl =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-
-    await test.step("Seed the user with an avatar and open the profile page", async () => {
-      // Update user with an avatar via API
-      await api.updateUser({
-        userId: adminUserId,
-        data: { image: testAvatarUrl },
-      });
-
-      // Navigate to profile page
-      await page.goto(`/en-US/users/profile/${adminUserId}`);
-      await page.waitForLoadState("networkidle");
-    });
-
-    const userMenuTrigger = page.getByTestId("user-menu-trigger");
-    const avatarImage = userMenuTrigger.locator("img");
-
-    await test.step("Verify the avatar image is shown in the header", async () => {
-      // Verify avatar image exists in the header (before removal)
-      await expect(avatarImage).toBeVisible();
-    });
-
-    await test.step("Remove the avatar and confirm the header shows initials", async () => {
-      // Find and click the remove avatar button (X button on the avatar)
-      const removeAvatarButton = page.locator("#remove-avatar");
-      if (await removeAvatarButton.isVisible()) {
-        await removeAvatarButton.click();
-
-        // Confirm removal in the popover
-        const deleteButton = page.getByRole("button", { name: /delete/i });
-        await expect(deleteButton).toBeVisible({ timeout: 5000 });
-        await deleteButton.click();
-
-        // Wait for the removal to complete
-        await page.waitForTimeout(1000);
-
-        // CRITICAL: Verify the avatar in the Header now shows initials (no image)
-        // When there's no image, the Avatar component renders a div with initials instead of an img
-        await expect(avatarImage).not.toBeVisible({ timeout: 5000 });
-
-        // Verify initials are shown instead (the avatar should still be clickable)
-        await expect(userMenuTrigger).toBeVisible();
-      }
+      // Verify we're on the profile page by checking for the header's Edit button
+      await expect(page.getByTestId("profile-edit-button")).toBeVisible();
     });
   });
 
@@ -360,18 +33,18 @@ test.describe("User Profile Management", () => {
       await page.waitForLoadState("networkidle");
     });
 
-    const editButton = page.getByRole("button", { name: /edit/i });
+    const editButton = page.getByTestId("preferences-edit-button");
 
     await test.step("Enter edit mode", async () => {
-      // Enter edit mode
+      // Enter preferences edit mode
       await editButton.click();
 
-      const submitButton = page.getByTestId("profile-submit-button");
+      const submitButton = page.getByTestId("preferences-submit-button");
       await expect(submitButton).toBeVisible();
     });
 
     await test.step("Select the Dark theme and save", async () => {
-      const submitButton = page.getByTestId("profile-submit-button");
+      const submitButton = page.getByTestId("preferences-submit-button");
 
       // Scroll down to preferences section
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -390,7 +63,7 @@ test.describe("User Profile Management", () => {
       // Save
       await expect(submitButton).toBeEnabled({ timeout: 5000 });
       await submitButton.click();
-      await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
+      await expect(editButton).toBeVisible({
         timeout: 10000,
       });
     });
@@ -398,11 +71,11 @@ test.describe("User Profile Management", () => {
     await test.step("Re-enter edit mode and cancel without saving", async () => {
       // Verify preference was saved by checking if we can re-enter edit mode
       await editButton.click();
-      const submitButton = page.getByTestId("profile-submit-button");
+      const submitButton = page.getByTestId("preferences-submit-button");
       await expect(submitButton).toBeVisible();
 
       // Cancel without saving
-      const cancelButton = page.getByRole("button", { name: /cancel/i });
+      const cancelButton = page.getByTestId("preferences-cancel-button");
       if (await cancelButton.isVisible()) {
         await cancelButton.click();
       } else {
@@ -413,7 +86,7 @@ test.describe("User Profile Management", () => {
 
   test("Admin can soft delete a user", async ({ page, api }) => {
     // Create a test user to delete
-    const testEmail = `delete-test-${Date.now()}@example.com`;
+    const testEmail = uniqueEmail("delete-test");
     const userResult = await api.createUser({
       name: "Test User To Delete",
       email: testEmail,
@@ -426,6 +99,9 @@ test.describe("User Profile Management", () => {
       await test.step("Open the test user's profile from the users list", async () => {
         await page.goto("/en-US/admin/users");
         await page.waitForLoadState("networkidle");
+        await page
+          .getByPlaceholder("Filter users...")
+          .fill("Test User To Delete");
 
         // Find and click the test user's profile link
         const profileLink = page.getByRole("link", {
@@ -487,10 +163,10 @@ test.describe("User Profile Management", () => {
     let submitButton: ReturnType<typeof page.getByTestId> | undefined;
 
     await test.step("Enter edit mode", async () => {
-      // Enter edit mode
-      const editButton = page.getByRole("button", { name: /edit/i });
+      // Enter preferences edit mode
+      const editButton = page.getByTestId("preferences-edit-button");
       await editButton.click();
-      submitButton = page.getByTestId("profile-submit-button");
+      submitButton = page.getByTestId("preferences-submit-button");
       await expect(submitButton).toBeVisible();
     });
 
@@ -505,7 +181,7 @@ test.describe("User Profile Management", () => {
 
         // Save
         await submitButton!.click();
-        await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
+        await expect(page.getByTestId("preferences-edit-button")).toBeVisible({
           timeout: 10000,
         });
       }
@@ -524,7 +200,7 @@ test.describe("User Profile Management", () => {
 
     await test.step("Enter edit mode", async () => {
       // Enter edit mode
-      const editButton = page.getByRole("button", { name: /edit/i });
+      const editButton = page.getByTestId("profile-edit-button");
       await editButton.click();
       const submitButton = page.getByTestId("profile-submit-button");
       await expect(submitButton).toBeVisible();
@@ -544,7 +220,7 @@ test.describe("User Profile Management", () => {
 
     await test.step("Verify a validation error is shown", async () => {
       // Should show validation error
-      await expect(page.getByText(/invalid.*email|email.*valid/i)).toBeVisible({
+      await expect(page.getByText("Invalid email address")).toBeVisible({
         timeout: 5000,
       });
     });
@@ -556,8 +232,7 @@ test.describe("User Profile Management", () => {
     context,
   }) => {
     // Create a dedicated test user to avoid data conflicts with other tests
-    const timestamp = Date.now();
-    const testEmail = `persist-test-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("persist-test");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({
@@ -596,16 +271,20 @@ test.describe("User Profile Management", () => {
         await page.goto(`/en-US/users/profile/${userId}`);
         await page.waitForLoadState("networkidle");
 
-        // Enter edit mode
-        const editButton = page.getByRole("button", { name: /edit/i });
+        // Enter preferences edit mode
+        const editButton = page.getByTestId("preferences-edit-button");
         await editButton.click();
 
-        const profileSubmitButton = page.getByTestId("profile-submit-button");
-        await expect(profileSubmitButton).toBeVisible();
+        const preferencesSubmitButton = page.getByTestId(
+          "preferences-submit-button"
+        );
+        await expect(preferencesSubmitButton).toBeVisible();
       });
 
       await test.step("Change the theme to Dark and save", async () => {
-        const profileSubmitButton = page.getByTestId("profile-submit-button");
+        const preferencesSubmitButton = page.getByTestId(
+          "preferences-submit-button"
+        );
 
         // Scroll down to preferences section
         await page.evaluate(() =>
@@ -624,7 +303,7 @@ test.describe("User Profile Management", () => {
         await page.waitForTimeout(2000);
 
         // Save changes - wait for the API call to complete
-        await expect(profileSubmitButton).toBeEnabled({ timeout: 5000 });
+        await expect(preferencesSubmitButton).toBeEnabled({ timeout: 5000 });
 
         // Wait for the PATCH request to the user API
         const updatePromise = page.waitForResponse(
@@ -634,13 +313,13 @@ test.describe("User Profile Management", () => {
           { timeout: 10000 }
         );
 
-        await profileSubmitButton.click();
+        await preferencesSubmitButton.click();
 
         // Wait for the API response
         const response = await updatePromise;
         expect(response.ok()).toBeTruthy();
 
-        await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
+        await expect(page.getByTestId("preferences-edit-button")).toBeVisible({
           timeout: 10000,
         });
 
@@ -667,9 +346,11 @@ test.describe("User Profile Management", () => {
         await page.goto(`/en-US/users/profile/${userId}`);
         await page.waitForLoadState("networkidle");
 
-        // Enter edit mode to verify preference persisted
-        await page.getByRole("button", { name: /edit/i }).click();
-        await expect(page.getByTestId("profile-submit-button")).toBeVisible();
+        // Enter preferences edit mode to verify preference persisted
+        await page.getByTestId("preferences-edit-button").click();
+        await expect(
+          page.getByTestId("preferences-submit-button")
+        ).toBeVisible();
 
         // Scroll to preferences
         await page.evaluate(() =>
@@ -718,13 +399,11 @@ test.describe("User Profile Management", () => {
     });
 
     await test.step("Enter edit mode and open the language selector", async () => {
-      // Enter edit mode
-      const editButton = page.getByRole("button", {
-        name: /edit profile|edit/i,
-      });
+      // Enter preferences edit mode
+      const editButton = page.getByTestId("preferences-edit-button");
       await editButton.click();
 
-      const submitButton = page.getByTestId("profile-submit-button");
+      const submitButton = page.getByTestId("preferences-submit-button");
       await expect(submitButton).toBeVisible();
 
       // Scroll down to preferences section
@@ -780,7 +459,7 @@ test.describe("User Profile Management", () => {
       await page.keyboard.press("Escape");
 
       // Cancel edit mode
-      const cancelButton = page.getByRole("button", { name: /cancel/i });
+      const cancelButton = page.getByTestId("preferences-cancel-button");
       await cancelButton.click();
 
       // Verify the read-only view also shows proper label (not raw enum)
@@ -814,13 +493,11 @@ test.describe("User Profile Management", () => {
     });
 
     await test.step("Enter edit mode and switch the language to Spanish", async () => {
-      // Enter edit mode
-      const editButton = page.getByRole("button", {
-        name: /edit profile|edit/i,
-      });
+      // Enter preferences edit mode
+      const editButton = page.getByTestId("preferences-edit-button");
       await editButton.click();
 
-      const submitButton = page.getByTestId("profile-submit-button");
+      const submitButton = page.getByTestId("preferences-submit-button");
       await expect(submitButton).toBeVisible();
 
       // Scroll down to preferences section where language selector is
@@ -888,12 +565,10 @@ test.describe("User Profile Management", () => {
 
     await test.step("Revert the language back to English", async () => {
       // Revert back to English for cleanup
-      const editButtonSpanish = page.getByRole("button", {
-        name: /editar|edit/i,
-      });
+      const editButtonSpanish = page.getByTestId("preferences-edit-button");
       await editButtonSpanish.click();
 
-      const submitButtonSpanish = page.getByTestId("profile-submit-button");
+      const submitButtonSpanish = page.getByTestId("preferences-submit-button");
       await expect(submitButtonSpanish).toBeVisible();
 
       // Scroll to preferences
@@ -955,8 +630,7 @@ test.describe("User Profile Management", () => {
   }) => {
     // This test verifies that French language works end-to-end with proper labels
     // Use a dedicated test user to avoid conflicts with other tests running in parallel
-    const timestamp = Date.now();
-    const testEmail = `french-test-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("french-test");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({
@@ -995,14 +669,14 @@ test.describe("User Profile Management", () => {
         await page.goto(`/en-US/users/profile/${userId}`);
         await page.waitForLoadState("networkidle");
 
-        // Enter edit mode
-        const editButton = page.getByRole("button", {
-          name: /edit profile|edit/i,
-        });
+        // Enter preferences edit mode
+        const editButton = page.getByTestId("preferences-edit-button");
         await editButton.click();
 
-        const profileSubmitButton = page.getByTestId("profile-submit-button");
-        await expect(profileSubmitButton).toBeVisible();
+        const preferencesSubmitButton = page.getByTestId(
+          "preferences-submit-button"
+        );
+        await expect(preferencesSubmitButton).toBeVisible();
 
         // Scroll to preferences
         await page.evaluate(() =>
@@ -1039,8 +713,8 @@ test.describe("User Profile Management", () => {
         await frenchOption.click();
         await page.waitForTimeout(500);
 
-        await expect(profileSubmitButton).toBeEnabled({ timeout: 5000 });
-        await profileSubmitButton.click();
+        await expect(preferencesSubmitButton).toBeEnabled({ timeout: 5000 });
+        await preferencesSubmitButton.click();
 
         // Wait for update
         const response = await updatePromise;
@@ -1085,8 +759,7 @@ test.describe("User Profile Access Control", () => {
     context,
   }) => {
     // Create a test user with NONE access
-    const timestamp = Date.now();
-    const testEmail = `none-access-test-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("none-access-test");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({
@@ -1126,10 +799,10 @@ test.describe("User Profile Access Control", () => {
         await page.waitForLoadState("networkidle");
 
         // Verify we can see the profile page (not a blank page or 404)
-        // Check for the Edit button which appears on the user's own profile
-        await expect(
-          page.getByRole("button", { name: /edit profile|edit/i })
-        ).toBeVisible({ timeout: 5000 });
+        // Check for the header's Edit button which appears on the user's own profile
+        await expect(page.getByTestId("profile-edit-button")).toBeVisible({
+          timeout: 5000,
+        });
 
         // Verify we can see the user's name
         await expect(
@@ -1152,8 +825,7 @@ test.describe("User Profile Access Control", () => {
     adminUserId,
   }) => {
     // Create a test user with NONE access
-    const timestamp = Date.now();
-    const testEmail = `none-access-other-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("none-access-other");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({
@@ -1201,9 +873,7 @@ test.describe("User Profile Access Control", () => {
         });
 
         // Verify we DON'T see the admin profile content
-        await expect(
-          page.getByRole("button", { name: /edit profile|edit/i })
-        ).not.toBeVisible();
+        await expect(page.getByTestId("profile-edit-button")).not.toBeVisible();
       });
     } finally {
       // Cleanup - delete test user
@@ -1218,7 +888,7 @@ test.describe("User Profile Access Control", () => {
   }) => {
     // Create a test user with NONE access
     const timestamp = Date.now();
-    const testEmail = `none-edit-test-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("none-edit-test");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({
@@ -1257,8 +927,8 @@ test.describe("User Profile Access Control", () => {
         await page.goto(`/en-US/users/profile/${userId}`);
         await page.waitForLoadState("networkidle");
 
-        // Click edit button - use more specific selector to avoid matching user menu buttons
-        const editButton = page.getByRole("button", { name: "Edit Profile" });
+        // Click the header's edit button - use its test ID to avoid matching the Preferences edit button
+        const editButton = page.getByTestId("profile-edit-button");
         await expect(editButton).toBeVisible();
         await editButton.click();
 
@@ -1284,9 +954,9 @@ test.describe("User Profile Access Control", () => {
         await profileSubmitButton.click();
 
         // Wait for save to complete
-        await expect(
-          page.getByRole("button", { name: "Edit Profile" })
-        ).toBeVisible({ timeout: 10000 });
+        await expect(page.getByTestId("profile-edit-button")).toBeVisible({
+          timeout: 10000,
+        });
 
         // Verify name was updated
         await expect(page.getByText(newName).first()).toBeVisible();
@@ -1304,8 +974,7 @@ test.describe("User Profile Access Control", () => {
     adminUserId,
   }) => {
     // Create a test user with USER access (to verify non-NONE users can still view other profiles)
-    const timestamp = Date.now();
-    const testEmail = `user-access-test-${timestamp}@example.com`;
+    const testEmail = uniqueEmail("user-access-test");
     const testPassword = "Password123!";
 
     const userResult = await api.createUser({

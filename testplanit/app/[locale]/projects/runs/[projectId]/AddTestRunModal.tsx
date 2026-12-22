@@ -52,7 +52,7 @@ import UploadAttachments, {
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { ApplicationArea, TestRunType } from "~/zenstack/models";
 import type { Attachments } from "~/zenstack/models";
-import { DialogDescription } from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { Asterisk, Combine } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
@@ -63,20 +63,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod/v4";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   getAssignmentsForRunCases,
   type GetAssignmentsResponse,
 } from "~/app/actions/getAssignmentsForRunCases";
 import { emptyEditorContent } from "~/app/constants";
 import { planDuplicationGroup } from "./duplicationGroup";
-import { iterationProgressBus } from "~/lib/services/iterationProgressBus";
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import LoadingSpinnerAlert from "~/components/LoadingSpinnerAlert";
 import { RunPreflightChip } from "@/components/runs/RunPreflightChip";
 import { RunCardinalityHardRefuseDialog } from "@/components/runs/RunCardinalityHardRefuseDialog";
 import { RunCardinalitySoftConfirmDialog } from "@/components/runs/RunCardinalitySoftConfirmDialog";
 import type { PreflightResult } from "~/lib/types/iterationCardinality";
+import { useLinkableIssueIds } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRouter } from "~/lib/navigation";
 import { updateTestRunForecast } from "~/services/testRunService";
@@ -84,6 +84,9 @@ import { IconName } from "~/types/globals";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import ProjectRepository from "../../repository/[projectId]/ProjectRepository";
 import { apiFetch } from "~/lib/basePath";
+
+/** Case ids per request when asking which selected cases a run may take. */
+const ELIGIBILITY_PROBE_CHUNK = 200;
 
 interface WorkflowOption {
   value: string;
@@ -245,7 +248,7 @@ const BasicInfoDialog = React.memo(
                       <FormLabel className="flex items-center">
                         {tCommon("name")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                         <HelpPopover helpKey="testRun.name" />
                       </FormLabel>
@@ -345,13 +348,13 @@ const BasicInfoDialog = React.memo(
                             fetchOptions={fetchConfigurations}
                             renderOption={(config) => (
                               <div className="flex items-center gap-2">
-                                <Combine className="w-4 h-4" />
+                                <Combine className="h-4 w-4" />
                                 {config.name}
                               </div>
                             )}
                             renderSelectedOption={(config) => (
-                              <span className="flex items-center gap-1 min-w-0">
-                                <Combine className="w-3 h-3 shrink-0" />
+                              <span className="flex min-w-0 items-center gap-1">
+                                <Combine className="h-3 w-3 shrink-0" />
                                 <span className="truncate">{config.name}</span>
                               </span>
                             )}
@@ -444,7 +447,7 @@ const BasicInfoDialog = React.memo(
                       <FormLabel className="flex items-center">
                         {tCommon("fields.state")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                         <HelpPopover helpKey="testRun.state" />
                       </FormLabel>
@@ -497,7 +500,7 @@ const BasicInfoDialog = React.memo(
                   )}
                 />
                 <div>
-                  <FormLabel className="flex items-center mb-2">
+                  <FormLabel className="mb-2 flex items-center">
                     {tCommon("fields.tags")}
                     <HelpPopover helpKey="testRun.tags" />
                   </FormLabel>
@@ -507,7 +510,7 @@ const BasicInfoDialog = React.memo(
                     canCreateTags={canCreateTags}
                   />
                 </div>
-                <FormLabel className="flex items-center mb-2">
+                <FormLabel className="mb-2 flex items-center">
                   {tCommon("fields.issues")}
                   <HelpPopover helpKey="testRun.issues" />
                 </FormLabel>
@@ -556,6 +559,7 @@ const BasicInfoDialog = React.memo(
               <Button
                 type="button"
                 onClick={handleNextStep}
+                disabled={workflowsOptions.length === 0}
                 data-testid="run-next-button"
               >
                 {tCommon("actions.next")}
@@ -614,7 +618,7 @@ const TestCasesDialog = React.memo(
       [];
     // Local pagination state for the modal (independent from parent page)
     const [modalCurrentPage, setModalCurrentPage] = useState(1);
-    const [modalPageSize, setModalPageSize] = useState<number>(10);
+    const [modalPageSize, setModalPageSize] = useState<number | "All">(10);
     const [modalTotalItems, setModalTotalItems] = useState(0);
 
     const [forecastData, setForecastData] = useState<ForecastData | null>(null);
@@ -742,12 +746,12 @@ const TestCasesDialog = React.memo(
 
     return (
       <>
-        <DialogHeader className="p-6 pb-0 pe-4">
+        <DialogHeader className="p-6 pe-4 pb-0">
           <DialogTitle>{tRepository("cases.selectCases")}</DialogTitle>
-          <DialogDescription asChild>
+          <DialogPrimitive.Description asChild>
             <div
               ref={headerRef}
-              className="flex justify-between items-start text-muted-foreground"
+              className="flex items-start justify-between text-muted-foreground"
             >
               <div className="flex items-center gap-4">
                 <CaseSelectionActions
@@ -763,11 +767,11 @@ const TestCasesDialog = React.memo(
                   onSuggestionsAccepted={setSelectedTestCases}
                   onAnalysisAccepted={onImpactAccepted}
                 />
-                <div className="flex items-start text-sm divide-x divide-muted-foreground">
+                <div className="flex items-start divide-x divide-muted-foreground text-sm">
                   {(isLoadingForecast || isLoadingTestCasesForDrawer) &&
                   selectedTestCases.length > 0 ? (
                     <div className="px-2">
-                      <LoadingSpinner className="w-4 h-4" />
+                      <LoadingSpinner className="h-4 w-4" />
                     </div>
                   ) : forecastData ? (
                     <>
@@ -814,9 +818,9 @@ const TestCasesDialog = React.memo(
                 projectId={Number(projectId)}
               />
             </div>
-          </DialogDescription>
+          </DialogPrimitive.Description>
         </DialogHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <ProjectRepository
             isSelectionMode={true}
             selectedTestCases={selectedTestCases}
@@ -838,7 +842,7 @@ const TestCasesDialog = React.memo(
             skipDndProvider={true}
           />
         </div>
-        <div className="p-6 bg-background border-t flex justify-end items-center gap-2">
+        <div className="flex items-center justify-end gap-2 border-t bg-background p-6">
           {selectedTestCases.length > 0 && numericProjectId ? (
             <div className="me-auto">
               <RunPreflightChip
@@ -930,9 +934,8 @@ export default function AddTestRunModal({
   const numericProjectId = Number(projectId);
   const t = useTranslations("runs.add");
   const tCommon = useTranslations("common");
-  const tParameters = useTranslations("parameters");
+  const generateRunIterations = useGenerateRunIterations();
   const tGlobal = useTranslations();
-  const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creationProgress, setCreationProgress] = useState({
     current: 0,
@@ -940,7 +943,11 @@ export default function AddTestRunModal({
   });
   const router = useRouter();
 
-  const [linkedIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  const [chosenIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  // The dialog can open with issues filled in, from a duplicated run or a
+  // milestone. Without Add/Edit on Issues only the requirements among them
+  // are linked to the new run.
+  const linkedIssueIds = useLinkableIssueIds(numericProjectId, chosenIssueIds);
   const [impactAccepted, setImpactAccepted] =
     useState<ImpactAcceptedInfo | null>(null);
 
@@ -1397,32 +1404,47 @@ export default function AddTestRunModal({
       let eligibleTestCaseIds: number[] = data.testCases;
       if (projectFlag?.excludeNotStartedFromRuns && data.testCases.length) {
         try {
-          const probe = await fetch(
-            "/api/model/repositoryCases/findMany?q=" +
-              encodeURIComponent(
-                JSON.stringify({
-                  where: {
-                    id: { in: data.testCases },
-                    projectId: Number(projectId),
-                    isDeleted: false,
-                  },
-                  select: {
-                    id: true,
-                    state: { select: { workflowType: true } },
-                  },
-                })
-              )
-          );
-          const probeJson = await probe.json();
-          const rows: Array<{
-            id: number;
-            state: { workflowType: string } | null;
-          }> = probeJson?.data ?? [];
-          const eligibleSet = new Set(
-            rows
-              .filter((r) => r.state?.workflowType !== "NOT_STARTED")
-              .map((r) => r.id)
-          );
+          // The ids ride in the URL of a GET, so a large selection is asked
+          // about in groups.
+          const eligibleSet = new Set<number>();
+          for (
+            let start = 0;
+            start < data.testCases.length;
+            start += ELIGIBILITY_PROBE_CHUNK
+          ) {
+            const probe = await fetch(
+              "/api/model/repositoryCases/findMany?q=" +
+                encodeURIComponent(
+                  JSON.stringify({
+                    where: {
+                      id: {
+                        in: data.testCases.slice(
+                          start,
+                          start + ELIGIBILITY_PROBE_CHUNK
+                        ),
+                      },
+                      projectId: Number(projectId),
+                      isDeleted: false,
+                    },
+                    select: {
+                      id: true,
+                      state: { select: { workflowType: true } },
+                    },
+                  })
+                )
+            );
+            if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
+            const probeJson = await probe.json();
+            const rows: Array<{
+              id: number;
+              state: { workflowType: string } | null;
+            }> = probeJson?.data ?? [];
+            for (const row of rows) {
+              if (row.state?.workflowType !== "NOT_STARTED") {
+                eligibleSet.add(row.id);
+              }
+            }
+          }
           const filtered = data.testCases.filter((id) => eligibleSet.has(id));
           const droppedCount = data.testCases.length - filtered.length;
           if (droppedCount > 0) {
@@ -1442,19 +1464,20 @@ export default function AddTestRunModal({
         }
       }
 
+      // The cases go in as one nested `createMany`: the server inserts them
+      // in bulk inside the run's own transaction. Nested `create` entries
+      // are inserted one statement at a time, about seven seconds per
+      // thousand cases.
+      const assigneeByCaseId = new Map(
+        assignmentsToCopy.map((a) => [a.repositoryCaseId, a.userId])
+      );
       const testCasesCreateData = eligibleTestCaseIds.map(
         (repoCaseId, index) => {
-          const assignment = assignmentsToCopy.find(
-            (a) => a.repositoryCaseId === repoCaseId
-          );
-          const assignmentData = assignment?.userId
-            ? { assignedTo: { connect: { id: assignment.userId } } }
-            : {};
-
+          const assignedToId = assigneeByCaseId.get(repoCaseId);
           return {
-            repositoryCase: { connect: { id: repoCaseId } },
+            repositoryCaseId: repoCaseId,
             order: index,
-            ...assignmentData,
+            ...(assignedToId ? { assignedToId } : {}),
           };
         }
       );
@@ -1518,9 +1541,9 @@ export default function AddTestRunModal({
           issues: {
             connect: linkedIssueIds.map((issueId) => ({ id: issueId })),
           },
-          testCases: {
-            create: testCasesCreateData,
-          },
+          ...(testCasesCreateData.length > 0
+            ? { testCases: { createMany: { data: testCasesCreateData } } }
+            : {}),
           testRunType: TestRunType.REGULAR,
         };
 
@@ -1556,69 +1579,12 @@ export default function AddTestRunModal({
             );
           }
 
-          // Fan out iteration rows for any parameterized cases. Three
-          // possible response shapes from /generate-iterations:
-          //   - 422 hardRefuse  → toast.error with cap details
-          //   - 200 async:true  → register on iterationProgressBus (Wave 3
-          //                       toast/sidebar consumes the bus)
-          //   - 200 async:false → invalidate ZenStack caches so iteration
-          //                       counts surface immediately in the UI
-          // Failures are non-fatal for the run itself — the run still
-          // exists; only iteration generation failed. Surface the error
-          // but do NOT throw (other configs in the loop should still get
-          // their fan-out attempt).
-          try {
-            const fanOutRes = await apiFetch(
-              `/api/test-runs/${newTestRun.id}/generate-iterations`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({}),
-              }
-            );
-            const fanOutBody = await fanOutRes.json().catch(() => ({}));
-
-            if (fanOutRes.status === 422 && fanOutBody?.refused) {
-              toast.error(tParameters("runHardRefuseTitle"), {
-                description: tParameters("runHardRefuseDescription", {
-                  count: fanOutBody.iterationCount ?? 0,
-                  cap: fanOutBody.cap ?? 0,
-                }),
-              });
-            } else if (!fanOutRes.ok) {
-              toast.error(tParameters("runProgressFailed"), {
-                description: fanOutBody?.error ?? `HTTP ${fanOutRes.status}`,
-              });
-            } else if (fanOutBody?.async === true) {
-              iterationProgressBus.start({
-                jobId: String(fanOutBody.jobId),
-                runId: newTestRun.id,
-                runName: createData.name,
-                total: fanOutBody.iterationCount ?? 0,
-              });
-            } else {
-              // Sync path — invalidate ZenStack caches so iteration counts
-              // appear in the UI without a manual refresh. Use the locked
-              // ["zenstack", "ModelName"] prefix per Phase 2 carry-forward.
-              await Promise.all([
-                queryClient.invalidateQueries({
-                  queryKey: ["zenstack", "TestRunCases"],
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: ["zenstack", "TestRunCaseIteration"],
-                }),
-              ]);
-            }
-          } catch (fanOutErr) {
-            // Network or JSON-parse failure — surface, don't throw.
-            console.error("[generate-iterations]", fanOutErr);
-            toast.error(tParameters("runProgressFailed"), {
-              description:
-                fanOutErr instanceof Error
-                  ? fanOutErr.message
-                  : String(fanOutErr),
-            });
-          }
+          // A failure is reported, and leaves the run and the other
+          // configurations as they are.
+          await generateRunIterations({
+            id: newTestRun.id,
+            name: createData.name,
+          });
         }
       }
 

@@ -80,6 +80,7 @@ vi.mock("~/components/tables/DataTable", () => ({
 }));
 
 // Mock ReportChart to avoid D3 complexity
+const chartMock = vi.hoisted(() => ({ renders: 0 }));
 vi.mock("@/components/dataVisualizations/ReportChart", () => ({
   ReportChart: ({
     results,
@@ -87,12 +88,15 @@ vi.mock("@/components/dataVisualizations/ReportChart", () => ({
   }: {
     results: any[];
     chartSummary?: { total: number } | null;
-  }) => (
-    <div data-testid="report-chart">
-      chart-data-length:{results.length}
-      {chartSummary ? ` summary-total:${chartSummary.total}` : ""}
-    </div>
-  ),
+  }) => {
+    chartMock.renders += 1;
+    return (
+      <div data-testid="report-chart">
+        chart-data-length:{results.length}
+        {chartSummary ? ` summary-total:${chartSummary.total}` : ""}
+      </div>
+    );
+  },
 }));
 
 // Mock DateFormatter
@@ -325,5 +329,70 @@ describe("ReportRenderer", () => {
     expect(tableMock.lastProps.onLoadMore).toBe(onLoadMore);
     // Execution-log wires sub-rows (steps) for expansion.
     expect(typeof tableMock.lastProps.getSubRows).toBe("function");
+  });
+
+  it("shows a spinner on the disabled export button while the CSV is built", () => {
+    const props = {
+      ...defaultProps,
+      results: sampleResults,
+      loadedCount: 2,
+      totalCount: 2,
+      onExportCsv: vi.fn(),
+    };
+    const { rerender } = render(<ReportRenderer {...props} />);
+    const button = screen.getByTestId("report-export-csv-button");
+    expect(button).toBeEnabled();
+    expect(button.querySelector(".animate-spin")).toBeNull();
+
+    rerender(<ReportRenderer {...props} isExportingCsv />);
+    expect(button).toBeDisabled();
+    expect(button.querySelector(".animate-spin")).not.toBeNull();
+  });
+
+  it("leaves the execution-log chart alone when the table loads more rows (#915)", () => {
+    const breakdown = [
+      { statusId: 1, statusName: "Passed", count: 6 },
+      { statusId: 2, statusName: "Failed", count: 11 },
+    ];
+    const page1 = [{ id: 1, testCaseName: "Case 1", statusName: "Passed" }];
+    const page2 = [{ id: 2, testCaseName: "Case 2", statusName: "Failed" }];
+    // Stable arrays, as ReportBuilder passes its state.
+    const props = {
+      ...defaultProps,
+      reportType: "execution-log",
+      chartData: breakdown,
+      dimensions: [],
+      metrics: [],
+      projects: [],
+      totalCount: 2,
+    };
+
+    const { rerender } = render(
+      <ReportRenderer {...props} results={page1} loadedCount={1} hasMore />
+    );
+    const rendersAfterFirstPage = chartMock.renders;
+
+    rerender(
+      <ReportRenderer
+        {...props}
+        results={[...page1, ...page2]}
+        loadedCount={2}
+        hasMore={false}
+      />
+    );
+    expect(screen.getAllByTestId("data-table-row")).toHaveLength(2);
+    expect(chartMock.renders).toBe(rendersAfterFirstPage);
+
+    // A new run brings a new breakdown, which the chart does draw.
+    rerender(
+      <ReportRenderer
+        {...props}
+        chartData={[{ statusId: 1, statusName: "Passed", count: 2 }]}
+        results={[...page1, ...page2]}
+        loadedCount={2}
+        hasMore={false}
+      />
+    );
+    expect(chartMock.renders).toBe(rendersAfterFirstPage + 1);
   });
 });

@@ -11,12 +11,15 @@ import {
   buildExpandSystemPrompt,
   buildExpandUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
+  sanitizeExpandBatch,
   parseAndValidateTestCases,
   type GenerationContext,
   type IssueData,
   type TemplateData,
   type TestCaseOutline,
 } from "../shared";
+import { withFieldGuidance } from "../fieldGuidance";
 import { makeRelatedCaseFinder } from "../related-cases";
 import {
   classifyLlmStreamError,
@@ -29,6 +32,7 @@ import {
   type ContextImage,
 } from "~/lib/llm/context-images";
 import { readContextImages } from "~/lib/llm/context-image-stash";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 /** Token budget for the style exemplars folded into each expand prompt. */
@@ -53,7 +57,7 @@ function formatError(err: unknown): string {
   return parts.filter(Boolean).join(": ");
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -63,9 +67,11 @@ export async function POST(req: NextRequest) {
   const {
     projectId,
     issue,
-    template,
+    template: requestedTemplate,
     context,
     outline,
+    batch: requestedBatch,
+    batchIndex,
     autoGenerateTags,
     includeParameters,
     contextImagesId,
@@ -75,6 +81,11 @@ export async function POST(req: NextRequest) {
     template: TemplateData;
     context: GenerationContext;
     outline: TestCaseOutline;
+    // Every outline of this generation and the position of the one to
+    // write, so guidance that compares cases can be followed. Optional:
+    // without them the prompt names only the one case.
+    batch?: unknown;
+    batchIndex?: unknown;
     autoGenerateTags?: boolean;
     includeParameters?: boolean;
     // Server-side stash id from the outline response's enrichment envelope.
@@ -83,12 +94,14 @@ export async function POST(req: NextRequest) {
     contextImagesId?: string;
   };
 
-  if (!projectId || !issue || !template || !outline) {
+  if (!projectId || !issue || !requestedTemplate || !outline) {
     return NextResponse.json(
       { error: "Missing required parameters", errorCode: "invalid_request" },
       { status: 400 }
     );
   }
+  const template = await withFieldGuidance(requestedTemplate);
+  const batch = sanitizeExpandBatch(requestedBatch, batchIndex);
 
   // Server-side admin gate on `includeParameters`. The wizard hides the
   // toggle for non-admins; a crafted request body must still be rejected
@@ -155,7 +168,8 @@ export async function POST(req: NextRequest) {
         const resolver = new PromptResolver(baseDb);
         const resolvedPrompt = await resolver.resolve(
           LLM_FEATURES.TEST_CASE_GENERATION,
-          projectId
+          projectId,
+          { templateId: requestedTemplate.id }
         );
 
         const resolved = await manager.resolveIntegration(
@@ -208,13 +222,17 @@ export async function POST(req: NextRequest) {
           },
           EXPAND_EXEMPLAR_TOKEN_BUDGET,
           "full",
-          { maxCases: EXPAND_EXEMPLAR_MAX_CASES }
+          {
+            maxCases: EXPAND_EXEMPLAR_MAX_CASES,
+            optionFields: optionFieldsOf(template),
+          }
         );
         const userPrompt = buildExpandUserPrompt(
           issue,
           outline,
           { ...context, existingTestCases: exemplars },
-          userPromptBase
+          userPromptBase,
+          batch
         );
 
         let maxTokens = resolvedPrompt.maxOutputTokens ?? 4096;
@@ -406,3 +424,5 @@ export async function POST(req: NextRequest) {
     },
   });
 }
+
+export const POST = withRequestRouting(handlePOST);

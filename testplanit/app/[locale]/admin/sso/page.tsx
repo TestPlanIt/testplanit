@@ -8,6 +8,12 @@ import { Button } from "@/components/ui/button";
 import { PageTitle, SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DataTable } from "@/components/tables/DataTable";
 import { ColumnDef } from "@/components/tables/tableFeatures";
 import {
@@ -31,7 +37,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import type { SsoConfigSummary } from "~/lib/auth/ssoConfig";
 import { Access, SsoProviderType } from "~/zenstack/models";
-import { Asterisk, CirclePlus, Plus, Settings, Trash2, X } from "lucide-react";
+import {
+  Asterisk,
+  ChevronDown,
+  CirclePlus,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -48,7 +62,13 @@ type SignInProviderRow = {
   onConfigure: (() => void) | null;
   onDelete?: () => void;
   typeLabel?: string;
+  /** Explains a method that has nothing to configure on this page. */
+  helpKey?: string;
+  /** The switch is locked while another setting overrides this method. */
+  disabled?: boolean;
 };
+
+const PASSKEYS_ROW_ID = "PASSKEYS";
 
 export default function SSOAdminPage() {
   const { data: session } = useSession();
@@ -100,6 +120,8 @@ export default function SSOAdminPage() {
   const [samlProviderToDelete, setSamlProviderToDelete] = useState<{
     id: string;
     name: string;
+    /** What the dialog calls the provider; a SAML provider when not given. */
+    typeName?: string;
   } | null>(null);
   const [isDeletingSamlProvider, setIsDeletingSamlProvider] = useState(false);
 
@@ -126,6 +148,11 @@ export default function SSOAdminPage() {
 
   // Magic Link state
   const [magicLinkConfigured, setMagicLinkConfigured] = useState(false);
+  // Registration through Magic Link needs the device-bound sign-in code flow
+  const [passwordlessDeviceBound, setPasswordlessDeviceBound] = useState(true);
+
+  // Passkey state: whether the application's address can host passkeys
+  const [passkeyConfigured, setPasskeyConfigured] = useState(false);
 
   // Each provider's identifiers and which secrets are stored; the secrets
   // themselves stay on the server.
@@ -220,6 +247,7 @@ export default function SSOAdminPage() {
           setMagicLinkConfigured(data.configured);
           // Email server configuration status is the same as magic link status
           setIsEmailServerConfigured(data.configured);
+          setPasswordlessDeviceBound(data.deviceBound !== false);
         }
       } catch (error) {
         console.error("Failed to check Magic Link configuration:", error);
@@ -227,6 +255,23 @@ export default function SSOAdminPage() {
     };
 
     void checkMagicLinkConfig();
+  }, []);
+
+  // Check if passkeys can work at this address (HTTPS or localhost)
+  useEffect(() => {
+    const checkPasskeyConfig = async () => {
+      try {
+        const response = await apiFetch("/api/admin/sso/passkey-status");
+        if (response.ok) {
+          const data = await response.json();
+          setPasskeyConfigured(data.configured);
+        }
+      } catch (error) {
+        console.error("Failed to check passkey configuration:", error);
+      }
+    };
+
+    void checkPasskeyConfig();
   }, []);
 
   // Sync optimistic toggle state with server data
@@ -251,6 +296,9 @@ export default function SSOAdminPage() {
         ...prev,
         allowOpenRegistration:
           registrationSettings.allowOpenRegistration ?? true,
+        allowMagicLinkRegistration:
+          registrationSettings.allowMagicLinkRegistration ?? false,
+        allowPasskeys: registrationSettings.allowPasskeys ?? true,
       }));
     }
   }, [registrationSettings]);
@@ -309,6 +357,10 @@ export default function SSOAdminPage() {
     router.push(`/admin/sso/saml/${providerId}`);
   };
 
+  const openLdapConfig = (providerId: string) => {
+    router.push(`/admin/sso/ldap/${providerId}`);
+  };
+
   // SsoProvider.name is unique and labels the sign-in button, so a new row
   // needs a free name; the admin renames it on the provider's own page.
   const nextSamlProviderName = () => {
@@ -318,6 +370,33 @@ export default function SSOAdminPage() {
     for (let n = 2; ; n++) {
       const candidate = `${base} ${n}`;
       if (!taken.has(candidate)) return candidate;
+    }
+  };
+
+  // Same rule as a SAML provider: a free name, and created disabled until
+  // its settings have been filled in.
+  const addLdapProvider = async () => {
+    setIsOpeningSamlConfig(true);
+    try {
+      const taken = new Set((ssoProviders ?? []).map((p) => p.name));
+      const base = t("admin.sso.ldap.defaultName");
+      let name = base;
+      for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+
+      const created = await createProvider({
+        data: { name, type: SsoProviderType.LDAP, enabled: false },
+      });
+      if (!created?.id) {
+        toast.error(t("admin.sso.messages.createFailed"));
+        return;
+      }
+      toast.success(t("admin.sso.ldap.created"));
+      router.push(`/admin/sso/ldap/${created.id}`);
+    } catch (error) {
+      console.error("Failed to add LDAP directory:", error);
+      toast.error(t("admin.sso.messages.createFailed"));
+    } finally {
+      setIsOpeningSamlConfig(false);
     }
   };
 
@@ -680,6 +759,31 @@ export default function SSOAdminPage() {
     }
   };
 
+  const handleTogglePasskeys = async (enabled: boolean) => {
+    setToggleState((prev) => ({ ...prev, allowPasskeys: enabled }));
+    try {
+      await upsertSettings({
+        where: {
+          id: registrationSettings?.id ?? "default-registration-settings",
+        },
+        create: {
+          id: "default-registration-settings",
+          allowPasskeys: enabled,
+        },
+        update: { allowPasskeys: enabled },
+      });
+      toast.success(
+        enabled
+          ? t("admin.sso.messages.passkeysEnabled")
+          : t("admin.sso.messages.passkeysDisabled")
+      );
+      void refetchSettings();
+    } catch {
+      setToggleState((prev) => ({ ...prev, allowPasskeys: !enabled }));
+      toast.error(t("admin.sso.messages.passkeysUpdateFailed"));
+    }
+  };
+
   const handleToggleAllowOpenRegistration = async (enabled: boolean) => {
     setToggleState((prev) => ({ ...prev, allowOpenRegistration: enabled }));
     try {
@@ -704,6 +808,50 @@ export default function SSOAdminPage() {
       toast.error(t("admin.sso.messages.openRegistrationUpdateFailed"));
     }
   };
+
+  const handleToggleMagicLinkRegistration = async (enabled: boolean) => {
+    setToggleState((prev) => ({
+      ...prev,
+      allowMagicLinkRegistration: enabled,
+    }));
+    try {
+      await upsertSettings({
+        where: {
+          id: registrationSettings?.id ?? "default-registration-settings",
+        },
+        create: {
+          id: "default-registration-settings",
+          allowMagicLinkRegistration: enabled,
+        },
+        update: { allowMagicLinkRegistration: enabled },
+      });
+      toast.success(
+        enabled
+          ? t("admin.sso.messages.magicLinkRegistrationEnabled")
+          : t("admin.sso.messages.magicLinkRegistrationDisabled")
+      );
+      void refetchSettings();
+    } catch {
+      setToggleState((prev) => ({
+        ...prev,
+        allowMagicLinkRegistration: !enabled,
+      }));
+      toast.error(t("admin.sso.messages.magicLinkRegistrationUpdateFailed"));
+    }
+  };
+
+  // Why registration through Magic Link cannot work yet, if it cannot.
+  const magicLinkRegistrationBlocker = !(
+    toggleState.allowOpenRegistration ?? true
+  )
+    ? t("admin.sso.registration.magicLinkRegistration.needsOpenRegistration")
+    : !toggleState[SsoProviderType.MAGIC_LINK]
+      ? t("admin.sso.registration.magicLinkRegistration.needsMagicLink")
+      : !isEmailServerConfigured
+        ? t("admin.sso.registration.magicLinkRegistration.needsEmailServer")
+        : !passwordlessDeviceBound
+          ? t("admin.sso.registration.magicLinkRegistration.needsDeviceBound")
+          : null;
 
   const handleToggleDomainRestriction = async (enabled: boolean) => {
     try {
@@ -891,6 +1039,9 @@ export default function SSOAdminPage() {
   const samlProviders = (ssoProviders ?? [])
     .filter((p) => p.type === SsoProviderType.SAML)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const ldapProviders = (ssoProviders ?? [])
+    .filter((p) => p.type === SsoProviderType.LDAP)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const _appleProvider = ssoProviders?.find(
     (p) => p.type === SsoProviderType.APPLE
   );
@@ -901,6 +1052,7 @@ export default function SSOAdminPage() {
     (p) => p.type === SsoProviderType.MAGIC_LINK
   );
   // globalForceSso is now tracked in toggleState
+  const forceSsoEnabled = ssoProviders?.some((p) => p.forceSso) ?? false;
 
   const signInProviders: SignInProviderRow[] = [
     {
@@ -945,6 +1097,27 @@ export default function SSOAdminPage() {
         typeLabel: t("admin.sso.sections.providers.samlBadge"),
       };
     }),
+    // One row per LDAP directory; each is a button on the sign-in page.
+    ...ldapProviders.map((provider) => {
+      const stored = configSummaries[provider.id]?.ldap;
+      const configured = !!(stored?.url && stored.searchBase);
+      return {
+        id: provider.id,
+        name: provider.name,
+        configured,
+        enabled: toggleState[provider.id] ?? provider.enabled,
+        onToggle: (enabled: boolean) =>
+          handleToggleSamlProvider(provider.id, configured, enabled),
+        onConfigure: () => openLdapConfig(provider.id),
+        onDelete: () =>
+          setSamlProviderToDelete({
+            id: provider.id,
+            name: provider.name,
+            typeName: t("admin.sso.ldap.defaultName"),
+          }),
+        typeLabel: t("admin.sso.ldap.badge"),
+      };
+    }),
     {
       id: SsoProviderType.MAGIC_LINK,
       name: t("admin.sso.globalSettings.magicLink.title"),
@@ -952,6 +1125,18 @@ export default function SSOAdminPage() {
       enabled: toggleState[SsoProviderType.MAGIC_LINK] || false,
       onToggle: handleToggleMagicLink,
       onConfigure: null,
+    },
+    // Not an identity provider: a setting, on unless switched off. Force SSO
+    // turns passkeys off whatever this says, so the switch is locked then.
+    {
+      id: PASSKEYS_ROW_ID,
+      name: t("admin.sso.globalSettings.passkeys.title"),
+      configured: passkeyConfigured,
+      enabled: (toggleState.allowPasskeys ?? true) && !forceSsoEnabled,
+      onToggle: handleTogglePasskeys,
+      onConfigure: null,
+      helpKey: "ssoPasskeys",
+      disabled: forceSsoEnabled,
     },
   ];
 
@@ -969,6 +1154,9 @@ export default function SSOAdminPage() {
           <span className="font-medium">{row.original.name}</span>
           {row.original.typeLabel ? (
             <Badge variant="outline">{row.original.typeLabel}</Badge>
+          ) : null}
+          {row.original.helpKey ? (
+            <HelpPopover helpKey={row.original.helpKey} />
           ) : null}
         </span>
       ),
@@ -998,6 +1186,8 @@ export default function SSOAdminPage() {
           aria-label={row.original.name}
           checked={row.original.enabled}
           onCheckedChange={row.original.onToggle}
+          disabled={row.original.disabled}
+          data-testid={`sign-in-provider-switch-${row.original.id}`}
         />
       ),
     },
@@ -1061,18 +1251,40 @@ export default function SSOAdminPage() {
               <CardTitle>{t("admin.sso.sections.providers.title")}</CardTitle>
               <HelpPopover helpKey="ssoProviders" />
             </SectionHeader>
-            <Button
-              onClick={addSamlProvider}
-              disabled={isOpeningSamlConfig}
-              aria-label={t("admin.sso.sections.providers.addSaml")}
-              className="group gap-0 transition-all duration-200 hover:gap-2"
-              data-testid="add-saml-provider-button"
-            >
-              <CirclePlus className="h-4 w-4" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-xs">
-                {t("admin.sso.sections.providers.addSaml")}
-              </span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {/* The chevron half marks a button that offers a choice, as on
+                    the Save button of Add Result. */}
+                <Button
+                  disabled={isOpeningSamlConfig}
+                  aria-label={t("admin.sso.sections.providers.add")}
+                  className="group gap-0 pe-0"
+                  data-testid="add-provider-button"
+                >
+                  <CirclePlus className="h-4 w-4" />
+                  <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:ms-2 group-hover:max-w-xs">
+                    {t("admin.sso.sections.providers.add")}
+                  </span>
+                  <span className="ms-4 flex items-center self-stretch border-s border-primary-foreground/30 px-2">
+                    <ChevronDown className="h-4 w-4" />
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => void addSamlProvider()}
+                  data-testid="add-saml-provider-button"
+                >
+                  {t("admin.sso.globalSettings.samlProvider.title")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void addLdapProvider()}
+                  data-testid="add-ldap-provider-button"
+                >
+                  {t("admin.sso.ldap.defaultName")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardHeader>
         <CardContent>
@@ -1113,8 +1325,42 @@ export default function SSOAdminPage() {
             </div>
           </div>
 
+          {/* Registration through Magic Link */}
+          <div className="space-y-2 ps-11">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="sso-magic-link-registration"
+                data-testid="sso-magic-link-registration-switch"
+                checked={
+                  !magicLinkRegistrationBlocker &&
+                  (toggleState.allowMagicLinkRegistration ?? false)
+                }
+                onCheckedChange={handleToggleMagicLinkRegistration}
+                disabled={magicLinkRegistrationBlocker !== null}
+                className="mt-0.5"
+              />
+              <div className="flex flex-1 items-center gap-2">
+                <Label
+                  htmlFor="sso-magic-link-registration"
+                  className="cursor-pointer"
+                >
+                  {t("admin.sso.registration.magicLinkRegistration.title")}
+                </Label>
+                <HelpPopover helpKey="ssoMagicLinkRegistration" />
+              </div>
+            </div>
+            {magicLinkRegistrationBlocker && ssoProviders !== undefined && (
+              <p
+                className="ps-11 text-sm text-muted-foreground"
+                data-testid="sso-magic-link-registration-blocker"
+              >
+                {magicLinkRegistrationBlocker}
+              </p>
+            )}
+          </div>
+
           {/* Default Access Level Setting */}
-          <div className="ps-11 space-y-2">
+          <div className="space-y-2 ps-11">
             <div className="flex items-center gap-2">
               <Label>{t("admin.sso.registration.defaultAccess.title")}</Label>
               <HelpPopover helpKey="ssoDefaultAccess" />
@@ -1125,7 +1371,10 @@ export default function SSOAdminPage() {
                 handleDefaultAccessChange(value as Access)
               }
             >
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger
+                className="w-[200px]"
+                aria-label={t("admin.sso.registration.defaultAccess.title")}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1170,7 +1419,7 @@ export default function SSOAdminPage() {
                 <HelpPopover helpKey="ssoRequireEmailVerification" />
               </div>
               {!isEmailServerConfigured && (
-                <p className="text-sm text-destructive mt-2">
+                <p className="mt-2 text-sm text-destructive">
                   {t(
                     "admin.sso.registration.requireEmailVerification.noEmailServerWarning"
                   )}
@@ -1196,13 +1445,13 @@ export default function SSOAdminPage() {
 
           {registrationSettings?.restrictEmailDomains && (
             <div className="space-y-4">
-              <div className="border rounded-lg p-4">
+              <div className="rounded-lg border p-4">
                 <Label className="mb-4 block">
                   {t("admin.sso.registration.allowedDomains.title")}
                 </Label>
 
                 {/* Add new domain */}
-                <div className="flex gap-2 mb-4">
+                <div className="mb-4 flex gap-2">
                   <Input
                     placeholder={t("common.placeholders.domainExample")}
                     value={newDomain}
@@ -1230,14 +1479,14 @@ export default function SSOAdminPage() {
                     {allowedDomains.map((domain) => (
                       <div
                         key={domain.id}
-                        className="flex items-center justify-between p-2 border rounded"
+                        className="flex items-center justify-between rounded border p-2"
                       >
                         <div className="flex items-center gap-2">
                           <span
                             className={
                               domain.enabled
                                 ? ""
-                                : "line-through text-muted-foreground"
+                                : "text-muted-foreground line-through"
                             }
                           >
                             {domain.domain}
@@ -1293,7 +1542,7 @@ export default function SSOAdminPage() {
               <Label htmlFor="clientId" className="flex items-center">
                 {t("admin.integrations.config.clientId")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -1310,7 +1559,7 @@ export default function SSOAdminPage() {
                 {t("admin.integrations.config.clientSecret")}
                 {!summaryFor(SsoProviderType.GOOGLE)?.hasClientSecret && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </Label>
@@ -1328,14 +1577,14 @@ export default function SSOAdminPage() {
             </div>
             <div className="text-sm text-muted-foreground">
               <p>{t("admin.sso.dialogs.googleOAuth.instructions.title")}</p>
-              <ol className="list-decimal ms-4 space-y-1">
+              <ol className="ms-4 list-decimal space-y-1">
                 <li>{t("admin.sso.dialogs.googleOAuth.instructions.step1")}</li>
                 <li>{t("admin.sso.dialogs.googleOAuth.instructions.step2")}</li>
                 <li>{t("admin.sso.dialogs.googleOAuth.instructions.step3")}</li>
                 <li>{t("admin.sso.dialogs.googleOAuth.instructions.step4")}</li>
                 <li>
                   {t("admin.sso.dialogs.googleOAuth.instructions.step5")}{" "}
-                  <code className="bg-muted px-1 rounded">
+                  <code className="rounded bg-muted px-1">
                     {typeof window !== "undefined"
                       ? `${window.location.origin}${BASE_PATH}`
                       : ""}
@@ -1389,7 +1638,7 @@ export default function SSOAdminPage() {
               <Label htmlFor="appleClientId" className="flex items-center">
                 {t("common.dialogs.complete.apple.clientId")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -1405,7 +1654,7 @@ export default function SSOAdminPage() {
               <Label htmlFor="appleTeamId" className="flex items-center">
                 {t("common.dialogs.complete.apple.teamId")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -1421,7 +1670,7 @@ export default function SSOAdminPage() {
               <Label htmlFor="appleKeyId" className="flex items-center">
                 {t("common.dialogs.complete.apple.keyId")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -1438,13 +1687,13 @@ export default function SSOAdminPage() {
                 {t("common.dialogs.complete.apple.privateKey")}
                 {!summaryFor(SsoProviderType.APPLE)?.hasPrivateKey && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </Label>
               <textarea
                 id="applePrivateKey"
-                className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 value={applePrivateKey}
                 onChange={(e) => setApplePrivateKey(e.target.value)}
                 placeholder={
@@ -1456,14 +1705,14 @@ export default function SSOAdminPage() {
             </div>
             <div className="text-sm text-muted-foreground">
               <p>{t("common.dialogs.complete.apple.instructions.title")}</p>
-              <ol className="list-decimal ms-4 space-y-1">
+              <ol className="ms-4 list-decimal space-y-1">
                 <li>{t("common.dialogs.complete.apple.instructions.step1")}</li>
                 <li>{t("common.dialogs.complete.apple.instructions.step2")}</li>
                 <li>{t("common.dialogs.complete.apple.instructions.step3")}</li>
                 <li>{t("common.dialogs.complete.apple.instructions.step4")}</li>
                 <li>
                   {t("common.dialogs.complete.apple.instructions.step5")}{" "}
-                  <code className="bg-muted px-1 rounded">
+                  <code className="rounded bg-muted px-1">
                     {typeof window !== "undefined"
                       ? `${window.location.origin}${BASE_PATH}`
                       : ""}
@@ -1520,7 +1769,7 @@ export default function SSOAdminPage() {
               <Label htmlFor="microsoftClientId" className="flex items-center">
                 {t("admin.integrations.config.clientId")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -1540,7 +1789,7 @@ export default function SSOAdminPage() {
                 {t("admin.integrations.config.clientSecret")}
                 {!summaryFor(SsoProviderType.MICROSOFT)?.hasClientSecret && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </Label>
@@ -1574,14 +1823,14 @@ export default function SSOAdminPage() {
             </div>
             <div className="text-sm text-muted-foreground">
               <p>{t("admin.sso.dialogs.microsoft.instructions.title")}</p>
-              <ol className="list-decimal ms-4 space-y-1">
+              <ol className="ms-4 list-decimal space-y-1">
                 <li>{t("admin.sso.dialogs.microsoft.instructions.step1")}</li>
                 <li>{t("admin.sso.dialogs.microsoft.instructions.step2")}</li>
                 <li>{t("admin.sso.dialogs.microsoft.instructions.step3")}</li>
                 <li>{t("admin.sso.dialogs.microsoft.instructions.step4")}</li>
                 <li>
                   {t("admin.sso.dialogs.microsoft.instructions.step5")}{" "}
-                  <code className="bg-muted px-1 rounded">
+                  <code className="rounded bg-muted px-1">
                     {typeof window !== "undefined"
                       ? `${window.location.origin}${BASE_PATH}`
                       : ""}
@@ -1630,7 +1879,9 @@ export default function SSOAdminPage() {
           <DialogHeader>
             <DialogTitle>
               {t("common.dialogs.delete.title", {
-                item: t("admin.sso.globalSettings.samlProvider.title"),
+                item:
+                  samlProviderToDelete?.typeName ??
+                  t("admin.sso.globalSettings.samlProvider.title"),
               })}
             </DialogTitle>
             <DialogDescription>
@@ -1642,7 +1893,9 @@ export default function SSOAdminPage() {
           <div className="space-y-4 py-4">
             <p className="text-sm text-destructive">
               {t("common.dialogs.delete.warning", {
-                item: t("admin.sso.globalSettings.samlProvider.title"),
+                item:
+                  samlProviderToDelete?.typeName ??
+                  t("admin.sso.globalSettings.samlProvider.title"),
               })}
             </p>
           </div>
@@ -1681,11 +1934,11 @@ export default function SSOAdminPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="bg-muted border border-border rounded-lg p-4">
-              <p className="text-sm text-destructive font-semibold mb-2">
+            <div className="rounded-lg border border-border bg-muted p-4">
+              <p className="mb-2 text-sm font-semibold text-destructive">
                 {t("admin.sso.dialogs.disableEmailVerification.warning")}
               </p>
-              <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
+              <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
                 <li>
                   {t(
                     "admin.sso.dialogs.disableEmailVerification.warningPoint1"

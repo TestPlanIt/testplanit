@@ -184,7 +184,7 @@ describe("POST /api/projects/[projectId]/datasets", () => {
     expect(dataSetCreateMock).not.toHaveBeenCalled();
   });
 
-  it("returns 403 without creating when the user lacks Add/Edit on Shared Steps", async () => {
+  it("returns 403 without creating when the user lacks Add/Edit on Datasets", async () => {
     (getServerSession as any).mockResolvedValue(mockSession);
     userHasAreaPermissionMock.mockResolvedValueOnce(false);
     const [req, ctx] = buildPost("1", { name: "X" });
@@ -193,7 +193,7 @@ describe("POST /api/projects/[projectId]/datasets", () => {
     expect(userHasAreaPermissionMock).toHaveBeenCalledWith(
       "user-1",
       1,
-      "SharedSteps",
+      "Datasets",
       "canAddEdit"
     );
     expect(dataSetCreateMock).not.toHaveBeenCalled();

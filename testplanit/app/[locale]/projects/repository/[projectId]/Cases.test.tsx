@@ -109,12 +109,6 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
     },
     templates: { useFindMany: vi.fn(() => ({ data: [], isLoading: false })) },
-    projectLlmIntegration: {
-      useFindMany: vi.fn(() => ({
-        data: [],
-        isLoading: false,
-      })),
-    },
     testRuns: { useFindFirst: vi.fn(() => ({ data: null, isLoading: false })) },
     testRunCases: {
       useCount: vi.fn(() => ({ data: 0, isLoading: false })),
@@ -131,7 +125,17 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     reviewRequest: {
       useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
     },
+    caseChangeSuggestion: {
+      useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
+    },
+    repositoryCaseIssue: {
+      useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
+    },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("~/hooks/useLatestTestResults", () => ({
@@ -192,6 +196,20 @@ vi.mock("~/hooks/useRepositoryCasesWithFilteredFields", () => ({
 
 const invalidateCaseListMock = vi.fn(() => Promise.resolve());
 
+const saveCasePositionsMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/repository/saveCasePositions", () => ({
+  saveCasePositions: saveCasePositionsMock,
+}));
+
+// Cases invalidates the run's ZenStack queries itself after a reorder; these
+// tests render it without a QueryClientProvider.
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({
+    invalidateQueries: vi.fn(() => Promise.resolve()),
+  }),
+}));
+
 vi.mock("~/hooks/useRepositoryCasesQuery", () => ({
   useRepositoryCasesQuery: vi.fn(() => ({
     data: [],
@@ -202,6 +220,17 @@ vi.mock("~/hooks/useRepositoryCasesQuery", () => ({
     isFetching: false,
     error: null,
     refetch: vi.fn(),
+  })),
+  // The batched read behind page size "All". Inert unless a test turns it on.
+  useRepositoryCasesChunkedQuery: vi.fn(() => ({
+    data: undefined,
+    totalCount: 0,
+    isLoading: false,
+    isFetching: false,
+    hasMore: false,
+    isLoadingMore: false,
+    loadMore: vi.fn(),
+    error: null,
   })),
   // Returns a STABLE invalidator — Cases puts it in effect/callback dep lists.
   useRepositoryCasesInvalidation: vi.fn(() => invalidateCaseListMock),
@@ -387,10 +416,14 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { DataTable } from "@/components/tables/DataTable";
-import React from "react";
 import * as NextAuth from "next-auth/react";
+import * as NextNavigation from "next/navigation";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";
-import { useRepositoryCasesQuery } from "~/hooks/useRepositoryCasesQuery";
+import {
+  useRepositoryCasesChunkedQuery,
+  useRepositoryCasesQuery,
+} from "~/hooks/useRepositoryCasesQuery";
+import { PaginationInfo } from "@/components/tables/PaginationControls";
 import { useExportData } from "~/hooks/useExportData";
 import { fetchAllCasesForExport } from "~/app/actions/exportActions";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
@@ -1425,10 +1458,19 @@ describe("Search x filter intersection (spec §9)", () => {
 });
 
 // The POST select-all request (idsOnly), whose `enabled` mirrors the in-flight
-// select-all state.
+// select-all state. The run view's filtered-ids request is ids-only too, so
+// the select shape's name tells the two apart.
 const idsOnlyCall = () =>
   (useRepositoryCasesQuery as any).mock.calls
-    .filter(([args]: any[]) => args?.idsOnly === true)
+    .filter(
+      ([args]: any[]) =>
+        args?.idsOnly === true && args?.selectKey !== "runFilteredIds"
+    )
+    .at(-1)?.[0];
+
+const runFilteredIdsCall = () =>
+  (useRepositoryCasesQuery as any).mock.calls
+    .filter(([args]: any[]) => args?.selectKey === "runFilteredIds")
     .at(-1)?.[0];
 
 describe("Unresolved search never falls back to the unfiltered list (spec §9)", () => {
@@ -1804,5 +1846,677 @@ describe("One transport for the list", () => {
     } finally {
       runDependencyHolder.byRun = new Map();
     }
+  });
+});
+
+describe("Run view filtered case ids", () => {
+  const statusUntested: FilterPredicate = {
+    dimension: "status",
+    operator: "in",
+    values: ["untested"],
+  };
+  const runRegistry = buildFilterDimensions({ includeRunDimensions: true });
+
+  afterEach(() => {
+    (NextNavigation.useParams as any).mockImplementation(() => ({
+      projectId: "42",
+    }));
+  });
+
+  it("asks for the viewed run's filtered case ids in run order and lifts them", async () => {
+    (NextNavigation.useParams as any).mockImplementation(() => ({
+      projectId: "42",
+      runId: "31",
+    }));
+    setupMocks({ data: [] });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: [],
+      ids: args?.selectKey === "runFilteredIds" ? [501, 502] : [],
+      caseIds: args?.selectKey === "runFilteredIds" ? [7, 9] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 0,
+      refetch: vi.fn(),
+    }));
+    const onRunFilteredCaseIdsChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31, 32]}
+        viewType="all"
+        filterRegistry={runRegistry}
+        predicates={[statusUntested]}
+        predicatesKey={canonicalPredicateKey([statusUntested])}
+        onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+      />
+    );
+    await screen.findByTestId("column-selection");
+
+    const call = runFilteredIdsCall();
+    expect(call.enabled).toBe(true);
+    expect(call.idsOnly).toBe(true);
+    // With no sibling row open, results are recorded against the viewed run,
+    // so a sibling configuration's rows are not part of what execution steps
+    // through.
+    expect(call.testRunIds).toEqual([31]);
+    expect(call.orderBy).toEqual({ order: "asc" });
+    // Same predicates as the list, so the two cannot disagree.
+    const listCall = (useRepositoryCasesQuery as any).mock.calls.find(
+      ([args]: any[]) => args?.selectKey === "runList"
+    )?.[0];
+    expect(call.where).toEqual(listCall.where);
+    expect(call.repositoryCaseWhere).toEqual(listCall.repositoryCaseWhere);
+    expect(JSON.stringify(call.where)).toContain("untested");
+
+    await waitFor(() =>
+      expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith([7, 9], 31)
+    );
+  });
+
+  it.each([
+    ["a listed sibling run's row is open", "selectedCase=7&selectedRun=32", 32],
+    ["selectedRun names a run that is not listed", "selectedRun=99", 31],
+  ])(
+    "asks for the filtered case ids of the right run when %s",
+    async (_label, query, expectedRunId) => {
+      (NextNavigation.useParams as any).mockImplementation(() => ({
+        projectId: "42",
+        runId: "31",
+      }));
+      (NextNavigation.useSearchParams as any).mockImplementation(
+        () => new URLSearchParams(query)
+      );
+      setupMocks({ data: [] });
+      (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+        data: [],
+        ids: args?.selectKey === "runFilteredIds" ? [501, 502] : [],
+        caseIds: args?.selectKey === "runFilteredIds" ? [7, 9] : undefined,
+        isLoading: false,
+        isFetching: false,
+        error: null,
+        totalCount: 0,
+        refetch: vi.fn(),
+      }));
+      const onRunFilteredCaseIdsChange = vi.fn();
+
+      try {
+        render(
+          <Cases
+            {...defaultProps}
+            isRunMode
+            selectedRunIds={[31, 32]}
+            viewType="all"
+            onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+          />
+        );
+        await screen.findByTestId("column-selection");
+
+        expect(runFilteredIdsCall().testRunIds).toEqual([expectedRunId]);
+        await waitFor(() =>
+          expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith(
+            [7, 9],
+            expectedRunId
+          )
+        );
+      } finally {
+        (NextNavigation.useSearchParams as any).mockImplementation(
+          () => new URLSearchParams()
+        );
+      }
+    }
+  );
+
+  it("reports the list as unknown outside the run view", async () => {
+    setupMocks({ data: [mockCase] });
+    const onRunFilteredCaseIdsChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(runFilteredIdsCall().enabled).toBe(false);
+    expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('Page size "All"', () => {
+  const loaded = [
+    { ...mockCase, id: 1 },
+    { ...mockCase, id: 2, name: "Test Case 2" },
+  ];
+
+  const listCall = () =>
+    (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .filter((args: any) => args?.selectKey === "list")
+      .at(-1);
+  const chunkedCall = () =>
+    (useRepositoryCasesChunkedQuery as any).mock.calls.at(-1)[0];
+  const tableProps = () => (DataTable as any).mock.calls.at(-1)[0];
+
+  function setupAll({
+    total = 10000,
+    pageSize = "All" as number | "All",
+  } = {}) {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize, totalItems: total },
+    });
+    const loadMore = vi.fn();
+    (useRepositoryCasesChunkedQuery as any).mockReturnValue({
+      data: loaded,
+      totalCount: total,
+      isLoading: false,
+      isFetching: false,
+      hasMore: true,
+      isLoadingMore: false,
+      loadMore,
+      error: null,
+    });
+    return { loadMore };
+  }
+
+  it("reads the list in batches and draws only the rows on screen", async () => {
+    const { loadMore } = setupAll();
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The single-request list is off; the batched one is on, with no paging.
+    expect(listCall().enabled).toBe(false);
+    expect(chunkedCall().enabled).toBe(true);
+    expect(chunkedCall().selectKey).toBe("list");
+    expect(tableProps().data).toHaveLength(2);
+    expect(tableProps().windowRows).toBe(true);
+    expect(tableProps().hasMore).toBe(true);
+    tableProps().onLoadMore();
+    expect(loadMore).toHaveBeenCalled();
+  });
+
+  it("says how many rows are loaded, not that every match is shown", async () => {
+    setupAll();
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    const footer = (PaginationInfo as any).mock.calls.at(-1)[0];
+    expect(footer.startIndex).toBe(1);
+    expect(footer.endIndex).toBe(2);
+    expect(footer.totalRows).toBe(10000);
+    expect(footer.pageSize).toBe("All");
+  });
+
+  it("keeps the selection as All, not as the current total, when All is chosen", async () => {
+    const setPageSize = vi.fn();
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 400, setPageSize },
+    });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+    act(() => {
+      (PaginationInfo as any).mock.calls.at(-1)[0].handlePageSizeChange("All");
+    });
+
+    expect(setPageSize).toHaveBeenCalledWith("All");
+  });
+
+  it("reads a numbered page in one request", async () => {
+    setupAll({ pageSize: 25 });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    expect(listCall().enabled).toBe(true);
+    expect(listCall().take).toBe(25);
+    expect(chunkedCall().enabled).toBe(false);
+    expect(tableProps().hasMore).toBe(false);
+  });
+
+  it("treats a page size the route would not answer whole as All", async () => {
+    setupAll({ pageSize: 10000 });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    expect(listCall().enabled).toBe(false);
+    expect(chunkedCall().enabled).toBe(true);
+  });
+});
+
+describe("Selecting every match", () => {
+  const loaded = [
+    { ...mockCase, id: 1 },
+    { ...mockCase, id: 2, name: "Test Case 2" },
+  ];
+  const allIdsCall = () =>
+    (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .filter((args: any) => args?.idsOnly === true && !args?.testRunIds)
+      .at(-1);
+
+  it("offers every match once all loaded cases are selected and more exist", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+    // The id list behind "every match": the two loaded cases and one more.
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 10000,
+      refetch: vi.fn(),
+    }));
+    const onSelectionChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    const prompt = screen.getByTestId("select-all-matches-prompt");
+    expect(prompt.textContent).toContain("runs.risk.loadedSelected");
+    // In the header's action row, so the table does not move when it shows.
+    expect(screen.getByTestId("cases-action-row").contains(prompt)).toBe(true);
+    expect(allIdsCall().enabled).toBe(false);
+    expect(onSelectionChange).not.toHaveBeenCalledWith([1, 2, 3]);
+
+    fireEvent.click(screen.getByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(onSelectionChange).toHaveBeenCalledWith([1, 2, 3])
+    );
+  });
+
+  it("adds every match to cases the picker already holds from elsewhere", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 10000,
+      refetch: vi.fn(),
+    }));
+    const onSelectionChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        // 99 was chosen in another folder; it is not among this one's matches.
+        selectedTestCases={[99, 1, 2]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    fireEvent.click(screen.getByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(onSelectionChange).toHaveBeenCalledWith([99, 1, 2, 3])
+    );
+    expect(onSelectionChange).not.toHaveBeenCalledWith([1, 2, 3]);
+  });
+
+  it("says every match is selected when the selection arrived complete", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly && args?.enabled ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 3,
+      refetch: vi.fn(),
+    }));
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2, 3]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await screen.findByTestId("all-matches-selected");
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+  });
+
+  it("still offers every match when a large selection came from elsewhere", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly && args?.enabled ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 3,
+      refetch: vi.fn(),
+    }));
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        // Four selected, three matches here, but case 3 is not among them.
+        selectedTestCases={[97, 98, 1, 2]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await screen.findByTestId("select-all-matches-prompt");
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+
+  it("offers nothing while a loaded case is unselected", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+
+  it("offers nothing when the loaded cases are every match", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 2 },
+    });
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+});
+
+describe("Selecting every match of a run", () => {
+  const runRow = (id: number, caseId: number, testRunId = 31) => ({
+    id,
+    order: 1,
+    repositoryCaseId: caseId,
+    repositoryCase: { ...mockCase, id: caseId, name: `Case ${caseId}` },
+    testRun: { id: testRunId, configuration: null },
+  });
+
+  /** Two rows loaded out of three; the ids arrive once they are asked for. */
+  function setupRun(
+    rows: any[],
+    answer: { ids: number[]; caseIds: number[] } | { error: Error }
+  ) {
+    setupMocks({
+      data: rows,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => {
+      const wanted = args?.selectKey === "runIds" && args?.enabled;
+      return {
+        data: rows,
+        ids: wanted && "ids" in answer ? answer.ids : undefined,
+        caseIds: wanted && "ids" in answer ? answer.caseIds : undefined,
+        isLoading: false,
+        isFetching: false,
+        error: wanted && "error" in answer ? answer.error : null,
+        totalCount: 3,
+        refetch: vi.fn(),
+      };
+    });
+  }
+  const selectAll = async (shiftKey: boolean) => {
+    const click = (getColumns as any).mock.calls.at(-1)[15];
+    await act(async () => click({ shiftKey }));
+  };
+  const lastSelection = (spy: any) => spy.mock.calls.at(-1)?.[0];
+
+  it("selects every case of the run on Shift+click, not only the loaded ones", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      ids: [501, 502, 503],
+      caseIds: [1, 2, 3],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(true);
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange)).toEqual({
+        ids: [1, 2, 3],
+        keyedBy: "repositoryCaseId",
+      })
+    );
+    await screen.findByTestId("all-matches-selected");
+    // The ids answer the run's own list, filters included.
+    const idsCall = (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .find((args: any) => args?.selectKey === "runIds" && args.enabled);
+    expect(idsCall.testRunIds).toEqual([31]);
+    expect(idsCall.where.isDeleted).toBe(false);
+    expect(JSON.stringify(idsCall.repositoryCaseWhere)).toContain("projectId");
+  });
+
+  it("offers every match once the loaded cases are selected", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      ids: [501, 502, 503],
+      caseIds: [1, 2, 3],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(false);
+    expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2]);
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2, 3])
+    );
+  });
+
+  it("selects by run case when several configurations are listed", async () => {
+    // The same case in two runs: one id would not tell its rows apart.
+    setupRun([runRow(501, 1, 31), runRow(601, 1, 32)], {
+      ids: [501, 601, 602],
+      caseIds: [1, 1, 2],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31, 32]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(false);
+    // The notice compares run cases too, so it appears here as well.
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange)).toEqual({
+        ids: [501, 601, 602],
+        keyedBy: "testRunCaseId",
+      })
+    );
+  });
+
+  it("says so when the ids cannot be read, and can be tried again", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      error: new Error("status 500"),
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+    await selectAll(false);
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("select-all-matches")).toBeEnabled()
+    );
+    expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2]);
+  });
+});
+
+describe("Drag-reorder", () => {
+  const ordered = [1, 2, 3, 4].map((id) => ({
+    ...mockCase,
+    id,
+    name: `Case ${id}`,
+    order: id,
+  }));
+  const tableProps = () => (DataTable as any).mock.calls.at(-1)[0];
+
+  beforeEach(() => {
+    saveCasePositionsMock.mockReset();
+    saveCasePositionsMock.mockResolvedValue(0);
+    invalidateCaseListMock.mockClear();
+  });
+
+  it("saves every moved position in one request, not one per row", async () => {
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The last row dropped on the first: every row's position changes.
+    await act(async () => {
+      await tableProps().onReorder(3, 0);
+    });
+
+    expect(saveCasePositionsMock).toHaveBeenCalledTimes(1);
+    const [projectId, positions, testRunId] =
+      saveCasePositionsMock.mock.calls[0];
+    expect(projectId).toBe(42);
+    expect(testRunId).toBeUndefined();
+    expect(positions).toEqual([
+      { id: 4, order: 1 },
+      { id: 1, order: 2 },
+      { id: 2, order: 3 },
+      { id: 3, order: 4 },
+    ]);
+    // The list is refreshed once the order is saved.
+    expect(invalidateCaseListMock).toHaveBeenCalled();
+  });
+
+  it("leaves out the rows whose position did not change", async () => {
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The last row dropped on the third: the first two stay where they are.
+    await act(async () => {
+      await tableProps().onReorder(3, 2);
+    });
+
+    expect(saveCasePositionsMock.mock.calls[0][1]).toEqual([
+      { id: 4, order: 3 },
+      { id: 3, order: 4 },
+    ]);
+  });
+
+  it("refreshes the list and reports the failure when the save fails", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    saveCasePositionsMock.mockRejectedValue(new Error("locked"));
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    await act(async () => {
+      await tableProps().onReorder(3, 0);
+    });
+
+    expect(invalidateCaseListMock).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

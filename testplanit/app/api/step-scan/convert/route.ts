@@ -7,6 +7,7 @@ import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { convertMatch } from "~/lib/services/stepSequenceConversionService";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 const editedStepSchema = z.object({
@@ -21,7 +22,7 @@ const convertSchema = z.object({
   editedSteps: z.array(editedStepSchema).optional(),
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   // 1. Auth
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     const parsed = convertSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request", details: parsed.error.flatten() },
+        { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
       );
     }
@@ -128,3 +129,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

@@ -45,8 +45,9 @@ In the default view mode:
 
 A milestone synced from an external tracker (Jira or GitHub) shows a badge next to its name, for example **Jira · Sprint · active · Website**: the tracker's icon, the milestone's kind (**Release** or **Sprint**), its current tracker-reported state, and — space permitting — the Jira project the artifact belongs to.
 
-- **Project admins** see the badge as a menu trigger. Clicking it opens:
+- **Project admins** see the badge as a menu trigger. Clicking it opens a menu that names the milestone's tracker, for example:
   - **Open in Jira** — opens the linked artifact in a new tab. Disabled if no external URL is stored for the milestone.
+  - **Sync now** — reads the milestone's name, dates, state and member issues from the tracker at once, without waiting for the next page-load refresh. A message confirms the sync, or gives the tracker's reason when it fails.
   - **Unlink from Jira** — detaches the milestone from the tracker after a confirmation dialog explaining the consequences: sync stops, the milestone's fields become editable again, its synced issue links become manual (yours to keep or remove), and the milestone can be re-linked later by importing the same artifact again from the [Milestones list](./milestones.md).
 - Everyone else sees the badge as a plain link to the tracker (or a static, non-clickable label if no URL is stored) — no menu.
 - On narrow layouts the badge collapses one segment at a time — the Jira project, then state, then kind, then the provider name — down to just the tracker icon. The milestone name always wins the space contest: the badge gives up its segments before the name loses a single character. The full label remains available on hover.
@@ -72,7 +73,7 @@ Hovering either chip shows its full label as a tooltip. Clicking a chip scrolls 
 
 Once the milestone has both a window anchor and executable scope, a collapsible **Burndown** card charts execution progress over the milestone's window. A fresh, empty milestone has nothing to plot, so the card stays hidden until work exists.
 
-- The **actual** line plots how many test items still lack a first result on each day, stepping down as executions land. Its window anchor is the milestone's **Start date**, or — when that's unset — the earliest recorded execution, falling back to the **created** date.
+- The **actual** line plots how many test items still lack a first result on each day, stepping down as executions land. A result recorded as Untested is not an execution and leaves the item in the remaining count. Its window anchor is the milestone's **Start date**, or — when that's unset — the earliest recorded execution, falling back to the **created** date.
 - When the milestone has a **Due date**, a dashed **Ideal** guideline runs from the remaining-at-start down to zero on that date.
 - A **Today** marker highlights the current day within the window.
 
@@ -99,7 +100,7 @@ Issues that belong to this milestone: those synced automatically from the linked
 
 - **Test Cases** — the number of test cases linked to that issue **in this project**, as a badge that expands into a searchable case list. When the same issue also has test cases in other projects, a separate outlined **+N** badge totals those — see [Test cases from other projects](#test-cases-from-other-projects).
 - **Coverage** — a chip summarizing the latest completed outcome of every test case linked to that issue, as one colored pip per status plus an Untested pip, or an **Uncovered** chip when none of the linked cases has a completed result yet. This project's cases are judged by their results from test runs on this milestone and its descendants; cases from other projects contribute the latest result from their own project's test runs.
-- **Source** — **Synced** or **Manual**.
+- **Source** — **Synced** or **Manual**. A manually linked issue that the tracker also lists in the sprint, version or milestone becomes **Synced** at the next sync, and from then on leaves the milestone when it leaves it in the tracker.
 
 #### Test cases from other projects
 
@@ -114,13 +115,15 @@ The section header carries a **% ready** badge — the share of member issues th
 
 Above the table, milestone-wide coverage totals roll up every listed issue's per-status pips — with a legend popover explaining the colors — plus a count of uncovered issues.
 
-A filter row (search, coverage state, source, and issue type) appears once there's at least one issue to filter; it stays hidden on an empty section.
+A filter row (search, issue type, coverage state, source, and labels) appears once there's at least one issue to filter; it stays hidden on an empty section. The **Labels** filter is offered when at least one issue in the section carries a tracker label: select one or more labels, and use the picker at the start of the control to choose **All of** (the default, issues that carry every selected label) or **Any of** (issues that carry at least one).
 
 Select one or more issues and click **Create test run** to open the Add Test Run wizard pre-seeded with every non-deleted test case linked to the selected issues, with the contributing issues pre-linked to the new run.
 
-Use **Link Issue** to attach an issue manually. Each row's overflow menu (⋮) offers **Generate Test Cases** — which opens the seeded generation wizard for that issue, for viewers with test-case create permission — and, for manually-linked rows only, **Unlink**. A synced link can't be unlinked here: its **Source** reads **Synced** and its menu offers no Unlink action — remove it from the version/sprint in Jira instead.
+Use **Link Issue** to attach an issue manually. Each row's overflow menu (⋮) offers **Generate Test Cases** — which opens the seeded generation wizard for that issue, for viewers with test-case create permission — and, for manually-linked rows only, **Unlink**. A synced link can't be unlinked here: its **Source** reads **Synced** and its menu offers no Unlink action — remove it from the release or sprint in the tracker instead.
 
-When the linked Jira sprint or version has more issues than are linked here — because an automatic sync hit its import cap, or membership has simply drifted since the last sync — a **More issues in Jira** panel appears below the table listing the missing issues, with an **Import & link** action to pull them in.
+The **Link Issue** dialog can also create an issue in the connected tracker. On a synced milestone that is not completed, the new-issue form starts in the artifact the milestone is synced from: **Fix versions** or **Sprint** on Jira, and **Milestone** on Gitea, GitHub, or GitLab. Change or clear the field before creating the issue to put it somewhere else. An issue created this way reaches the milestone as a **Synced** issue, at the next sync or at once when the tracker's webhook is connected. A milestone synced from a GitHub Project iteration presets nothing: the new issue is linked to the milestone as a **Manual** issue until it is added to the iteration in GitHub.
+
+When the linked release or sprint has more issues in the tracker than are linked here — because an automatic sync hit its import cap, or membership has simply drifted since the last sync — a panel named after the tracker, such as **More issues in Jira**, appears below the table listing the missing issues, with an **Import & link** action to pull them in.
 
 :::info Permissions Required
 
@@ -132,6 +135,8 @@ When the linked Jira sprint or version has more issues than are linked here — 
 ### Found in Testing
 
 A read-only table of issues surfaced by test runs and sessions linked to this milestone **and its child milestones**. It uses the same table layout as **In scope**, with each row showing the issue (including its issue-type icon), a **Description** column, and the issue's status. An issue that also appears in **In scope** carries an **In scope** badge here.
+
+When at least one of its issues carries a tracker label, the section has its own **Labels** filter with the same **All of** / **Any of** choice as **In scope**. Each section filters on its own: a label selection here leaves **In scope** as it is, and the count in the section header stays the section's total.
 
 This section has no linking controls of its own — to change what a milestone is linked to, use **In scope** above.
 
@@ -195,13 +200,13 @@ The **Export PDF** button in the header generates a print- and evidence-grade PD
 The report aggregates the milestone **and all of its descendant sub-milestones**, and includes:
 
 - **Milestone metadata**: name, status, start/due/created dates, owner, type, and parent path.
-- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked).
+- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked). Pending and Untested cases are not counted as executed, and a case counts once however many results were recorded for it.
 - **Contributing Test Runs**: one row per run with its per-status breakdown.
 - **Contributing Sessions**: each session with its latest status.
 - **Sub-milestones**: descendant milestones with their status.
 - **In Scope**: the milestone's member issues with their status, coverage, and source, plus milestone-wide coverage totals.
 - **Found in Testing**: issues surfaced by the contributing test runs and sessions, with their status.
-- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**.
+- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**, and so does one whose only in-scope status is Untested.
 - **Review & Approval Decisions**: the decision (approved, rejected, etc.), reviewer, date, and comment for contributing runs and sessions that went through review.
 
 Dates and durations are formatted for your locale. As with the test run and session PDF exports, the document body text is in English by design — see [Exported PDFs are in English](../../import-export.md#pdf-export).

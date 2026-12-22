@@ -35,6 +35,17 @@ type AuthCtx {
     // assigned to it, or a user whose effective role there carries the
     // Settings area's canAddEdit bit. Resolved in lib/authContext.ts.
     adminProjectIds               Int[]
+    // Every project whose user and group access this user may change: those
+    // where their effective role carries the ProjectAccessControl area's
+    // canAddEdit bit. Project-admin authority does not put a project here.
+    accessControlProjectIds       Int[]
+    // True when the list above is non-empty. Lets such a user read the
+    // directory of active users, so they can add one to a project.
+    managesProjectAccess          Boolean
+    // True when the user has Add/Edit on Tags, by their role or as a project
+    // administrator, in at least one project they can open. Tags are shared
+    // by every project, so creating one is not tied to a single project.
+    mayCreateTags                 Boolean
     // Collaborator scope for the User read policy: users sharing ≥1 of the
     // projects above, resolved alongside them in lib/authContext.ts.
     // Enumerable grants by id; default-access grants as class flags with
@@ -221,9 +232,11 @@ model User {
     capturedRequirementTraceabilitySnapshots RequirementTraceabilitySnapshot[] @relation("RequirementTraceabilitySnapshotCapturedBy")
     capturedReportSnapshots                  ReportSnapshot[]                  @relation("ReportSnapshotCapturedBy")
     testmoImportJobs                         TestmoImportJob[]
+    qaseImportJobs                           QaseImportJob[]
     createdComments                          Comment[]                         @relation("CommentCreator")
     commentMentions                          CommentMention[]                  @relation("CommentMentions")
     apiTokens                                ApiToken[]
+    passkeys                                 Passkey[]
     scimSystemTokens                         ScimToken[]                       @relation("ScimSystemUser")
     scimTokensCreated                        ScimToken[]                       @relation("ScimTokenCreatedBy")
     scimTokensRevoked                        ScimToken[]                       @relation("ScimTokenRevokedBy")
@@ -266,6 +279,9 @@ model User {
     @@allow('read', auth().collabViaAdminAccess == true && access == 'ADMIN')
     @@allow('read', auth().collabViaOpenDefault == true && access != 'NONE' && !(id in auth().collabOpenDefaultDenied))
     @@allow('read', auth().collabViaGlobalRoleDefault == true && access != 'NONE' && !(id in auth().collabGlobalRoleDefaultDenied))
+    // Someone who manages a project's access reads every active user, to be
+    // able to add one who shares no project with them yet.
+    @@allow('read', auth().managesProjectAccess == true && isActive && !isDeleted && access != 'NONE')
     // The "Deleted User" row that purged users' content points at.
     @@allow('read', id == 'system-deleted-user')
     // SCIM contract: IdP owns the lifecycle of SCIM-provisioned users.
@@ -303,6 +319,7 @@ model UserPreferences {
     stepLayout                          StepLayout         @default(STACKED)
     hasCompletedWelcomeTour             Boolean            @default(false)
     hasCompletedInitialPreferencesSetup Boolean            @default(false)
+    hasDismissedSetupChecklist          Boolean            @default(false)
 
     @@deny('all', auth() == null)
     @@allow('create,update,delete', auth().id == userId || auth().access == 'ADMIN')
@@ -330,6 +347,29 @@ model ApiToken {
     @@deny('all', auth() == null)
     @@allow('create, read, delete', auth().id == userId || auth().access == 'ADMIN')
     @@allow('update', auth().access == 'ADMIN')
+}
+
+// WebAuthn credentials for passkey sign-in
+model Passkey {
+    id           String    @id @default(cuid())
+    userId       String    @deny('update', true)
+    credentialId String    @unique
+    userHandle   String    @omit // The account id the device was given; differs per install on a shared host
+    publicKey    String    @db.Text @omit @deny('read', true)
+    counter      BigInt    @default(0) @omit
+    transports   String[]  @default([])
+    deviceType   String
+    backedUp     Boolean   @default(false)
+    aaguid       String?
+    name         String    @length(1, 100)
+    createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+    lastUsedAt   DateTime? @db.Timestamptz(6)
+    user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@index([userId])
+    @@deny('all', auth() == null)
+    // Registration and sign-in bookkeeping use dedicated routes on the raw client
+    @@allow('read, delete', auth().id == userId || auth().access == 'ADMIN')
 }
 
 // IdP source for a SCIM token. Drives per-IdP leniency in downstream PATCH
@@ -565,6 +605,9 @@ enum NotificationType {
     RUN_CASE_UNBLOCKED
     ALERT_TRIGGERED
     CASES_DRAFTED
+    NEW_RELEASE_AVAILABLE
+    CASES_UPDATED
+    WEBHOOK_ENDPOINT_DISABLED
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')
@@ -675,6 +718,7 @@ model Projects {
     note                             String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     docs                             String?
     isCompleted                      Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    isDemo                           Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     isDeleted                        Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     deletedAt                        DateTime?                             @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     deletedById                      String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
@@ -698,10 +742,12 @@ model Projects {
     sessions                         Sessions[]
     sessionVersions                  SessionVersions[]
     testRuns                         TestRuns[]
-    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
-    defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE) @deny('update', auth().access != 'ADMIN')
+    defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN')
     defaultRole                      Roles?                                @relation("ProjectDefaultRole", fields: [defaultRoleId], references: [id])
     userPermissions                  UserProjectPermission[]
+    integrationGrants                IntegrationGrant[]
+    codeRepositoryGrants             CodeRepositoryGrant[]
     groupPermissions                 GroupProjectPermission[]
     groupAccessMappings              GroupProjectAccessMapping[]
     sharedStepGroups                 SharedStepGroup[]
@@ -733,6 +779,10 @@ model Projects {
     defaultCaseExportTemplate        CaseExportTemplate?                   @relation("ProjectDefaultExportTemplate", fields: [defaultCaseExportTemplateId], references: [id], onDelete: SetNull)
     quickScriptEnabled               Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     impactEnabled                    Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    /// Off stops every AI feature in the project, whatever model is configured.
+    aiEnabled                        Boolean                               @default(true) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    /// With no model of its own, the project's screens use the system default model.
+    aiUseSystemDefault               Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// Group automated failures into signatures (deterministic, no LLM cost).
     failureTriageEnabled             Boolean                               @default(true) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// Ask the project's LLM to classify new signatures as they appear.
@@ -804,8 +854,13 @@ model Projects {
     // Users with PROJECTADMIN access and assigned to project
     @@allow('read,update,delete', assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
 
-    // Explicit NO_ACCESS denial (highest priority for non-admins/creators)
-    @@deny('read', userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    // The project's default access decides who gets in without a grant of
+    // their own: only a system admin changes it, whichever way the update
+    // is written.
+    @@deny('post-update', auth().access != 'ADMIN' && (defaultAccessType != before().defaultAccessType || defaultRoleId != before().defaultRoleId))
+
+    // Explicit NO_ACCESS denial (highest priority for non-admins)
+    @@deny('read', auth().access != 'ADMIN' && userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Read access - ultra simplified to fix query explosion
     @@allow('read',
@@ -870,7 +925,15 @@ model ProjectAssignment {
     @@index([projectId])
     @@index([userId])
     @@deny('all', auth() == null)
+    @@deny('create,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
+    // Holders of the ProjectAccessControl permission add and remove members.
+    @@allow('create,delete', projectId in auth().accessControlProjectIds)
+    // They add accounts that can sign in and use the app, nothing else.
+    @@deny('create', auth().access != 'ADMIN' && (!user.isActive || user.isDeleted || user.access == 'NONE'))
+    // Membership makes a system PROJECTADMIN the project's admin, so theirs
+    // is a system admin's to give and take.
+    @@deny('create,delete', auth().access != 'ADMIN' && user.access == 'PROJECTADMIN')
     @@allow('read', auth().access != null)
 }
 
@@ -928,8 +991,8 @@ model Milestones {
     isStarted           Boolean                @default(false) @deny('update', integrationId != null && detachedAt == null)
     isCompleted         Boolean                @default(false) @deny('update', integrationId != null && detachedAt == null)
     isDeleted           Boolean                @default(false)
-    deletedAt           DateTime?              @db.Timestamptz(6)
-    deletedById         String?
+    deletedAt           DateTime?              @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById         String?                @deny('update', auth().access != 'ADMIN')
     automaticCompletion Boolean                @default(false)
     notifyDaysBefore    Int                    @default(0)
     startedAt           DateTime?              @db.Timestamptz(6) @deny('update', integrationId != null && detachedAt == null)
@@ -1120,6 +1183,9 @@ model Milestones {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model MilestoneTypes {
@@ -1256,6 +1322,7 @@ model CaseFields {
     displayName             String                   @length(1)
     systemName              String                   @unique @length(1)
     hint                    String?
+    generationGuidance      String?                  @length(max: 500)
     typeId                  Int
     type                    CaseFieldTypes           @relation(name: "TypeToCaseFields", fields: [typeId], references: [id])
     isEnabled               Boolean                  @default(true)
@@ -1348,6 +1415,10 @@ model Templates {
     deletedAt          DateTime?                   @db.Timestamptz(6)
     deletedById        String?
     isDefault          Boolean
+    // The prompts AI work on a case of this template uses, ahead of the
+    // project's own configuration.
+    promptConfigId     String?
+    promptConfig       PromptConfig?               @relation(fields: [promptConfigId], references: [id])
     caseFields         TemplateCaseAssignment[]
     resultFields       TemplateResultAssignment[]
     projects           TemplateProjectAssignment[]
@@ -1554,6 +1625,8 @@ model Workflows {
     workflowType            WorkflowType                @default(NOT_STARTED)
     scope                   WorkflowScope
     requiresReview          Boolean                     @default(false)
+    // Case states only: holds cases the AI drafted that nobody has reviewed.
+    isAiDraft               Boolean                     @default(false)
     projects                ProjectWorkflowAssignment[]
     repositoryCases         RepositoryCases[]
     sessions                Sessions[]
@@ -1569,6 +1642,10 @@ model Workflows {
     @@validate(
         isDefault != true || requiresReview != true,
         "The default workflow state cannot require review — new entities land here and the schema gate only fires on transitions."
+    )
+    @@validate(
+        isAiDraft != true || isDefault != true,
+        "The default workflow state cannot hold unreviewed AI drafts — hand-written cases land here."
     )
 
     @@deny('all', auth() == null)
@@ -1667,8 +1744,16 @@ model Tags {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read,update', auth().access != null)
+    // Putting an existing tag on a case, run or session only writes the link,
+    // which needs the tag to be updatable, so update stays open; what a
+    // non-admin may change on the tag itself is held by the rules below.
+    @@allow('read,update', auth().access != null)
+    // Creating a tag takes Add/Edit on Tags in at least one project the user
+    // can open (tags are shared by every project).
+    @@allow('create', auth().mayCreateTags == true)
     @@deny('post-update', auth().access != 'ADMIN' && (name != before().name || (isDeleted && !before().isDeleted)))
+    // Bringing a deleted tag back is creating it again.
+    @@deny('post-update', auth().access != 'ADMIN' && auth().mayCreateTags != true && before().isDeleted && !isDeleted)
 }
 
 model Repositories {
@@ -1755,8 +1840,8 @@ model RepositoryFolders {
     creator      User                @relation(fields: [creatorId], references: [id])
     order        Int                 @default(0)
     isDeleted    Boolean             @default(false)
-    deletedAt    DateTime?           @db.Timestamptz(6)
-    deletedById  String?
+    deletedAt    DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById  String?             @deny('update', auth().access != 'ADMIN')
     cases        RepositoryCases[]
     caseDrafts   CaseDraft[]
 
@@ -1944,6 +2029,9 @@ model RepositoryFolders {
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
          project.defaultRole.rolePermissions?[area == 'TestCaseRepository' && canAddEdit])
     ))
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 enum RepositoryCaseSource {
@@ -2087,6 +2175,9 @@ model RepositoryCaseIssue {
     // (TestCaseRepository canAddEdit -- the same people who can link and
     // unlink), so no policy clause changes and no new route are needed.
     suspectDismissedAt DateTime?       @db.Timestamptz(6)
+    // When the case text was last aligned with the issue text. A new link
+    // starts aligned.
+    alignedAt          DateTime?       @default(now()) @db.Timestamptz(6)
 
     @@id([caseId, issueId])
     @@index([issueId])
@@ -2319,7 +2410,7 @@ model StepSequenceMatch {
     @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Read access is inherited from the project, resolved once per request
     // into auth().accessibleProjectIds instead of re-derived per row. The id
@@ -2453,9 +2544,16 @@ model RepositoryCases {
     automated               Boolean                      @default(false)
     isArchived              Boolean                      @default(false)
     isDeleted               Boolean                      @default(false)
-    deletedAt               DateTime?                    @db.Timestamptz(6)
-    deletedById             String?
+    deletedAt               DateTime?                    @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById             String?                      @deny('update', auth().access != 'ADMIN')
     currentVersion          Int                          @default(1)
+    // The version number the AI last wrote. The AI may rewrite the case only
+    // while currentVersion still equals it.
+    aiWrittenVersion        Int?                         @deny('update', auth().access != 'ADMIN')
+    // The last person who reviewed the case: whoever moved it out of an
+    // AI-draft state, approved its review, or applied a suggested change.
+    reviewedById            String?                      @deny('update', auth().access != 'ADMIN')
+    reviewedAt              DateTime?                    @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
     hasParameters           Boolean                      @default(false)
     // Number of LIVE (isDeleted = false) rows in `steps`, maintained by the
     // tpl_case_step_count_steps trigger (scripts/apply-triggers.ts). Exists purely
@@ -2488,6 +2586,7 @@ model RepositoryCases {
     ownedDataSets           DataSet[]                    @relation("DataSetOwnerCase")
     sharedDataSetAssignment CaseSharedDataSetAssignment? @relation("CaseSharedDataSetAssignmentCase")
     drafts                  CaseDraft[]
+    changeSuggestions       CaseChangeSuggestion[]
 
     @@unique([projectId, name, className, source])
     @@index([projectId, isDeleted, isArchived])
@@ -2515,6 +2614,7 @@ model RepositoryCases {
     @@deny('post-update', auth().access != 'ADMIN' && folder.projectId != projectId)
     @@deny('create', auth().access != 'ADMIN' && repository.projectId != projectId)
     @@deny('post-update', auth().access != 'ADMIN' && repository.projectId != projectId)
+    @@deny('create', auth().access != 'ADMIN' && (aiWrittenVersion != null || reviewedById != null || reviewedAt != null))
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create/update/delete access based on role permissions
@@ -2685,6 +2785,9 @@ model RepositoryCases {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 // Auto-saved in-progress case edits. Shape and lifecycle: lib/services/caseDraft.ts
@@ -3016,8 +3119,8 @@ model Attachments {
     name                String              @length(1)
     note                String?
     isDeleted           Boolean             @default(false)
-    deletedAt           DateTime?           @db.Timestamptz(6)
-    deletedById         String?
+    deletedAt           DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById         String?             @deny('update', auth().access != 'ADMIN')
     mimeType            String              @length(1)
     size                BigInt
     createdAt           DateTime            @default(now()) @db.Timestamptz(6)
@@ -3091,13 +3194,16 @@ model Attachments {
     @@index([junitTestResultId])
     @@index([issueId])
     @@index([deletedById, deletedAt])
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model Steps {
     id                Int                  @id @default(autoincrement())
     isDeleted         Boolean              @default(false)
-    deletedAt         DateTime?            @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?            @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?              @deny('update', auth().access != 'ADMIN')
     step              Json?
     expectedResult    Json?
     testCaseId        Int
@@ -3269,8 +3375,8 @@ model Sessions {
     elapsed              Int?
     isCompleted          Boolean              @default(false)
     isDeleted            Boolean              @default(false)
-    deletedAt            DateTime?            @db.Timestamptz(6)
-    deletedById          String?
+    deletedAt            DateTime?            @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById          String?              @deny('update', auth().access != 'ADMIN')
     completedAt          DateTime?
     createdAt            DateTime             @default(now()) @db.Timestamptz(6)
     createdById          String               @deny('update', true)
@@ -3603,13 +3709,16 @@ model Sessions {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SessionResults {
     id                Int                 @id @default(autoincrement())
     isDeleted         Boolean             @default(false)
-    deletedAt         DateTime?           @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?             @deny('update', auth().access != 'ADMIN')
     sessionId         Int
     session           Sessions            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
     resultData        Json?
@@ -3806,6 +3915,9 @@ model SessionResults {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SessionVersions {
@@ -3970,8 +4082,8 @@ model TestRuns {
     elapsed                   Int?
     isCompleted               Boolean            @default(false)
     isDeleted                 Boolean            @default(false)
-    deletedAt                 DateTime?          @db.Timestamptz(6)
-    deletedById               String?
+    deletedAt                 DateTime?          @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById               String?            @deny('update', auth().access != 'ADMIN')
     completedAt               DateTime?          @deny('update', isCompleted)
     createdAt                 DateTime           @default(now()) @db.Timestamptz(6)
     createdById               String             @deny('update', true)
@@ -4331,6 +4443,9 @@ model TestRuns {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 enum TestRunType {
@@ -4374,8 +4489,8 @@ model TestRunCases {
     // Composition-lock: soft-remove (true) and re-add (false) are frozen while
     // the parent run is locked.
     isDeleted         Boolean                     @default(false) @deny('update', testRun.compositionLockedAt != null)
-    deletedAt         DateTime?                   @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                     @deny('update', auth().access != 'ADMIN')
     results           TestRunResults[]
     iterations        TestRunCaseIteration[]
     dataSetSnapshot   TestRunCaseDataSetSnapshot?
@@ -4529,8 +4644,8 @@ model TestRunResults {
     iteration          TestRunCaseIteration? @relation(fields: [iterationId], references: [id], onDelete: SetNull)
     stepResults        TestRunStepResults[]
     isDeleted          Boolean               @default(false)
-    deletedAt          DateTime?             @db.Timestamptz(6)
-    deletedById        String?
+    deletedAt          DateTime?             @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById        String?               @deny('update', auth().access != 'ADMIN')
     issues             Issue[]
 
     @@index([testRunCaseId])
@@ -4632,6 +4747,9 @@ model TestRunResults {
 
     @@allow('all', auth().access == 'ADMIN')
     @@index([testRunId])
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model TestRunStepResults {
@@ -4650,8 +4768,8 @@ model TestRunStepResults {
     elapsed          Int?
     attachments      Attachments[]
     isDeleted        Boolean         @default(false)
-    deletedAt        DateTime?       @db.Timestamptz(6)
-    deletedById      String?
+    deletedAt        DateTime?       @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById      String?         @deny('update', auth().access != 'ADMIN')
     issues           Issue[]
 
     @@index([sharedStepItemId])
@@ -4729,11 +4847,12 @@ model TestRunCaseIteration {
     elapsed           Int?
     notes             Json?
     isDeleted         Boolean                     @default(false)
-    deletedAt         DateTime?                   @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                     @deny('update', auth().access != 'ADMIN')
     dataSetSnapshotId Int?
     dataSetSnapshot   TestRunCaseDataSetSnapshot? @relation(fields: [dataSetSnapshotId], references: [id], onDelete: SetNull)
     results           TestRunResults[]
+    junitResults      JUnitTestResult[]
 
     @@unique([testRunCaseId, rowIndex])
     @@index([testRunCaseId])
@@ -4833,8 +4952,8 @@ model TestRunCaseDataSetSnapshot {
     rowsJson          Json
     snapshotAt        DateTime               @default(now()) @db.Timestamptz(6)
     isDeleted         Boolean                @default(false)
-    deletedAt         DateTime?              @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?              @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                @deny('update', auth().access != 'ADMIN')
     iterations        TestRunCaseIteration[]
 
     @@index([testRunCaseId])
@@ -4892,12 +5011,13 @@ model Issue {
     data                  Json?
     note                  Json?                       @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     isDeleted             Boolean                     @default(false) @deny('update', auth().access != 'ADMIN')
-    deletedAt             DateTime?                   @db.Timestamptz(6)
-    deletedById           String?
+    deletedAt             DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById           String?                     @deny('update', auth().access != 'ADMIN')
     createdAt             DateTime                    @default(now()) @db.Timestamptz(6)
     createdById           String                      @deny('update', true)
     createdBy             User                        @relation("IssueCreator", fields: [createdById], references: [id])
     caseIssues            RepositoryCaseIssue[]
+    caseChangeSuggestions CaseChangeSuggestion[]
     // LINK-03 manual traceability references. Never routed through parentId
     // and never set alongside isRequirement (D-09).
     outgoingReferences    RequirementIssueReference[] @relation("RequirementIssueReferenceSource")
@@ -4916,6 +5036,7 @@ model Issue {
     milestoneIssues       MilestoneIssue[]
     failureSignatures     FailureSignatureIssue[]
     projectMemberships    IssueProjectMembership[]
+    projectVisibility     IssueProjectVisibility[]
     parentId              Int?                        @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds)))
     parent                Issue?                      @relation("IssueParent", fields: [parentId], references: [id], onDelete: Cascade)
     children              Issue[]                     @relation("IssueParent")
@@ -4967,6 +5088,9 @@ model Issue {
     @@allow('create, update', auth().access != null)
     // Tracker issues are shared by every project; an internal issue belongs to its project.
     @@allow('read', integrationId != null || projectId == null || projectId in auth().accessibleProjectIds)
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 // A project that imported or resolved a synced issue. One Issue row per
@@ -4989,6 +5113,26 @@ model IssueProjectMembership {
     @@allow('all', auth().access == 'ADMIN')
 }
 
+// Every project an issue is visible in: its home project, the projects that
+// imported it, and the projects it is linked from (a case, a milestone, a
+// test run, a session, or a result or step result of one). A database view,
+// created by its migration and by db/setup-extensions.ts. Readers go through
+// `issueInProjectWhere` (lib/issues/projectMembershipWhere.ts).
+view IssueProjectVisibility {
+    issueId   Int
+    issue     Issue @relation(fields: [issueId], references: [id])
+    projectId Int
+
+    // The view lists each pair once (UNION), and the client needs a unique key
+    // to read through the relation.
+    @@unique([issueId, projectId])
+
+    @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
+    @@allow('read', projectId in auth().accessibleProjectIds)
+    @@allow('read', auth().access == 'ADMIN')
+}
+
 enum RequirementOverride {
     FORCE_ON
     FORCE_OFF
@@ -5008,6 +5152,7 @@ enum IntegrationProvider {
     REDMINE
     MANTISBT
     CLICKUP
+    OPENPROJECT
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')
@@ -5044,6 +5189,7 @@ enum AdapterType {
     MANTISBT
     BITBUCKET
     CLICKUP
+    OPENPROJECT
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')
@@ -5088,6 +5234,7 @@ enum IntegrationAuthType {
     OAUTH2
     PERSONAL_ACCESS_TOKEN
     API_KEY
+    GITHUB_APP
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')
@@ -5134,6 +5281,10 @@ model Integration {
     updatedAt            DateTime              @updatedAt
     userIntegrationAuths UserIntegrationAuth[]
     projectIntegrations  ProjectIntegration[]
+    // false: every project may link this integration. true: only the projects
+    // that have a grant.
+    limitToProjects      Boolean               @default(false)
+    grants               IntegrationGrant[]
     issues               Issue[]
     milestones           Milestones[]
 
@@ -5164,6 +5315,10 @@ model CodeRepository {
     createdAt        DateTime                      @default(now())
     updatedAt        DateTime                      @updatedAt
     projectConfigs   ProjectCodeRepositoryConfig[]
+    // false: every project may use this connection. true: only the projects
+    // that have a grant.
+    limitToProjects  Boolean                       @default(false)
+    grants           CodeRepositoryGrant[]
     executionTargets ExecutionTarget[]
 
     @@index([provider, status])
@@ -5223,6 +5378,23 @@ model ProjectCodeRepositoryConfig {
     // Every project member can read the IMPACT config (commit picking, Code
     // Pins). No secret lives on this row; credentials stay on CodeRepository.
     @@allow('read', purpose == 'IMPACT' && projectId in auth().accessibleProjectIds)
+}
+
+// A project a system administrator lets use a code repository connection that
+// is limited to selected projects (CodeRepository.limitToProjects). Only an
+// administrator writes it.
+model CodeRepositoryGrant {
+    repositoryId Int
+    repository   CodeRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+    projectId    Int
+    project      Projects       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+    createdAt    DateTime       @default(now()) @db.Timestamptz(6)
+
+    @@id([repositoryId, projectId])
+    @@index([projectId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('read', projectId in auth().accessibleProjectIds)
 }
 
 // ============================================
@@ -5697,6 +5869,9 @@ enum ApplicationArea {
     Reporting
     Settings
     Alerts
+    ProjectAccessControl
+    // Datasets and their rows, a parameterized test case's own rows included.
+    Datasets
 
 
     @@deny('all', auth() == null)
@@ -5744,21 +5919,31 @@ model UserProjectPermission {
 
     @@id([userId, projectId])
 
-    // Access policies - only admins and project admins can manage explicit permissions
+    // Access policies - only admins and holders of the ProjectAccessControl
+    // permission can manage explicit permissions
     @@deny('all', auth() == null)
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
 
-    // Project creators can manage permissions
-    @@allow('all', project.creator.id == auth().id)
+    // Holders of the ProjectAccessControl permission manage permissions
+    @@allow('all', projectId in auth().accessControlProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
+    // Project admins see permissions; changing them takes the permission above
+    @@allow('read', projectId in auth().adminProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', projectId in auth().adminProjectIds)
+    // They grant to accounts that can sign in and use the app, nothing else.
+    @@deny('create', auth().access != 'ADMIN' && (!user.isActive || user.isDeleted || user.access == 'NONE'))
+
+    // Project administration and access control are a system admin's to hand
+    // out. Anyone else neither gives a role that carries one of them (the
+    // user's own global role included), nor changes or removes a grant that
+    // does.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('create,update,delete', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
 
     // Users can read their own permissions
     @@allow('read', user.id == auth().id)
@@ -5795,14 +5980,26 @@ model GroupProjectPermission {
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
 
-    // Project creators can manage permissions
-    @@allow('all', project.creator.id == auth().id)
+    // Holders of the ProjectAccessControl permission manage permissions
+    @@allow('all', projectId in auth().accessControlProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
+    // Project admins see permissions; changing them takes the permission above
+    @@allow('read', projectId in auth().adminProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', projectId in auth().adminProjectIds)
+    // A grant materialized from a GroupProjectAccessMapping belongs to the
+    // materializer: only a system admin creates, changes or removes one, or
+    // marks a row as one.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && derivedFromMapping)
+    @@deny('post-update', auth().access != 'ADMIN' && derivedFromMapping)
+
+    // Project administration and access control are a system admin's to hand
+    // out. Anyone else neither gives a group a role that carries one of them
+    // (a member's own global role included), nor changes or removes a grant
+    // that does.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('create,update,delete', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && group.assignedUsers?[user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')]])
+    @@deny('post-update', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && group.assignedUsers?[user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')]])
 
     // Group members can read their group's permissions
     @@allow('read', group.assignedUsers?[user.id == auth().id])
@@ -5866,13 +6063,13 @@ model JUnitTestSuite {
 }
 
 model JUnitTestResult {
-    id                 Int               @id @default(autoincrement())
+    id                 Int                   @id @default(autoincrement())
     type               JUnitResultType
     message            String?
     content            String?
     repositoryCaseId   Int
-    repositoryCase     RepositoryCases   @relation("JUnitResultCase", fields: [repositoryCaseId], references: [id], onDelete: Cascade)
-    executedAt         DateTime?         @db.Timestamptz(6)
+    repositoryCase     RepositoryCases       @relation("JUnitResultCase", fields: [repositoryCaseId], references: [id], onDelete: Cascade)
+    executedAt         DateTime?             @db.Timestamptz(6)
     time               Float?
     assertions         Int?
     file               String?
@@ -5881,21 +6078,25 @@ model JUnitTestResult {
     systemOut          String?
     systemErr          String?
     testSuiteId        Int
-    testSuite          JUnitTestSuite    @relation(fields: [testSuiteId], references: [id], onDelete: Cascade)
-    createdAt          DateTime          @default(now()) @db.Timestamptz(6)
-    createdById        String            @deny('update', true)
-    createdBy          User              @relation(fields: [createdById], references: [id])
+    testSuite          JUnitTestSuite        @relation(fields: [testSuiteId], references: [id], onDelete: Cascade)
+    createdAt          DateTime              @default(now()) @db.Timestamptz(6)
+    createdById        String                @deny('update', true)
+    createdBy          User                  @relation(fields: [createdById], references: [id])
     statusId           Int?
-    status             Status?           @relation(fields: [statusId], references: [id])
+    status             Status?               @relation(fields: [statusId], references: [id])
     attachments        Attachments[]
     // Failure triage: the signature this FAILURE/ERROR result was grouped into.
     // Assigned by the failure-triage worker only.
-    failureSignatureId Int?              @deny('update', true)
-    failureSignature   FailureSignature? @relation("FailureSignatureResults", fields: [failureSignatureId], references: [id], onDelete: SetNull)
+    failureSignatureId Int?                  @deny('update', true)
+    failureSignature   FailureSignature?     @relation("FailureSignatureResults", fields: [failureSignatureId], references: [id], onDelete: SetNull)
+    // Set when an import routes this result to one iteration of a parameterized case.
+    iterationId        Int?
+    iteration          TestRunCaseIteration? @relation(fields: [iterationId], references: [id], onDelete: SetNull)
 
     @@index([testSuiteId])
     @@index([repositoryCaseId])
     @@index([repositoryCaseId, executedAt(sort: Desc)]) // Optimize "latest result per case" queries
+    @@index([iterationId])
     @@index([createdById])
     @@index([failureSignatureId, executedAt(sort: Desc)])
     @@deny('all', auth() == null)
@@ -6075,8 +6276,8 @@ model SharedStepGroup {
     projectId        Int              @deny('update', true)
     project          Projects         @relation(fields: [projectId], references: [id], onDelete: Cascade)
     isDeleted        Boolean          @default(false)
-    deletedAt        DateTime?        @db.Timestamptz(6)
-    deletedById      String?
+    deletedAt        DateTime?        @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById      String?          @deny('update', auth().access != 'ADMIN')
     createdAt        DateTime         @default(now()) @db.Timestamptz(6)
     updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
     createdById      String           @deny('update', true)
@@ -6229,6 +6430,9 @@ model SharedStepGroup {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SharedStepItem {
@@ -6303,8 +6507,8 @@ model DataSet {
     versions          DataSetVersion[]              @relation("DataSetVersions")
     sharedAssignments CaseSharedDataSetAssignment[] @relation("CaseSharedDataSet")
     isDeleted         Boolean                       @default(false)
-    deletedAt         DateTime?                     @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                     @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                       @deny('update', auth().access != 'ADMIN')
     createdAt         DateTime                      @default(now()) @db.Timestamptz(6)
     createdById       String                        @deny('update', true)
     createdBy         User                          @relation(fields: [createdById], references: [id])
@@ -6336,7 +6540,7 @@ model DataSet {
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
     @@allow('read', projectId in auth().accessibleProjectIds)
 
-    // Create/update/delete access based on shared steps permissions
+    // Create/update/delete access based on the Datasets permission
     // Creating and editing take the area's Add/Edit permission, deleting
     // takes Delete. Moving a row to the trash is an update, so a holder of
     // either may update, and the two rules after these keep each to its
@@ -6345,126 +6549,129 @@ model DataSet {
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
     @@allow('update',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                 role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                  role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)])
     )
     @@allow('delete',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete])
     )
     // A row may not end up in the trash without Delete...
     @@deny('post-update', auth().access != 'ADMIN' && isDeleted && !(
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete])
     ))
     // ...and may not be changed and left out of it without Add/Edit.
     @@deny('post-update', auth().access != 'ADMIN' && !isDeleted && !(
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model DataSetRow {
@@ -6475,8 +6682,8 @@ model DataSetRow {
     label          String?
     valuesJson     Json
     isDeleted      Boolean   @default(false)
-    deletedAt      DateTime? @db.Timestamptz(6)
-    deletedById    String?
+    deletedAt      DateTime? @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById    String?   @deny('update', auth().access != 'ADMIN')
 
     // Row-level lease primitive (999.12) — lets a parallel CI orchestrator
     // check out one unlocked row at a time so two jobs never provision the
@@ -6509,30 +6716,30 @@ model DataSetRow {
         dataSet.projectId in auth().accessibleProjectIds
     )
 
-    // Create/update/delete access based on shared steps permissions
+    // Create/update/delete access based on the Datasets permission
     @@allow('create,update,delete',
         dataSet.project.creator.id == auth().id ||
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (dataSet.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (dataSet.project.assignedUsers?[user.id == auth().id] &&
          dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
 
     @@allow('all', auth().access == 'ADMIN')
@@ -6574,30 +6781,30 @@ model DataSetVersion {
         dataSet.projectId in auth().accessibleProjectIds
     )
 
-    // Create/update/delete access based on shared steps permissions (mirrors DataSet).
+    // Create/update/delete access based on the Datasets permission (mirrors DataSet).
     @@allow('create,update,delete',
         dataSet.project.creator.id == auth().id ||
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (dataSet.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (dataSet.project.assignedUsers?[user.id == auth().id] &&
          dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
 
     @@allow('all', auth().access == 'ADMIN')
@@ -7333,6 +7540,26 @@ model IntegrationProject {
     @@allow('all', auth().access == 'ADMIN')
 }
 
+// A project a system administrator lets use an integration that is limited to
+// selected projects (Integration.limitToProjects), and the external projects
+// it may link there. Only an administrator writes it.
+model IntegrationGrant {
+    integrationId    Int
+    integration      Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+    projectId        Int
+    project          Projects    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+    // Names, keys or patterns (`mobile/*`) of the external projects the
+    // project may link. Empty: every external project the connection reaches.
+    externalProjects String[]    @default([])
+    createdAt        DateTime    @default(now()) @db.Timestamptz(6)
+
+    @@id([integrationId, projectId])
+    @@index([projectId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('read', projectId in auth().accessibleProjectIds)
+}
+
 model WebhookConfig {
     id                      String                       @id @default(cuid())
     projectId               Int
@@ -7380,7 +7607,7 @@ model WebhookConfig {
 
     @@deny('all', auth() == null)
 
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
@@ -7475,6 +7702,7 @@ enum WebhookActionTrigger {
     ISSUE_EVENT
     ISSUE_CREATED
     ISSUE_STATUS_ENTERED
+    ISSUE_CONTENT_CHANGED
     CODE_PULL_REQUEST
     CODE_PUSH
     CODE_BRANCH_PUSH
@@ -7487,6 +7715,7 @@ enum WebhookActionType {
     IMPORT_ISSUE
     CREATE_RUN
     DRAFT_CASES
+    UPDATE_CASES
 
     @@deny('all', auth() == null)
     @@allow('read', auth().access != null)
@@ -7514,7 +7743,7 @@ model WebhookAction {
     @@index([projectId])
 
     @@deny('all', auth() == null)
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
@@ -7525,6 +7754,61 @@ model WebhookAction {
 }
 
 // What one webhook action did for one delivery.
+enum CaseChangeSuggestionKind {
+    UPDATE
+    RETIRE
+
+    @@deny('all', auth() == null)
+    @@allow('read', auth().access != null)
+}
+
+enum CaseChangeSuggestionStatus {
+    PENDING
+    APPLIED
+    DISMISSED
+    SUPERSEDED
+
+    @@deny('all', auth() == null)
+    @@allow('read', auth().access != null)
+}
+
+// A change the AI proposes to a test case after a linked issue's text
+// changed. Written by the webhook worker and decided through the app's
+// routes, never through the policy client.
+model CaseChangeSuggestion {
+    id                    Int                        @id @default(autoincrement())
+    projectId             Int
+    caseId                Int
+    case                  RepositoryCases            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+    issueId               Int
+    issue                 Issue                      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+    // Issue.contentUpdatedAt when the suggestion was computed.
+    issueContentUpdatedAt DateTime?                  @db.Timestamptz(6)
+    // RepositoryCases.currentVersion when the suggestion was computed.
+    baseCaseVersion       Int
+    kind                  CaseChangeSuggestionKind
+    // The proposed case in form-value shape: name, field values, steps.
+    proposed              Json?
+    rationale             String?
+    status                CaseChangeSuggestionStatus @default(PENDING)
+    webhookActionId       String?
+    deliveryId            String?
+    decidedById           String?
+    decidedAt             DateTime?                  @db.Timestamptz(6)
+    lastRemindedAt        DateTime?                  @db.Timestamptz(6)
+    createdAt             DateTime                   @default(now()) @db.Timestamptz(6)
+
+    @@index([caseId, status])
+    @@index([issueId, status])
+    @@index([projectId, status])
+
+    @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
+    @@deny('create, update, delete', true)
+    @@allow('read', projectId in auth().accessibleProjectIds)
+    @@allow('read', auth().access == 'ADMIN')
+}
+
 model WebhookActionLog {
     id              String           @id @default(cuid())
     webhookActionId String?
@@ -7653,6 +7937,9 @@ model PromptConfig {
 
     // Project assignments
     projects    Projects[]
+
+    // Templates that name this configuration as their own
+    templates   Templates[]
 
     @@index([isDefault, isActive, isDeleted])
     @@deny('all', auth() == null)
@@ -8097,26 +8384,28 @@ model AllowedEmailDomain {
 }
 
 model RegistrationSettings {
-    id                       String   @id @default(cuid())
-    restrictEmailDomains     Boolean  @default(false) // Enable/disable domain restrictions
-    allowOpenRegistration    Boolean  @default(true)  // Allow any user to register
-    defaultAccess            Access   @default(NONE)  // Default system access for new users
+    id                         String   @id @default(cuid())
+    restrictEmailDomains       Boolean  @default(false) // Enable/disable domain restrictions
+    allowOpenRegistration      Boolean  @default(true)  // Allow any user to register
+    allowMagicLinkRegistration Boolean  @default(false) // An address with no account registers through Magic Link
+    defaultAccess              Access   @default(NONE)  // Default system access for new users
     // Two-factor authentication settings
-    force2FANonSSO           Boolean  @default(false) // Force 2FA for email/password logins
-    force2FAAllLogins        Boolean  @default(false) // Force 2FA for all logins including SSO
+    force2FANonSSO             Boolean  @default(false) // Force 2FA for email/password logins
+    force2FAAllLogins          Boolean  @default(false) // Force 2FA for all logins including SSO
+    allowPasskeys              Boolean  @default(true)
     // Email verification settings
-    requireEmailVerification Boolean  @default(true)  // Require email verification for email/password sign-ups
-    minPasswordLength        Int      @default(12)
-    requireUppercase         Boolean  @default(false)
-    requireLowercase         Boolean  @default(false)
-    requireNumbers           Boolean  @default(false)
-    requiredSpecialChars     String?
-    passwordHistoryDepth     Int      @default(0)
-    passwordExpirationDays   Int      @default(0)
-    lockoutThreshold         Int      @default(5)
-    lockoutDurationMinutes   Int      @default(15)
-    createdAt                DateTime @default(now())
-    updatedAt                DateTime @updatedAt
+    requireEmailVerification   Boolean  @default(true)  // Require email verification for email/password sign-ups
+    minPasswordLength          Int      @default(12)
+    requireUppercase           Boolean  @default(false)
+    requireLowercase           Boolean  @default(false)
+    requireNumbers             Boolean  @default(false)
+    requiredSpecialChars       String?
+    passwordHistoryDepth       Int      @default(0)
+    passwordExpirationDays     Int      @default(0)
+    lockoutThreshold           Int      @default(5)
+    lockoutDurationMinutes     Int      @default(15)
+    createdAt                  DateTime @default(now())
+    updatedAt                  DateTime @updatedAt
 
     // Allow everyone to read registration settings (needed for sign-up page)
     @@allow('read', true)
@@ -8131,6 +8420,7 @@ enum SsoProviderType {
     APPLE
     MAGIC_LINK
     MICROSOFT
+    LDAP
 
     @@deny('create,update,delete', auth() == null)
     @@allow('read', true)
@@ -8297,6 +8587,96 @@ model TestmoImportMapping {
     @@allow('all', auth().access == 'ADMIN')
 }
 
+enum QaseImportStatus {
+    QUEUED
+    RUNNING
+    READY
+    COMPLETED
+    FAILED
+    CANCELED
+}
+
+enum QaseImportPhase {
+    FETCHING
+    CONFIGURING
+    IMPORTING
+}
+
+model QaseImportJob {
+    id                     String              @id @default(cuid())
+    createdAt              DateTime            @default(now())
+    updatedAt              DateTime            @updatedAt
+    createdById            String
+    createdBy              User                @relation(fields: [createdById], references: [id])
+    status                 QaseImportStatus    @default(QUEUED)
+    statusMessage          String?
+    phase                  QaseImportPhase?
+    apiHost                String
+    // Encrypted Qase API token; cleared when the job finishes or is canceled
+    apiToken               String?             @omit
+    projects               Json
+    fetchProgress          Json?
+    startedAt              DateTime?
+    completedAt            DateTime?
+    canceledAt             DateTime?
+    cancelRequested        Boolean             @default(false)
+    durationMs             Int?
+    error                  String?
+    processedCount         Int                 @default(0)
+    totalCount             Int                 @default(0)
+    currentEntity          String?
+    estimatedTimeRemaining String?
+    processingRate         String?
+    activityLog            Json?
+    entityProgress         Json?
+    configuration          Json?
+    analysis               Json?
+    lastImportStartedAt    DateTime?
+    staging                QaseImportStaging[]
+    mappings               QaseImportMapping[]
+
+    @@index([createdById])
+    @@index([status])
+    @@index([createdAt])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+}
+
+model QaseImportStaging {
+    id          Int           @id @default(autoincrement())
+    jobId       String
+    job         QaseImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+    // Null for workspace-level records (users, custom fields)
+    projectCode String?
+    entity      String
+    sourceId    String
+    rowIndex    Int
+    data        Json
+    createdAt   DateTime      @default(now())
+
+    @@index([jobId, entity, rowIndex])
+    @@index([jobId, entity, projectCode, sourceId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+}
+
+// What an import already created or matched, so a retry does not duplicate it
+model QaseImportMapping {
+    id          Int           @id @default(autoincrement())
+    jobId       String
+    job         QaseImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+    // Empty for workspace-level records
+    projectCode String        @default("")
+    entity      String
+    sourceId    String
+    targetId    String
+    createdAt   DateTime      @default(now())
+
+    @@unique([jobId, entity, projectCode, sourceId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+}
+
 model Comment {
     id               String           @id @default(cuid())
     content          Json             // TipTap JSON format
@@ -8435,6 +8815,8 @@ enum AuditAction {
     PASSWORD_POLICY_CHANGED
     FORCE_PASSWORD_CHANGE
     PASSWORD_REVOKED
+    PASSKEY_REGISTERED
+    PASSKEY_REMOVED
     WEBHOOK_RECEIVED
     WEBHOOK_DISPATCHED
     WEBHOOK_REPLAYED
@@ -8504,7 +8886,7 @@ model AuditLog {
     @@deny('update, delete', true)
 
     @@deny('read', (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && auth().access == 'NONE')
-    @@deny('read', (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read', auth().access == 'ADMIN')
     @@allow('read', auth().id == userId)
     @@allow('read', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
@@ -9102,5 +9484,64 @@ model CaseQuarantine {
          project.defaultRole.rolePermissions?[area == 'FailurePatterns' && canAddEdit])
     )
 
+    @@allow('all', auth().access == 'ADMIN')
+}
+
+enum StorageScanStatus {
+    RUNNING
+    COMPLETED
+    FAILED
+}
+
+enum StorageObjectStatus {
+    REFERENCED
+    ORPHAN
+}
+
+// One run of the storage scan started from Admin > Attachments.
+model StorageScan {
+    id           Int               @id @default(autoincrement())
+    status       StorageScanStatus @default(RUNNING)
+    startedAt    DateTime          @default(now()) @db.Timestamptz(6)
+    finishedAt   DateTime?         @db.Timestamptz(6)
+    startedById  String?
+    objectCount  Int               @default(0)
+    objectBytes  BigInt            @default(0)
+    orphanCount  Int               @default(0)
+    orphanBytes  BigInt            @default(0)
+    missingCount Int               @default(0)
+    error        String?
+
+    @@index([startedAt])
+
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+}
+
+// An object the last storage scan found in the bucket.
+model StorageObject {
+    key          String              @id
+    size         BigInt
+    lastModified DateTime            @db.Timestamptz(6)
+    folder       String
+    status       StorageObjectStatus
+    scanId       Int
+
+    @@index([status, folder])
+    @@index([scanId])
+
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+}
+
+// An attachment whose file the last storage scan did not find in the bucket.
+model StorageMissingFile {
+    attachmentId Int    @id
+    key          String
+    scanId       Int
+
+    @@index([scanId])
+
+    @@deny('all', auth() == null)
     @@allow('all', auth().access == 'ADMIN')
 }

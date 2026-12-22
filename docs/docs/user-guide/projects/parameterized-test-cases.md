@@ -32,7 +32,7 @@ Datasets are **versioned**: every save creates a new immutable version. A run ca
 
 There are two entry points:
 
-- **Inline on Add Case** — when you create a new case from the repository, a **Configure parameters** button appears above the Steps field in the Add Case form, in the same spot it lives on the case details page. The button shows on templates that include a **Steps** field (parameter `@chip` references need a step to live in) and is hidden otherwise. Clicking opens a sheet from the right with a slimmed-down editor — parameter columns, dataset rows, type and required/sensitive flags. The button label updates to `Parameters (N)` once columns are authored. When you save the case, its parameters, and its dataset rows all land in one atomic write. The full editor (CSV import, allowed-values authoring for SELECT, per-cell sensitive masking) is still available on the created case.
+- **Inline on Add Case** — when you create a new case from the repository, a **Configure parameters** button appears above the Steps field in the Add Case form, in the same spot it lives on the case details page. The button shows on templates that include a **Steps** field (parameter `@chip` references need a step to live in) and is hidden otherwise. Clicking opens a sheet from the right with a slimmed-down editor — parameter columns, dataset rows, type, required/sensitive flags, and the allowed values of a `SELECT`. The button label updates to `Parameters (N)` once columns are authored. When you save the case, its parameters, and its dataset rows all land in one atomic write. The full editor (CSV import, lookup datasets for `SELECT`, per-cell sensitive masking) is available on the created case.
 - **Full editor on an existing case** — open the test case, then click **Configure Parameters** at the top of the case editor. The sheet that opens has two tabs:
 
 ### Parameters tab
@@ -43,13 +43,19 @@ Declare the parameters your case needs. Each parameter has:
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Name**      | The chip name you'll use in steps (e.g. `username`). Lowercase + numbers + underscore is conventional.                                                                |
 | **Type**      | `STRING`, `INTEGER`, `BOOLEAN`, or `SELECT` (see [SELECT availability](#select-parameter-availability)). Controls cell editing and per-row validation.                |
-| **Default**   | Value to use when no row supplies one.                                                                                                                                |
+| **Default**   | Value a run uses for a row that has none.                                                                                                                                |
 | **Required**  | When set, rows with no value for this parameter fail validation on save.                                                                                              |
 | **Sensitive** | When set, values are masked as `••••••` in the UI for users without the right role permission (see [Permissions & Sensitive Values](#permissions--sensitive-values)). |
 
+Two parameters of a case cannot have the same name. Names that differ only in upper and lower case are different names.
+
+A default value has to fit the parameter's type: a whole number for `INTEGER`, one of the allowed values for `SELECT`.
+
+Renaming a parameter also updates this case's steps, its dataset rows, its mapping to a shared dataset, and the iterations of its runs. It does not change shared steps, as other cases may use them; edit a reference there by hand.
+
 #### SELECT parameter availability
 
-`SELECT` parameters have two sources for their allowed values: an **inline list** typed into the dialog one-per-line, or a **lookup dataset** — another shared dataset whose first column is treated as the option list (useful when the same dropdown values are reused across many cases).
+`SELECT` parameters have two sources for their allowed values: an **inline list** typed into the dialog one-per-line, or a **lookup dataset** — a shared dataset of the project, picked by name (useful when the same dropdown values are reused across many cases). The options are the values of the column with the same name as the parameter or, when there is no such column, of the first column.
 
 `SELECT` is offered when adding or editing a parameter through the **Configure Parameters → Parameters tab** on a test case (the owner-bound editing surface). It is intentionally **not** offered in the standalone Shared Dataset Editor's **Add column** dialog because a `SELECT` column needs a secondary list (allowed values or a lookup dataset) that doesn't fit a quick-add inline flow. If you need a SELECT-typed column on a shared dataset today, declare it on a case via Configure Parameters and assign the shared dataset to that case; the cell editor in the shared dataset grid recognizes the SELECT type and renders it as a dropdown driven by the configured options.
 
@@ -58,18 +64,23 @@ Declare the parameters your case needs. Each parameter has:
 Each row in this tab becomes one iteration when the case runs. The grid is a spreadsheet-style editor:
 
 - Click a cell to edit it. Tab moves right; Enter moves down; Esc cancels.
-- `BOOLEAN` cells are direct-toggle checkboxes — no edit mode.
-- `INTEGER` cells reject non-numeric input on commit.
-- Required cells with no value show a red border and refuse the save.
+- Drag a row by its handle to move it.
+- `BOOLEAN` cells are direct-toggle checkboxes.
+- A value that does not fit is not saved, and the reason shows under the cell: text in an `INTEGER` cell, or an emptied cell of a required parameter.
 - Sensitive cells render as `••••••`; click to reveal (for permitted viewers) before editing.
 - The **Label** column is free-text — surfaces on the iteration row in execution so testers can scan the table at a glance ("Good username", "Empty password", etc.).
+- **Paste CSV** takes comma- or tab-separated text and matches its columns to the parameters by name.
 - **Import CSV** opens a wizard that maps the file's columns to the case's parameters. You can save that mapping and apply it to later imports. See [Saved Column Mappings](../../import-export.md#saved-column-mappings).
+
+Both treat the first line as the column names and match them without regard to upper and lower case. A column named `label` fills the **Label** column. Cells of parameters that are not required can be empty. If any cell does not fit its parameter, nothing is imported, and each problem is listed with its row, parameter and reason. The new rows replace the existing ones or are added after them, as you choose.
 
 ![The Configure Parameters sheet open on the Dataset tab, showing a five-row dataset with a Label column and one column per declared parameter](/img/screenshots/user-guide/projects/parameterized/dataset-tab.png)
 
 ### @param chips in step text
 
 Inside any step or expected-result field, type `@` to open the parameter picker, or click the **Insert Parameter** toolbar button. The inserted chip displays as `@username` and renders the iteration's value when the step is shown during execution. Sensitive parameter chips render as `••••••` unless the viewer has the right permission.
+
+Where a step leaves the app as text, in a CSV or PDF export, in a prompt to an AI model, or through the API, a chip is written as `@username`. When a step of the case is written back as text, by a CSV import that updates the case, by AI case upkeep, or through the API, `@username` becomes a chip again if the case has a parameter of that name.
 
 A chip that references a parameter name not declared on the case shows a warning underline — fix it by either adding the parameter or removing the chip before saving the case.
 
@@ -79,38 +90,54 @@ A chip that references a parameter name not declared on the case shows a warning
 
 The toggle at the top of the Dataset tab switches between **Local** (owner-bound, edited inline on this case) and **Shared** (a project-scoped dataset assigned to this case). At any time a case has at most one of each: zero or one owner-bound dataset, zero or one shared-dataset assignment.
 
+A run uses the local rows when the case has any, and otherwise the rows of the assigned shared dataset. To let the shared dataset take over, delete the local rows. To go back to local rows only, choose **Remove shared assignment** in the Shared view.
+
 In **Shared** mode you don't edit the dataset rows directly here — you pick a shared dataset and map its columns to this case's parameter names. Click **Manage shared dataset** to open the assignment dialog.
 
 ### Mapping columns to parameters
 
-A shared dataset is just a named table; the column names in the dataset don't have to match the parameter names on the case. The **mapping** is a per-case translation: for each column you either point it at a parameter on the case, or mark it **Skip** to ignore it. The mapping is stored on the assignment and used at iteration-generation time.
+A shared dataset is just a named table; the column names in the dataset don't have to match the parameter names on the case. The **mapping** is a per-case translation: for each column you either point it at a parameter on the case, or mark it **Skip** to ignore it. The mapping is stored on the assignment and used at iteration-generation time. A parameter takes one column. Choosing another shared dataset starts a new mapping.
 
 ### Pinning a version
 
-By default a case follows the **current** version of its shared dataset — every new save of the dataset becomes the source of truth for subsequent runs. Pin to a specific version when you want the case to stay on a known shape (e.g. while a wider migration is in flight). Test runs that have already snapshotted the dataset are unaffected either way.
+The assignment dialog offers three choices:
+
+- **Pin to current version** keeps the case on the version that is the newest now. This is the default.
+- **Follow latest** uses the newest version at the time each run is created.
+- **Pin to a specific version** keeps the case on an earlier version.
+
+Test runs that have already snapshotted the dataset are unaffected either way.
 
 ## The Standalone Shared Dataset Editor
 
-Shared datasets get their own full-page editor under **Project Settings → Test Case Parameters → Shared Datasets → Open editor**. This is the surface you use to author the dataset itself, independent of any one case.
+Shared datasets get their own full-page editor under **Project Settings → Test Case Parameters → Shared Datasets → Open editor**. This is the surface you use to author the dataset itself, independent of any one case. The pencil next to the dataset's name renames it.
 
 ### Column actions
 
 **Add column** opens a dialog with Name + Type (STRING / INTEGER / BOOLEAN) + Required + Sensitive. The new column is appended to the right with empty values across every row.
 
-**Delete column** is in the three-dot menu on each column header. The delete is **blocked** while any case maps a parameter to that column — the dialog lists the referencing cases as links so you can clear those mappings first. Newly-added unsaved columns skip the check (nothing can reference them yet).
+**Rename** is in the three-dot menu on each column header. The column keeps its values. Cases that follow the latest version stay mapped to it; a case pinned to an earlier version keeps that version's column names.
+
+**Delete column** is in the same menu. It removes the column's values from every row. The delete is **blocked** while any case maps a parameter to that column — the dialog lists the referencing cases as links so you can clear those mappings first. Newly-added unsaved columns skip the check (nothing can reference them yet).
 
 ### Importing data
 
-The **Paste CSV** button accepts a clipboard paste of comma- or tab-separated text and maps it to the existing columns by header. **Import CSV** opens the full wizard (file upload, column-mapping preview, validation report) and handles larger imports.
+**Paste CSV** and **Import CSV** work as they do on the [Dataset tab](#dataset-tab) of a case, and fill the columns the dataset has. Add the columns first. The imported rows are part of the draft until you click **Save**.
 
 ### Versioning & save semantics
 
 The editor edits a **draft** of the next version. Save is gated on dirty state (no changes → button is disabled). When you click **Save**:
 
-1. Per-cell validation runs (types, required, allowed values).
+1. Per-cell validation runs (types, required, allowed values). If a value does not fit, nothing is saved, and each problem is listed with its row, column and reason.
 2. A new immutable `DataSetVersion` is written.
 3. The dataset's `version` counter is incremented.
-4. Earlier versions remain available in the **Version history** picker for restore.
+4. Earlier versions remain available in the version picker.
+
+To bring back an earlier version, choose it in the version picker and click **Restore**. You can also edit it first and then save. Either way a new version is written. If you have unsaved changes, you are asked before another version replaces them.
+
+If someone else saved the dataset while you were editing it, your save is held back. You can discard your changes and load their version, or overwrite it with yours. Their version stays in the version picker.
+
+A save keeps the leases that running tests hold on rows you did not remove.
 
 ### Sensitive cells
 
@@ -121,18 +148,24 @@ The mask is applied by the server, not only by the screens. A user without the p
 A user without the permission can still edit a dataset that has sensitive columns:
 
 - Editing another cell of a row leaves its sensitive values as they are stored.
-- Typing a new value into a sensitive cell replaces the stored one. It is masked again once saved.
+- Click a masked cell to enter a new value. It replaces the stored one and is masked again once saved. Leave the cell empty to keep the stored value.
 - A shared dataset cannot be saved while any of its cells still shows the mask, because a saved version takes every value from the editor. The save is refused with a message; a user who can read the values makes the change, or the masked cells are given values.
 
 An automation that leases a dataset row receives the real values. The lease is how a test gets its data.
 
 ### Iteration cap
 
-A test case may not have more than **5000** iterations in a single run. The cap protects against runaway imports and oversized datasets. The editor will not save a dataset with more than 5000 rows, and the [CI import path](#ci-imports) refuses the entire upload if any case requests an iteration index above the cap.
+A test case may not have more than **5000** iterations in a single run. The cap protects against runaway imports and oversized datasets. A dataset cannot have more than 5000 rows, whether they are added in the editor or imported, and the [CI import path](#ci-imports) refuses the entire upload if any case requests an iteration index above the cap.
 
 ## Iteration Execution
 
 When a test run is created from a parameterized case, TestPlanIt generates one `TestRunCaseIteration` row per dataset row. Each iteration gets its own per-row status; the case row in the run summarises the worst-of status across iterations.
+
+The same happens for a case that is added to a run later, wherever it is added: in the run, from the case's menu or result history, by a CSV import, by a webhook action, for an automated execution, or through the API. A case that is removed from a run and added again gets the rows its dataset has at that moment.
+
+If a case had no rows when it was added to the run, add the rows to its dataset, open the case in the run, and click **Generate iterations**. The button shows until the case has a result.
+
+Results are recorded on the iterations. A result for the case as a whole is refused when the case has iterations.
 
 ### The iteration drill-down
 
@@ -148,16 +181,28 @@ The **Add Result** form on the iteration row is the same form used for non-param
 
 The **Pass & Next iteration** button is a convenience that records Pass on the current iteration and advances to the next one in the same run — useful for happy-path tables where most rows pass.
 
+The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** removes the results recorded on the iteration: it returns to **Pending** and leaves the count. The removed results go to the trash, where they can be restored. A result a [CI import](#ci-imports) reported for the iteration is not removed, so the iteration then shows that result. Resetting takes **Delete** on **Test Run Results**.
+
+### Overriding values
+
+**Override values** in an iteration's menu changes the values of that one iteration in this run. It takes the same permission as recording a result. The dataset and other runs are not affected.
+
+An iteration that has a result cannot be overridden, as the result was recorded with its values. Reset the result first.
+
+### Marking with a status
+
+**Mark with status** records a result on one or more iterations at once. The project's rules for results apply: a reason is needed when the outcome changes and the project requires one. Where a result field or a linked issue is required, add the results one by one.
+
 ### Worst-of rollup
 
-The case-level status in the run rolls up from its iterations using these rules, in order:
+The case-level status in the run rolls up from its iterations using these rules, in order. An iteration recorded as **Untested** does not count as a recorded result, so it never outvotes a real outcome.
 
-1. **No iteration has a recorded result yet** → the case shows the first untested status configured in the project (lowest `order` whose flags are not success / not failure / not completed).
+1. **No iteration has a recorded result yet** → the case shows **Untested** when an iteration was recorded that way; otherwise it has no status and shows as **Pending**.
 2. **At least one iteration is in a failure status** → the case shows the **most-frequent failure status** across iterations. Ties break to the failure status with the lowest `order`.
 3. **No failures, at least one success** → the case shows the most-frequent success status. Same tie-break.
 4. **Some iterations recorded but none are success or failure** → the case shows the most-frequent status among all recorded iterations. Same tie-break.
 
-The algorithm only looks at the `isSuccess` / `isFailure` / `isCompleted` flags and the `order` field on each Status — status _names_ are admin-defined and never consulted. So if your project defines "Blocked" as neither success nor failure (the default), it's treated like any other non-success / non-failure status in rule 4; it doesn't have a built-in tier of its own. Editing one iteration's status recomputes the rollup immediately.
+Apart from recognizing the built-in Untested status, the algorithm only looks at the `isSuccess` / `isFailure` / `isCompleted` flags and the `order` field on each Status — status _names_ are admin-defined and never consulted. So if your project defines "Blocked" as neither success nor failure (the default), it's treated like any other non-success / non-failure status in rule 4; it doesn't have a built-in tier of its own. Editing one iteration's status recomputes the rollup immediately.
 
 ## Test Result History
 
@@ -168,7 +213,7 @@ Open the **Test Result History** panel on a case to see every result it has ever
 
 ## Iteration Matrix Report
 
-The **Parameterized Test Iteration Matrix** is a pre-built [report](./reports/iteration-matrix.md) that lays iteration results out in a 3-axis grid: **case × configuration × parameter row**. Each cell is colored by the iteration's worst-of status across the filtered runs.
+The **Parameterized Test Iteration Matrix** is a pre-built [report](./reports/iteration-matrix.md) that lays iteration results out in a 3-axis grid: **case × configuration × parameter row**. Rows of a case's own dataset are matched across runs by the dataset row, so adding, deleting or moving other rows does not shift their results. Rows that only older runs had are listed after the current ones. Each cell is colored by the iteration's worst-of status across the filtered runs.
 
 Open the project's **Reports** page and choose **Parameterized Test Iteration Matrix** from the Report Type dropdown. The matrix loads aggregated cells server-side and refuses requests over **10,000 cells** (e.g. 200 cases × 50 configurations × 1 parameter row) — narrow the filters when the cap is hit.
 
@@ -245,7 +290,9 @@ Access to both surfaces:
 
 ## Permissions & Sensitive Values
 
-Sensitive parameter values are gated by the existing **Read Sensitive** flag on two role permission areas — no new permission was introduced for this feature:
+Editing a dataset takes **Add/Edit** on the **Datasets** area: a shared dataset, or the data rows of a parameterized test case. Deleting a shared dataset takes **Delete** there. Defining a case's parameters is part of editing the case and takes **Add/Edit** on the **Test Case Repository**. A user without **Datasets** Add/Edit sees the dataset read-only.
+
+Sensitive parameter values are gated by the **Read Sensitive** flag on two role permission areas, in the role that applies to the user in the project:
 
 | Surface                                                                           | Gate                                                     |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -253,6 +300,15 @@ Sensitive parameter values are gated by the existing **Read Sensitive** flag on 
 | Iteration cells in execution, matrix cells, matrix CSV export, issue-prefill body | `Test Run Result Restricted Fields` → `canReadSensitive` |
 
 Without the relevant grant, sensitive values render as `••••••` in the UI and `[REDACTED]` in the issue body and CSV exports. System admins bypass both gates. For the broader role permission model see the [Roles guide](../roles.md) and [Permissions overview](../permissions-guide.md).
+
+The same gates cover these places:
+
+- **Default values.** The default value of a sensitive parameter is masked like a dataset value, for a viewer without `Test Case Restricted Fields` → `canReadSensitive`. Saving the parameter with the mask in place keeps the stored default.
+- **Flags set after a run was created.** A value is masked in a run when its parameter is flagged sensitive now, even if it was not when the run was created.
+- **Shared datasets.** A column flagged sensitive in a shared dataset is masked in every run that uses it, under the parameter the column is mapped to, whether or not that parameter is flagged on the test case. Flagging a column also masks it in the dataset's earlier versions.
+- **Reserving rows.** Leasing a row through the [test data reservation API](../../test-data-reservation.md) returns the row's real values, so a dataset with sensitive columns can only be leased by a caller with `Test Case Restricted Fields` → `canReadSensitive` in the project.
+- **Audit log.** Audit entries never hold the values an iteration ran with or a parameter's default value as row changes. The entries written when a result is recorded on an iteration, iterations are skipped, or an iteration's values are changed hold the values with the sensitive ones masked, whoever made the change.
+- **API queries.** A query through the API that filters, sorts or groups on stored dataset values, iteration values or parameter default values is refused (`SENSITIVE_VALUE_FILTER`) unless the caller may read sensitive values in every project the query can reach.
 
 ### What "sensitive" actually means
 

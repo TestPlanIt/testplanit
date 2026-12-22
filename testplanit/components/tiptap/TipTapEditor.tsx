@@ -1,7 +1,5 @@
 "use client";
 
-import { useClientQueries } from "@zenstackhq/tanstack-query/react";
-import { schema } from "~/zenstack/schema";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Color } from "@tiptap/extension-color";
@@ -31,7 +29,6 @@ import styles from "~/styles/TipTapEditor.module.css";
 import { ContentItemMenu } from "./menus/ContentItemMenu";
 import { Video } from "./video";
 // import { Image } from "@tiptap/extension-image";
-// import ImageResize from "tiptap-extension-resize-image";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import { Slice } from "@tiptap/pm/model";
@@ -118,6 +115,7 @@ import { InsertParameterToolbarButton } from "./InsertParameterToolbarButton";
 import { UndeclaredParameterWarning } from "./UndeclaredParameterWarning";
 import { readToolbarState, type ToolbarState } from "./toolbarState";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 /**
  * Extensions that take no per-instance options. Extension instances carry no
@@ -189,6 +187,11 @@ interface TipTapEditorProps {
   ariaLabel?: string;
   parameters?: ParameterChipMeta[];
   onOpenParametersSheet?: () => void;
+  /**
+   * Whether images and videos can be added. Off where the content goes
+   * somewhere that cannot hold them.
+   */
+  allowMedia?: boolean;
 }
 
 const TipTapEditor: React.FC<TipTapEditorProps> = ({
@@ -202,6 +205,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   ariaLabel,
   parameters,
   onOpenParametersSheet,
+  allowMedia = true,
 }) => {
   const t = useTranslations("common.editor");
   const tCommon = useTranslations("common");
@@ -224,22 +228,9 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   const projectIdNumber = projectId ? parseInt(projectId) : NaN;
   const isValidProjectId = !isNaN(projectIdNumber) && projectIdNumber > 0;
 
-  const { data: llmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    {
-      where: {
-        projectId: projectIdNumber,
-        isActive: true,
-      },
-      include: {
-        llmIntegration: true,
-      },
-    },
-    {
-      enabled: isValidProjectId, // Only run query if projectId is valid
-    }
-  );
+  const { model: aiModel } = useProjectAi(projectIdNumber, {
+    enabled: isValidProjectId,
+  });
   const [linkUrl, setLinkUrl] = useState("");
   const [isLinkPopoverOpen, setIsLinkPopoverOpen] = useState(false);
   const [isEmojiPopoverOpen, setIsEmojiPopoverOpen] = useState(false);
@@ -282,6 +273,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
 
   const handleFile = useCallback(
     async (editor: any, files: File[], pos?: number) => {
+      if (!allowMedia) return;
       for (const file of files) {
         const fileUrl = await handleImageUpload(file);
         if (fileUrl) {
@@ -313,7 +305,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
         }
       }
     },
-    [handleImageUpload]
+    [handleImageUpload, allowMedia]
   );
 
   const validateContent = useCallback((content: any) => {
@@ -654,22 +646,20 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   };
 
   const processAiRequest = async (prompt: string, text: string) => {
-    if (!llmIntegrations?.length || !isValidProjectId) return;
+    if (!aiModel || !isValidProjectId) return;
 
     setIsAiLoading(true);
     setAiResponse("");
     setAiHasError(false);
 
     try {
-      const activeLlm = llmIntegrations[0]; // Use first active LLM
-
       const response = await apiFetch(`/api/llm/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          llmIntegrationId: activeLlm.llmIntegrationId,
+          llmIntegrationId: aiModel.id,
           message: `${prompt}\n\n"${text}"`,
           projectId: projectIdNumber,
           feature: "editor-assistant",
@@ -802,16 +792,17 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
 
   return (
     <div
-      className={cn("overflow-auto flex flex-col w-full", className)}
+      className={cn("flex w-full flex-col overflow-auto", className)}
       style={style}
       ref={editorContainerRef}
     >
       {loading && <LoadingSpinnerAlert />}
       {!readOnly && (
-        <div className="flex items-center px-0.5 p-1.5 bg-muted border-t sticky bottom-0 z-10 overflow-x-auto whitespace-nowrap sm:relative sm:border-b gap-2 w-full">
+        <div className="sticky bottom-0 z-10 flex w-full items-center gap-2 overflow-x-auto border-t bg-muted p-1.5 px-0.5 whitespace-nowrap sm:relative sm:border-b">
           <input
             title={t("setColor")}
-            className="w-4 h-8 min-w-4"
+            aria-label={t("setColor")}
+            className="h-8 w-4 min-w-4"
             type="color"
             value={color}
             onChange={(event) => {
@@ -832,7 +823,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-bold"
               aria-label={t("bold")}
             >
-              <Bold className="w-4 h-4" />
+              <Bold className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -843,7 +834,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-italic"
               aria-label={t("italic")}
             >
-              <Italic className="w-4 h-4" />
+              <Italic className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -854,7 +845,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-strikethrough"
               aria-label={t("strikethrough")}
             >
-              <StrikethroughIcon className="w-4 h-4" />
+              <StrikethroughIcon className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -865,7 +856,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-underline"
               aria-label={t("underline")}
             >
-              <UnderlineIcon className="w-4 h-4" />
+              <UnderlineIcon className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -876,7 +867,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-code"
               aria-label={t("code")}
             >
-              <CodeIcon className="w-4 h-4" />
+              <CodeIcon className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -887,7 +878,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-clear-formatting"
               aria-label={t("contentMenu.clearFormatting")}
             >
-              <RemoveFormatting className="w-4 h-4" />
+              <RemoveFormatting className="h-4 w-4" />
             </Button>
           </ButtonGroup>
 
@@ -916,7 +907,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex justify-between"
+                  className="flex w-full justify-between"
                   onClick={() => editor.chain().focus().setParagraph().run()}
                   data-testid="tiptap-paragraph"
                 >
@@ -926,7 +917,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex justify-between"
+                  className="flex w-full justify-between"
                   onClick={() =>
                     editor.chain().focus().toggleHeading({ level: 1 }).run()
                   }
@@ -938,7 +929,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex justify-between"
+                  className="flex w-full justify-between"
                   onClick={() =>
                     editor.chain().focus().toggleHeading({ level: 2 }).run()
                   }
@@ -950,7 +941,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex justify-between"
+                  className="flex w-full justify-between"
                   onClick={() =>
                     editor.chain().focus().toggleHeading({ level: 3 }).run()
                   }
@@ -962,7 +953,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex justify-between"
+                  className="flex w-full justify-between"
                   onClick={() => editor.chain().focus().setCodeBlock().run()}
                   data-testid="tiptap-code-block"
                 >
@@ -981,7 +972,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-bullet-list"
               aria-label={t("bulletList")}
             >
-              <List className="w-4 h-4" />
+              <List className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -992,7 +983,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-ordered-list"
               aria-label={t("orderedList")}
             >
-              <ListOrdered className="w-4 h-4" />
+              <ListOrdered className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -1003,7 +994,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               data-testid="tiptap-blockquote"
               aria-label={t("blockquote")}
             >
-              <QuoteIcon className="w-4 h-4" />
+              <QuoteIcon className="h-4 w-4" />
             </Button>
             <Popover>
               <PopoverTrigger asChild>
@@ -1015,7 +1006,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                   data-testid="tiptap-table-trigger"
                   aria-label={t("table.insertTable")}
                 >
-                  <Table2 className="w-4 h-4" />
+                  <Table2 className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent
@@ -1025,7 +1016,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="w-full flex gap-2 justify-start"
+                  className="flex w-full justify-start gap-2"
                   onClick={() =>
                     editor
                       .chain()
@@ -1044,13 +1035,13 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-between"
+                      className="flex w-full justify-between gap-2"
                       onClick={() =>
                         editor.chain().focus().toggleHeaderRow().run()
                       }
                       data-testid="tiptap-toggle-header-row"
                     >
-                      <span className="flex gap-2 items-center">
+                      <span className="flex items-center gap-2">
                         <PanelTop size={16} />
                         {t("table.headerRow")}
                       </span>
@@ -1060,7 +1051,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start"
+                      className="flex w-full justify-start gap-2"
                       onClick={() =>
                         editor.chain().focus().addColumnBefore().run()
                       }
@@ -1072,7 +1063,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start"
+                      className="flex w-full justify-start gap-2"
                       onClick={() =>
                         editor.chain().focus().addColumnAfter().run()
                       }
@@ -1084,7 +1075,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start text-destructive"
+                      className="flex w-full justify-start gap-2 text-destructive"
                       onClick={() =>
                         editor.chain().focus().deleteColumn().run()
                       }
@@ -1097,7 +1088,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start"
+                      className="flex w-full justify-start gap-2"
                       onClick={() =>
                         editor.chain().focus().addRowBefore().run()
                       }
@@ -1109,7 +1100,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start"
+                      className="flex w-full justify-start gap-2"
                       onClick={() => editor.chain().focus().addRowAfter().run()}
                       data-testid="tiptap-add-row-after"
                     >
@@ -1119,7 +1110,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start text-destructive"
+                      className="flex w-full justify-start gap-2 text-destructive"
                       onClick={() => editor.chain().focus().deleteRow().run()}
                       data-testid="tiptap-delete-row"
                     >
@@ -1130,7 +1121,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="w-full flex gap-2 justify-start text-destructive"
+                      className="flex w-full justify-start gap-2 text-destructive"
                       onClick={() => editor.chain().focus().deleteTable().run()}
                       data-testid="tiptap-delete-table"
                     >
@@ -1144,114 +1135,110 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
           </ButtonGroup>
 
           <ButtonGroup>
-            {isValidProjectId &&
-              llmIntegrations &&
-              llmIntegrations.length > 0 && (
-                <DropdownMenu
-                  onOpenChange={(open) => {
-                    if (open) {
-                      // Always capture content fresh when opening dropdown
-                      // This ensures we get current selection state
-                      const content = captureEditorContent();
-                      setCapturedContent(content);
-                    } else {
-                      // Reset captured content when dropdown closes
-                      // This ensures fresh capture on next interaction
-                      setCapturedContent(null);
-                    }
-                  }}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="p-2"
-                      title={tAi("title")}
-                    >
-                      <Wand2 className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56">
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("improveWriting")}
-                    >
-                      {tAi("improveWriting")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("makeShorter")}
-                    >
-                      {tAi("makeShorter")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("makeLonger")}
-                    >
-                      {tAi("makeLonger")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("fixGrammar")}
-                    >
-                      {tAi("fixGrammar")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        {tAi("changeTone")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("professional")}
-                        >
-                          {tAi("professional")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("casual")}
-                        >
-                          {tAi("casual")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("formal")}
-                        >
-                          {tAi("formal")}
-                        </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        {tAi("translate")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "English")}
-                        >
-                          {tAi("english")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "Spanish")}
-                        >
-                          {tAi("spanish")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "French")}
-                        >
-                          {tAi("french")}
-                        </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("summarize")}
-                    >
-                      {tAi("summarize")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("addExamples")}
-                    >
-                      {tAi("addExamples")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+            {isValidProjectId && aiModel && (
+              <DropdownMenu
+                onOpenChange={(open) => {
+                  if (open) {
+                    // Always capture content fresh when opening dropdown
+                    // This ensures we get current selection state
+                    const content = captureEditorContent();
+                    setCapturedContent(content);
+                  } else {
+                    // Reset captured content when dropdown closes
+                    // This ensures fresh capture on next interaction
+                    setCapturedContent(null);
+                  }
+                }}
+              >
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="p-2"
+                    title={tAi("title")}
+                  >
+                    <Wand2 className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56">
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("improveWriting")}
+                  >
+                    {tAi("improveWriting")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("makeShorter")}
+                  >
+                    {tAi("makeShorter")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("makeLonger")}
+                  >
+                    {tAi("makeLonger")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("fixGrammar")}
+                  >
+                    {tAi("fixGrammar")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {tAi("changeTone")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("professional")}
+                      >
+                        {tAi("professional")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("casual")}
+                      >
+                        {tAi("casual")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("formal")}
+                      >
+                        {tAi("formal")}
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {tAi("translate")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "English")}
+                      >
+                        {tAi("english")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "Spanish")}
+                      >
+                        {tAi("spanish")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "French")}
+                      >
+                        {tAi("french")}
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => handleAiPrompt("summarize")}>
+                    {tAi("summarize")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("addExamples")}
+                  >
+                    {tAi("addExamples")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             <Popover
               open={isLinkPopoverOpen}
@@ -1264,11 +1251,12 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                   size="sm"
                   className="p-2"
                   onClick={handleLinkClick}
+                  aria-label={t("textMenu.setLink")}
                 >
-                  <LinkIcon className="w-4 h-4" />
+                  <LinkIcon className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="p-2 w-60 flex flex-col gap-2">
+              <PopoverContent className="flex w-60 flex-col gap-2 p-2">
                 <Input
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
@@ -1290,7 +1278,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                     onClick={removeLink}
                     className="flex-1"
                   >
-                    <Trash className="w-4 h-4" />
+                    <Trash className="h-4 w-4" />
                   </Button>
                 </div>
               </PopoverContent>
@@ -1314,12 +1302,13 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={() => setIsEmojiPopoverOpen(true)}
+                  aria-label={t("insertEmoji")}
                 >
-                  <Smile className="w-4 h-4" />
+                  <Smile className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="p-2 w-60 max-h-80 flex flex-col gap-2 overflow-auto"
+                className="flex max-h-80 w-60 flex-col gap-2 overflow-auto p-2"
                 onWheel={(e) => e.stopPropagation()}
               >
                 <div className="grid grid-cols-8 gap-2">
@@ -1337,15 +1326,18 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               </PopoverContent>
             </Popover>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="p-2"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="w-4 h-4" />
-            </Button>
+            {allowMedia && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="p-2"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label={t("uploadFile")}
+              >
+                <Upload className="h-4 w-4" />
+              </Button>
+            )}
           </ButtonGroup>
 
           <input
@@ -1370,8 +1362,9 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               className="p-2"
               onClick={() => editor.chain().focus().undo().run()}
               disabled={!toolbar.canUndo}
+              aria-label={tCommon("actions.undo")}
             >
-              <Undo2 className="w-4 h-4" />
+              <Undo2 className="h-4 w-4" />
             </Button>
             <Button
               type="button"
@@ -1380,17 +1373,18 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               className="p-2"
               onClick={() => editor.chain().focus().redo().run()}
               disabled={!toolbar.canRedo}
+              aria-label={t("redo")}
             >
-              <Redo2 className="w-4 h-4" />
+              <Redo2 className="h-4 w-4" />
             </Button>
           </ButtonGroup>
         </div>
       )}
-      <div className="overflow-y-auto flex-1 w-full relative">
+      <div className="relative w-full flex-1 overflow-y-auto">
         <ContentItemMenu editor={editor} editable={!readOnly} />
         <EditorContent
           editor={editor}
-          className={`mt-0.5 ${!readOnly ? "ps-3 border-4 border-primary/20" : ""} border-accent-foreground/10 border rounded-lg prose prose-xs sm:prose-sm lg:prose xl:prose-lg max-w-none w-full focus:outline-none ${styles.editorContent}`}
+          className={`mt-0.5 ${!readOnly ? "border-4 border-primary/20 ps-3" : ""} prose-xs prose w-full max-w-none rounded-lg border border-accent-foreground/10 focus:outline-none sm:prose-sm lg:prose xl:prose-lg ${styles.editorContent}`}
         />
       </div>
       {parameters && parameters.length > 0 && editor && (
@@ -1418,7 +1412,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
           }
         }}
       >
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-h-[80vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{tAi("title")}</DialogTitle>
             <DialogDescription className="sr-only">
@@ -1426,13 +1420,13 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <h4 className="font-medium mb-2">{tAi("originalText")}:</h4>
-              <div className="p-3 bg-muted rounded text-sm h-64 overflow-y-auto">
+              <h4 className="mb-2 font-medium">{tAi("originalText")}:</h4>
+              <div className="h-64 overflow-y-auto rounded bg-muted p-3 text-sm">
                 {originalTextContent && originalTextContent.includes("<") ? (
                   <div
-                    className="prose prose-sm dark:prose-invert max-w-none"
+                    className="prose prose-sm max-w-none dark:prose-invert"
                     dangerouslySetInnerHTML={{ __html: originalTextContent }}
                   />
                 ) : (
@@ -1444,16 +1438,16 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
             </div>
 
             <div>
-              <h4 className="font-medium mb-2">{tAi("suggestion")}:</h4>
-              <div className="p-3 border rounded h-64 overflow-y-auto">
+              <h4 className="mb-2 font-medium">{tAi("suggestion")}:</h4>
+              <div className="h-64 overflow-y-auto rounded border p-3">
                 {isAiLoading ? (
                   <div className="flex items-center justify-center py-8">
-                    <Loader2 className="w-6 h-6 animate-spin" />
+                    <Loader2 className="h-6 w-6 animate-spin" />
                     <span className="ms-2">{tAi("generating")}</span>
                   </div>
                 ) : (
                   <div
-                    className="prose prose-sm dark:prose-invert max-w-none text-sm"
+                    className="prose prose-sm max-w-none text-sm dark:prose-invert"
                     dangerouslySetInnerHTML={{
                       __html: aiResponse || tAi("noSuggestion"),
                     }}

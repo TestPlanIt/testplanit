@@ -27,8 +27,8 @@ import {
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
 import { BULLMQ_PREFIX } from "../lib/bullPrefix";
-import { createTestCaseVersionInTransaction } from "../lib/services/testCaseVersionService";
-import { syncRepositoryCaseToElasticsearch } from "../services/repositoryCaseSync";
+import { createTestCaseVersionsInTransaction } from "../lib/services/testCaseVersionService";
+import { syncRepositoryCasesInChunks } from "../services/repositoryCaseSync";
 
 // ─── Job data / result types ────────────────────────────────────────────────
 
@@ -530,15 +530,16 @@ async function relocateWithinProject(
   // ES stores each case's folder path, so every case in the move is
   // re-synced — including cases whose rows didn't change but whose folder
   // was reparented. Best-effort, after commit.
-  for (const sourceCase of sourceCases) {
-    syncRepositoryCaseToElasticsearch(
-      sourceCase.id,
-      job.data.tenantId,
-      db
-    ).catch((err) =>
-      console.error(`ES sync failed for moved case ${sourceCase.id}:`, err)
-    );
-  }
+  void syncRepositoryCasesInChunks(
+    sourceCases.map((sourceCase) => sourceCase.id),
+    job.data.tenantId,
+    db
+  ).catch((err) =>
+    console.error(
+      `Copy-move job ${job.id}: ES sync of moved cases failed:`,
+      err
+    )
+  );
 
   // Audit the rows that changed: relocated cases and reparented folders.
   for (const move of caseMoves) {
@@ -577,6 +578,29 @@ async function relocateWithinProject(
 }
 
 // ─── Processor ──────────────────────────────────────────────────────────────
+
+/**
+ * How many source cases are held in memory, with all they carry, at once,
+ * and how many are copied per transaction.
+ */
+const SOURCE_CASE_CHUNK = 200;
+
+/** The name a copy takes when its own is taken: "(copy)", then "(copy 2)", … */
+const copyName = (name: string, suffix: number) =>
+  suffix === 1 ? `${name} (copy)` : `${name} (copy ${suffix})`;
+
+/** How many rows one insert statement carries. */
+const INSERT_ROW_CHUNK = 1000;
+
+/** Runs `write` over `rows`, INSERT_ROW_CHUNK at a time. */
+async function insertInChunks<T>(
+  rows: T[],
+  write: (chunk: T[]) => Promise<unknown>
+): Promise<void> {
+  for (let start = 0; start < rows.length; start += INSERT_ROW_CHUNK) {
+    await write(rows.slice(start, start + INSERT_ROW_CHUNK));
+  }
+}
 
 // re-establish the ALS frame from job.data.actorContext so
 // downstream captureAuditEvent calls at L778 / L796 pick up the originating
@@ -719,67 +743,87 @@ const processor = async (
       }
     }
 
-    // 5. Pre-fetch source cases with their related data. The projectId
-    // filter is load-bearing: the route only checks project access, so
-    // without it a crafted payload could copy or move another project's rows.
-    const sourceCases = await db.repositoryCases.findMany({
-      where: {
-        id: { in: job.data.caseIds },
-        projectId: job.data.sourceProjectId,
-        isDeleted: false,
-      },
-      include: {
-        steps: {
-          where: { isDeleted: false },
-          include: {
-            sharedStepGroup: {
-              include: {
-                items: { orderBy: { order: "asc" } },
+    // 5. The cases to process: which ones, and what the steps below need of
+    // every one of them up front. The projectId filter is load-bearing: the
+    // route only checks project access, so without it a crafted payload
+    // could copy or move another project's rows.
+    const sourceCases: Array<{ id: number; name: string; stateId: number }> =
+      await db.repositoryCases.findMany({
+        where: {
+          id: { in: job.data.caseIds },
+          projectId: job.data.sourceProjectId,
+          isDeleted: false,
+        },
+        select: { id: true, name: true, stateId: true },
+      });
+
+    // 6. The cases themselves, with what gets copied, are read
+    // SOURCE_CASE_CHUNK at a time as the loop reaches them: a job may name
+    // tens of thousands, and their steps, field values and (for a move)
+    // version history do not fit in memory together.
+    let loadedCases = new Map<number, any>();
+    let sourceVersionsMap = new Map<number, any[]>();
+    const loadSourceCases = async (ids: number[]) => {
+      const rows = await db.repositoryCases.findMany({
+        where: {
+          id: { in: ids },
+          projectId: job.data.sourceProjectId,
+          isDeleted: false,
+        },
+        include: {
+          steps: {
+            where: { isDeleted: false },
+            include: {
+              sharedStepGroup: {
+                include: {
+                  items: { orderBy: { order: "asc" } },
+                },
               },
             },
+            orderBy: { order: "asc" },
           },
-          orderBy: { order: "asc" },
+          caseFieldValues: true,
+          attachments: { where: { isDeleted: false } },
+          caseTags: { select: { tag: { select: { id: true } } } },
+          caseIssues: { select: { issue: { select: { id: true } } } },
+          comments:
+            job.data.operation === "move"
+              ? {
+                  where: { isDeleted: false },
+                  select: {
+                    id: true,
+                    content: true,
+                    creatorId: true,
+                    createdAt: true,
+                    isEdited: true,
+                    projectId: true,
+                  },
+                }
+              : false,
         },
-        caseFieldValues: true,
-        attachments: { where: { isDeleted: false } },
-        caseTags: { select: { tag: { select: { id: true } } } },
-        caseIssues: { select: { issue: { select: { id: true } } } },
-        comments:
-          job.data.operation === "move"
-            ? {
-                where: { isDeleted: false },
-                select: {
-                  id: true,
-                  content: true,
-                  creatorId: true,
-                  createdAt: true,
-                  isEdited: true,
-                  projectId: true,
-                },
-              }
-            : false,
-      },
-    });
+      });
+      loadedCases = new Map(rows.map((row: any) => [row.id as number, row]));
 
-    // 6. For move: fetch version history separately to avoid the 63-char
-    // alias limit.
-    const sourceVersionsMap = new Map<number, any[]>();
-    if (job.data.operation === "move") {
-      for (const sc of sourceCases) {
-        const versions = await db.repositoryCaseVersions.findMany({
-          where: { repositoryCaseId: sc.id },
-          orderBy: { version: "asc" },
-          // Each snapshot's own custom field values travel with it. They hang
-          // off the version by id, so the rebuilt rows below need their own
-          // copies — without this a moved case keeps its history but every
-          // version in it reads as though the custom fields were empty.
-          include: {
-            caseFieldVersionValues: { select: { field: true, value: true } },
-          },
-        });
-        sourceVersionsMap.set(sc.id, versions);
+      // For move: version history, fetched separately to avoid the 63-char
+      // alias limit.
+      sourceVersionsMap = new Map<number, any[]>();
+      if (job.data.operation === "move") {
+        for (const sc of rows) {
+          const versions = await db.repositoryCaseVersions.findMany({
+            where: { repositoryCaseId: sc.id },
+            orderBy: { version: "asc" },
+            // Each snapshot's own custom field values travel with it. They hang
+            // off the version by id, so the rebuilt rows below need their own
+            // copies — without this a moved case keeps its history but every
+            // version in it reads as though the custom fields were empty.
+            include: {
+              caseFieldVersionValues: { select: { field: true, value: true } },
+            },
+          });
+          sourceVersionsMap.set(sc.id, versions);
+        }
       }
-    }
+    };
 
     // 7. Pre-fetch template assignments for the target project so we can
     // preserve each source case's template when it's still available there
@@ -843,365 +887,530 @@ const processor = async (
       errors: [],
     };
 
-    // 9. Main processing loop — one transaction per case
+    // Names in the target project as the unique rule on cases sees them:
+    // name, class name and source together.
+    type CaseNaming = { name: string; className: string | null; source: any };
+    const namingOf = (c: CaseNaming): CaseNaming => ({
+      name: c.name,
+      className: c.className,
+      source: c.source,
+    });
+    const namingKey = (n: CaseNaming) =>
+      JSON.stringify([n.name, n.className, n.source]);
+    // The names this job has given the cases it created.
+    const claimedNames = new Set<string>();
+
+    const stopIfCancelled = async () => {
+      const cancelFlag = await redis.get(cancelKey(job.id));
+      if (cancelFlag) {
+        await redis.del(cancelKey(job.id));
+        throw new Error("Job cancelled by user");
+      }
+    };
+
+    // 9. Main processing loop — one transaction per SOURCE_CASE_CHUNK cases,
+    // each table written with a statement per chunk. A commit and a dozen
+    // statements per case were what a long copy waited for.
     try {
-      for (let i = 0; i < sourceCases.length; i++) {
-        const sourceCase = sourceCases[i];
-
-        // Check for cancellation between cases
-        const cancelFlag = await redis.get(cancelKey(job.id));
-        if (cancelFlag) {
-          await redis.del(cancelKey(job.id));
-          throw new Error("Job cancelled by user");
-        }
-
-        await job.updateProgress({ processed: i, total: sourceCases.length });
-
-        // Collision check: skip or rename based on user's conflictResolution choice
-        // Collision check — must handle NULL className (PostgreSQL NULL != NULL bypasses unique constraint)
-        const classNameWhere =
-          sourceCase.className === null
-            ? { className: { equals: null as any } }
-            : { className: sourceCase.className };
-
-        const existingCase = await db.repositoryCases.findFirst({
-          where: {
-            projectId: job.data.targetProjectId,
-            name: sourceCase.name,
-            ...classNameWhere,
-            source: sourceCase.source,
-            isDeleted: false,
-          },
-          select: { id: true },
+      for (
+        let chunkStart = 0;
+        chunkStart < sourceCases.length;
+        chunkStart += SOURCE_CASE_CHUNK
+      ) {
+        await stopIfCancelled();
+        await job.updateProgress({
+          processed: chunkStart,
+          total: sourceCases.length,
         });
 
-        let caseName = sourceCase.name;
-
-        // `existingCase` only matches LIVE rows, so it answers "is there a
-        // visible duplicate?" — the trigger for the user's skip choice.
-        if (existingCase && job.data.conflictResolution === "skip") {
-          result.skippedCount = (result.skippedCount ?? 0) + 1;
-          continue;
-        }
-
-        // Resolve a target name that is free against BOTH live and
-        // soft-deleted cases, then always create a brand-new, distinct case
-        // below — we never resurrect a tombstone.
-        //
-        // Why tombstones matter: RepositoryCases
-        // @@unique([projectId, name, className, source]) covers soft-deleted
-        // rows. If a previously-deleted case still holds this name, creating
-        // with the same name would 23505. The old design worked around that by
-        // reusing (resurrecting) the dead case's id — which silently inherited
-        // its stale steps, field values, version history (RepositoryCaseVersions
-        // are never deleted) and run links, and then collided anyway when the
-        // copy's version 1 met the tombstone's surviving version 1.
-        //
-        // Only `copy` reaches here: a same-project move returns early via
-        // relocateWithinProject, and a cross-project move's sources live in
-        // another project, so neither can match these target-scoped probes.
-        const nameIsTaken = async (candidate: string): Promise<boolean> => {
-          const row = await db.repositoryCases.findFirst({
-            where: {
-              projectId: job.data.targetProjectId,
-              name: candidate,
-              ...classNameWhere,
-              source: sourceCase.source,
-            },
-            select: { id: true },
-          });
-          return row !== null;
-        };
-
-        if (await nameIsTaken(caseName)) {
-          let suffix = 1;
-          let candidateName = `${sourceCase.name} (copy)`;
-          while (await nameIsTaken(candidateName)) {
-            suffix++;
-            candidateName = `${sourceCase.name} (copy ${suffix})`;
-          }
-          caseName = candidateName;
-        }
-
-        // Determine target folder for this case (either from folderTree map or flat targetFolderId)
-        const caseFolderKey = String(sourceCase.folderId);
-        const caseFolderId = job.data.folderTree
-          ? (sourceFolderToTargetFolderMap.get(caseFolderKey) ??
-            job.data.targetFolderId)
-          : job.data.targetFolderId;
-
-        // Determine case order for this folder
-        let caseOrder: number;
-        if (job.data.folderTree) {
-          const currentOrder = folderNextOrderMap.get(caseFolderId) ?? 0;
-          caseOrder = currentOrder;
-          folderNextOrderMap.set(caseFolderId, currentOrder + 1);
-        } else {
-          caseOrder = nextOrder;
-          nextOrder++;
-        }
-
-        // Preserve the source case's template when it's still assigned to
-        // the target project; otherwise fall back to the resolved
-        // targetTemplateId. Field option remapping uses the
-        // matching source/target field snapshots so the values land on the
-        // right options when the template differs.
-        const effectiveTargetTemplateId = targetAssignedTemplateIds.has(
-          sourceCase.templateId
-        )
-          ? sourceCase.templateId
-          : targetTemplateId;
-        const sourceTemplateFields = await getTemplateFields(
-          sourceCase.templateId
+        const chunk = sourceCases.slice(
+          chunkStart,
+          chunkStart + SOURCE_CASE_CHUNK
         );
-        const targetTemplateFields = await getTemplateFields(
-          effectiveTargetTemplateId
-        );
-
-        // The case keeps its status, resolved through the same mapper the
-        // preflight previewed with, then gated for the freshly created row.
-        const effectiveStateId = await resolveGatedState(
-          stateMapper.map(sourceCase.stateId)?.stateId ??
-            targetDefaultWorkflowStateId
-        );
+        await loadSourceCases(chunk.map((indexed) => indexed.id));
+        // A case deleted since the job started is not there to copy.
+        const chunkCases = chunk
+          .map((indexed) => loadedCases.get(indexed.id))
+          .filter((loaded) => loaded !== undefined);
 
         // Phase 13 CTX-02 — withAuditGuc stamps the actor GUC as the FIRST
-        // statement inside this per-case transaction so trigger-captured rows
+        // statement inside this transaction so trigger-captured rows
         // for the copied RepositoryCases/Steps/CaseFieldValues carry the
         // originating user/tenant. The processor runs inside
         // runWithAuditContext(actorContext), so buildGucPayload() carries
         // userName + operationId, grouping CDC rows under the originating
         // save alongside the semantic CREATE/DUPLICATED.
-        const newCaseId = await withAuditGuc(
+        const chunkCreated = await withAuditGuc(
           db,
           jobGucPayload(job),
           async (tx: TxClient) => {
-            // a. Create-or-restore the target RepositoryCases row. A copy is
-            // a new case authored by the user making it (createdAt defaults
-            // to now); a move keeps the original author and creation time.
-            const caseFields = {
-              repositoryId: targetRepositoryId,
-              folderId: caseFolderId,
-              templateId: effectiveTargetTemplateId,
-              stateId: effectiveStateId,
-              automated: sourceCase.automated,
-              estimate: sourceCase.estimate,
-              ...(job.data.operation === "move"
-                ? {
-                    creatorId: sourceCase.creatorId,
-                    createdAt: sourceCase.createdAt,
-                  }
-                : { creatorId: job.data.userId }),
-              order: caseOrder,
+            const created: Array<{ newId: number; sourceId: number }> = [];
+            // What each case of the chunk becomes, decided case by case
+            // below and then written together.
+            const plans: Array<{
+              sourceCase: any;
+              key: string;
+              caseFolderId: number;
+              sourceTemplateFields: Awaited<
+                ReturnType<typeof getTemplateFields>
+              >;
+              targetTemplateFields: Awaited<
+                ReturnType<typeof getTemplateFields>
+              >;
+              row: any;
+            }> = [];
+
+            // What is known of the target project's names: `live` when a
+            // visible case holds the name, not live when only a deleted one
+            // does, null once the name is known to be free. Read through
+            // `tx`, which also sees the rows this transaction has written.
+            const knownNames = new Map<string, { live: boolean } | null>();
+            const lookUpNames = async (namings: CaseNaming[]) => {
+              const unknown = namings.filter(
+                (n) => !knownNames.has(namingKey(n))
+              );
+              if (unknown.length === 0) return;
+              const rows: Array<CaseNaming & { isDeleted: boolean }> =
+                await tx.repositoryCases.findMany({
+                  where: {
+                    projectId: job.data.targetProjectId,
+                    OR: unknown.map((n) => ({
+                      name: n.name,
+                      // Must handle NULL className (PostgreSQL NULL != NULL
+                      // bypasses the unique constraint).
+                      className:
+                        n.className === null
+                          ? { equals: null as any }
+                          : n.className,
+                      source: n.source,
+                    })),
+                  },
+                  select: {
+                    name: true,
+                    className: true,
+                    source: true,
+                    isDeleted: true,
+                  },
+                });
+              for (const n of unknown) knownNames.set(namingKey(n), null);
+              for (const row of rows) {
+                const key = namingKey(row);
+                knownNames.set(key, {
+                  live: knownNames.get(key)?.live === true || !row.isDeleted,
+                });
+              }
             };
+            const nameIsTaken = async (naming: CaseNaming) => {
+              const key = namingKey(naming);
+              if (claimedNames.has(key)) return true;
+              await lookUpNames([naming]);
+              return knownNames.get(key) !== null;
+            };
+            // A lookup per round settles the chunk: every case's own name,
+            // then the "(copy)" name of each case whose own is taken, then
+            // "(copy 2)" for those still taken, and so on. A name this job
+            // itself claims on the way is looked up as a case comes to it.
+            let unsettled = chunkCases.map(namingOf);
+            await lookUpNames(unsettled);
+            for (let suffix = 1; ; suffix++) {
+              unsettled = unsettled.filter(
+                (n) =>
+                  knownNames.get(
+                    namingKey(
+                      suffix === 1
+                        ? n
+                        : { ...n, name: copyName(n.name, suffix - 1) }
+                    )
+                  ) != null
+              );
+              if (unsettled.length === 0) break;
+              await lookUpNames(
+                unsettled.map((n) => ({
+                  ...n,
+                  name: copyName(n.name, suffix),
+                }))
+              );
+            }
 
-            // `caseName` was already disambiguated above against both live
-            // and soft-deleted cases, so this create cannot collide on the
-            // (projectId, name, className, source) unique tuple. We always
-            // create a brand-new, distinct case and never resurrect a
-            // tombstoned one — resurrecting inherited the dead case's stale
-            // steps, field values, run links and version rows, and its
-            // surviving version 1 then collided with the copy's own.
-            const newCase = await tx.repositoryCases.create({
-              data: {
-                projectId: job.data.targetProjectId,
-                name: caseName,
-                className: sourceCase.className,
-                source: sourceCase.source,
-                ...caseFields,
-                currentVersion: 1,
-              },
-            });
+            for (let n = 0; n < chunkCases.length; n++) {
+              const sourceCase = chunkCases[n];
 
-            // b. Create Steps
-            for (const step of sourceCase.steps) {
-              let resolvedSharedStepGroupId: number | null = null;
+              // Collision check: skip or rename based on user's
+              // conflictResolution choice. A live duplicate is a visible
+              // case with this name, one this job created included — the
+              // trigger for the user's skip choice.
+              const naming = namingOf(sourceCase);
+              const hasLiveDuplicate =
+                knownNames.get(namingKey(naming))?.live === true ||
+                claimedNames.has(namingKey(naming));
 
-              if (step.sharedStepGroupId !== null && step.sharedStepGroup) {
-                resolvedSharedStepGroupId = await resolveSharedStepGroup(
-                  tx,
-                  step.sharedStepGroup,
-                  job.data,
-                  sharedGroupMap
-                );
+              let caseName = sourceCase.name;
+
+              if (hasLiveDuplicate && job.data.conflictResolution === "skip") {
+                result.skippedCount = (result.skippedCount ?? 0) + 1;
+                continue;
               }
 
-              await tx.steps.create({
-                data: {
-                  testCaseId: newCase.id,
-                  step: step.step ?? DbNull,
-                  expectedResult: step.expectedResult ?? DbNull,
-                  order: step.order,
-                  sharedStepGroupId: resolvedSharedStepGroupId,
+              // Resolve a target name that is free against BOTH live and
+              // soft-deleted cases, then always create a brand-new, distinct case
+              // below — we never resurrect a tombstone.
+              //
+              // Why tombstones matter: RepositoryCases
+              // @@unique([projectId, name, className, source]) covers soft-deleted
+              // rows. If a previously-deleted case still holds this name, creating
+              // with the same name would 23505. The old design worked around that by
+              // reusing (resurrecting) the dead case's id — which silently inherited
+              // its stale steps, field values, version history (RepositoryCaseVersions
+              // are never deleted) and run links, and then collided anyway when the
+              // copy's version 1 met the tombstone's surviving version 1.
+              //
+              // Only `copy` reaches here: a same-project move returns early via
+              // relocateWithinProject, and a cross-project move's sources live in
+              // another project, so neither can match these target-scoped probes.
+              if (await nameIsTaken(naming)) {
+                let suffix = 1;
+                while (
+                  await nameIsTaken({
+                    ...naming,
+                    name: copyName(sourceCase.name, suffix),
+                  })
+                ) {
+                  suffix++;
+                }
+                caseName = copyName(sourceCase.name, suffix);
+              }
+
+              // Determine target folder for this case (either from folderTree map or flat targetFolderId)
+              const caseFolderKey = String(sourceCase.folderId);
+              const caseFolderId = job.data.folderTree
+                ? (sourceFolderToTargetFolderMap.get(caseFolderKey) ??
+                  job.data.targetFolderId)
+                : job.data.targetFolderId;
+
+              // Determine case order for this folder
+              let caseOrder: number;
+              if (job.data.folderTree) {
+                const currentOrder = folderNextOrderMap.get(caseFolderId) ?? 0;
+                caseOrder = currentOrder;
+                folderNextOrderMap.set(caseFolderId, currentOrder + 1);
+              } else {
+                caseOrder = nextOrder;
+                nextOrder++;
+              }
+
+              // Preserve the source case's template when it's still assigned to
+              // the target project; otherwise fall back to the resolved
+              // targetTemplateId. Field option remapping uses the
+              // matching source/target field snapshots so the values land on the
+              // right options when the template differs.
+              const effectiveTargetTemplateId = targetAssignedTemplateIds.has(
+                sourceCase.templateId
+              )
+                ? sourceCase.templateId
+                : targetTemplateId;
+              const sourceTemplateFields = await getTemplateFields(
+                sourceCase.templateId
+              );
+              const targetTemplateFields = await getTemplateFields(
+                effectiveTargetTemplateId
+              );
+
+              // The case keeps its status, resolved through the same mapper the
+              // preflight previewed with, then gated for the freshly created row.
+              const effectiveStateId = await resolveGatedState(
+                stateMapper.map(sourceCase.stateId)?.stateId ??
+                  targetDefaultWorkflowStateId
+              );
+
+              // The name is this case's from here on: a later case of the
+              // job that wants it gets another.
+              claimedNames.add(namingKey({ ...naming, name: caseName }));
+              plans.push({
+                sourceCase,
+                key: namingKey({ ...naming, name: caseName }),
+                caseFolderId,
+                sourceTemplateFields,
+                targetTemplateFields,
+                // a. The target RepositoryCases row. A copy is a new case
+                // authored by the user making it (createdAt defaults to
+                // now); a move keeps the original author and creation time.
+                row: {
+                  projectId: job.data.targetProjectId,
+                  name: caseName,
+                  className: sourceCase.className,
+                  source: sourceCase.source,
+                  repositoryId: targetRepositoryId,
+                  folderId: caseFolderId,
+                  templateId: effectiveTargetTemplateId,
+                  stateId: effectiveStateId,
+                  automated: sourceCase.automated,
+                  estimate: sourceCase.estimate,
+                  ...(job.data.operation === "move"
+                    ? {
+                        creatorId: sourceCase.creatorId,
+                        createdAt: sourceCase.createdAt,
+                      }
+                    : { creatorId: job.data.userId }),
+                  order: caseOrder,
+                  currentVersion: 1,
                 },
               });
             }
 
-            // c. Create CaseFieldValues (resolve option IDs by name for dropdown/multiselect)
-            for (const fieldValue of sourceCase.caseFieldValues) {
-              const resolvedValue = resolveFieldValue(
-                fieldValue.fieldId,
-                fieldValue.value,
-                sourceTemplateFields,
-                targetTemplateFields
-              );
-              if (resolvedValue !== null) {
-                await tx.caseFieldValues.create({
-                  data: {
-                    testCaseId: newCase.id,
-                    fieldId: fieldValue.fieldId,
-                    value: resolvedValue,
-                  },
+            if (plans.length === 0) return created;
+
+            // From here the chunk is written a table at a time, a statement
+            // per INSERT_ROW_CHUNK rows, not a case at a time.
+
+            // Every name was disambiguated above against both live and
+            // soft-deleted cases, so these creates cannot collide on the
+            // (projectId, name, className, source) unique tuple. We always
+            // create brand-new, distinct cases and never resurrect a
+            // tombstoned one — resurrecting inherited the dead case's stale
+            // steps, field values, run links and version rows, and its
+            // surviving version 1 then collided with the copy's own.
+            const newIdByKey = new Map<string, number>();
+            await insertInChunks(
+              plans.map((plan) => plan.row),
+              async (rows) => {
+                const inserted: Array<CaseNaming & { id: number }> =
+                  await tx.repositoryCases.createManyAndReturn({
+                    data: rows,
+                    select: {
+                      id: true,
+                      name: true,
+                      className: true,
+                      source: true,
+                    },
+                  });
+                // Matched by name, which is unique among the rows of a
+                // chunk, and not by the order the rows come back in.
+                for (const row of inserted) {
+                  newIdByKey.set(namingKey(row), row.id);
+                }
+              }
+            );
+            const newIdOf = (plan: { key: string; sourceCase: any }) => {
+              const newId = newIdByKey.get(plan.key);
+              if (newId === undefined) {
+                throw new Error(
+                  `Copy of case ${plan.sourceCase.id} was not created`
+                );
+              }
+              return newId;
+            };
+
+            // b. Steps. A shared step group is resolved once per job, so
+            // those lookups stay in case order.
+            const stepRows: any[] = [];
+            for (const plan of plans) {
+              for (const step of plan.sourceCase.steps) {
+                let resolvedSharedStepGroupId: number | null = null;
+
+                if (step.sharedStepGroupId !== null && step.sharedStepGroup) {
+                  resolvedSharedStepGroupId = await resolveSharedStepGroup(
+                    tx,
+                    step.sharedStepGroup,
+                    job.data,
+                    sharedGroupMap
+                  );
+                }
+
+                stepRows.push({
+                  testCaseId: newIdOf(plan),
+                  step: step.step ?? DbNull,
+                  expectedResult: step.expectedResult ?? DbNull,
+                  order: step.order,
+                  sharedStepGroupId: resolvedSharedStepGroupId,
                 });
               }
             }
+            await insertInChunks(stepRows, (rows) =>
+              tx.steps.createMany({ data: rows })
+            );
 
-            // d. Create Attachments (new DB rows pointing to same URLs — no re-upload)
-            for (const attachment of sourceCase.attachments) {
-              await tx.attachments.create({
-                data: {
-                  testCaseId: newCase.id,
+            // c. CaseFieldValues (resolve option IDs by name for dropdown/multiselect)
+            const fieldValueRows: any[] = [];
+            for (const plan of plans) {
+              for (const fieldValue of plan.sourceCase.caseFieldValues) {
+                const resolvedValue = resolveFieldValue(
+                  fieldValue.fieldId,
+                  fieldValue.value,
+                  plan.sourceTemplateFields,
+                  plan.targetTemplateFields
+                );
+                if (resolvedValue !== null) {
+                  fieldValueRows.push({
+                    testCaseId: newIdOf(plan),
+                    fieldId: fieldValue.fieldId,
+                    value: resolvedValue,
+                  });
+                }
+              }
+            }
+            await insertInChunks(fieldValueRows, (rows) =>
+              tx.caseFieldValues.createMany({ data: rows })
+            );
+
+            // d. Attachments (new DB rows pointing to same URLs — no re-upload)
+            await insertInChunks(
+              plans.flatMap((plan) =>
+                plan.sourceCase.attachments.map((attachment: any) => ({
+                  testCaseId: newIdOf(plan),
                   url: attachment.url,
                   name: attachment.name,
                   note: attachment.note,
                   mimeType: attachment.mimeType,
                   size: attachment.size,
                   createdById: attachment.createdById,
-                },
-              });
-            }
+                }))
+              ),
+              (rows) => tx.attachments.createMany({ data: rows })
+            );
 
             // e. Connect Tags (tags are global — connect by existing tag ID)
-            if (sourceCase.caseTags.length > 0) {
-              await tx.repositoryCaseTag.createMany({
-                data: sourceCase.caseTags.map(
-                  (ct: { tag: { id: number } }) => ({
-                    caseId: newCase.id,
-                    tagId: ct.tag.id,
-                  })
-                ),
-                skipDuplicates: true,
-              });
-            }
+            await insertInChunks(
+              plans.flatMap((plan) =>
+                plan.sourceCase.caseTags.map((ct: { tag: { id: number } }) => ({
+                  caseId: newIdOf(plan),
+                  tagId: ct.tag.id,
+                }))
+              ),
+              (rows) =>
+                tx.repositoryCaseTag.createMany({
+                  data: rows,
+                  skipDuplicates: true,
+                })
+            );
 
             // f. Connect Issues (issues are global — connect by existing issue ID)
-            if (sourceCase.caseIssues.length > 0) {
-              await tx.repositoryCaseIssue.createMany({
-                data: sourceCase.caseIssues.map(
+            await insertInChunks(
+              plans.flatMap((plan) =>
+                plan.sourceCase.caseIssues.map(
                   (ci: { issue: { id: number } }) => ({
-                    caseId: newCase.id,
+                    caseId: newIdOf(plan),
                     issueId: ci.issue.id,
                   })
-                ),
-                skipDuplicates: true,
-              });
-            }
+                )
+              ),
+              (rows) =>
+                tx.repositoryCaseIssue.createMany({
+                  data: rows,
+                  skipDuplicates: true,
+                })
+            );
 
             // g. Version handling
             if (job.data.operation === "copy") {
-              // Copy: version 1, fresh history
-              await tx.repositoryCases.update({
-                where: { id: newCase.id },
-                data: { currentVersion: 1 },
-              });
-              await createTestCaseVersionInTransaction(tx, newCase.id, {
-                version: 1,
-                creatorId: job.data.userId,
-                // Step c created the copy's CaseFieldValues above, so this
-                // mirrors them onto version 1. Without it a copied case opens
-                // its own history with every custom field blank.
-                copyFieldValues: true,
-              });
-            } else {
-              // Move: preserve full version history with updated FKs
-              const sourceVersions = sourceVersionsMap.get(sourceCase.id) ?? [];
-              let lastVersionNumber = 1;
-              for (const ver of sourceVersions) {
-                // Snapshot states resolve through the same mapper as the live
-                // row — the snapshot's own stateName drives the name match, so
-                // history keeps its recorded state even when no moved case
-                // currently holds it — then through the review gate, so
-                // history can't point at a state the target project doesn't
-                // have. Both resolvers are memoized at job level.
-                const effectiveVerStateId = await resolveGatedState(
-                  stateMapper.map(ver.stateId, ver.stateName)?.stateId ??
-                    targetDefaultWorkflowStateId
-                );
-                const effectiveVerStateName =
-                  stateMapper.targetName(effectiveVerStateId) ?? ver.stateName;
-                const movedVersion = await tx.repositoryCaseVersions.create({
-                  data: {
-                    repositoryCaseId: newCase.id,
-                    // Update location FKs to target
-                    projectId: job.data.targetProjectId,
-                    repositoryId: targetRepositoryId,
-                    folderId: caseFolderId,
-                    // Preserve static snapshot fields
-                    staticProjectId: ver.staticProjectId,
-                    staticProjectName: ver.staticProjectName,
-                    folderName: ver.folderName,
-                    templateId: ver.templateId,
-                    templateName: ver.templateName,
-                    name: ver.name,
-                    stateId: effectiveVerStateId,
-                    stateName: effectiveVerStateName,
-                    estimate: ver.estimate,
-                    forecastManual: ver.forecastManual,
-                    forecastAutomated: ver.forecastAutomated,
-                    order: ver.order,
-                    createdAt: ver.createdAt,
-                    creatorId: ver.creatorId,
-                    creatorName: ver.creatorName,
-                    automated: ver.automated,
-                    isArchived: ver.isArchived,
-                    isDeleted: ver.isDeleted,
-                    version: ver.version,
-                    // v3 rejects raw `null` for nullable Json columns on create;
-                    // the DbNull sentinel writes SQL NULL (the snapshot's empty
-                    // state). Mirrors lib/scim/services/* coercion.
-                    steps: ver.steps ?? DbNull,
-                    tags: ver.tags ?? DbNull,
-                    issues: ver.issues ?? DbNull,
-                    links: ver.links ?? DbNull,
-                    attachments: ver.attachments ?? DbNull,
-                  },
-                });
-                // Carry THIS snapshot's own field values across, not the live
-                // case's — copying the current values onto every historical
-                // version would rewrite the history the move is preserving.
-                const versionFieldValues = ver.caseFieldVersionValues ?? [];
-                if (versionFieldValues.length > 0) {
-                  await tx.caseFieldVersionValues.createMany({
-                    data: versionFieldValues.map(
-                      (fvv: { field: string; value: unknown }) => ({
-                        versionId: movedVersion.id,
-                        field: fvv.field,
-                        value: fvv.value ?? JsonNull,
-                      })
-                    ),
-                  });
+              // Copy: version 1 (set on the create above), fresh history.
+              // The field values written in step c are mirrored onto it:
+              // without that a copied case opens its own history with every
+              // custom field blank.
+              await createTestCaseVersionsInTransaction(
+                tx,
+                plans.map(newIdOf),
+                {
+                  version: 1,
+                  creatorId: job.data.userId,
+                  copyFieldValues: true,
                 }
-                lastVersionNumber = ver.version;
+              );
+            } else {
+              for (const plan of plans) {
+                const { sourceCase, caseFolderId } = plan;
+                const newCaseId = newIdOf(plan);
+                // Move: preserve full version history with updated FKs
+                const sourceVersions =
+                  sourceVersionsMap.get(sourceCase.id) ?? [];
+                let lastVersionNumber = 1;
+                for (const ver of sourceVersions) {
+                  // Snapshot states resolve through the same mapper as the live
+                  // row — the snapshot's own stateName drives the name match, so
+                  // history keeps its recorded state even when no moved case
+                  // currently holds it — then through the review gate, so
+                  // history can't point at a state the target project doesn't
+                  // have. Both resolvers are memoized at job level.
+                  const effectiveVerStateId = await resolveGatedState(
+                    stateMapper.map(ver.stateId, ver.stateName)?.stateId ??
+                      targetDefaultWorkflowStateId
+                  );
+                  const effectiveVerStateName =
+                    stateMapper.targetName(effectiveVerStateId) ??
+                    ver.stateName;
+                  const movedVersion = await tx.repositoryCaseVersions.create({
+                    data: {
+                      repositoryCaseId: newCaseId,
+                      // Update location FKs to target
+                      projectId: job.data.targetProjectId,
+                      repositoryId: targetRepositoryId,
+                      folderId: caseFolderId,
+                      // Preserve static snapshot fields
+                      staticProjectId: ver.staticProjectId,
+                      staticProjectName: ver.staticProjectName,
+                      folderName: ver.folderName,
+                      templateId: ver.templateId,
+                      templateName: ver.templateName,
+                      name: ver.name,
+                      stateId: effectiveVerStateId,
+                      stateName: effectiveVerStateName,
+                      estimate: ver.estimate,
+                      forecastManual: ver.forecastManual,
+                      forecastAutomated: ver.forecastAutomated,
+                      order: ver.order,
+                      createdAt: ver.createdAt,
+                      creatorId: ver.creatorId,
+                      creatorName: ver.creatorName,
+                      automated: ver.automated,
+                      isArchived: ver.isArchived,
+                      isDeleted: ver.isDeleted,
+                      version: ver.version,
+                      // v3 rejects raw `null` for nullable Json columns on create;
+                      // the DbNull sentinel writes SQL NULL (the snapshot's empty
+                      // state). Mirrors lib/scim/services/* coercion.
+                      steps: ver.steps ?? DbNull,
+                      tags: ver.tags ?? DbNull,
+                      issues: ver.issues ?? DbNull,
+                      links: ver.links ?? DbNull,
+                      attachments: ver.attachments ?? DbNull,
+                    },
+                  });
+                  // Carry THIS snapshot's own field values across, not the live
+                  // case's — copying the current values onto every historical
+                  // version would rewrite the history the move is preserving.
+                  const versionFieldValues = ver.caseFieldVersionValues ?? [];
+                  if (versionFieldValues.length > 0) {
+                    await tx.caseFieldVersionValues.createMany({
+                      data: versionFieldValues.map(
+                        (fvv: { field: string; value: unknown }) => ({
+                          versionId: movedVersion.id,
+                          field: fvv.field,
+                          value: fvv.value ?? JsonNull,
+                        })
+                      ),
+                    });
+                  }
+                  lastVersionNumber = ver.version;
+                }
+                await tx.repositoryCases.update({
+                  where: { id: newCaseId },
+                  data: { currentVersion: lastVersionNumber },
+                });
               }
-              await tx.repositoryCases.update({
-                where: { id: newCase.id },
-                data: { currentVersion: lastVersionNumber },
-              });
 
               // h. Comments (move only: preserve all comments)
-              const comments = sourceCase.comments ?? [];
-              for (const comment of comments) {
-                await tx.comment.create({
-                  data: {
+              await insertInChunks(
+                plans.flatMap((plan) =>
+                  (plan.sourceCase.comments ?? []).map((comment: any) => ({
                     content: comment.content ?? JsonNull,
                     projectId: job.data.targetProjectId,
-                    repositoryCaseId: newCase.id,
+                    repositoryCaseId: newIdOf(plan),
                     creatorId: comment.creatorId,
                     createdAt: comment.createdAt,
                     isEdited: comment.isEdited,
-                  },
-                });
-              }
+                  }))
+                ),
+                (rows) => tx.comment.createMany({ data: rows })
+              );
             }
 
             // Provenance link — within-project copies only
@@ -1209,25 +1418,32 @@ const processor = async (
               job.data.operation === "copy" &&
               job.data.sourceProjectId === job.data.targetProjectId
             ) {
-              await tx.repositoryCaseLink.create({
-                data: {
-                  caseAId: newCase.id,
-                  caseBId: sourceCase.id,
-                  type: "DUPLICATED_FROM",
+              await insertInChunks(
+                plans.map((plan) => ({
+                  caseAId: newIdOf(plan),
+                  caseBId: plan.sourceCase.id,
+                  type: "DUPLICATED_FROM" as const,
                   createdById: job.data.userId,
-                },
+                })),
+                (rows) => tx.repositoryCaseLink.createMany({ data: rows })
+              );
+            }
+
+            for (const plan of plans) {
+              created.push({
+                newId: newIdOf(plan),
+                sourceId: plan.sourceCase.id,
               });
             }
 
-            return newCase.id;
+            return created;
           }
         );
 
-        createdTargetIds.push({
-          newId: newCaseId,
-          sourceId: sourceCase.id,
-        });
-        result.copiedCount++;
+        // Counted once the chunk has committed, so a failure rolls back
+        // exactly the cases that exist.
+        createdTargetIds.push(...chunkCreated);
+        result.copiedCount += chunkCreated.length;
       }
     } catch (err: any) {
       // Rollback: every entry is a freshly-created target case, so
@@ -1314,28 +1530,21 @@ const processor = async (
       finalizing: true,
     });
 
-    for (const { newId } of createdTargetIds) {
-      syncRepositoryCaseToElasticsearch(newId, job.data.tenantId, db).catch(
-        (err) => console.error(`ES sync failed for new case ${newId}:`, err)
-      );
-    }
-
-    // For move: also remove the soft-deleted source cases from the ES index
-    // (best-effort).
-    if (job.data.operation === "move" && createdTargetIds.length > 0) {
-      for (const { sourceId } of createdTargetIds) {
-        syncRepositoryCaseToElasticsearch(
-          sourceId,
-          job.data.tenantId,
-          db
-        ).catch((err) =>
-          console.error(
-            `ES sync failed for moved source case ${sourceId}:`,
-            err
-          )
-        );
-      }
-    }
+    // The new cases, then for a move the soft-deleted source cases, which
+    // stay indexed as deleted. Best-effort and not awaited: the job is done
+    // once the rows are written.
+    void syncRepositoryCasesInChunks(
+      [
+        ...createdTargetIds.map(({ newId }) => newId),
+        ...(job.data.operation === "move"
+          ? createdTargetIds.map(({ sourceId }) => sourceId)
+          : []),
+      ],
+      job.data.tenantId,
+      db
+    ).catch((err) =>
+      console.error(`Copy-move job ${job.id}: ES sync failed:`, err)
+    );
 
     // 12. Cross-project case links (RepositoryCaseLink) are dropped silently
     // droppedLinkCount could be calculated here if needed; currently reported as 0

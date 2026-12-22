@@ -112,19 +112,23 @@ export function EditConfiguration({
         },
       });
 
+      // Only the difference is written, so a project never loses the
+      // configuration while the save is in flight.
+      const projectIds = Array.isArray(data.projects) ? data.projects : [];
       await deleteManyProjectConfigurationAssignment({
         where: {
           configurationId: configuration.id,
           project: { isDeleted: false },
+          projectId: { notIn: projectIds },
         },
       });
-
-      if (Array.isArray(data.projects) && data.projects.length > 0) {
+      if (projectIds.length > 0) {
         await createManyProjectConfigurationAssignment({
-          data: data.projects.map((projectId: number) => ({
+          data: projectIds.map((projectId: number) => ({
             configurationId: configuration.id,
             projectId,
           })),
+          skipDuplicates: true,
         });
       }
 
@@ -166,7 +170,7 @@ export function EditConfiguration({
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="config.name" />
                   </FormLabel>
@@ -236,7 +240,7 @@ export function EditConfiguration({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.type === "custom" &&

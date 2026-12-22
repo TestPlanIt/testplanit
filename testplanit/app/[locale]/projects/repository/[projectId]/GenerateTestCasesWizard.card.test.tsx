@@ -71,7 +71,10 @@ vi.mock("@/components/tiptap/TipTapEditor", () => ({
   )),
 }));
 
-import { GeneratedTestCaseCard } from "./GenerateTestCasesWizard";
+import {
+  casesInOutlineOrder,
+  GeneratedTestCaseCard,
+} from "./GenerateTestCasesWizard";
 
 Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -249,5 +252,53 @@ describe("GeneratedTestCaseCard — editing a generated case", () => {
       USER_OPTION_ID
     );
     expect(onSave.mock.calls[0][0].steps).toHaveLength(2);
+  });
+});
+
+describe("casesInOutlineOrder", () => {
+  const outlines = [
+    { caseId: "first" },
+    { caseId: "second" },
+    { caseId: "third" },
+  ];
+
+  it("puts cases that finished out of turn back in outline order", () => {
+    const completionOrder = [
+      { id: "third" },
+      { id: "first" },
+      { id: "second" },
+    ];
+    expect(
+      casesInOutlineOrder(completionOrder, outlines).map((c) => c.id)
+    ).toEqual(["first", "second", "third"]);
+    // The caller's list is state: it must not be sorted in place.
+    expect(completionOrder.map((c) => c.id)).toEqual([
+      "third",
+      "first",
+      "second",
+    ]);
+  });
+
+  it("skips outlines that have no case yet, such as a failed card", () => {
+    const withFailure = [{ caseId: "first" }, {}, { caseId: "third" }];
+    expect(
+      casesInOutlineOrder([{ id: "third" }, { id: "first" }], withFailure).map(
+        (c) => c.id
+      )
+    ).toEqual(["first", "third"]);
+  });
+
+  it("keeps a case no outline points to, after the others", () => {
+    expect(
+      casesInOutlineOrder(
+        [{ id: "stray" }, { id: "second" }, { id: "first" }],
+        outlines
+      ).map((c) => c.id)
+    ).toEqual(["first", "second", "stray"]);
+  });
+
+  it("leaves the list alone when there are no outlines", () => {
+    const streamed = [{ id: "b" }, { id: "a" }];
+    expect(casesInOutlineOrder(streamed, [])).toBe(streamed);
   });
 });

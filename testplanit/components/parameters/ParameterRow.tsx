@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import type { ParameterWithLookup } from "@/components/parameters/useParametersWithLookup";
 import type { TestCaseParameter } from "~/zenstack/models";
 import { GripVertical, Lock, Pencil, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -15,15 +16,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export interface ParameterRowProps {
-  parameter: TestCaseParameter;
+  parameter: ParameterWithLookup;
   caseId: number;
   projectId: number;
+  currentCaseVersion?: number;
 }
 
-function typeChipLabel(parameter: TestCaseParameter): string {
+function typeChipLabel(parameter: ParameterWithLookup): string {
   if (parameter.type !== "SELECT") return parameter.type;
   if (parameter.lookupDataSetId != null) {
-    return `SELECT (lookup: ${parameter.lookupDataSetId})`;
+    return `SELECT (lookup: ${parameter.lookupDataSetName ?? parameter.lookupDataSetId})`;
   }
   return "SELECT (inline)";
 }
@@ -34,7 +36,12 @@ function defaultValueDisplay(parameter: TestCaseParameter): string {
   return JSON.stringify(parameter.defaultValue);
 }
 
-export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
+export function ParameterRow({
+  parameter,
+  caseId,
+  projectId,
+  currentCaseVersion = 1,
+}: ParameterRowProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
   const {
@@ -60,12 +67,12 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
   };
 
   const commitNameChange = () => {
-    if (draftName === parameter.name) {
+    if (draftName.trim() === parameter.name) {
       setRenaming(false);
       return;
     }
     if (!draftName.trim()) {
-      toast.error(t("addError"));
+      toast.error(tCommon("fields.validation.nameRequired"));
       setDraftName(parameter.name);
       setRenaming(false);
       return;
@@ -78,7 +85,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
       <div
         ref={setNodeRef}
         style={style}
-        className="border rounded-md bg-card p-1 flex items-center gap-3"
+        className="flex items-center gap-3 rounded-md border bg-card p-1"
         data-testid={`parameter-row-${parameter.id}`}
       >
         <div
@@ -89,13 +96,13 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
           data-testid="parameter-row-drag-handle"
           aria-label="Drag to reorder"
         >
-          <GripVertical className="w-4 h-4" />
+          <GripVertical className="h-4 w-4" />
         </div>
 
         {renaming ? (
           <Input
             autoFocus
-            className="h-8 w-40 text-sm font-mono"
+            className="h-8 w-40 font-mono text-sm"
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             onBlur={commitNameChange}
@@ -114,7 +121,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         ) : (
           <button
             type="button"
-            className="text-sm font-mono hover:underline cursor-pointer"
+            className="cursor-pointer font-mono text-sm hover:underline"
             onClick={() => {
               setDraftName(parameter.name);
               setRenaming(true);
@@ -145,7 +152,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
             className="flex items-center gap-1"
             title={t("formSensitiveHelp")}
           >
-            <Lock className="w-3 h-3" />
+            <Lock className="h-3 w-3" />
             {t("formSensitive")}
           </Badge>
         )}
@@ -161,7 +168,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
           onClick={() => setEditOpen(true)}
           data-testid="parameter-row-edit-button"
         >
-          <Pencil className="w-4 h-4" />
+          <Pencil className="h-4 w-4" />
         </Button>
 
         <Button
@@ -174,7 +181,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
           onClick={() => setDeleteOpen(true)}
           data-testid="parameter-row-delete-button"
         >
-          <Trash className="w-4 h-4" />
+          <Trash className="h-4 w-4" />
         </Button>
       </div>
 
@@ -182,6 +189,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         open={editOpen}
         onOpenChange={setEditOpen}
         caseId={caseId}
+        projectId={projectId}
         parameter={parameter}
       />
 
@@ -191,7 +199,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         caseId={caseId}
         paramId={parameter.id}
         paramName={parameter.name}
-        currentCaseVersion={1}
+        currentCaseVersion={currentCaseVersion}
       />
 
       <ParameterRenameDialog
@@ -203,8 +211,8 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         caseId={caseId}
         paramId={parameter.id}
         oldName={parameter.name}
-        newName={draftName}
-        currentCaseVersion={1}
+        newName={draftName.trim()}
+        currentCaseVersion={currentCaseVersion}
         onComplete={() => setRenaming(false)}
       />
     </>

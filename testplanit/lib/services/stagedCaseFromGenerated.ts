@@ -9,6 +9,7 @@ import {
   type CoercibleField,
 } from "~/lib/services/caseFieldValueCoercion";
 import { templateFieldDefaults } from "~/lib/services/caseTemplateSwitch";
+import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
 import { randomUuid } from "~/utils/randomUuid";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 
@@ -56,6 +57,25 @@ export const StagedGeneratedCaseSchema = z.object({
   steps: z.array(StagedStepSchema).optional(),
   fieldValues: z.record(z.string(), z.any()),
   tags: z.array(z.string()).optional(),
+  parameters: z
+    .array(
+      z.object({
+        name: z.string(),
+        type: z.enum(["STRING", "INTEGER", "BOOLEAN", "SELECT"]),
+        sensitive: z.boolean().optional(),
+        allowedValuesJson: z.array(z.string()).optional(),
+      })
+    )
+    .optional(),
+  datasetRows: z
+    .array(
+      z.object({
+        rowIndex: z.number().int().nonnegative(),
+        label: z.string().optional(),
+        values: z.record(z.string(), z.any()),
+      })
+    )
+    .optional(),
 });
 
 export const StageInputSchema = z.object({
@@ -210,10 +230,13 @@ export function buildStagedCaseValues(
 
   const stepsField = ctx.fields.find((f) => f.caseField.type.type === "Steps");
   if (stepsField && testCase.steps && testCase.steps.length > 0) {
+    const names = (testCase.parameters ?? []).map((p) => p.name);
+    const toDocument = (value: unknown) =>
+      linkParameterReferences(ensureTipTapJSON(value), names);
     values[String(stepsField.caseField.id)] = testCase.steps.map((s) => ({
       id: randomUuid(),
-      step: ensureTipTapJSON(s.step),
-      expectedResult: ensureTipTapJSON(s.expectedResult),
+      step: toDocument(s.step),
+      expectedResult: toDocument(s.expectedResult),
     }));
   }
 
@@ -230,6 +253,21 @@ export function buildStagedCaseDraft(
     payload: buildCaseDraftPayload(values, {
       tags: ctx.tagIds,
       issues: ctx.issueIds,
+      ...(testCase.parameters?.length
+        ? {
+            // As the Add Case form holds them, with the allowed values typed
+            // one per line.
+            inlineParameters: testCase.parameters.map(
+              ({ allowedValuesJson, ...parameter }) => ({
+                ...parameter,
+                ...(allowedValuesJson
+                  ? { allowedValuesText: allowedValuesJson.join("\n") }
+                  : {}),
+              })
+            ),
+            inlineDatasetRows: testCase.datasetRows ?? [],
+          }
+        : {}),
     }),
     problemCount: countStagedCaseProblems(values, ctx.fields),
   };

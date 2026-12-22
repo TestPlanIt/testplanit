@@ -1,12 +1,12 @@
 ---
 sidebar_label: 'AI Models'
 title: 'AI Models (Project Settings)'
-description: Choose a project's default AI model, prompt configuration, and per-feature LLM overrides
+description: Turn AI on or off for a project, and choose its default AI model, prompt configuration, and per-feature LLM overrides
 ---
 
 # AI Models
 
-The project-level **Settings → AI Models** page chooses how AI features behave for this project: the **default AI model**, the **prompt configuration**, and **per-feature overrides**. The models and prompt sets themselves are created globally by a system administrator under [Administration → AI Models](../../llm-integrations.md); here you select from them for your project.
+The project-level **Settings → AI Models** page chooses how AI features behave for this project: whether **AI features** are on at all, the **default AI model**, the **prompt configuration**, and **per-feature overrides**. The models and prompt sets themselves are created globally by a system administrator under [Administration → AI Models](../../llm-integrations.md); here you select from them for your project.
 
 :::note
 Only system administrators and project administrators can open this page.
@@ -17,12 +17,24 @@ Only system administrators and project administrators can open this page.
 1. Open the project and expand **Settings** in the project menu.
 2. Select **AI Models**.
 
+## AI features
+
+The **AI features** switch turns AI on or off for the whole project. While it is off:
+
+- No AI feature runs in the project. This includes features that run in the background, such as failure root causes, case upkeep, and deriving steps on import.
+- AI actions are hidden on the project's screens.
+- The other settings on this page are disabled. They are kept, and apply again when the switch is turned back on.
+
+New projects start with the switch on.
+
 ## Project Default
 
-The **Project Default** card lists each AI model a system administrator has configured, showing its provider, model name, monthly budget (if set), and a **System Default** badge where applicable.
+The **Default AI Model** dropdown chooses the model the project uses:
 
-- **Set as Default** — make a model the project's default. If one is already set, you'll confirm the change.
-- **Clear Default** — remove the project's default model.
+- **Use System Default** — use the model a system administrator marked as the system default. That model carries a **System Default** badge in the list. If no system default is set, the project has no model until one is.
+- A specific model — use that model for this project.
+
+A project that has never had a model chosen shows **Select a model**. Until one is chosen, AI actions are not offered on the project's screens, and features that run in the background use the system default model.
 
 If no models are available, contact your system administrator to configure them.
 
@@ -44,16 +56,12 @@ The table lists every AI feature TestPlanIt has, so a feature added in a later r
 
 ### How the model is resolved
 
-For any AI feature, TestPlanIt picks the model in this order:
+If **AI features** is off, no feature has a model. Otherwise, for any AI feature, TestPlanIt picks the model in this order:
 
 1. **Per-feature override** on this page (highest priority).
 2. **Prompt configuration** assignment for that prompt.
-3. **Project default** model.
+3. **Project default** model: the specific model chosen, or the system default.
 4. If none apply, the feature has no model and is unavailable.
-
-:::info
-Clearing the project default does **not** disable features that have a per-feature override or a prompt-configuration assignment — it only removes the fallback model.
-:::
 
 ## Related pages
 

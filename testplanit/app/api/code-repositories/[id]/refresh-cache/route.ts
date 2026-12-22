@@ -7,12 +7,13 @@ import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { enqueueRepoJob } from "~/lib/services/impact/repoJobs";
 import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, { params }: RouteParams) {
+async function handlePOST(req: NextRequest, { params }: RouteParams) {
   // This endpoint kicks off a code-repository cache refresh (file listings +
   // contents). Admin/project-admin surface, cache hygiene with no business
   // object mutation. The actual fetch runs in the repo-cache worker so a
@@ -119,3 +120,5 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

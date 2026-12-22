@@ -32,6 +32,7 @@ import {
   isReplicaRoutingEnabled,
   PRIMARY_STICKY_COOKIE,
 } from "~/lib/db/replicaConfig";
+import { requestRoutingInit } from "~/lib/db/requestRouting";
 import { runWithDbRouting } from "~/lib/db/routingContext";
 import { baseDb } from "~/lib/db";
 import {
@@ -57,9 +58,22 @@ import {
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
 import { resolveCanCloseForWrite } from "~/lib/services/completionAccess";
 import {
+  resolveRestrictedFieldProjects,
+  writeMayReachFieldValues,
+} from "~/lib/services/restrictedFieldAccess";
+import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
 } from "~/lib/services/editWindow";
+import {
+  ISSUES_NOT_PERMITTED_MESSAGE,
+  writeMayReachIssues,
+} from "~/lib/issues/issuePermission";
+import { resolveIssueProjects } from "~/lib/services/issueAccess";
+import {
+  issueUpsertReconnectArgs,
+  reconnectUnlinkedIssue,
+} from "~/lib/services/linkedIssueUpsert";
 import {
   requestHardDeletesIssue,
   TRANSACTION_ROUTE_MODEL,
@@ -71,6 +85,10 @@ import {
   type ModelApiWriteGate,
   type ModelApiWriteRejection,
 } from "~/lib/modelApiWriteGate";
+import {
+  SENSITIVE_VALUE_FILTER_CODE,
+  SENSITIVE_VALUE_FILTER_MESSAGE,
+} from "~/lib/services/parameterRedaction";
 import {
   emitCaseCreated,
   emitCaseDeleted,
@@ -264,6 +282,7 @@ function extractEntityName(
     allowedEmailDomain: "domain",
     appConfig: "key",
     apiToken: "name",
+    passkey: "name",
     ...CONFIG_NAME_FIELD_BY_ACCESSOR,
   };
 
@@ -420,6 +439,26 @@ function writeGateRejectionResponse(
         { error: { code: rejection.code, message: rejection.message } },
         { status: 422 }
       );
+    case "RESTRICTED_FIELD":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 403 }
+      );
+    case "ISSUES_NOT_PERMITTED":
+      return NextResponse.json(
+        {
+          error: {
+            code: rejection.code,
+            message: ISSUES_NOT_PERMITTED_MESSAGE,
+          },
+        },
+        { status: 403 }
+      );
+    case "CONNECTION_NOT_GRANTED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 403 }
+      );
   }
 }
 
@@ -490,18 +529,15 @@ async function innerHandler(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
-  // Only pure-read (GET/HEAD) requests offload to replicas. Mutations run
-  // entirely on the primary so their before-snapshots, the write, and the
-  // post-write ES/webhook/audit reads are all consistent.
-  const isReadRequest = req.method === "GET" || req.method === "HEAD";
-  const honorPrimaryCookie =
-    isReplicaRoutingEnabled() &&
-    getPrimaryStickyMs() > 0 &&
-    req.cookies.get(PRIMARY_STICKY_COOKIE) !== undefined;
-  return runWithDbRouting(() => handleRequest(req, context), {
-    autoReplica: isReadRequest,
-    forcePrimary: honorPrimaryCookie,
-  });
+  // Only pure-read (GET/HEAD) requests from a browser offload to replicas.
+  // Mutations run entirely on the primary so their before-snapshots, the
+  // write, and the post-write ES/webhook/audit reads are all consistent, and
+  // so does anything sent with a Bearer token (see requestRoutingInit).
+  if (!isReplicaRoutingEnabled()) return handleRequest(req, context);
+  return runWithDbRouting(
+    () => handleRequest(req, context),
+    requestRoutingInit(req)
+  );
 }
 
 // Inner handler. Exports below wrap this with `withAuditContext` per HTTP
@@ -1214,7 +1250,39 @@ async function handleRequest(
               })
             : new Map(),
         resolvedCreateStates,
+        // Asked before the write for the same reason. A request that reaches
+        // a field value without this being set is refused by the plugin.
+        restrictedFieldProjects:
+          actorAccess !== "ADMIN" &&
+          writeMayReachFieldValues(params.path, deleteArgs ?? requestBody)
+            ? await resolveRestrictedFieldProjects(authenticatedUserId)
+            : undefined,
+        // And the same for issues and what attaches them.
+        issueProjects:
+          actorAccess !== "ADMIN" &&
+          writeMayReachIssues(params.path, deleteArgs ?? requestBody)
+            ? await resolveIssueProjects(authenticatedUserId)
+            : undefined,
       };
+    }
+    // An issue picked in the browser is written by an upsert keyed on its
+    // integration. When that issue is already here from an integration that
+    // was since deleted, reconnect the record first so the upsert lands on it
+    // instead of adding a second. Only for a project the actor may write
+    // issues in, and only among the records that project can see.
+    if (writeGate && parsedPath) {
+      const reconnect = issueUpsertReconnectArgs(
+        parsedPath.model,
+        parsedPath.operation,
+        requestBody
+      );
+      if (
+        reconnect &&
+        (writeGate.actorAccess === "ADMIN" ||
+          writeGate.issueProjects?.has(reconnect.projectId))
+      ) {
+        await reconnectUnlinkedIssue(baseDb, reconnect);
+      }
     }
     if (bodyDecoded) {
       modifiedReq = new NextRequest(req.url, {
@@ -1273,6 +1341,21 @@ async function handleRequest(
 
     // Clone the response to add headers (NextResponse is immutable)
     const responseBody = await response.clone().text();
+
+    // A query that filtered, sorted or grouped on stored dataset values was
+    // refused by the masking plugin: answer with its code, on a status the
+    // ingress leaves alone.
+    if (!response.ok && responseBody.includes(SENSITIVE_VALUE_FILTER_MESSAGE)) {
+      return NextResponse.json(
+        {
+          error: {
+            code: SENSITIVE_VALUE_FILTER_CODE,
+            message: SENSITIVE_VALUE_FILTER_MESSAGE,
+          },
+        },
+        { status: 422 }
+      );
+    }
 
     // Remap certain HTTP status codes to prevent nginx ingress from intercepting
     // API error responses. The ingress controller's `custom-http-errors` setting
@@ -1880,6 +1963,15 @@ async function handleRequest(
                   finalAuditAction = "API_KEY_REVOKED";
                 }
               }
+            } else if (parsedPath.model === "passkey") {
+              // Rows are only ever removed here: registration and sign-in
+              // bookkeeping go through their own routes.
+              if (
+                parsedPath.operation === "delete" ||
+                parsedPath.operation === "deleteMany"
+              ) {
+                finalAuditAction = "PASSKEY_REMOVED";
+              }
             } else if (parsedPath.model === "appConfig") {
               finalAuditAction = "SYSTEM_CONFIG_CHANGED";
             } else if (parsedPath.model === "ssoProvider") {
@@ -1953,6 +2045,9 @@ async function handleRequest(
                       tokenPrefix: data.tokenPrefix,
                       tokenOwnerId: data.userId,
                     }
+                  : {}),
+                ...(parsedPath.model === "passkey" && data?.userId
+                  ? { passkeyOwnerId: data.userId }
                   : {}),
               },
             };

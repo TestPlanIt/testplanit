@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   policyProjectFindFirst: vi.fn(),
   policyIssueFindMany: vi.fn(),
   policyIssueFindFirst: vi.fn(),
+  baseProjectIntegrationFindFirst: vi.fn(),
+  policyProjectIntegrationFindMany: vi.fn(),
 }));
 
 vi.mock("~/lib/auth/utils", () => ({
@@ -14,13 +16,17 @@ vi.mock("~/lib/auth/utils", () => ({
 }));
 vi.mock("~/lib/zenstack", () => ({ getAuthDb: mocks.getAuthDb }));
 vi.mock("~/lib/db", () => ({
-  baseDb: { projects: { findFirst: mocks.baseProjectFindFirst } },
+  baseDb: {
+    projects: { findFirst: mocks.baseProjectFindFirst },
+    projectIntegration: { findFirst: mocks.baseProjectIntegrationFindFirst },
+  },
 }));
 
 import {
+  externalProjectScope,
+  linkedExternalProjectNames,
   readableIssueIds,
-  userCanReadTrackerIssue,
-  userCanUseIntegration,
+  trackerIssueReadScope,
   userHasProjectAccess,
 } from "./projectAccess";
 
@@ -36,6 +42,7 @@ describe("projectAccess", () => {
         findMany: mocks.policyIssueFindMany,
         findFirst: mocks.policyIssueFindFirst,
       },
+      projectIntegration: { findMany: mocks.policyProjectIntegrationFindMany },
     });
   });
 
@@ -106,50 +113,191 @@ describe("projectAccess", () => {
     });
   });
 
-  describe("userCanUseIntegration", () => {
-    it("says yes to a user who can open a project that uses the integration", async () => {
-      mocks.policyProjectFindFirst.mockResolvedValue({ id: 7 });
-
-      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(true);
-      expect(mocks.getAuthDb).toHaveBeenCalledWith(member);
-      expect(mocks.policyProjectFindFirst).toHaveBeenCalledWith({
-        where: {
-          isDeleted: false,
-          projectIntegrations: { some: { integrationId: 3, isActive: true } },
+  describe("externalProjectScope", () => {
+    it("holds the external projects linked to the projects the user can open, by id and by key", async () => {
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([
+        {
+          config: null,
+          integrationProjects: [
+            { externalProjectId: "10001", externalProjectKey: "MOB" },
+            { externalProjectId: "acme/sdk", externalProjectKey: "sdk" },
+          ],
         },
-        select: { id: true },
+        {
+          config: {},
+          integrationProjects: [
+            { externalProjectId: "10002", externalProjectKey: "WEB" },
+          ],
+        },
+      ]);
+
+      const scope = await externalProjectScope({ id: "u1" }, 3);
+
+      expect(scope).toEqual({
+        unrestricted: false,
+        refs: new Set(["10001", "MOB", "acme/sdk", "sdk", "10002", "WEB"]),
+        defaultRef: null,
+        qualified: new Map([["sdk", "acme/sdk"]]),
+      });
+      expect(mocks.getAuthDb).toHaveBeenCalledWith(member);
+      expect(mocks.policyProjectIntegrationFindMany).toHaveBeenCalledWith({
+        where: {
+          integrationId: 3,
+          isActive: true,
+          project: { isDeleted: false },
+        },
+        orderBy: { createdAt: "asc" },
+        select: {
+          config: true,
+          integrationProjects: {
+            where: { isActive: true },
+            select: { externalProjectId: true, externalProjectKey: true },
+          },
+        },
+      });
+      expect(mocks.baseProjectIntegrationFindFirst).not.toHaveBeenCalled();
+    });
+
+    it("counts the external project an older project configuration names, and falls back to the first of them", async () => {
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([
+        { config: null, integrationProjects: [] },
+        {
+          config: { externalProjectKey: "OLD", externalProjectId: "20001" },
+          integrationProjects: [],
+        },
+        { config: { projectPath: "group/app" }, integrationProjects: [] },
+      ]);
+
+      expect(await externalProjectScope({ id: "u1" }, 3)).toEqual({
+        unrestricted: false,
+        refs: new Set(["OLD", "20001", "group/app"]),
+        defaultRef: "OLD",
+        qualified: new Map(),
       });
     });
 
-    it("says no to a user who can open no such project", async () => {
-      mocks.policyProjectFindFirst.mockResolvedValue(null);
+    it("gives a user whose projects use the integration but link nothing an empty scope", async () => {
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([
+        { config: null, integrationProjects: [] },
+      ]);
 
-      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(false);
+      expect(await externalProjectScope({ id: "u1" }, 3)).toEqual({
+        unrestricted: false,
+        refs: new Set(),
+        defaultRef: null,
+        qualified: new Map(),
+      });
     });
 
-    it("says yes to a system admin without asking", async () => {
-      mocks.getUserWithRole.mockResolvedValue({ id: "a1", access: "ADMIN" });
+    it("gives none to a user who can open no project that uses the integration", async () => {
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([]);
 
-      expect(await userCanUseIntegration({ id: "a1" }, 3)).toBe(true);
+      expect(await externalProjectScope({ id: "u1" }, 3)).toBeNull();
+    });
+
+    it("does not restrict a system admin, and reads only the fallback for them", async () => {
+      mocks.getUserWithRole.mockResolvedValue({ id: "a1", access: "ADMIN" });
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue({
+        config: { externalProjectId: "30001" },
+      });
+
+      expect(await externalProjectScope({ id: "a1" }, 3)).toEqual({
+        unrestricted: true,
+        refs: new Set(),
+        defaultRef: "30001",
+      });
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
     });
 
     it.each([
       ["a user with no system access", { id: "u1", access: "NONE" }],
       ["a user who no longer exists", null],
-    ])("says no to %s without asking", async (_label, user) => {
+    ])("gives none to %s without asking", async (_label, user) => {
       mocks.getUserWithRole.mockResolvedValue(user);
 
-      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(false);
+      expect(await externalProjectScope({ id: "u1" }, 3)).toBeNull();
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
+      expect(mocks.baseProjectIntegrationFindFirst).not.toHaveBeenCalled();
     });
   });
 
-  describe("userCanReadTrackerIssue", () => {
-    it("says yes for an issue the access rules let the user read, whatever its deleted flag", async () => {
+  describe("linkedExternalProjectNames", () => {
+    const linked = {
+      config: { externalProjectKey: "OLD" },
+      integrationProjects: [
+        { externalProjectId: "acme/app", externalProjectKey: "app" },
+      ],
+    };
+
+    it("asks for the project's own active links to the integration", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(linked);
+
+      expect(await linkedExternalProjectNames(5, 3, ["acme/app"])).toEqual([
+        "acme/app",
+      ]);
+      expect(mocks.baseProjectIntegrationFindFirst).toHaveBeenCalledWith({
+        where: { projectId: 5, integrationId: 3, isActive: true },
+        select: {
+          config: true,
+          integrationProjects: {
+            where: { isActive: true },
+            select: { externalProjectId: true, externalProjectKey: true },
+          },
+        },
+      });
+    });
+
+    it("takes a linked external project named by key and by id, and names the repository in full", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(linked);
+
+      expect(
+        await linkedExternalProjectNames(5, 3, ["app", "acme/app"])
+      ).toEqual(["acme/app", "acme/app"]);
+      expect(await linkedExternalProjectNames(5, 3, ["app"])).toEqual([
+        "acme/app",
+      ]);
+    });
+
+    it("takes the external project an older configuration names", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(linked);
+
+      expect(await linkedExternalProjectNames(5, 3, ["OLD"])).toEqual(["OLD"]);
+    });
+
+    it("refuses when one of the names is not a linked external project", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(linked);
+
+      expect(
+        await linkedExternalProjectNames(5, 3, ["app", "other/repo"])
+      ).toBeNull();
+    });
+
+    it("refuses a request that names no external project", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(linked);
+
+      expect(await linkedExternalProjectNames(5, 3, [])).toBeNull();
+    });
+
+    it("refuses when the project does not use the integration", async () => {
+      mocks.baseProjectIntegrationFindFirst.mockResolvedValue(null);
+
+      expect(await linkedExternalProjectNames(5, 3, ["app"])).toBeNull();
+    });
+  });
+
+  describe("trackerIssueReadScope", () => {
+    const everyExternalProject = {
+      unrestricted: true,
+      refs: new Set(),
+      defaultRef: null,
+    };
+
+    it("does not restrict an issue the access rules let the user read, whatever its deleted flag", async () => {
       mocks.policyIssueFindFirst.mockResolvedValue({ id: 11 });
 
-      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-1")).toBe(true);
+      expect(await trackerIssueReadScope({ id: "u1" }, 3, "TP-1")).toEqual(
+        everyExternalProject
+      );
       expect(mocks.getAuthDb).toHaveBeenCalledWith(member);
       expect(mocks.policyIssueFindFirst).toHaveBeenCalledWith({
         where: {
@@ -162,48 +310,51 @@ describe("projectAccess", () => {
         },
         select: { id: true },
       });
-      expect(mocks.policyProjectFindFirst).not.toHaveBeenCalled();
+      expect(mocks.policyProjectIntegrationFindMany).not.toHaveBeenCalled();
     });
 
-    it("says yes for an issue not held yet when the user can open a project that uses the integration", async () => {
+    it("holds an issue not held yet to the external projects the user's projects link", async () => {
       mocks.policyIssueFindFirst.mockResolvedValue(null);
-      mocks.policyProjectFindFirst.mockResolvedValue({ id: 7 });
-
-      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(true);
-      expect(mocks.policyProjectFindFirst).toHaveBeenCalledWith({
-        where: {
-          isDeleted: false,
-          projectIntegrations: { some: { integrationId: 3, isActive: true } },
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([
+        {
+          config: null,
+          integrationProjects: [
+            { externalProjectId: "10001", externalProjectKey: "TP" },
+          ],
         },
-        select: { id: true },
+      ]);
+
+      expect(await trackerIssueReadScope({ id: "u1" }, 3, "TP-9")).toEqual({
+        unrestricted: false,
+        refs: new Set(["10001", "TP"]),
+        defaultRef: null,
+        qualified: new Map(),
       });
     });
 
-    it("says no when neither holds", async () => {
+    it("gives none when the issue is not held and no project of the user's uses the integration", async () => {
       mocks.policyIssueFindFirst.mockResolvedValue(null);
-      mocks.policyProjectFindFirst.mockResolvedValue(null);
+      mocks.policyProjectIntegrationFindMany.mockResolvedValue([]);
 
-      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(
-        false
-      );
+      expect(await trackerIssueReadScope({ id: "u1" }, 3, "TP-9")).toBeNull();
     });
 
-    it("says yes to a system admin without asking", async () => {
+    it("does not restrict a system admin, without asking", async () => {
       mocks.getUserWithRole.mockResolvedValue({ id: "a1", access: "ADMIN" });
 
-      expect(await userCanReadTrackerIssue({ id: "a1" }, 3, "TP-9")).toBe(true);
+      expect(await trackerIssueReadScope({ id: "a1" }, 3, "TP-9")).toEqual(
+        everyExternalProject
+      );
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
     });
 
     it.each([
       ["a user with no system access", { id: "u1", access: "NONE" }],
       ["a user who no longer exists", null],
-    ])("says no to %s without asking", async (_label, user) => {
+    ])("gives none to %s without asking", async (_label, user) => {
       mocks.getUserWithRole.mockResolvedValue(user);
 
-      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(
-        false
-      );
+      expect(await trackerIssueReadScope({ id: "u1" }, 3, "TP-9")).toBeNull();
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
     });
   });

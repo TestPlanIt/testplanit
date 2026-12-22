@@ -345,6 +345,7 @@ describe("resolveEffectiveProjectAccessForUsers", () => {
     expect(result.get("u-B")).toEqual({
       roleId: 88,
       source: "GROUP_PERMISSION",
+      groupId: 10,
     });
     expect(result.get("u-C")).toEqual({ roleId: 5, source: "PROJECT_DEFAULT" });
     expect(result.get("u-D")).toEqual({

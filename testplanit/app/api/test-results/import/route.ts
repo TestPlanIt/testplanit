@@ -16,6 +16,7 @@ import { baseDb } from "@/lib/db";
 import { ApplicationArea, JUnitResultType, RepositoryCaseSource, TestRunType, WorkflowScope } from "~/zenstack/models";
 import { NextRequest } from "next/server";
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
+import { completionStamp } from "~/utils/untestedStatus";
 import { promoteRunToHybrid } from "~/lib/services/hybridRunProjection";
 import { markExecutionResultsReceived } from "~/lib/execution/service";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
@@ -74,6 +75,7 @@ import {
 } from "~/lib/services/llmStepDerivation";
 import type { DeriveCaseStepsJobData } from "~/workers/deriveCaseStepsWorker";
 import { progressMessages } from "./progress-messages";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 // Helper to safely parse duration values to numbers
 // The test-results-parser library sometimes returns duration as a string
@@ -92,7 +94,7 @@ function parseDuration(duration: unknown): number {
   return 0;
 }
 
-export const POST = withAuditContext(async (request: NextRequest) => {
+const handlePOST = withAuditContext(async (request: NextRequest) => {
   // Try session-based auth first, then fall back to API token auth
   const session = await getServerAuthSession();
   let userId: string | undefined = session?.user?.id;
@@ -1202,11 +1204,17 @@ export const POST = withAuditContext(async (request: NextRequest) => {
                       // is thrown out of the $transaction callback and
                       // re-thrown to the outer catch below.
                       await auditedTransaction(async (tx) => {
-                        await routeToIteration(tx, {
+                        const { iterationId } = await routeToIteration(tx, {
                           testRunCaseId: testRunCaseForIter.id,
                           iterationIndex,
                           statusId: matchingStatus.id,
                           statusMap,
+                        });
+                        // Lets a later edit or delete of a tester's result
+                        // on this iteration see that CI reported it too.
+                        await tx.jUnitTestResult.update({
+                          where: { id: junitTestResult.id },
+                          data: { iterationId },
                         });
                       });
                     } catch (err) {
@@ -1243,8 +1251,7 @@ export const POST = withAuditContext(async (request: NextRequest) => {
                       where: { id: testRunCase.id },
                       data: {
                         statusId: matchingStatus.id,
-                        isCompleted: true,
-                        completedAt: new Date(),
+                        ...completionStamp(matchingStatus),
                       },
                     });
                   }
@@ -1575,3 +1582,5 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     },
   });
 });
+
+export const POST = withRequestRouting(handlePOST);

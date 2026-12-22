@@ -11,7 +11,8 @@
  *  2. Every automated result is projected onto the run-case row
  *     (TestRunCases.statusId / isCompleted / completedAt), exactly as the
  *     import route already does for the legacy (non-iteration) branch. Latest
- *     write wins, whether it came from CI or from a tester.
+ *     write wins, whether it came from CI or from a tester. A result recorded
+ *     as Untested is not an execution, so it leaves the case not completed.
  *
  * Both run inside the caller's transaction. The import route calls them
  * directly; the reporter path reaches them through the JUnitTestSuite /
@@ -19,6 +20,7 @@
  */
 
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
+import { completionStamp } from "~/utils/untestedStatus";
 
 type ProjectionClient = {
   testRuns: {
@@ -48,8 +50,18 @@ type ProjectionClient = {
     }) => Promise<{ id: number; totalIterations: number } | null>;
     update: (args: {
       where: { id: number };
-      data: { statusId: number; isCompleted: boolean; completedAt: Date };
+      data: {
+        statusId: number;
+        isCompleted: boolean;
+        completedAt: Date | null;
+      };
     }) => Promise<unknown>;
+  };
+  status: {
+    findUnique: (args: {
+      where: { id: number };
+      select: { systemName: true };
+    }) => Promise<{ systemName: string } | null>;
   };
 };
 
@@ -117,12 +129,12 @@ export async function projectJUnitResultOntoRunCase(
   });
   if (!runCase || runCase.totalIterations > 0) return;
 
+  const status = await client.status.findUnique({
+    where: { id: row.statusId },
+    select: { systemName: true },
+  });
   await client.testRunCases.update({
     where: { id: runCase.id },
-    data: {
-      statusId: row.statusId,
-      isCompleted: true,
-      completedAt: new Date(),
-    },
+    data: { statusId: row.statusId, ...completionStamp(status) },
   });
 }

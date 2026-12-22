@@ -2,9 +2,10 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
-import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
+import { getCaseLatestResultRuns } from "~/lib/services/latestCaseResults";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const querySchema = z.object({
   caseAId: z.coerce.number().int().positive(),
@@ -71,17 +72,6 @@ async function fetchCaseDetails(caseId: number) {
         },
       },
       _count: { select: { attachments: true } },
-      testRunCases: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: {
-          id: true,
-          testRunId: true,
-          status: { select: { id: true, name: true } },
-          createdAt: true,
-          testRun: { select: { name: true } },
-        },
-      },
     },
   });
 
@@ -89,19 +79,9 @@ async function fetchCaseDetails(caseId: number) {
     return result;
   }
 
-  // The last run may be an automated one (JUnit, TestNG, Mocha, etc.), which
-  // records its outcome in JUnitTestResult and leaves TestRunCases.statusId
-  // empty. Without this the panel shows a run name and date with a blank
-  // status — which reads as "never executed" for the automation-heavy cases
-  // that dominate duplicate scans.
-  const lastRun = result.testRunCases?.[0];
-  if (lastRun && lastRun.status == null) {
-    const effectiveStatuses = await getEffectiveRunCaseStatuses([lastRun.id]);
-    const resolved = effectiveStatuses.get(lastRun.id);
-    if (resolved) {
-      lastRun.status = { id: resolved.id, name: resolved.name };
-    }
-  }
+  // The run where the case last had a result, tester or CI. A deleted result
+  // or one recorded as Untested does not count.
+  const lastResult = (await getCaseLatestResultRuns([caseId])).get(caseId);
 
   // Remap the explicit join (caseTags) back to the prior tags shape so the
   // API response shape stays identical for consumers.
@@ -109,10 +89,11 @@ async function fetchCaseDetails(caseId: number) {
   return {
     ...rest,
     tags: caseTags.map((ct) => ct.tag),
+    lastResult: lastResult ?? null,
   };
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -127,7 +108,10 @@ export async function GET(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid query parameters", details: parsed.error.flatten() },
+        {
+          error: "Invalid query parameters",
+          details: z.flattenError(parsed.error),
+        },
         { status: 400 }
       );
     }
@@ -175,3 +159,5 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

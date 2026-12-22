@@ -19,6 +19,7 @@ import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 interface UploadResult {
   fileName: string;
@@ -28,7 +29,7 @@ interface UploadResult {
   url?: string;
 }
 
-export const POST = withAuditContext(async (request: NextRequest) => {
+const handlePOST = withAuditContext(async (request: NextRequest) => {
   // Session or API token; a read-only token is refused (403).
   const auth = await authenticateRequest(request, await getServerAuthSession());
   if (!auth.authenticated) {
@@ -190,3 +191,5 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

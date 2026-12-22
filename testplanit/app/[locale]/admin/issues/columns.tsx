@@ -23,6 +23,7 @@ import DOMPurify from "dompurify";
 import { Plug, SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SyncIssue } from "./SyncIssue";
+import { CountsLoading } from "@/components/tables/CountsLoading";
 
 export interface ExtendedIssue extends Issue {
   repositoryCases: { id: number }[];
@@ -42,12 +43,10 @@ export interface ExtendedIssue extends Issue {
  */
 export function useIssueColumns({
   tCommon,
-  isLoadingCounts = false,
   onEditIssue,
   onDeleteIssue,
 }: {
   tCommon: ReturnType<typeof useTranslations<"common">>;
-  isLoadingCounts?: boolean;
   onEditIssue?: (issue: ExtendedIssue) => void;
   onDeleteIssue?: (issue: ExtendedIssue) => void;
 }): ColumnDef<ExtendedIssue>[] {
@@ -116,17 +115,20 @@ export function useIssueColumns({
           return (
             <Popover>
               <PopoverTrigger asChild>
-                <div
-                  className="line-clamp-2 overflow-hidden text-ellipsis text-sm cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 py-0.5 transition-colors"
+                <button
+                  type="button"
+                  className="-mx-1 block w-full cursor-pointer rounded px-1 py-0.5 text-start text-sm transition-colors hover:bg-accent/50"
                   style={{ maxWidth: column.getSize() }}
                   title={plainText}
                 >
-                  {plainText}
-                </div>
+                  <span className="line-clamp-2 text-ellipsis">
+                    {plainText}
+                  </span>
+                </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
+              <PopoverContent className="max-h-[400px] w-[500px] overflow-auto">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">
+                  <h4 className="text-sm font-semibold">
                     {tCommon("fields.title")}
                   </h4>
                   {hasHtml ? (
@@ -186,17 +188,20 @@ export function useIssueColumns({
           return (
             <Popover>
               <PopoverTrigger asChild>
-                <div
-                  className="line-clamp-2 overflow-hidden text-ellipsis text-sm cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 py-0.5 transition-colors"
+                <button
+                  type="button"
+                  className="-mx-1 block w-full cursor-pointer rounded px-1 py-0.5 text-start text-sm transition-colors hover:bg-accent/50"
                   style={{ maxWidth: column.getSize() }}
                   title={plainText}
                 >
-                  {plainText}
-                </div>
+                  <span className="line-clamp-2 text-ellipsis">
+                    {plainText}
+                  </span>
+                </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
+              <PopoverContent className="max-h-[400px] w-[500px] overflow-auto">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">
+                  <h4 className="text-sm font-semibold">
                     {tCommon("fields.description")}
                   </h4>
                   <IssueDescription
@@ -258,7 +263,7 @@ export function useIssueColumns({
             return <span className="text-muted-foreground">-</span>;
           return (
             <span
-              className="text-sm truncate overflow-hidden block"
+              className="block truncate overflow-hidden text-sm"
               style={{ maxWidth: column.getSize() }}
             >
               <DateFormatter date={lastSyncedAt} formatString="PPp" />
@@ -280,19 +285,23 @@ export function useIssueColumns({
           const count = row.original.repositoryCasesCount;
           return (
             <div className="text-center">
-              <CasesListDisplay
-                count={count}
-                filter={{
-                  caseIssues: {
-                    some: {
-                      issue: {
-                        id: row.original.id,
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <CasesListDisplay
+                    count={count}
+                    filter={{
+                      caseIssues: {
+                        some: {
+                          issue: {
+                            id: row.original.id,
+                          },
+                        },
                       },
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -311,17 +320,21 @@ export function useIssueColumns({
           const count = row.original.testRunsCount;
           return (
             <div className="text-center">
-              <TestRunsListDisplay
-                count={count}
-                filter={{
-                  issues: {
-                    some: {
-                      id: row.original.id,
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <TestRunsListDisplay
+                    count={count}
+                    filter={{
+                      issues: {
+                        some: {
+                          id: row.original.id,
+                        },
+                      },
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -340,17 +353,21 @@ export function useIssueColumns({
           const count = row.original.sessionsCount;
           return (
             <div className="text-center">
-              <SessionsListDisplay
-                count={count}
-                filter={{
-                  issues: {
-                    some: {
-                      id: row.original.id,
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <SessionsListDisplay
+                    count={count}
+                    filter={{
+                      issues: {
+                        some: {
+                          id: row.original.id,
+                        },
+                      },
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -369,18 +386,22 @@ export function useIssueColumns({
           const count = row.original.milestonesCount;
           return (
             <div className="text-center">
-              <MilestonesCountDisplay
-                count={count}
-                filter={{
-                  milestoneIssues: {
-                    some: {
-                      issueId: row.original.id,
-                    },
-                  },
-                  isDeleted: false,
-                }}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <MilestonesCountDisplay
+                    count={count}
+                    filter={{
+                      milestoneIssues: {
+                        some: {
+                          issueId: row.original.id,
+                        },
+                      },
+                      isDeleted: false,
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -398,10 +419,14 @@ export function useIssueColumns({
           const projects = row.original.projects || [];
           return (
             <div className="text-center">
-              <ProjectListDisplay
-                projects={projects}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <ProjectListDisplay
+                    projects={projects}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -438,11 +463,11 @@ export function useIssueColumns({
         minSize: 120,
         maxSize: 200,
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <SyncIssue key={`sync-${row.original.id}`} issue={row.original} />
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onEditIssue?.(row.original)}
               aria-label={tCommon("actions.edit")}
             >
@@ -450,7 +475,7 @@ export function useIssueColumns({
             </Button>
             <Button
               variant="destructive"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onDeleteIssue?.(row.original)}
               aria-label={tCommon("actions.delete")}
             >
@@ -460,6 +485,6 @@ export function useIssueColumns({
         ),
       },
     ],
-    [tCommon, onEditIssue, onDeleteIssue, isLoadingCounts]
+    [tCommon, onEditIssue, onDeleteIssue]
   );
 }

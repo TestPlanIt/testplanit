@@ -45,6 +45,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod/v4";
 import { emptyEditorContent } from "~/app/constants";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { IconName } from "~/types/globals";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 
@@ -84,6 +86,13 @@ interface AddMilestoneProps {
 export function AddMilestone({ open, onClose }: AddMilestoneProps) {
   const { data: session } = useSession();
   const { projectId } = useParams();
+  // Creating a milestone as completed is completing it.
+  const { permissions: milestonePermissions } = useProjectPermissions(
+    Number(projectId),
+    ApplicationArea.Milestones
+  );
+  const canComplete =
+    milestonePermissions?.canClose ?? session?.user?.access === "ADMIN";
   const t = useTranslations();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,7 +155,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
       label: (
         <div className="flex items-center">
           <DynamicIcon
-            className="w-5 h-5"
+            className="h-5 w-5"
             name={milestoneType.icon?.name as IconName}
           />
           <span className="ms-1">{milestoneType.name}</span>
@@ -336,7 +345,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                   <FormLabel className="flex items-center">
                     {t("common.name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="milestone.name" />
                   </FormLabel>
@@ -382,7 +391,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                   <FormLabel className="flex items-center">
                     {t("common.fields.type")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="milestone.type" />
                   </FormLabel>
@@ -445,12 +454,12 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
               )}
             />
             <div className="grid grid-cols-2 gap-4">
-              <div className="flex flex-row items-start space-x-3 space-y-0">
+              <div className="flex flex-row items-start space-y-0 space-x-3">
                 <FormField
                   control={control}
                   name="isStarted"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                    <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                       <FormControl>
                         <Switch
                           checked={field.value}
@@ -485,16 +494,17 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                   )}
                 />
               </div>
-              <div className="flex flex-row items-start space-x-3 space-y-0">
+              <div className="flex flex-row items-start space-y-0 space-x-3">
                 <FormField
                   control={control}
                   name="isCompleted"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                    <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                       <FormControl>
                         <Switch
                           checked={field.value}
                           onCheckedChange={field.onChange}
+                          disabled={!canComplete}
                         />
                       </FormControl>
                       <FormLabel className="flex items-center">
@@ -525,12 +535,12 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                   )}
                 />
               </div>
-              <div className="flex flex-row items-start space-x-3 space-y-0">
+              <div className="flex flex-row items-start space-y-0 space-x-3">
                 <FormField
                   control={control}
                   name="automaticCompletion"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                    <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                       <FormControl>
                         <Switch
                           checked={field.value}
@@ -552,7 +562,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                   control={control}
                   name="enableNotifications"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                    <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                       <FormControl>
                         <Switch
                           checked={field.value}
@@ -621,7 +631,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

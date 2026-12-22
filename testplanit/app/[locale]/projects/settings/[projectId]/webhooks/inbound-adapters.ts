@@ -9,7 +9,8 @@ export type IssueInboundAdapterType =
   | "GITEA"
   | "REDMINE"
   | "MANTISBT"
-  | "CLICKUP";
+  | "CLICKUP"
+  | "OPENPROJECT";
 
 const ISSUE_ADAPTERS: Record<string, IssueInboundAdapterType> = {
   JIRA: "JIRA",
@@ -20,6 +21,7 @@ const ISSUE_ADAPTERS: Record<string, IssueInboundAdapterType> = {
   REDMINE: "REDMINE",
   MANTISBT: "MANTISBT",
   CLICKUP: "CLICKUP",
+  OPENPROJECT: "OPENPROJECT",
 };
 
 /**
@@ -40,7 +42,8 @@ export type IssueAdapterSlug =
   | "gitea"
   | "redmine"
   | "mantisbt"
-  | "clickup";
+  | "clickup"
+  | "openproject";
 
 const SLUGS: Record<IssueInboundAdapterType, IssueAdapterSlug> = {
   JIRA: "jira",
@@ -51,6 +54,7 @@ const SLUGS: Record<IssueInboundAdapterType, IssueAdapterSlug> = {
   REDMINE: "redmine",
   MANTISBT: "mantisbt",
   CLICKUP: "clickup",
+  OPENPROJECT: "openproject",
 };
 
 export function adapterSlug(adapterType: IssueInboundAdapterType) {
@@ -76,6 +80,8 @@ export function adapterLabelKey(adapterType: string): string | null {
       return "inboundChooserMantisbt";
     case "CLICKUP":
       return "inboundChooserClickup";
+    case "OPENPROJECT":
+      return "inboundChooserOpenproject";
     case "BITBUCKET":
       return "inboundChooserBitbucket";
     case "SLACK":
@@ -96,6 +102,7 @@ const TITLE_KEYS: Record<IssueInboundAdapterType, string> = {
   REDMINE: "inboundRedmineTitle",
   MANTISBT: "inboundMantisbtTitle",
   CLICKUP: "inboundClickupTitle",
+  OPENPROJECT: "inboundOpenprojectTitle",
 };
 
 export function adapterTitleKey(adapterType: IssueInboundAdapterType) {
@@ -115,6 +122,7 @@ export const ISSUE_SCOPE_HINT: Record<
   REDMINE: { key: "inboundRedmineScopeHint", rich: false },
   MANTISBT: { key: "inboundMantisbtScopeHint", rich: false },
   CLICKUP: { key: "inboundClickupScopeHint", rich: true },
+  OPENPROJECT: { key: "inboundOpenprojectScopeHint", rich: false },
 };
 
 /** Per-adapter setup steps shown beside a freshly minted URL and secret. */
@@ -124,6 +132,7 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsJiraStep1",
       "setupStepsJiraStep2",
       "setupStepsJiraStep3",
+      "setupStepsJiraMilestones",
       "setupStepsJiraStep4",
     ],
     GITHUB: [
@@ -131,6 +140,7 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsGithubStep2",
       "setupStepsGithubStep3",
       "setupStepsGithubStep4",
+      "setupStepsGithubMilestones",
       "setupStepsGithubStep5",
     ],
     AZURE_DEVOPS: [
@@ -144,6 +154,7 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsGitlabStep1",
       "setupStepsGitlabStep2",
       "setupStepsGitlabStep3",
+      "setupStepsGitlabMilestones",
       "setupStepsGitlabStep4",
     ],
     GITEA: [
@@ -151,6 +162,7 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsGiteaStep2",
       "setupStepsGiteaStep3",
       "setupStepsGiteaStep4",
+      "setupStepsGiteaMilestones",
       "setupStepsGiteaStep5",
     ],
     REDMINE: [
@@ -158,6 +170,7 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsRedmineStep2",
       "setupStepsRedmineStep3",
       "setupStepsRedmineStep4",
+      "setupStepsRedmineStep5",
     ],
     MANTISBT: [
       "setupStepsMantisbtStep1",
@@ -169,6 +182,12 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsClickupStep1",
       "setupStepsClickupStep2",
       "setupStepsClickupStep3",
+    ],
+    OPENPROJECT: [
+      "setupStepsOpenprojectStep1",
+      "setupStepsOpenprojectStep2",
+      "setupStepsOpenprojectStep3",
+      "setupStepsOpenprojectStep4",
     ],
   };
 
@@ -189,8 +208,22 @@ export function hasRotatableSecret(adapterType: string): boolean {
     adapterType === "GITLAB" ||
     adapterType === "GITEA" ||
     adapterType === "BITBUCKET" ||
-    adapterType === "CLICKUP"
+    adapterType === "CLICKUP" ||
+    adapterType === "REDMINE" ||
+    adapterType === "OPENPROJECT"
   );
+}
+
+/**
+ * Help text for the "Accept unsigned deliveries" switch, for the trackers
+ * that sign their webhooks in some versions and not in others; null for the
+ * rest, which get no switch.
+ */
+export function unsignedDeliveriesHelpKey(adapterType: string): string | null {
+  if (adapterType === "JIRA") return "webhookAllowUnsigned";
+  if (adapterType === "REDMINE") return "webhookAllowUnsignedRedmine";
+  if (adapterType === "OPENPROJECT") return "webhookAllowUnsignedOpenproject";
+  return null;
 }
 
 export type EndpointHealth = "HEALTHY" | "DEGRADED" | "DISABLED";

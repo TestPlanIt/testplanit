@@ -19,6 +19,7 @@ export function inboundProviderForAdapter(
   | "REDMINE"
   | "MANTISBT"
   | "CLICKUP"
+  | "OPENPROJECT"
   | null {
   switch (adapterType) {
     case "JIRA":
@@ -37,6 +38,8 @@ export function inboundProviderForAdapter(
       return "MANTISBT";
     case "CLICKUP":
       return "CLICKUP";
+    case "OPENPROJECT":
+      return "OPENPROJECT";
     default:
       return null;
   }

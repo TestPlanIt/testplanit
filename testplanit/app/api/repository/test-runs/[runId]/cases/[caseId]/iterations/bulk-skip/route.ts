@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
@@ -11,18 +10,31 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
+import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
 import { captureAuditEvent } from "~/lib/services/auditLog";
-import { userCanMutateResults } from "~/lib/services/resultGuards";
+import {
+  failsIssueOnFailureGate,
+  hasMissingRequiredResultField,
+  isOutcomeFlip,
+  userCanMutateResults,
+} from "~/lib/services/resultGuards";
+import { moveRunInProgress } from "~/lib/services/runInProgress";
+import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
 import { assertDependencyGateOpen } from "~/lib/services/dependencyGate";
-import { isDependencyGateError } from "~/lib/utils/errors";
+import { isDependencyGateError, isReviewGateError } from "~/lib/utils/errors";
 import {
   redactValues,
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { completionStamp } from "~/utils/untestedStatus";
 
 /**
  * Phase 3 Wave 5 (Task 13) — Bulk-apply-status endpoint for parameterized
@@ -52,32 +64,9 @@ const bodySchema = z.object({
   iterationIds: z.array(z.number().int().positive()).min(1).max(5000),
   statusId: z.number().int().positive(),
   reason: z.string().max(500).optional(),
+  /** The state a run moves to with its first result. */
+  inProgressStateId: z.number().int().positive().nullish(),
 });
-
-/**
- * Resolves whether the authenticated user can see sensitive parameter
- * values on the bulk-skip audit payloads. Iteration values surface as run
- * results, so the gate is the `TestRunResultRestrictedFields`
- * ApplicationArea's `canReadSensitive` grant — matching the gates already
- * used by the iteration-matrix, iteration-values, submit-result, and
- * issue-body routes. System admins always pass.
- */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
-  });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
-}
 
 function parseAuditSchema(value: unknown): ParameterSchemaEntry[] {
   if (!Array.isArray(value)) return [];
@@ -99,7 +88,7 @@ function parseAuditSchema(value: unknown): ParameterSchemaEntry[] {
   return out;
 }
 
-export const POST = withAuditContext(
+const handlePOST = withAuditContext(
   async (
     req: NextRequest,
     {
@@ -154,10 +143,23 @@ export const POST = withAuditContext(
               projectId: true,
               createdById: true,
               isCompleted: true,
-              project: { select: { enforceCaseDependencies: true } },
+              project: {
+                select: {
+                  enforceCaseDependencies: true,
+                  requireResultFlipJustification: true,
+                  requireIssueOnFailure: true,
+                  projectIntegrations: {
+                    where: { isActive: true },
+                    select: { id: true },
+                    take: 1,
+                  },
+                },
+              },
             },
           },
-          repositoryCase: { select: { currentVersion: true } },
+          repositoryCase: {
+            select: { currentVersion: true, templateId: true },
+          },
         },
       });
       if (!runCase) {
@@ -204,7 +206,13 @@ export const POST = withAuditContext(
           projects: { some: { projectId: runCase.testRun.projectId } },
           scope: { some: { scope: { name: "Test Run" } } },
         },
-        select: { id: true },
+        select: {
+          id: true,
+          systemName: true,
+          isSuccess: true,
+          isFailure: true,
+          isCompleted: true,
+        },
       });
       if (!chosenStatus) {
         return NextResponse.json(
@@ -214,15 +222,87 @@ export const POST = withAuditContext(
       }
       const appliedStatusId = chosenStatus.id;
 
-      // Pull the snapshot's parameter schema once so audit metadata can be
-      // redacted against the viewer's permission.
+      // The project's rules for results hold here too. This form has no
+      // result fields and no issue picker, so where those are required the
+      // results have to be added one by one.
+      const { project } = runCase.testRun;
+      if (
+        await hasMissingRequiredResultField(
+          baseDb,
+          runCase.repositoryCase.templateId,
+          undefined
+        )
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "This case's template has required result fields. Add the results one by one to fill them in.",
+            code: "REQUIRED_FIELDS_MISSING",
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        failsIssueOnFailureGate({
+          requireIssueOnFailure: project.requireIssueOnFailure,
+          hasIssueIntegration: project.projectIntegrations.length > 0,
+          statusIsFailure: chosenStatus.isFailure,
+          linkedIssueCount: 0,
+        })
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "A failed result needs a linked issue. Add the results one by one to link it.",
+            code: "ISSUE_REQUIRED",
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        project.requireResultFlipJustification &&
+        !parsed.data.reason?.trim()
+      ) {
+        const current = await baseDb.testRunCaseIteration.findMany({
+          where: {
+            id: { in: parsed.data.iterationIds },
+            testRunCaseId: caseId,
+            isDeleted: false,
+          },
+          select: {
+            status: {
+              select: { isSuccess: true, isFailure: true, isCompleted: true },
+            },
+          },
+        });
+        if (
+          current.some(
+            ({ status }) => status && isOutcomeFlip(status, chosenStatus)
+          )
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "A justification is required when changing the result outcome",
+              code: "JUSTIFICATION_REQUIRED",
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      // Pull the snapshot's parameter schema once so the audit metadata can
+      // mask the sensitive values.
       const snapshot = await db.testRunCaseDataSetSnapshot.findFirst({
         where: { testRunCaseId: caseId, isDeleted: false },
         select: { parametersJson: true },
       });
-      const auditSchema = parseAuditSchema(snapshot?.parametersJson);
-      const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id
+      const sensitive = (
+        await sensitiveNamesByRunCase(baseDb as never, [caseId])
+      ).get(caseId);
+      const auditSchema = withSensitiveNames(
+        parseAuditSchema(snapshot?.parametersJson),
+        sensitive ?? new Set()
       );
 
       // Carry executedById; the user is already validated by getEnhancedDb.
@@ -263,8 +343,10 @@ export const POST = withAuditContext(
         if (iterations.length === 0) return 0;
 
         // 1. Per-iteration writes.
+        const completion = completionStamp(chosenStatus);
+        const newResultIds: number[] = [];
         for (const iter of iterations) {
-          await tx.testRunResults.create({
+          const created = await tx.testRunResults.create({
             data: {
               testRunId: runId,
               testRunCaseId: caseId,
@@ -278,25 +360,47 @@ export const POST = withAuditContext(
               attempt: 1,
               testRunCaseVersion: runCase.repositoryCase.currentVersion,
             },
+            select: { id: true },
           });
+          newResultIds.push(created.id);
 
           await tx.testRunCaseIteration.update({
             where: { id: iter.id },
-            data: {
-              statusId: appliedStatusId,
-              isCompleted: true,
-              completedAt: new Date(),
-            },
+            data: { statusId: appliedStatusId, ...completion },
           });
 
           auditPayloads.push({
             iterationId: iter.id,
             rowIndex: iter.rowIndex,
+            // Masked whoever skipped: the entry is read later by people
+            // without the grant.
             redactedValues: redactValues(
               (iter.valuesJson as Record<string, unknown>) ?? {},
               auditSchema,
-              viewerCanReadSensitive
+              false
             ),
+          });
+          await emitIterationResultRecorded(
+            {
+              iterationId: iter.id,
+              testRunCaseId: caseId,
+              testRunId: runId,
+              statusId: appliedStatusId,
+              projectId: runCase.testRun.projectId,
+              rowIndex: iter.rowIndex,
+              redactedValues:
+                auditPayloads[auditPayloads.length - 1].redactedValues,
+            },
+            tx,
+            { actorUserId: session.user.id }
+          );
+        }
+        if (parsed.data.inProgressStateId) {
+          await moveRunInProgress(tx, {
+            testRunId: runId,
+            stateId: parsed.data.inProgressStateId,
+            newResultIds,
+            userAccess: session.user.access,
           });
         }
 
@@ -351,6 +455,10 @@ export const POST = withAuditContext(
         const failedCount = allIterations.filter(
           (it) => it.status?.isFailure === true
         ).length;
+        const skipped = allIterations.filter(
+          ({ status }) =>
+            status?.isCompleted && !status.isSuccess && !status.isFailure
+        ).length;
 
         await tx.testRunCases.update({
           where: { id: caseId },
@@ -358,6 +466,7 @@ export const POST = withAuditContext(
             statusId: rollupStatusId ?? appliedStatusId,
             passedIterations: passedCount,
             failedIterations: failedCount,
+            skippedIterations: skipped,
           },
         });
 
@@ -398,8 +507,19 @@ export const POST = withAuditContext(
           { status: 409 }
         );
       }
+      if (isReviewGateError(err)) {
+        return NextResponse.json(
+          {
+            error: "The run needs an approved review before it can start",
+            code: err.code,
+          },
+          { status: 403 }
+        );
+      }
       console.error("[iteration bulk-skip POST]", err);
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

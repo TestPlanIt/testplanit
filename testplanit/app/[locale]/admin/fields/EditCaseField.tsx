@@ -8,12 +8,14 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import type { FieldOptions } from "~/zenstack/models";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod/v4";
+import { FIELD_GUIDANCE_MAX_LENGTH } from "~/lib/llm/constants";
 import { ExtendedCaseFields } from "./caseFieldColumns";
 
 import { DraggableList } from "@/components/DraggableFieldOptions";
 import TipTapEditor from "@/components/tiptap/TipTapEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { emptyEditorContent } from "~/app/constants";
 
 import {
@@ -63,6 +65,7 @@ export function EditCaseField({
       systemName: z.string().optional(),
       typeId: z.string().optional(),
       hint: z.string().optional(),
+      generationGuidance: z.string().max(FIELD_GUIDANCE_MAX_LENGTH).optional(),
       isEnabled: z.boolean(),
       isRequired: z.boolean(),
       isRestricted: z.boolean(),
@@ -186,7 +189,7 @@ export function EditCaseField({
           existingSystemNames.includes(normalizedSystemName)
         ) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["systemName"],
             message: tCommon("fields.options.validation.systemNameError"),
           });
@@ -204,6 +207,7 @@ export function EditCaseField({
       isRestricted: casefield.isRestricted,
       typeId: casefield.type?.id.toString(),
       hint: casefield.hint ? casefield.hint : "",
+      generationGuidance: casefield.generationGuidance ?? "",
       defaultValue: casefield.defaultValue ?? undefined,
       isChecked: casefield.isChecked || false,
       minValue: casefield.minValue,
@@ -219,6 +223,7 @@ export function EditCaseField({
     casefield.isRestricted,
     casefield.type?.id,
     casefield.hint,
+    casefield.generationGuidance,
     casefield.defaultValue,
     casefield.isChecked,
     casefield.minValue,
@@ -479,7 +484,7 @@ export function EditCaseField({
                           data-testid="dropdown-option-input"
                         />
                         {error && (
-                          <div className="text-destructive text-sm">
+                          <div className="text-sm text-destructive">
                             {error}
                           </div>
                         )}
@@ -501,7 +506,7 @@ export function EditCaseField({
                       </div>
                     ) : option.key === "defaultValue" &&
                       selectedTypeName === "Text Long" ? (
-                      <div className="ring-2 ring-muted rounded-lg min-h-[200px]">
+                      <div className="min-h-[200px] rounded-lg ring-2 ring-muted">
                         <TipTapEditor
                           content={(() => {
                             try {
@@ -622,6 +627,7 @@ export function EditCaseField({
           displayName: data.displayName,
           systemName: data.systemName,
           hint: data.hint,
+          generationGuidance: data.generationGuidance?.trim() || null,
           isEnabled: data.isEnabled,
           isRequired: data.isRequired,
           isRestricted: data.isRestricted,
@@ -733,7 +739,7 @@ export function EditCaseField({
                   <FormLabel className="flex items-center">
                     {tCommon("fields.displayName")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="caseField.displayName" />
                   </FormLabel>
@@ -754,7 +760,7 @@ export function EditCaseField({
                     <span>{tCommon("fields.systemName")}</span>
                     <HelpPopover helpKey="caseField.systemName" />
                   </FormLabel>
-                  <div className="text-muted-foreground text-sm">
+                  <div className="text-sm text-muted-foreground">
                     {tCommon("fields.hints.systemName")}
                   </div>
                   <FormControl>
@@ -780,12 +786,36 @@ export function EditCaseField({
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="generationGuidance"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.generationGuidance")}
+                    <HelpPopover helpKey="caseField.generationGuidance" />
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      data-testid="case-field-generation-guidance"
+                      rows={3}
+                      maxLength={FIELD_GUIDANCE_MAX_LENGTH}
+                      placeholder={tCommon(
+                        "fields.placeholders.generationGuidance"
+                      )}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="flex w-full items-center space-x-8">
               <FormField
                 control={form.control}
                 name="isEnabled"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -804,7 +834,7 @@ export function EditCaseField({
                 control={form.control}
                 name="isRequired"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -823,7 +853,7 @@ export function EditCaseField({
                 control={form.control}
                 name="isRestricted"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -844,12 +874,12 @@ export function EditCaseField({
               name="typeId"
               render={({ field: _field }) => (
                 <FormItem>
-                  <FormLabel className="whitespace-nowrap items-center flex space-x-2">
+                  <FormLabel className="flex items-center space-x-2 whitespace-nowrap">
                     <div className="flex items-center">
                       <span>{tCommon("fields.fieldType")}</span>
                       <HelpPopover helpKey="caseField.fieldType" />
                     </div>
-                    <div className="text-muted-foreground text-sm">
+                    <div className="text-sm text-muted-foreground">
                       {tCommon("fields.hints.fieldType")}
                     </div>
                   </FormLabel>
@@ -875,7 +905,7 @@ export function EditCaseField({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className=" bg-destructive text-destructive-foreground text-sm p-2"
+                  className=" bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

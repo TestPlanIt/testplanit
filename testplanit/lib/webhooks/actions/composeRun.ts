@@ -1,3 +1,4 @@
+import { generateRunIterations } from "~/lib/services/generateRunIterations";
 import type { JsonObject } from "@zenstackhq/orm";
 import { emptyEditorContent } from "~/app/constants/backend";
 import { buildGucPayload, withAuditGuc } from "~/lib/audit/gucContext";
@@ -161,6 +162,29 @@ export async function composeRunFromCases(
     }
   );
 
+  await generateRunIterations(
+    { id: run.id, projectId: input.projectId },
+    { id: input.createdById },
+    {
+      db,
+      tenantId: input.tenantId ?? undefined,
+      transaction: (work) =>
+        withAuditGuc(
+          db,
+          {
+            ...buildGucPayload(input.createdById),
+            source: "worker",
+            tenantId: input.tenantId ?? null,
+          },
+          work
+        ),
+    }
+  ).catch((error) =>
+    console.error(
+      `[webhook-actions] iterations for run ${run.id} failed`,
+      error
+    )
+  );
   await updateTestRunForecast(run.id, {
     dbClient: db,
     tenantId: input.tenantId,

@@ -1,6 +1,7 @@
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { baseDb } from "~/lib/db";
 import { ISSUE_TRACKING_PROVIDERS } from "~/lib/integrations/issueTrackerProviders";
+import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { syncService } from "~/lib/integrations/services/SyncService";
 
 /**
@@ -53,7 +54,8 @@ export interface IssueKeyResolution {
    * but under a different current key that TestPlanIt already holds — the
    * ticket was moved or renamed — so nothing needed writing.
    */
-  code?: "empty" | "lookup_cap" | "upstream" | "locked" | "moved";
+  code?:
+    "empty" | "lookup_cap" | "upstream" | "locked" | "moved" | "not_permitted";
 }
 
 export interface ResolveIssueKeysOptions {
@@ -67,6 +69,11 @@ export interface ResolveIssueKeysOptions {
    */
   integrationId?: number;
   maxLookups?: number;
+  /**
+   * False for a caller who may not add issues in the project: a key with no
+   * local row is then reported, not fetched and created. Defaults to true.
+   */
+  createMissing?: boolean;
 }
 
 /** Thrown for conditions that doom every key, not just one. */
@@ -137,13 +144,20 @@ async function findLocalIssue(
   projectId: number,
   key: string
 ): Promise<number | null> {
+  const qualifiedId = canonicalRepositoryIssueId(key);
   const row = await baseDb.issue.findFirst({
     where: {
       integrationId,
       isDeleted: false,
       AND: [
         issueInProjectWhere(projectId),
-        { OR: [{ externalKey: key }, { externalId: key }] },
+        {
+          OR: [
+            { externalKey: key },
+            { externalId: key },
+            ...(qualifiedId ? [{ externalId: qualifiedId }] : []),
+          ],
+        },
       ],
     },
     select: { id: true },
@@ -163,6 +177,7 @@ export async function resolveIssueKeys({
   keys,
   integrationId,
   maxLookups = DEFAULT_MAX_ISSUE_KEY_LOOKUPS,
+  createMissing = true,
 }: ResolveIssueKeysOptions): Promise<Map<string, IssueKeyResolution>> {
   const results = new Map<string, IssueKeyResolution>();
   if (keys.length === 0) return results;
@@ -202,6 +217,14 @@ export async function resolveIssueKeys({
     );
     if (local != null) {
       record({ issueId: local });
+      continue;
+    }
+
+    if (!createMissing) {
+      record({
+        error: `'${trimmed}' is not in TestPlanIt yet, and you do not have permission to add issues in this project.`,
+        code: "not_permitted",
+      });
       continue;
     }
 

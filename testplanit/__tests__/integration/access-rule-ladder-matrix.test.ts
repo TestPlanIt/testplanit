@@ -24,6 +24,8 @@ import {
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
 import { userCanMutateResults } from "~/lib/services/resultGuards";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
+import { resolveAreaAddEditProjectIds } from "~/lib/authContext";
 import { getAuthDb } from "~/lib/zenstack";
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
 
@@ -326,6 +328,17 @@ async function setupFixture(): Promise<Fixture> {
     canDelete: true,
     canClose: false,
   });
+  // Tags Add/Edit is what creates a tag; no other area carries it.
+  const noTags = await makeRole(
+    "no-tags",
+    ALL_AREAS.filter((area) => area !== ApplicationArea.Tags)
+  );
+  // Datasets have their own permission: every other area, Shared Steps
+  // included, does not carry it.
+  const noDatasets = await makeRole(
+    "no-datasets",
+    ALL_AREAS.filter((area) => area !== ApplicationArea.Datasets)
+  );
   // Complete with Delete and without Add/Edit.
   const closeAndDelete = await makeRole("close-and-delete", ALL_AREAS, {
     canAddEdit: false,
@@ -470,6 +483,8 @@ async function setupFixture(): Promise<Fixture> {
     ["own row, Delete on open items only", deleteOpenOnly],
     ["own row, Delete on completed items only", deleteClosedOnly],
     ["own row, Complete and Delete without Add/Edit", closeAndDelete],
+    ["own row, every area except Datasets", noDatasets],
+    ["own row, every area except Tags", noTags],
   ] as const) {
     const user = await makeUser(role.name.slice(TAG.length + 1), reader.id);
     await grantUser(user.id, closed.projectId, "SPECIFIC_ROLE", role.id);
@@ -712,6 +727,85 @@ const hardDelete =
       await (raw as any)[model].delete({ where: { id: target.id } });
     return left === 0;
   };
+
+/** Puts a fresh row in the trash as the fixture's owner, an hour ago. */
+const trashed = async (
+  model: string,
+  fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>,
+  p: Parents,
+  f: Fixture
+) => {
+  const target = await fresh(p, f);
+  const deletedAt = new Date(Date.now() - 60 * 60 * 1000);
+  await (raw as any)[model].update({
+    where: { id: target.id },
+    data: { isDeleted: true, deletedAt, deletedById: ownerId() },
+  });
+  return { id: target.id, deletedAt };
+};
+
+/**
+ * Brings a deleted row back with a plain update. Restoring goes through Your
+ * Trash or Admin Trash, so only an administrator's update may do it.
+ */
+const unDelete =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f) => {
+    const target = await trashed(model, fresh, p, f);
+    await attempt(() =>
+      any(db)[model].update({
+        where: { id: target.id },
+        data: { isDeleted: false },
+      })
+    );
+    const row = await (raw as any)[model].findUnique({
+      where: { id: target.id },
+      select: { isDeleted: true },
+    });
+    return row?.isDeleted === false;
+  };
+
+/**
+ * Rewrites who deleted a row and when, which would move someone else's
+ * deleted item into the caller's own trash with a window that never ends.
+ */
+const restamp =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f, actor) => {
+    const target = await trashed(model, fresh, p, f);
+    await attempt(() =>
+      any(db)[model].update({
+        where: { id: target.id },
+        data: {
+          deletedById: actor.user.id,
+          deletedAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        },
+      })
+    );
+    // The owner deleted the row, so "deleted by" alone cannot tell whether
+    // the owner's own attempt landed; the rewritten time can.
+    const row = await (raw as any)[model].findUnique({
+      where: { id: target.id },
+      select: { deletedAt: true },
+    });
+    return row?.deletedAt?.getTime() !== target.deletedAt.getTime();
+  };
+
+const freshDataSet = (p: Parents) =>
+  raw.dataSet.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("dataset"),
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
 
 const freshMilestone = (p: Parents, f: Fixture) =>
   raw.milestones.create({
@@ -990,6 +1084,74 @@ const DELETE_CASES: OpCase[] = [
 ];
 
 const OP_CASES: OpCase[] = [
+  // Un-deleting with a plain update, and rewriting the delete stamp: refused
+  // for everyone but an administrator, whatever the role allows in the area.
+  ...(
+    [
+      ["Milestones", "milestones", ApplicationArea.Milestones, "milestone"],
+      [
+        "RepositoryCases",
+        "repositoryCases",
+        ApplicationArea.TestCaseRepository,
+        "case",
+      ],
+      [
+        "RepositoryFolders",
+        "repositoryFolders",
+        ApplicationArea.TestCaseRepository,
+        "folder",
+      ],
+      ["TestRuns", "testRuns", ApplicationArea.TestRuns, "run"],
+      ["Sessions", "sessions", ApplicationArea.Sessions, "session"],
+      [
+        "TestRunResults",
+        "testRunResults",
+        ApplicationArea.TestRunResults,
+        "runResult",
+      ],
+      [
+        "SessionResults",
+        "sessionResults",
+        ApplicationArea.SessionResults,
+        "sessionResult",
+      ],
+      [
+        "SharedStepGroup",
+        "sharedStepGroup",
+        ApplicationArea.SharedSteps,
+        "sharedStepGroup",
+      ],
+      ["DataSet", "dataSet", ApplicationArea.Datasets, "dataSet"],
+    ] as const
+  ).flatMap(([label, model, area, kind]): OpCase[] => {
+    const fresh = {
+      milestone: freshMilestone,
+      case: freshCase,
+      folder: freshFolder,
+      run: freshRun,
+      session: freshSession,
+      runResult: freshRunResult,
+      sessionResult: freshSessionResult,
+      sharedStepGroup: freshSharedStepGroup,
+      dataSet: freshDataSet,
+    }[kind] as (p: Parents, f: Fixture) => Promise<{ id: number }>;
+    return [
+      {
+        label: `${label} un-delete with an update (administrators only)`,
+        area,
+        permission: ["canAddEdit"],
+        expected: async (actor) => isAdmin(actor),
+        run: unDelete(model, fresh),
+      },
+      {
+        label: `${label} rewrite of the delete stamp (administrators only)`,
+        area,
+        permission: ["canAddEdit"],
+        expected: async (actor) => isAdmin(actor),
+        run: restamp(model, fresh),
+      },
+    ];
+  }),
   ...DELETE_CASES,
   {
     label: "RepositoryCases create",
@@ -1343,7 +1505,7 @@ const OP_CASES: OpCase[] = [
   },
   {
     label: "DataSet create",
-    area: ApplicationArea.SharedSteps,
+    area: ApplicationArea.Datasets,
     permission: ["canAddEdit"],
     run: async (db, p, _f, actor) => {
       const name = marker("ds");
@@ -1361,7 +1523,7 @@ const OP_CASES: OpCase[] = [
   },
   {
     label: "DataSetRow create",
-    area: ApplicationArea.SharedSteps,
+    area: ApplicationArea.Datasets,
     permission: ["canAddEdit"],
     run: async (db, p) => {
       const before = await raw.dataSetRow.count({
@@ -1717,14 +1879,38 @@ const OP_CASES: OpCase[] = [
     },
   },
   {
+    // Tags are shared by every project: creating one takes Add/Edit on Tags
+    // in at least one project the user can open.
     label: "Tags create",
     area: ApplicationArea.Tags,
     permission: ["canAddEdit"],
-    expected: async () => true,
+    expected: async (actor) => userMayCreateTags(actor.user.id),
     run: async (db) => {
       const name = marker("tag");
       await attempt(() => any(db).tags.create({ data: { name } }));
       return (await raw.tags.count({ where: { name } })) > 0;
+    },
+  },
+  {
+    label: "Tags restore of a deleted tag",
+    area: ApplicationArea.Tags,
+    permission: ["canAddEdit"],
+    expected: async (actor) => userMayCreateTags(actor.user.id),
+    run: async (db) => {
+      const tag = await raw.tags.create({
+        data: { name: marker("tag-d"), isDeleted: true },
+      });
+      await attempt(() =>
+        any(db).tags.update({
+          where: { id: tag.id },
+          data: { isDeleted: false },
+        })
+      );
+      const row = await raw.tags.findUnique({
+        where: { id: tag.id },
+        select: { isDeleted: true },
+      });
+      return row?.isDeleted === false;
     },
   },
   {
@@ -1807,6 +1993,57 @@ const OP_CASES: OpCase[] = [
         select: { folderId: true },
       });
       return row?.folderId === folder.id;
+    },
+  },
+  {
+    label:
+      "RepositoryCases review stamp and AI mark edit (administrators only)",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canAddEdit"],
+    expected: async (actor) => isAdmin(actor),
+    run: async (db, p, f) => {
+      const target = await freshCase(p, f);
+      await attempt(() =>
+        any(db).repositoryCases.update({
+          where: { id: target.id },
+          data: {
+            reviewedById: ownerId(),
+            reviewedAt: new Date(),
+            aiWrittenVersion: 1,
+          },
+        })
+      );
+      const row = await raw.repositoryCases.findUnique({
+        where: { id: target.id },
+        select: { reviewedById: true, aiWrittenVersion: true },
+      });
+      return row?.reviewedById === ownerId() && row?.aiWrittenVersion === 1;
+    },
+  },
+  {
+    label:
+      "RepositoryCases create with a review stamp or AI mark (administrators only)",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canAddEdit"],
+    expected: async (actor) => isAdmin(actor),
+    run: async (db, p, f, actor) => {
+      const name = marker("case-stamped");
+      await attempt(() =>
+        any(db).repositoryCases.create({
+          data: {
+            name,
+            project: { connect: { id: p.projectId } },
+            repository: { connect: { id: p.repositoryId } },
+            folder: { connect: { id: p.folderId } },
+            template: { connect: { id: f.templateId } },
+            state: { connect: { id: f.caseWorkflowId } },
+            creator: { connect: { id: actor.user.id } },
+            reviewedById: ownerId(),
+            aiWrittenVersion: 1,
+          },
+        })
+      );
+      return (await raw.repositoryCases.count({ where: { name } })) > 0;
     },
   },
   {
@@ -1952,6 +2189,32 @@ describeIntegration(
         "project default, specific role, not assigned": true,
       });
     });
+
+    it("the all-projects answer for an area agrees with the ladder, for every access path", async () => {
+      const f = fixture!;
+      const areas = [
+        ApplicationArea.SessionsRestrictedFields,
+        ApplicationArea.TestRunResultRestrictedFields,
+        ApplicationArea.Datasets,
+      ];
+      const mismatches: string[] = [];
+      for (const actor of f.actors) {
+        // A system administrator has every area everywhere and is on no list.
+        if (isAdmin(actor)) continue;
+        const projectId = f.parents[actor.project].projectId;
+        const byArea = await resolveAreaAddEditProjectIds(actor.user, areas);
+        for (const area of areas) {
+          const listed = byArea.get(area)?.has(projectId) === true;
+          const expected = await ladder(actor, area, "canAddEdit");
+          if (listed !== expected) {
+            mismatches.push(
+              `${actor.label} / ${area}: ladder ${expected}, list ${listed}`
+            );
+          }
+        }
+      }
+      expect(mismatches).toEqual([]);
+    }, 120_000);
 
     it.each(OP_CASES.map((c) => [c.label, c] as const))(
       "%s follows the ladder for every access path",

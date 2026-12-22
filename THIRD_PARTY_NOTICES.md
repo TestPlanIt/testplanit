@@ -556,6 +556,13 @@ The Docker Compose files and Helm chart also pull third-party container images f
 - **Repository**: <https://github.com/soldair/node-qrcode>
 - **Copyright**: Copyright (c) 2012 Ryan Day
 
+### SimpleWebAuthn (@simplewebauthn/server, @simplewebauthn/browser)
+
+- **Version**: 14.x
+- **License**: MIT
+- **Repository**: <https://github.com/MasterKale/SimpleWebAuthn>
+- **Copyright**: Copyright (c) 2020 Matthew Miller
+
 ### Nodemailer
 
 - **Version**: 10.x
@@ -1368,6 +1375,19 @@ The `@testplanit/*` packages under `packages/*` are published to npm separately 
 - **Repository**: <https://github.com/webdriverio/webdriverio>
 - **Copyright**: Copyright (c) OpenJS Foundation and other contributors
 - **Note**: Peer dependencies of `@testplanit/wdio-reporter`. They are not bundled; the consuming project supplies them with its WebdriverIO installation.
+
+---
+
+## Test Fixtures
+
+Sample files kept in the repository for automated tests. They are not part of the running application.
+
+### Xray code snippets: TestRail sample export
+
+- **File**: `testplanit/utils/__fixtures__/testrail/xray-comic-estore.xml` (unmodified)
+- **License**: BSD-3-Clause (copy beside the file)
+- **Repository**: <https://github.com/Xray-App/xray-code-snippets>
+- **Copyright**: Copyright (c) 2021, Xray App
 
 ---
 

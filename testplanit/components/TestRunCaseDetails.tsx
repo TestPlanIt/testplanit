@@ -1,3 +1,4 @@
+import { useParameterDefaults } from "~/hooks/useParameterDefaults";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
@@ -9,6 +10,7 @@ import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { DurationDisplay } from "@/components/DurationDisplay";
 import DynamicIcon from "@/components/DynamicIcon";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import StatusDisplay, { StatusDot } from "@/components/StatusDisplay";
 import { CodePinsPanel } from "@/components/impact/CodePinsPanel";
 import LinkedRequirementsPanel from "@/components/requirements/LinkedRequirementsPanel";
 import { AttachmentsListDisplay } from "@/components/tables/AttachmentsListDisplay";
@@ -34,6 +36,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { AddResultModal } from "@/projects/repository/[projectId]/AddResultModal";
+import { ExecutionTimeTracker } from "@/components/ExecutionTimeTracker";
+import {
+  consumeExecutionTimer,
+  executionTimerElapsed,
+  executionTimerKey,
+} from "~/hooks/useExecutionTimer";
 import FieldValueRenderer from "@/projects/repository/[projectId]/[caseId]/FieldValueRenderer";
 import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
 import type { Attachments, Status } from "~/zenstack/models";
@@ -48,6 +56,8 @@ import {
   Bot,
   Combine,
   ExternalLink,
+  Eye,
+  Filter,
   LayoutTemplate,
   Loader2,
   Lock,
@@ -58,6 +68,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { toHumanReadable } from "~/utils/duration";
+import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import React, { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
@@ -105,6 +116,13 @@ interface TestRunCaseDetailsProps {
   isTransitioning?: boolean;
   isCompleted?: boolean;
   /**
+   * Set when `testRunCasesData` is narrower than the run because the run's
+   * case list is filtered: the paging counter then carries a filter icon that
+   * says so. `filters` are the list's applied filters as its chips word them;
+   * empty when only its search box or folder selection narrows it.
+   */
+  pagingFilter?: { totalInRun: number; filters: string[] };
+  /**
    * Dependency gate state for this run case (only when the project enforces
    * dependencies). A blocked case shows why and takes no result.
    */
@@ -116,6 +134,10 @@ interface TestRunCaseDetailsProps {
    * behavior is unchanged (PARAM-07 invariant).
    */
   stepParameters?: ParameterChipMeta[];
+  /** Results go on the iterations, not on the case as a whole. */
+  hasIterations?: boolean;
+  /** Offered for a data-driven case that has none yet. */
+  onGenerateIterations?: () => Promise<unknown>;
   /**
    * Phase 3 — when set, every result submitted from this surface is recorded
    * against the given iteration (server runs worst-of rollup + counter
@@ -135,6 +157,16 @@ interface TestRunCaseDetailsProps {
    * gates it), so presence doubles as the permission check.
    */
   onEditCase?: () => void;
+  /**
+   * The URL asks for a result of this case: the panel opens at the result
+   * history with that result expanded. It is the case's latest result in the
+   * run, unless `showResultRef` names another.
+   */
+  showResult?: boolean;
+  /** The one saved result the URL names (`manual-12`), if it names one. */
+  showResultRef?: string | null;
+  /** Records in the URL that the reader went to the run's latest result. */
+  onShowResult?: () => void;
 }
 
 export function TestRunCaseDetails({
@@ -148,11 +180,17 @@ export function TestRunCaseDetails({
   testRunCasesData,
   isTransitioning = false,
   isCompleted = false,
+  pagingFilter,
   dependencyState,
-  stepParameters,
+  stepParameters: iterationParameters,
+  hasIterations = false,
+  onGenerateIterations,
   activeIterationId,
   activeIterationLabel,
   onEditCase,
+  showResult = false,
+  showResultRef = null,
+  onShowResult,
 }: TestRunCaseDetailsProps) {
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
@@ -174,6 +212,12 @@ export function TestRunCaseDetails({
     []
   );
   const [showAddResultModal, setShowAddResultModal] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const parameterDefaults = useParameterDefaults(
+    caseId,
+    iterationParameters === undefined
+  );
+  const stepParameters = iterationParameters ?? parameterDefaults;
   const [selectedStatusId, setSelectedStatusId] = useState<string>();
   // True when the modal was opened by a required-field escalation, so it can
   // validate on open and surface the required field.
@@ -193,6 +237,17 @@ export function TestRunCaseDetails({
   const [isOpeningEditor, startOpeningEditor] = useTransition();
   const [_showAssignModal, _setShowAssignModal] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  // Counts the requests to go to this run's result; the result history acts
+  // on each new value. A request comes from the URL (the run table's icon, or
+  // stepping to this case while results are shown) or from the button here.
+  const [resultFocusRequest, setResultFocusRequest] = useState(
+    showResult ? 1 : 0
+  );
+  const [seenShowResult, setSeenShowResult] = useState(showResult);
+  if (showResult !== seenShowResult) {
+    setSeenShowResult(showResult);
+    if (showResult) setResultFocusRequest((request) => request + 1);
+  }
   // submitTestRunResult uses a raw fetch call, so nothing invalidates for it.
   const invalidateAfterSubmit = () => invalidateAfterResultSubmit(queryClient);
 
@@ -202,6 +257,18 @@ export function TestRunCaseDetails({
     isLoading: isLoadingPermissions,
   } = useProjectPermissions(projectId, "TestRunResults");
   const canAddEditResults = testRunResultPermissions?.canAddEdit ?? false;
+
+  // The case is timed while it is open and a result can be recorded on it.
+  // An iteration is timed by its own result panel.
+  const timerKey =
+    testRunId &&
+    testRunCaseId &&
+    !hasIterations &&
+    canAddEditResults &&
+    !isCompleted &&
+    !isBlockedByDependencies(dependencyState)
+      ? executionTimerKey(testRunId, testRunCaseId)
+      : null;
 
   // Sort the incoming test cases by order memoized
   const sortedTestRunCasesData = React.useMemo(() => {
@@ -257,9 +324,10 @@ export function TestRunCaseDetails({
   // Does this case's template require a result field? Quick-pass / quick-status
   // can't capture one, so when it does we escalate to the full Add Result modal
   // (which captures the field) rather than letting submit-result reject it.
-  const { data: requiredResultFieldAssignments } = useClientQueries(
-    schema
-  ).templateResultAssignment.useFindMany(
+  const {
+    data: requiredResultFieldAssignments,
+    isLoading: isLoadingRequiredResultFields,
+  } = useClientQueries(schema).templateResultAssignment.useFindMany(
     {
       where: {
         templateId: testcase?.template?.id,
@@ -290,6 +358,7 @@ export function TestRunCaseDetails({
         testSuite: { testRunId },
       },
       select: {
+        createdAt: true,
         status: {
           select: {
             id: true,
@@ -304,6 +373,21 @@ export function TestRunCaseDetails({
     { enabled: testRunId != null }
   );
   const automatedStatus = automatedResults?.[0]?.status ?? null;
+
+  const hasResultInRun =
+    testRunId != null &&
+    ((testcase?.testRunCases?.[0]?.results?.length ?? 0) > 0 ||
+      (automatedResults?.length ?? 0) > 0);
+  const handleViewResult = () => {
+    // From a link to one result, the button goes to the run's latest: the
+    // URL drops the reference and the history follows it.
+    if (showResultRef && onShowResult) {
+      onShowResult();
+      return;
+    }
+    setResultFocusRequest((request) => request + 1);
+    if (!showResult) onShowResult?.();
+  };
 
   const { data: _templates } = useClientQueries(schema).templates.useFindMany({
     where: {
@@ -330,7 +414,9 @@ export function TestRunCaseDetails({
   });
 
   // Fetch available statuses
-  const { data: statuses } = useClientQueries(schema).status.useFindMany({
+  const { data: statuses, isLoading: isLoadingStatuses } = useClientQueries(
+    schema
+  ).status.useFindMany({
     where: {
       AND: [
         { isEnabled: true },
@@ -365,13 +451,60 @@ export function TestRunCaseDetails({
     },
   });
 
-  const defaultStatus = statuses?.[0];
   const successStatus = statuses?.find(
     (status: Status) => status.isSuccess === true
   );
 
-  const displayStatus = currentStatus || automatedStatus || defaultStatus;
-  if (!displayStatus) return null;
+  // With no status of its own and no automated one, the case has its own
+  // name: Pending, or Untested once the run is completed, when a case holding
+  // the Untested status reads the same. Only the colour is borrowed from it.
+  const untestedStatus =
+    statuses?.find((option: Status) => isUntestedStatus(option)) ??
+    statuses?.[0];
+  const shownStatus = currentStatus || automatedStatus;
+  const unexecuted =
+    !shownStatus || (isCompleted && shownStatus.id === untestedStatus?.id);
+  const displayStatus = unexecuted
+    ? {
+        id: null,
+        name: tGlobal(unexecutedLabelKey(isCompleted)),
+        color: untestedStatus?.color?.value,
+        pending: !shownStatus && !isCompleted,
+      }
+    : {
+        id: shownStatus.id,
+        name: shownStatus.name,
+        color: shownStatus.color?.value,
+        pending: false,
+      };
+
+  // Whether the status shown is the one of the newest result recorded in this
+  // run: a tester's, or an automated one imported after it. It is not for a
+  // parameterized case, whose status is the worst of its iterations, nor for
+  // a status written without a result (imports and older data).
+  const latestRunResultStatusId = (() => {
+    const manual = [...(testcase?.testRunCases?.[0]?.results ?? [])].sort(
+      (a, b) =>
+        new Date(b.executedAt).getTime() - new Date(a.executedAt).getTime() ||
+        b.id - a.id
+    )[0];
+    const automated = automatedResults?.[0];
+    if (
+      automated?.status &&
+      (!manual ||
+        new Date(automated.createdAt).getTime() >
+          new Date(manual.executedAt).getTime())
+    ) {
+      return automated.status.id;
+    }
+    if (!manual || manual.iterationId != null) return null;
+    return manual.statusId;
+  })();
+  const statusIsLatestResult =
+    !unexecuted &&
+    !hasIterations &&
+    latestRunResultStatusId != null &&
+    displayStatus.id === latestRunResultStatusId;
 
   const handleStatusChange = (statusId: string) => {
     setSelectedStatusId(statusId);
@@ -384,12 +517,6 @@ export function TestRunCaseDetails({
     setEscalatedForRequiredField(false);
     setFlipErrorOnOpen(false);
     setIssueErrorOnOpen(false);
-  };
-
-  const hasColor = (
-    s: typeof displayStatus
-  ): s is { id: number; name: string; color: { value: string } } => {
-    return "color" in s && s.color !== undefined;
   };
 
   if (isLoading || !testcase) return null;
@@ -473,11 +600,13 @@ export function TestRunCaseDetails({
         statusId: successStatus.id,
         notes: emptyEditorContent,
         evidence: {},
+        elapsed: executionTimerElapsed(timerKey),
         attempt: 1,
         testRunCaseVersion: testcase.currentVersion,
         inProgressStateId: inProgressWorkflow?.id ?? null,
         iterationId: activeIterationId,
       });
+      consumeExecutionTimer(timerKey);
       await invalidateAfterSubmit();
 
       toast.success(tCommon("actions.resultAdded"), {
@@ -531,16 +660,35 @@ export function TestRunCaseDetails({
   };
 
   const isBlockedByDependency = isBlockedByDependencies(dependencyState);
+  // Recording a result needs the statuses and the answer on required result
+  // fields: a click before they load would find no passing status, or record
+  // a quick pass where the full form is called for.
   const isDisabled =
     isSubmitting ||
     isLoading ||
     isLoadingPermissions ||
+    isLoadingStatuses ||
+    isLoadingRequiredResultFields ||
     isTransitioning ||
     isCompleted ||
     isBlockedByDependency ||
     !canAddEditResults;
   const isNavigationDisabled =
     isSubmitting || isLoading || isLoadingPermissions || isTransitioning;
+
+  // A filter that leaves every case in still gets said, as "all".
+  const pagingFilterText =
+    pagingFilter && testRunCasesData
+      ? tGlobal(
+          testRunCasesData.length >= pagingFilter.totalInRun
+            ? "runs.pagingFiltered.all"
+            : "runs.pagingFiltered.some",
+          {
+            count: testRunCasesData.length,
+            total: pagingFilter.totalInRun,
+          }
+        )
+      : null;
 
   // --- Previous/Next Case Logic ---
   const currentCaseIndex =
@@ -598,9 +746,9 @@ export function TestRunCaseDetails({
   };
 
   return (
-    <div className="h-full overflow-y-auto space-y-2 relative -ms-1">
+    <div className="relative -ms-1 h-full scroll-pt-32 space-y-2 overflow-y-auto">
       {isTransitioning && (
-        <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2">
             <LoadingSpinner />
             <span className="text-sm text-muted-foreground">
@@ -612,7 +760,7 @@ export function TestRunCaseDetails({
       {dependencyState &&
         (isBlockedByDependency || dependencyState.notInRun.length > 0) && (
           <div
-            className="ms-4 me-12 mt-2 rounded-md border border-warning/50 bg-warning/15 px-3 py-2 text-sm text-foreground space-y-2"
+            className="ms-4 me-12 mt-2 space-y-2 rounded-md border border-warning/50 bg-warning/15 px-3 py-2 text-sm text-foreground"
             data-testid="run-case-dependency-notice"
           >
             {isBlockedByDependency && (
@@ -671,330 +819,368 @@ export function TestRunCaseDetails({
             )}
           </div>
         )}
-      <div className="sticky top-0 z-20 flex justify-between items-center gap-2 bg-primary p-4">
-        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-          {testRunId && canAddEditResults && (
-            <>
-              {/* Case-level result buttons hide in iteration mode — those
-                  controls live in IterationResultPanel above. */}
-              {!activeIterationId && (
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setEscalatedForRequiredField(false);
-                      setFlipErrorOnOpen(false);
-                      setIssueErrorOnOpen(false);
-                      setShowAddResultModal(true);
-                    }}
+      <div className="sticky top-0 z-20">
+        <div className="flex items-center justify-between gap-2 bg-primary p-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            {testRunId && canAddEditResults && (
+              <>
+                <div className="max-w-[300px] min-w-[200px]">
+                  <AsyncCombobox
+                    value={
+                      testcase?.testRunCases?.[0]?.assignedTo
+                        ? {
+                            id: testcase.testRunCases[0].assignedTo.id,
+                            name: testcase.testRunCases[0].assignedTo.name,
+                            email: null,
+                            image: null,
+                          }
+                        : null
+                    }
+                    onValueChange={handleAssignmentChange}
+                    fetchOptions={fetchMemberOptions}
+                    renderOption={(user) => (
+                      <UserNameCell userId={user.id} hideLink />
+                    )}
+                    getOptionValue={(user) => user.id}
+                    placeholder={tGlobal("sessions.placeholders.selectUser")}
                     disabled={isDisabled}
-                    className="flex items-center"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {tCommon("actions.addResult")}
-                  </Button>
-                  <div className="flex">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleQuickPass}
-                      disabled={isDisabled}
-                      className="flex items-center rounded-e-none border-e-0"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      {tCommon("actions.passAndNext")}
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isDisabled}
-                          className="flex items-center rounded-s-none border-s-0"
-                        >
-                          <ChevronDown className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-[200px]">
-                        {statuses?.map((status) => (
-                          <DropdownMenuItem
-                            key={status.id}
-                            disabled={isDisabled}
-                            onClick={async () => {
-                              if (
-                                !session?.user?.id ||
-                                !testRunId ||
-                                !testRunCaseId ||
-                                !testcase?.currentVersion
-                              )
-                                return;
-
-                              // Quick-status can't capture a required result
-                              // field; escalate to the full Add Result modal
-                              // (pre-set to this status) when one exists.
-                              if (hasRequiredResultField) {
-                                setEscalatedForRequiredField(true);
-                                handleStatusChange(status.id.toString());
-                                return;
-                              }
-
-                              setIsSubmitting(true);
-
-                              try {
-                                await submitTestRunResult({
-                                  testRunId,
-                                  testRunCaseId,
-                                  statusId: status.id,
-                                  notes: emptyEditorContent,
-                                  evidence: {},
-                                  attempt: 1,
-                                  testRunCaseVersion: testcase.currentVersion,
-                                  inProgressStateId:
-                                    inProgressWorkflow?.id ?? null,
-                                  iterationId: activeIterationId,
-                                });
-                                await invalidateAfterSubmit();
-
-                                toast.success(tCommon("actions.resultAdded"), {
-                                  description: tCommon(
-                                    "actions.resultAddedDescription"
-                                  ),
-                                });
-
-                                // Move to next case if available
-                                if (onNextCase) {
-                                  const currentCase = testRunCasesData?.find(
-                                    (trc) => trc.repositoryCaseId === caseId
-                                  );
-
-                                  if (currentCase) {
-                                    const nextCases = testRunCasesData
-                                      ?.filter(
-                                        (trc) => trc.order > currentCase.order
-                                      )
-                                      .sort((a, b) => a.order - b.order);
-
-                                    const nextCase = nextCases?.[0];
-
-                                    if (nextCase) {
-                                      onNextCase(nextCase.repositoryCaseId);
-                                    }
-                                  }
-                                }
-                              } catch (error) {
-                                console.error(
-                                  "Error submitting result:",
-                                  error
-                                );
-                                if (
-                                  isPermissionDeniedSubmitResultError(error)
-                                ) {
-                                  toast.error(tCommon("errors.accessDenied"), {
-                                    description: tCommon(
-                                      "errors.resultSubmitPermissionDenied"
-                                    ),
-                                  });
-                                } else if (
-                                  isJustificationRequiredSubmitResultError(
-                                    error
-                                  )
-                                ) {
-                                  // Open the full modal pre-set to this status
-                                  // with the justification error shown inline.
-                                  setSelectedStatusId(status.id.toString());
-                                  setFlipErrorOnOpen(true);
-                                  setShowAddResultModal(true);
-                                } else if (
-                                  isIssueRequiredOnFailureSubmitResultError(
-                                    error
-                                  )
-                                ) {
-                                  // Failure status needs a linked issue: open
-                                  // the modal pre-set so the tester links one.
-                                  setSelectedStatusId(status.id.toString());
-                                  setIssueErrorOnOpen(true);
-                                  setShowAddResultModal(true);
-                                } else if (
-                                  isDependenciesNotPassedSubmitResultError(
-                                    error
-                                  )
-                                ) {
-                                  toast.error(
-                                    tCommon("errors.dependenciesNotPassed"),
-                                    {
-                                      description: tCommon(
-                                        "errors.dependenciesNotPassedDescription",
-                                        { count: error.blockedBy?.length ?? 0 }
-                                      ),
-                                    }
-                                  );
-                                } else {
-                                  toast.error(tCommon("errors.error"), {
-                                    description: tCommon(
-                                      "errors.somethingWentWrong"
-                                    ),
-                                  });
-                                }
-                              } finally {
-                                setIsSubmitting(false);
-                              }
-                            }}
-                            className="flex items-center cursor-pointer"
-                          >
-                            <div
-                              className="w-3 h-3 rounded-full me-2"
-                              style={{
-                                backgroundColor:
-                                  status.color?.value || "#B1B2B3",
-                              }}
-                            />
-                            <span className="flex-1">{status.name}</span>
-                            {status.isSuccess && (
-                              <CheckCircle className="h-4 w-4 ms-2 text-muted-foreground" />
-                            )}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                    className="h-8 w-[200px] bg-background"
+                    pageSize={20}
+                    showTotal={true}
+                    showUnassigned={true}
+                  />
                 </div>
-              )}
-              <div className="min-w-[200px] max-w-[300px]">
-                <AsyncCombobox
-                  value={
-                    testcase?.testRunCases?.[0]?.assignedTo
-                      ? {
-                          id: testcase.testRunCases[0].assignedTo.id,
-                          name: testcase.testRunCases[0].assignedTo.name,
-                          email: null,
-                          image: null,
-                        }
-                      : null
-                  }
-                  onValueChange={handleAssignmentChange}
-                  fetchOptions={fetchMemberOptions}
-                  renderOption={(user) => (
-                    <UserNameCell userId={user.id} hideLink />
-                  )}
-                  getOptionValue={(user) => user.id}
-                  placeholder={tGlobal("sessions.placeholders.selectUser")}
-                  disabled={isDisabled}
-                  className="h-8 w-[200px] bg-background"
-                  pageSize={20}
-                  showTotal={true}
-                  showUnassigned={true}
-                />
-              </div>
-            </>
-          )}
-        </div>
-        {/* --- Previous/Next Buttons --- */}
-        <TooltipProvider>
-          <div className="flex items-center gap-2 shrink-0 me-8">
-            {/* The repository case in a new tab, so the run keeps its place. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  asChild
-                  data-testid="run-case-view-in-repository"
-                >
-                  <Link
-                    href={`/projects/repository/${projectId}/${testcase.id}`}
-                    target="_blank"
-                    aria-label={tCommon("actions.viewInRepository")}
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {tCommon("actions.viewInRepository")}
-              </TooltipContent>
-            </Tooltip>
-            {onEditCase && (
+              </>
+            )}
+          </div>
+          {/* --- Previous/Next Buttons --- */}
+          <TooltipProvider>
+            <div className="me-8 flex shrink-0 items-center gap-2">
+              {/* The repository case in a new tab, so the run keeps its place. */}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => startOpeningEditor(() => onEditCase())}
-                    disabled={isOpeningEditor}
-                    aria-busy={isOpeningEditor}
-                    aria-label={tCommon("actions.editTestCase")}
-                    data-testid="run-case-edit-case"
+                    asChild
+                    data-testid="run-case-view-in-repository"
                   >
-                    {isOpeningEditor ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <SquarePen className="h-4 w-4" />
-                    )}
+                    <Link
+                      href={`/projects/repository/${projectId}/${testcase.id}`}
+                      target="_blank"
+                      aria-label={tCommon("actions.viewInRepository")}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Link>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {tCommon("actions.editTestCase")}
+                  {tCommon("actions.viewInRepository")}
                 </TooltipContent>
               </Tooltip>
-            )}
-            {/* Prev Button */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!previousCase || isNavigationDisabled}
-                  onClick={() =>
-                    previousCase && onNextCase(previousCase.repositoryCaseId)
-                  }
-                  aria-label={tCommon("actions.previousCase")}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{tCommon("actions.previousCase")}</TooltipContent>
-            </Tooltip>
-            {/* Index Indicator */}
-            {testRunCasesData &&
-              currentCaseIndex !== undefined &&
-              currentCaseIndex !== -1 && (
-                <span
-                  className="text-sm text-primary-foreground"
-                  title={`Index: ${currentCaseIndex}`}
-                >
-                  {currentCaseIndex + 1} {tCommon("of")}{" "}
-                  {testRunCasesData.length}
-                </span>
+              {onEditCase && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => startOpeningEditor(() => onEditCase())}
+                      disabled={isOpeningEditor}
+                      aria-busy={isOpeningEditor}
+                      aria-label={tCommon("actions.editTestCase")}
+                      data-testid="run-case-edit-case"
+                    >
+                      {isOpeningEditor ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <SquarePen className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {tCommon("actions.editTestCase")}
+                  </TooltipContent>
+                </Tooltip>
               )}
-            {/* Next Button */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!nextCase || isNavigationDisabled}
-                  onClick={() =>
-                    nextCase && onNextCase(nextCase.repositoryCaseId)
-                  }
-                  aria-label={tCommon("actions.nextCase")}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{tCommon("actions.nextCase")}</TooltipContent>
-            </Tooltip>
+              {/* Prev Button */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!previousCase || isNavigationDisabled}
+                    onClick={() =>
+                      previousCase && onNextCase(previousCase.repositoryCaseId)
+                    }
+                    aria-label={tCommon("actions.previousCase")}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {tCommon("actions.previousCase")}
+                </TooltipContent>
+              </Tooltip>
+              {pagingFilter && pagingFilterText && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      role="img"
+                      aria-label={pagingFilterText}
+                      className="flex items-center text-primary-foreground"
+                      data-testid="run-paging-filtered"
+                    >
+                      <Filter className="h-4 w-4" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">
+                    <p>{pagingFilterText}</p>
+                    {pagingFilter.filters.length > 0 && (
+                      <ul className="mt-1 list-disc ps-4">
+                        {pagingFilter.filters.map((filter) => (
+                          <li key={filter}>{filter}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {/* Index Indicator */}
+              {testRunCasesData &&
+                currentCaseIndex !== undefined &&
+                currentCaseIndex !== -1 && (
+                  <span
+                    className="text-sm text-primary-foreground"
+                    title={`Index: ${currentCaseIndex}`}
+                  >
+                    {currentCaseIndex + 1} {tCommon("of")}{" "}
+                    {testRunCasesData.length}
+                  </span>
+                )}
+              {/* Next Button */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!nextCase || isNavigationDisabled}
+                    onClick={() =>
+                      nextCase && onNextCase(nextCase.repositoryCaseId)
+                    }
+                    aria-label={tCommon("actions.nextCase")}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tCommon("actions.nextCase")}</TooltipContent>
+              </Tooltip>
+            </div>
+          </TooltipProvider>
+        </div>
+        {/* Recording a result gets its own row, as it does for an iteration
+            (IterationResultPanel), so the bar above stays short. */}
+        {testRunId && canAddEditResults && !hasIterations && (
+          <div
+            className="flex items-center gap-2 border-b bg-muted px-4 py-2"
+            data-testid="case-result-bar"
+          >
+            {testcase?.hasParameters && onGenerateIterations && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={isGenerating}
+                onClick={async () => {
+                  setIsGenerating(true);
+                  await onGenerateIterations();
+                  setIsGenerating(false);
+                }}
+                data-testid="generate-iterations-button"
+              >
+                <SquareStack className="h-4 w-4" />
+                {tGlobal("parameters.softConfirmGo")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEscalatedForRequiredField(false);
+                setFlipErrorOnOpen(false);
+                setIssueErrorOnOpen(false);
+                setShowAddResultModal(true);
+              }}
+              disabled={isDisabled}
+              className="flex items-center"
+            >
+              <Plus className="h-4 w-4" />
+              {tCommon("actions.addResult")}
+            </Button>
+            <div className="flex">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleQuickPass}
+                disabled={isDisabled}
+                className="flex items-center rounded-e-none border-e-0"
+              >
+                <CheckCircle className="h-4 w-4" />
+                {tCommon("actions.passAndNext")}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isDisabled}
+                    className="flex items-center rounded-s-none border-s-0"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[200px]">
+                  {statuses?.map((status) => (
+                    <DropdownMenuItem
+                      key={status.id}
+                      disabled={isDisabled}
+                      onClick={async () => {
+                        if (
+                          !session?.user?.id ||
+                          !testRunId ||
+                          !testRunCaseId ||
+                          !testcase?.currentVersion
+                        )
+                          return;
+
+                        // Quick-status can't capture a required result
+                        // field; escalate to the full Add Result modal
+                        // (pre-set to this status) when one exists.
+                        if (hasRequiredResultField) {
+                          setEscalatedForRequiredField(true);
+                          handleStatusChange(status.id.toString());
+                          return;
+                        }
+
+                        setIsSubmitting(true);
+
+                        try {
+                          await submitTestRunResult({
+                            testRunId,
+                            testRunCaseId,
+                            statusId: status.id,
+                            notes: emptyEditorContent,
+                            evidence: {},
+                            elapsed: executionTimerElapsed(timerKey),
+                            attempt: 1,
+                            testRunCaseVersion: testcase.currentVersion,
+                            inProgressStateId: inProgressWorkflow?.id ?? null,
+                            iterationId: activeIterationId,
+                          });
+                          consumeExecutionTimer(timerKey);
+                          await invalidateAfterSubmit();
+
+                          toast.success(tCommon("actions.resultAdded"), {
+                            description: tCommon(
+                              "actions.resultAddedDescription"
+                            ),
+                          });
+
+                          // Move to next case if available
+                          if (onNextCase) {
+                            const currentCase = testRunCasesData?.find(
+                              (trc) => trc.repositoryCaseId === caseId
+                            );
+
+                            if (currentCase) {
+                              const nextCases = testRunCasesData
+                                ?.filter((trc) => trc.order > currentCase.order)
+                                .sort((a, b) => a.order - b.order);
+
+                              const nextCase = nextCases?.[0];
+
+                              if (nextCase) {
+                                onNextCase(nextCase.repositoryCaseId);
+                              }
+                            }
+                          }
+                        } catch (error) {
+                          console.error("Error submitting result:", error);
+                          if (isPermissionDeniedSubmitResultError(error)) {
+                            toast.error(tCommon("errors.accessDenied"), {
+                              description: tCommon(
+                                "errors.resultSubmitPermissionDenied"
+                              ),
+                            });
+                          } else if (
+                            isJustificationRequiredSubmitResultError(error)
+                          ) {
+                            // Open the full modal pre-set to this status
+                            // with the justification error shown inline.
+                            setSelectedStatusId(status.id.toString());
+                            setFlipErrorOnOpen(true);
+                            setShowAddResultModal(true);
+                          } else if (
+                            isIssueRequiredOnFailureSubmitResultError(error)
+                          ) {
+                            // Failure status needs a linked issue: open
+                            // the modal pre-set so the tester links one.
+                            setSelectedStatusId(status.id.toString());
+                            setIssueErrorOnOpen(true);
+                            setShowAddResultModal(true);
+                          } else if (
+                            isDependenciesNotPassedSubmitResultError(error)
+                          ) {
+                            toast.error(
+                              tCommon("errors.dependenciesNotPassed"),
+                              {
+                                description: tCommon(
+                                  "errors.dependenciesNotPassedDescription",
+                                  { count: error.blockedBy?.length ?? 0 }
+                                ),
+                              }
+                            );
+                          } else {
+                            toast.error(tCommon("errors.error"), {
+                              description: tCommon("errors.somethingWentWrong"),
+                            });
+                          }
+                        } finally {
+                          setIsSubmitting(false);
+                        }
+                      }}
+                      className="flex cursor-pointer items-center"
+                    >
+                      <div
+                        className="me-2 h-3 w-3 rounded-full"
+                        style={{
+                          backgroundColor: status.color?.value || "#B1B2B3",
+                        }}
+                      />
+                      <span className="flex-1">{status.name}</span>
+                      {status.isSuccess && (
+                        <CheckCircle className="ms-2 h-4 w-4 text-muted-foreground" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            {timerKey && (
+              <div className="ms-auto">
+                <ExecutionTimeTracker timerKey={timerKey} />
+              </div>
+            )}
           </div>
-        </TooltipProvider>
+        )}
       </div>
-      <div className="flex justify-between items-center px-4">
+      <div className="flex items-center justify-between px-4">
         <div className="flex-1">
           <CaseDisplay
             id={testcase.id}
@@ -1007,20 +1193,20 @@ export function TestRunCaseDetails({
             hasParameters={testcase.hasParameters}
           />
           {testcase.testRunCases?.[0]?.testRun?.configuration && (
-            <Badge className="flex items-center gap-1 text-sm mt-1 w-fit">
-              <Combine className="w-4 h-4 shrink-0" />
+            <Badge className="mt-1 flex w-fit items-center gap-1 text-sm">
+              <Combine className="h-4 w-4 shrink-0" />
               <span>{testcase.testRunCases[0].testRun.configuration.name}</span>
             </Badge>
           )}
           {currentStatus && automatedStatus && (
             <div
-              className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1"
+              className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"
               data-testid="latest-automated-result"
             >
               <Bot className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{tCommon("ui.latestAutomatedResult")}:</span>
               <span
-                className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
                   backgroundColor: automatedStatus.color?.value ?? "#B1B2B3",
                 }}
@@ -1036,17 +1222,13 @@ export function TestRunCaseDetails({
             // don't accidentally write a case-level result that the rollup
             // would overwrite on the next iteration submit.
             <div
-              className="inline-flex items-center gap-2 h-8 px-3 rounded-md border bg-muted/50 text-sm"
+              className="inline-flex h-8 items-center gap-2 rounded-md border bg-muted/50 px-3 text-sm"
               data-testid="case-status-readonly"
               title="Case status is computed from iteration results"
             >
-              <div
-                className="w-3 h-3 rounded-full"
-                style={{
-                  backgroundColor: hasColor(displayStatus)
-                    ? displayStatus.color.value
-                    : "#B1B2B3",
-                }}
+              <StatusDot
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
               />
               <div className="whitespace-nowrap">{displayStatus.name}</div>
               <SquareStack
@@ -1057,25 +1239,38 @@ export function TestRunCaseDetails({
           ) : (
             testRunId && (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    disabled={isDisabled}
-                    className="h-8 bg-transparent hover:bg-muted justify-start"
-                  >
-                    <div className="flex items-center space-x-1 whitespace-nowrap">
-                      <div
-                        className="w-3 h-3 rounded-full"
-                        style={{
-                          backgroundColor: hasColor(displayStatus)
-                            ? displayStatus.color.value
-                            : "#B1B2B3",
-                        }}
-                      />
-                      <div>{displayStatus.name}</div>
-                    </div>
-                  </Button>
-                </DropdownMenuTrigger>
+                <TooltipProvider>
+                  <Tooltip>
+                    {/* The span takes the hover: the button is disabled on a
+                        completed run, and a disabled button swallows it. */}
+                    <TooltipTrigger asChild>
+                      <span
+                        className="inline-flex"
+                        data-testid="run-case-status"
+                        data-latest-result={statusIsLatestResult || undefined}
+                      >
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            disabled={isDisabled}
+                            className="h-8 justify-start bg-transparent hover:bg-muted"
+                          >
+                            <StatusDisplay
+                              name={displayStatus.name}
+                              color={displayStatus.color}
+                              unfilled={displayStatus.pending}
+                            />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </span>
+                    </TooltipTrigger>
+                    {statusIsLatestResult && (
+                      <TooltipContent>
+                        {tCommon("ui.latestResultInRun")}
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
                 <DropdownMenuContent align="start" className="w-[140px]">
                   {statuses?.map((statusOption) => (
                     <DropdownMenuItem
@@ -1084,12 +1279,12 @@ export function TestRunCaseDetails({
                       onClick={() =>
                         handleStatusChange(statusOption.id.toString())
                       }
-                      className={`flex items-center cursor-pointer ${
+                      className={`flex cursor-pointer items-center ${
                         statusOption.id === displayStatus.id ? "bg-muted" : ""
                       }`}
                     >
                       <div
-                        className="w-3 h-3 rounded-full me-2"
+                        className="me-2 h-3 w-3 rounded-full"
                         style={{
                           backgroundColor:
                             statusOption.color?.value || "#B1B2B3",
@@ -1097,7 +1292,7 @@ export function TestRunCaseDetails({
                       />
                       <span className="flex-1">{statusOption.name}</span>
                       {statusOption.id === displayStatus.id && (
-                        <Check className="h-4 w-4 ms-2 text-muted-foreground" />
+                        <Check className="ms-2 h-4 w-4 text-muted-foreground" />
                       )}
                     </DropdownMenuItem>
                   ))}
@@ -1105,10 +1300,32 @@ export function TestRunCaseDetails({
               </DropdownMenu>
             )
           )}
+          {hasResultInRun && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={handleViewResult}
+                    aria-label={tCommon("actions.viewResultDetails")}
+                    data-testid="run-case-view-result"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {tCommon("actions.viewResultDetails")}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </div>
       </div>
       <Card
-        className="p-4 space-y-4 border-none rounded-none ms-1"
+        className="ms-1 space-y-4 rounded-none border-none p-4"
         shadow="none"
       >
         <div className="flex justify-between">
@@ -1117,7 +1334,7 @@ export function TestRunCaseDetails({
               <div className="flex items-center gap-2">
                 <DynamicIcon
                   name={testcase.state.icon?.name as IconName}
-                  className="w-6 h-6 shrink-0"
+                  className="h-6 w-6 shrink-0"
                   color={testcase.state.color?.value}
                 />
                 <span>{testcase.state.name}</span>
@@ -1128,7 +1345,7 @@ export function TestRunCaseDetails({
           <div className="space-y-4">
             {testcase.template && (
               <div className="flex items-center gap-2">
-                <LayoutTemplate className="w-6 h-6 shrink-0" />
+                <LayoutTemplate className="h-6 w-6 shrink-0" />
                 <span>{testcase.template.templateName}</span>
               </div>
             )}
@@ -1139,13 +1356,13 @@ export function TestRunCaseDetails({
             <div className="">
               {testcase.estimate && (
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm">
+                  <span className="text-sm font-semibold">
                     {tCommon("fields.estimate")}:
                   </span>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span className="text-muted-foreground text-sm flex items-center gap-1 cursor-default">
-                        <Clock className="w-4 h-4" />
+                      <span className="flex cursor-default items-center gap-1 text-sm text-muted-foreground">
+                        <Clock className="h-4 w-4" />
                         <DurationDisplay seconds={testcase.estimate} />
                       </span>
                     </TooltipTrigger>
@@ -1166,10 +1383,10 @@ export function TestRunCaseDetails({
               {((testcase.forecastManual ?? 0) > 0 ||
                 (testcase.forecastAutomated ?? 0) > 0) && (
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm">
+                  <span className="text-sm font-semibold">
                     {tCommon("fields.forecast")}:
                   </span>
-                  <span className="text-muted-foreground text-sm flex items-center gap-1">
+                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
                     <ForecastDisplay
                       seconds={testcase.forecastManual}
                       type="manual"
@@ -1183,7 +1400,7 @@ export function TestRunCaseDetails({
                 </div>
               )}
             </div>
-            <div className="flex gap-2 items-center">
+            <div className="flex items-center gap-2">
               {hasAttachments && (
                 <AttachmentsListDisplay
                   attachments={testcase.attachments}
@@ -1262,7 +1479,7 @@ export function TestRunCaseDetails({
                     key={field.caseField.id}
                     className={cn(isStepsField && stepLayoutClasses.container)}
                   >
-                    <div className="flex items-end justify-between font-medium text-sm text-primary border-b mb-1 border-muted-foreground/50">
+                    <div className="mb-1 flex items-end justify-between border-b border-muted-foreground/50 text-sm font-medium text-primary">
                       {field.caseField.displayName}
                       {isStepsField && <StepLayoutToggle className="mb-0.5" />}
                     </div>
@@ -1316,6 +1533,10 @@ export function TestRunCaseDetails({
           projectId={projectId}
           session={session}
           currentTestRunId={testRunId}
+          focusCurrentRunResult={
+            hasResultInRun || showResultRef ? resultFocusRequest : 0
+          }
+          focusResultId={showResultRef}
         />
       </Card>
 

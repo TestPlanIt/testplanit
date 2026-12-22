@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { AlertCircle, Loader2, PackageOpen, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { useRangeSelect } from "~/hooks/useRangeSelect";
 import { toast } from "sonner";
 import { apiFetch } from "~/lib/basePath";
 
@@ -86,7 +87,14 @@ export function ImportMilestonesDialog({
   const t = useTranslations("milestones.import");
   const tCommon = useTranslations("common");
   const providerName = providerDisplayName(provider);
-  const offersSprints = milestoneKindsFor(provider).includes("ITERATION");
+  const offeredKinds = milestoneKindsFor(provider);
+  const singleKind = offeredKinds.length === 1 ? offeredKinds[0] : null;
+  const searchPlaceholder =
+    singleKind === "RELEASE"
+      ? t("searchPlaceholderReleases")
+      : singleKind === "ITERATION"
+        ? t("searchPlaceholderSprints")
+        : t("searchPlaceholder");
 
   // Turn a failed response into something a user can act on. A JSON `error`
   // from our own route is always the best message; without one we're looking
@@ -263,7 +271,16 @@ export function ImportMilestonesDialog({
     setSelectedIds(allSelectableSelected ? new Set() : new Set(selectableIds));
   };
 
-  const toggleSelected = (id: string) => {
+  const rangeSelect = useRangeSelect(selectableIds, setSelectedIds);
+
+  // A shift-click selects everything between this row and the last one
+  // ticked; any other click ticks or clears the row.
+  const toggleSelected = (
+    id: string,
+    event?: { shiftKey: boolean; preventDefault: () => void }
+  ) => {
+    if (event && rangeSelect.onClick(id, event)) return;
+    if (!selectedIds.has(id)) rangeSelect.anchor(id);
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -320,10 +337,10 @@ export function ImportMilestonesDialog({
         </DialogHeader>
 
         <div className="relative">
-          <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             data-testid="import-milestones-search"
-            placeholder={t("searchPlaceholder")}
+            placeholder={searchPlaceholder}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className="ps-10"
@@ -332,24 +349,24 @@ export function ImportMilestonesDialog({
 
         {/* Kind filter — Releases and Sprints are fetched from different Jira
             APIs, so this narrows the request rather than the rendered list. */}
-        <div className="flex flex-wrap gap-1">
-          <Badge
-            variant={kindFilter === null ? "default" : "outline"}
-            className="cursor-pointer"
-            data-testid="import-milestones-kind-all"
-            onClick={() => handleKindFilterChange(null)}
-          >
-            {tCommon("filters.all")}
-          </Badge>
-          <Badge
-            variant={kindFilter === "RELEASE" ? "default" : "outline"}
-            className="cursor-pointer"
-            data-testid="import-milestones-kind-release"
-            onClick={() => handleKindFilterChange("RELEASE")}
-          >
-            {t("kindRelease")}
-          </Badge>
-          {offersSprints && (
+        {!singleKind && (
+          <div className="flex flex-wrap gap-1">
+            <Badge
+              variant={kindFilter === null ? "default" : "outline"}
+              className="cursor-pointer"
+              data-testid="import-milestones-kind-all"
+              onClick={() => handleKindFilterChange(null)}
+            >
+              {tCommon("filters.all")}
+            </Badge>
+            <Badge
+              variant={kindFilter === "RELEASE" ? "default" : "outline"}
+              className="cursor-pointer"
+              data-testid="import-milestones-kind-release"
+              onClick={() => handleKindFilterChange("RELEASE")}
+            >
+              {t("kindRelease")}
+            </Badge>
             <Badge
               variant={kindFilter === "ITERATION" ? "default" : "outline"}
               className="cursor-pointer"
@@ -358,8 +375,8 @@ export function ImportMilestonesDialog({
             >
               {t("kindSprint")}
             </Badge>
-          )}
-        </div>
+          </div>
+        )}
 
         {showProjectMeta && (
           <div className="flex flex-wrap gap-1">
@@ -375,7 +392,7 @@ export function ImportMilestonesDialog({
               <Badge
                 key={sp.id}
                 variant={projectFilter === sp.id ? "default" : "outline"}
-                className="cursor-pointer max-w-40 truncate"
+                className="max-w-40 cursor-pointer truncate"
                 data-testid="import-milestones-project-chip"
                 title={sp.name}
                 onClick={() => setProjectFilter(sp.id)}
@@ -435,20 +452,20 @@ export function ImportMilestonesDialog({
           </Alert>
         )}
 
-        <ScrollArea className="h-[360px] rounded-md border w-full">
+        <ScrollArea className="h-[360px] w-full rounded-md border">
           {isLoading ? (
             <div className="flex items-center justify-center p-8">
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
           ) : visibleItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-8 text-center">
-              <PackageOpen className="h-12 w-12 text-muted-foreground mb-4" />
+              <PackageOpen className="mb-4 h-12 w-12 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
                 {items.length === 0 ? t("empty") : t("emptyFiltered")}
               </p>
             </div>
           ) : (
-            <div className="p-4 space-y-2 w-full">
+            <div className="w-full space-y-2 p-4">
               {visibleItems.map((item) => {
                 const isAlreadyLinked = linkedExternalIds.has(item.id);
                 const isSelected = selectedIds.has(item.id);
@@ -458,28 +475,37 @@ export function ImportMilestonesDialog({
                     data-testid="import-milestone-row"
                     className={`rounded-lg border p-3 transition-colors ${
                       isAlreadyLinked
-                        ? "border-muted bg-muted/50 opacity-40 cursor-not-allowed"
+                        ? "cursor-not-allowed border-muted bg-muted/50 opacity-40"
                         : isSelected
-                          ? "border-primary bg-primary/5 cursor-pointer"
-                          : "hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                          ? "cursor-pointer border-primary bg-primary/5"
+                          : "cursor-pointer hover:bg-accent hover:text-accent-foreground"
                     }`}
-                    onClick={() => !isAlreadyLinked && toggleSelected(item.id)}
+                    onClick={(event) =>
+                      !isAlreadyLinked && toggleSelected(item.id, event)
+                    }
+                    // Shift-click would otherwise select the text in between.
+                    onMouseDown={(event) => {
+                      if (event.shiftKey) event.preventDefault();
+                    }}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <Checkbox
                         checked={isSelected}
                         disabled={isAlreadyLinked}
                         onCheckedChange={() =>
                           !isAlreadyLinked && toggleSelected(item.id)
                         }
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          rangeSelect.onClick(item.id, event);
+                        }}
                       />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-sm font-medium truncate">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-sm font-medium">
                             {item.name}
                           </span>
-                          <span className="ms-auto flex items-center gap-2 shrink-0">
+                          <span className="ms-auto flex shrink-0 items-center gap-2">
                             {isAlreadyLinked && (
                               <Badge variant="secondary" className="text-xs">
                                 {t("alreadyLinked")}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isTipTapContent, tiptapToHtml } from "./tiptapToHtml";
+import {
+  generateHTMLFallback,
+  isTipTapContent,
+  tiptapToHtml,
+} from "./tiptapToHtml";
 
 describe("tiptapToHtml", () => {
   describe("isTipTapContent", () => {
@@ -266,6 +270,51 @@ describe("tiptapToHtml", () => {
       expect(html).toContain("announcement");
       expect(html).toContain('href="https://example.com"');
       expect(html).toContain("our website</a>");
+    });
+  });
+
+  describe("generateHTMLFallback", () => {
+    const paragraph = (...content: object[]) => ({
+      type: "doc",
+      content: [{ type: "paragraph", content }],
+    });
+
+    it("escapes text, so a document adds no markup of its own", () => {
+      const html = generateHTMLFallback(
+        paragraph({
+          type: "text",
+          text: 'if (a < b && c > d) say "<b>hi</b>"',
+        })
+      );
+      expect(html).toBe(
+        "<p>if (a &lt; b &amp;&amp; c &gt; d) say &quot;&lt;b&gt;hi&lt;/b&gt;&quot;</p>"
+      );
+    });
+
+    it("escapes a link target and replaces one that runs script", () => {
+      const link = (href: string) =>
+        generateHTMLFallback(
+          paragraph({
+            type: "text",
+            text: "here",
+            marks: [{ type: "link", attrs: { href } }],
+          })
+        );
+      expect(link('https://example.com/?a=1&b="2"')).toContain(
+        'href="https://example.com/?a=1&amp;b=&quot;2&quot;"'
+      );
+      expect(link("javascript:alert(1)")).toContain('href="#"');
+      expect(link(" JaVa\tScript:alert(1)")).toContain('href="#"');
+    });
+
+    it("writes an emoji as its character", () => {
+      const html = generateHTMLFallback(
+        paragraph(
+          { type: "text", text: "Works " },
+          { type: "emoji", attrs: { name: "+1" } }
+        )
+      );
+      expect(html).toBe("<p>Works \u{1F44D}</p>");
     });
   });
 });

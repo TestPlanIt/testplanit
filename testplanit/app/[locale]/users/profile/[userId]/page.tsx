@@ -72,7 +72,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 import { UserAssignments } from "~/components/users/UserAssignments";
@@ -85,6 +85,7 @@ import { ApiTokenSettings } from "./ApiTokenSettings";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { EditAvatar } from "./EditAvatar";
 import { RemoveAvatar } from "./RemoveAvatar";
+import { PasskeySettings } from "./PasskeySettings";
 import { TwoFactorSettings } from "./TwoFactorSettings";
 import { apiFetch } from "~/lib/basePath";
 import { clientCookie } from "~/lib/auth/cookieScope";
@@ -123,8 +124,12 @@ const UserProfile: React.FC<UserProfileProps> = ({
     });
 
   const [isLoading, setIsLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // The name and email in the header and the Preferences section are edited
+  // and saved separately, each with its own form.
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
+  const [isEditingPreferences, setIsEditingPreferences] = useState(false);
+  const [isSubmittingPreferences, setIsSubmittingPreferences] = useState(false);
   const [editAvatarOpen, setEditAvatarOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
@@ -244,25 +249,34 @@ const UserProfile: React.FC<UserProfileProps> = ({
       : null) ??
     (typeof scimManager?.value === "string" ? scimManager.value : null);
 
-  // Form schema for editing
-  const FormSchema = z.object({
+  // Form schemas for editing
+  const ProfileFormSchema = z.object({
     name: z.string().min(1, {
       message: tCommon("errors.nameRequired"),
     }),
     email: z.email().min(1, { message: tCommon("errors.emailRequired") }),
-    theme: z.nativeEnum(Theme),
-    locale: z.nativeEnum(Locale),
-    itemsPerPage: z.nativeEnum(ItemsPerPage),
-    dateFormat: z.nativeEnum(DateFormat),
-    timeFormat: z.nativeEnum(TimeFormat),
-    timezone: z.string().min(1, { message: tEdit("timezoneRequired") }),
-    detailsDisplayMode: z.nativeEnum(DetailsDisplayMode),
   });
 
-  const defaultFormValues = useMemo(
+  const PreferencesFormSchema = z.object({
+    theme: z.enum(Theme),
+    locale: z.enum(Locale),
+    itemsPerPage: z.enum(ItemsPerPage),
+    dateFormat: z.enum(DateFormat),
+    timeFormat: z.enum(TimeFormat),
+    timezone: z.string().min(1, { message: tEdit("timezoneRequired") }),
+    detailsDisplayMode: z.enum(DetailsDisplayMode),
+  });
+
+  const defaultProfileValues = useMemo(
     () => ({
       name: user?.name || "",
       email: user?.email || "",
+    }),
+    [user?.name, user?.email]
+  );
+
+  const defaultPreferencesValues = useMemo(
+    () => ({
       theme:
         user?.userPreferences?.theme ??
         session?.user?.preferences?.theme ??
@@ -291,17 +305,20 @@ const UserProfile: React.FC<UserProfileProps> = ({
         user?.userPreferences?.detailsDisplayMode ?? DetailsDisplayMode.DOCKED,
     }),
     [
-      user?.name,
-      user?.email,
       user?.userPreferences,
       mappedPreferences?.itemsPerPage,
       session?.user?.preferences,
     ]
   );
 
-  const form = useForm<z.infer<typeof FormSchema>>({
-    resolver: standardSchemaResolver(FormSchema),
-    defaultValues: defaultFormValues,
+  const profileForm = useForm<z.infer<typeof ProfileFormSchema>>({
+    resolver: standardSchemaResolver(ProfileFormSchema),
+    defaultValues: defaultProfileValues,
+  });
+
+  const preferencesForm = useForm<z.infer<typeof PreferencesFormSchema>>({
+    resolver: standardSchemaResolver(PreferencesFormSchema),
+    defaultValues: defaultPreferencesValues,
   });
 
   const allTimezoneOptions = useMemo<TimezoneOption[]>(() => {
@@ -336,21 +353,26 @@ const UserProfile: React.FC<UserProfileProps> = ({
   const renderTimezoneOption = (option: TimezoneOption) => option.name;
   const getTimezoneOptionValue = (option: TimezoneOption) => option.id;
 
-  async function onSubmit(data: z.infer<typeof FormSchema>) {
-    setIsSubmitting(true);
+  // Both forms save through the dedicated update endpoint, which takes any
+  // subset of the fields (ZenStack 2.21+ has issues with nested update
+  // operations).
+  async function patchUser(updateData: Record<string, unknown>) {
+    const response = await apiFetch(`/api/users/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateData),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Failed to update user");
+    }
+  }
+
+  async function onSubmitProfile(data: z.infer<typeof ProfileFormSchema>) {
+    setIsSubmittingProfile(true);
     try {
-      // Build update data with only changed fields
-      const updateData: any = {
-        userPreferences: {
-          theme: data.theme,
-          locale: data.locale,
-          itemsPerPage: data.itemsPerPage,
-          dateFormat: data.dateFormat,
-          timeFormat: data.timeFormat,
-          timezone: data.timezone,
-          detailsDisplayMode: data.detailsDisplayMode,
-        },
-      };
+      const updateData: { name?: string; email?: string } = {};
 
       // Only update name if it has changed AND the user is not SCIM-managed
       // (the SCIM IdP owns name on those rows; the server-side policy
@@ -371,23 +393,58 @@ const UserProfile: React.FC<UserProfileProps> = ({
         updateData.email = data.email;
       }
 
+      const hasChanges = Object.keys(updateData).length > 0;
+      if (hasChanges) {
+        await patchUser(updateData);
+      }
+
+      setIsEditingProfile(false);
+
+      if (hasChanges) {
+        // Update the session so the new name shows everywhere, then refresh
+        // the page's data once edit mode has closed.
+        await updateSession();
+        void queryClient.refetchQueries();
+      }
+    } catch (err: any) {
+      if (err.message?.includes("Email already exists")) {
+        profileForm.setError("email", {
+          type: "custom",
+          message: tCommon("errors.emailExists"),
+        });
+      } else {
+        profileForm.setError("root", {
+          type: "custom",
+          message: tCommon("errors.unknown"),
+        });
+      }
+    } finally {
+      // Always reset submitting state, whether success or error
+      setIsSubmittingProfile(false);
+    }
+  }
+
+  async function onSubmitPreferences(
+    data: z.infer<typeof PreferencesFormSchema>
+  ) {
+    setIsSubmittingPreferences(true);
+    try {
       // Track if locale changed to know if we need to reload
       const localeChanged = data.locale !== user?.userPreferences?.locale;
 
-      // Use dedicated update API endpoint instead of ZenStack
-      // (ZenStack 2.21+ has issues with nested update operations)
-      const response = await apiFetch(`/api/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updateData),
+      await patchUser({
+        userPreferences: {
+          theme: data.theme,
+          locale: data.locale,
+          itemsPerPage: data.itemsPerPage,
+          dateFormat: data.dateFormat,
+          timeFormat: data.timeFormat,
+          timezone: data.timezone,
+          detailsDisplayMode: data.detailsDisplayMode,
+        },
       });
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to update user");
-      }
-
-      setIsEditing(false);
+      setIsEditingPreferences(false);
 
       // If locale changed, update cookie and reload the page
       if (localeChanged) {
@@ -406,36 +463,25 @@ const UserProfile: React.FC<UserProfileProps> = ({
       // Refetch all queries to refresh UI with updated profile data
       // Run this after closing the edit mode so the UI doesn't stay in submitting state
       void queryClient.refetchQueries();
-    } catch (err: any) {
-      // Handle errors from the new API endpoint
-      if (err.message?.includes("Email already exists")) {
-        form.setError("email", {
-          type: "custom",
-          message: tCommon("errors.emailExists"),
-        });
-      } else if (
-        err.message?.includes("Forbidden") ||
-        err.message?.includes("Unauthorized")
-      ) {
-        form.setError("root", {
-          type: "custom",
-          message: tCommon("errors.unknown"),
-        });
-      } else {
-        form.setError("root", {
-          type: "custom",
-          message: tCommon("errors.unknown"),
-        });
-      }
+    } catch {
+      preferencesForm.setError("root", {
+        type: "custom",
+        message: tCommon("errors.unknown"),
+      });
     } finally {
       // Always reset submitting state, whether success or error
-      setIsSubmitting(false);
+      setIsSubmittingPreferences(false);
     }
   }
 
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    form.reset(defaultFormValues);
+  const handleCancelProfileEdit = () => {
+    setIsEditingProfile(false);
+    profileForm.reset(defaultProfileValues);
+  };
+
+  const handleCancelPreferencesEdit = () => {
+    setIsEditingPreferences(false);
+    preferencesForm.reset(defaultPreferencesValues);
   };
 
   const getDetailsDisplayModeLabel = (mode: DetailsDisplayMode) =>
@@ -492,11 +538,29 @@ const UserProfile: React.FC<UserProfileProps> = ({
     return tUserMenu(`themes.${themeName.toLowerCase()}` as any);
   };
 
+  // Each form is filled once per edit: the user and the session refresh while
+  // a form is open, and a refill would replace what has been typed.
+  const profileFilledForEditRef = useRef(false);
   useEffect(() => {
-    if (isEditing && user) {
-      form.reset(defaultFormValues);
+    if (!isEditingProfile) {
+      profileFilledForEditRef.current = false;
+      return;
     }
-  }, [isEditing, defaultFormValues, form, user]);
+    if (!user || profileFilledForEditRef.current) return;
+    profileFilledForEditRef.current = true;
+    profileForm.reset(defaultProfileValues);
+  }, [isEditingProfile, defaultProfileValues, profileForm, user]);
+
+  const preferencesFilledForEditRef = useRef(false);
+  useEffect(() => {
+    if (!isEditingPreferences) {
+      preferencesFilledForEditRef.current = false;
+      return;
+    }
+    if (!user || preferencesFilledForEditRef.current) return;
+    preferencesFilledForEditRef.current = true;
+    preferencesForm.reset(defaultPreferencesValues);
+  }, [isEditingPreferences, defaultPreferencesValues, preferencesForm, user]);
 
   useEffect(() => {
     if (user) {
@@ -541,7 +605,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
           <Card className="overflow-hidden">
             {/* Header Section with Avatar and Basic Info */}
             <CardHeader className="bg-linear-to-r from-muted/50 to-background">
-              <div className="flex flex-col sm:flex-row gap-6">
+              <div className="flex flex-col gap-6 sm:flex-row">
                 {/* Avatar Section */}
                 <div className="relative flex flex-col items-center space-y-4">
                   <div className="relative">
@@ -553,7 +617,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                       height={160}
                     />
                     {user.image && user?.id === session?.user?.id && (
-                      <div className="absolute -top-2 -end-2">
+                      <div className="absolute -inset-e-2 -top-2">
                         <RemoveAvatar user={user} />
                       </div>
                     )}
@@ -579,9 +643,9 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
                 {/* User Info and Actions */}
                 <div className="flex-1 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                    <div className="space-y-2 flex-1">
-                      {!isEditing ? (
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex-1 space-y-2">
+                      {!isEditingProfile ? (
                         <>
                           <CardTitle className="text-2xl text-primary">
                             {user.name}
@@ -591,17 +655,17 @@ const UserProfile: React.FC<UserProfileProps> = ({
                           </CardDescription>
                         </>
                       ) : (
-                        <Form {...form}>
+                        <Form {...profileForm}>
                           <div className="space-y-4">
                             <FormField
-                              control={form.control}
+                              control={profileForm.control}
                               name="name"
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel className="flex items-center">
                                     {tGlobal("common.name")}
                                     <sup>
-                                      <Asterisk className="w-3 h-3 text-destructive" />
+                                      <Asterisk className="h-3 w-3 text-destructive" />
                                     </sup>
                                     <HelpPopover helpKey="user.name" />
                                   </FormLabel>
@@ -625,14 +689,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                               )}
                             />
                             <FormField
-                              control={form.control}
+                              control={profileForm.control}
                               name="email"
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel className="flex items-center">
                                     {tGlobal("common.fields.email")}
                                     <sup>
-                                      <Asterisk className="w-3 h-3 text-destructive" />
+                                      <Asterisk className="h-3 w-3 text-destructive" />
                                     </sup>
                                     <HelpPopover helpKey="user.email" />
                                   </FormLabel>
@@ -670,6 +734,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                 </FormItem>
                               )}
                             />
+                            {profileForm.formState.errors.root && (
+                              <p className="text-sm text-destructive">
+                                {profileForm.formState.errors.root.message}
+                              </p>
+                            )}
                           </div>
                         </Form>
                       )}
@@ -677,11 +746,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
                     {user?.id === session?.user?.id && (
                       <div className="flex gap-2">
-                        {!isEditing ? (
-                          <div className="flex flex-col gap-2 items-end">
-                            <Button onClick={() => setIsEditing(true)}>
-                              <PenSquare className="w-4 h-4" />
-                              {tEdit("title")}
+                        {!isEditingProfile ? (
+                          <div className="flex flex-col items-end gap-2">
+                            <Button
+                              onClick={() => setIsEditingProfile(true)}
+                              data-testid="profile-edit-button"
+                            >
+                              <PenSquare className="h-4 w-4" />
+                              {tCommon("actions.edit")}
                             </Button>
                             {(user?.authMethod === "INTERNAL" ||
                               user?.authMethod === "BOTH") && (
@@ -690,7 +762,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                   variant="destructive"
                                   onClick={() => setChangePasswordOpen(true)}
                                 >
-                                  <UserLock className="w-4 h-4" />
+                                  <UserLock className="h-4 w-4" />
                                   {tCommon("pageTitles.changePassword")}
                                 </Button>
                                 {changePasswordOpen && (
@@ -714,19 +786,22 @@ const UserProfile: React.FC<UserProfileProps> = ({
                           <div className="flex gap-2">
                             <Button
                               variant="outline"
-                              onClick={handleCancelEdit}
-                              disabled={isSubmitting}
+                              onClick={handleCancelProfileEdit}
+                              disabled={isSubmittingProfile}
+                              data-testid="profile-cancel-button"
                             >
-                              <X className="w-4 h-4" />
+                              <X className="h-4 w-4" />
                               {tCommon("cancel")}
                             </Button>
                             <Button
                               data-testid="profile-submit-button"
-                              onClick={form.handleSubmit(onSubmit)}
-                              disabled={isSubmitting}
+                              onClick={profileForm.handleSubmit(
+                                onSubmitProfile
+                              )}
+                              disabled={isSubmittingProfile}
                             >
-                              <Check className="w-4 h-4" />
-                              {isSubmitting
+                              <Check className="h-4 w-4" />
+                              {isSubmittingProfile
                                 ? tCommon("actions.submitting")
                                 : tCommon("actions.submit")}
                             </Button>
@@ -757,7 +832,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         value="account"
                         data-testid="profile-section-account"
                       >
-                        <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                        <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                           {tCommon("fields.account")}
                         </AccordionTrigger>
                         <AccordionContent>
@@ -831,6 +906,24 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                 isOwnProfile={user?.id === session?.user?.id}
                                 onUpdate={() => refetchUser()}
                               />
+
+                              {/* Passkeys - for accounts that sign in with their own password */}
+                              {(user.authMethod === "INTERNAL" ||
+                                user.authMethod === "BOTH") && (
+                                <>
+                                  <Separator className="opacity-50" />
+                                  <PasskeySettings
+                                    userId={user.id}
+                                    isOwnProfile={
+                                      user?.id === session?.user?.id
+                                    }
+                                    isAdmin={session?.user?.access === "ADMIN"}
+                                    twoFactorEnabled={
+                                      user.twoFactorEnabled || false
+                                    }
+                                  />
+                                </>
+                              )}
                             </div>
                           </div>
                         </AccordionContent>
@@ -844,7 +937,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                       value="assignments"
                       data-testid="profile-section-assignments"
                     >
-                      <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                      <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                         {t("assignments.title")}
                       </AccordionTrigger>
                       <AccordionContent>
@@ -862,11 +955,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                             value="directory"
                             data-testid="profile-section-directory"
                           >
-                            <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                            <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                               {tDirectory("title")}
                             </AccordionTrigger>
                             <AccordionContent>
-                              <div className="px-4 space-y-3">
+                              <div className="space-y-3 px-4">
                                 <p className="text-sm text-muted-foreground">
                                   {tDirectory("subtitle")}
                                 </p>
@@ -955,7 +1048,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                         <span className="text-sm">
                                           {row.label}
                                         </span>
-                                        <span className="text-sm text-end break-all">
+                                        <span className="text-end text-sm break-all">
                                           {row.value}
                                         </span>
                                       </div>
@@ -969,13 +1062,13 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
                         {/* Access — Projects + Groups */}
                         <AccordionItem value="access">
-                          <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                          <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                             {tCommon("fields.access")}
                           </AccordionTrigger>
                           <AccordionContent>
-                            <div className="px-4 space-y-6">
+                            <div className="space-y-6 px-4">
                               <div>
-                                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide mb-2">
+                                <h4 className="mb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
                                   {tCommon("fields.projects")}
                                 </h4>
                                 <ProjectListDisplay
@@ -985,7 +1078,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                 />
                               </div>
                               <div>
-                                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide mb-2">
+                                <h4 className="mb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
                                   {tCommon("fields.groups")}
                                 </h4>
                                 <GroupListDisplay
@@ -1000,12 +1093,27 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         {/* User Preferences - if viewing own profile */}
                         {user.userPreferences && (
                           <AccordionItem value="preferences">
-                            <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                            <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                               {t("preferences.title")}
                             </AccordionTrigger>
                             <AccordionContent>
-                              {!isEditing ? (
+                              {!isEditingPreferences ? (
                                 <div className="px-4">
+                                  {user?.id === session?.user?.id && (
+                                    <div className="flex justify-end pb-3">
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          setIsEditingPreferences(true)
+                                        }
+                                        data-testid="preferences-edit-button"
+                                      >
+                                        <PenSquare className="h-4 w-4" />
+                                        {tCommon("actions.edit")}
+                                      </Button>
+                                    </div>
+                                  )}
                                   <div className="grid gap-4 sm:grid-cols-2">
                                     <div className="space-y-3">
                                       <div className="flex items-center justify-between">
@@ -1140,7 +1248,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                         </span>
                                         <Link
                                           href={`/users/profile/${user.id}/alerts`}
-                                          className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1"
+                                          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                                           data-testid="profile-preferences-alerts-link"
                                         >
                                           <BellRing className="h-3.5 w-3.5" />
@@ -1151,24 +1259,57 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                   </div>
                                 </div>
                               ) : (
-                                <Form {...form}>
-                                  <div className="grid gap-4 sm:grid-cols-2 px-4">
+                                <Form {...preferencesForm}>
+                                  <div className="flex items-center justify-end gap-2 px-4 pb-3">
+                                    {preferencesForm.formState.errors.root && (
+                                      <p className="me-auto text-sm text-destructive">
+                                        {
+                                          preferencesForm.formState.errors.root
+                                            .message
+                                        }
+                                      </p>
+                                    )}
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={handleCancelPreferencesEdit}
+                                      disabled={isSubmittingPreferences}
+                                      data-testid="preferences-cancel-button"
+                                    >
+                                      <X className="h-4 w-4" />
+                                      {tCommon("cancel")}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={preferencesForm.handleSubmit(
+                                        onSubmitPreferences
+                                      )}
+                                      disabled={isSubmittingPreferences}
+                                      data-testid="preferences-submit-button"
+                                    >
+                                      <Check className="h-4 w-4" />
+                                      {isSubmittingPreferences
+                                        ? tCommon("actions.submitting")
+                                        : tCommon("actions.submit")}
+                                    </Button>
+                                  </div>
+                                  <div className="grid gap-4 px-4 sm:grid-cols-2">
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="theme"
                                       render={({ field }) => (
                                         <FormItem>
                                           <FormLabel className="flex items-center">
                                             {tCommon("fields.theme")}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.theme" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "theme",
                                                   value as Theme
                                                 );
@@ -1212,21 +1353,21 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="locale"
                                       render={({ field }) => (
                                         <FormItem data-testid="user-locale-edit">
                                           <FormLabel className="flex items-center">
                                             {tCommon("fields.locale")}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.locale" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "locale",
                                                   value as Locale
                                                 );
@@ -1261,7 +1402,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="itemsPerPage"
                                       render={({ field }) => (
                                         <FormItem>
@@ -1270,14 +1411,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                               "common.fields.itemsPerPage"
                                             )}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.itemsPerPage" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "itemsPerPage",
                                                   value as ItemsPerPage
                                                 );
@@ -1312,7 +1453,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="dateFormat"
                                       render={({ field }) => (
                                         <FormItem>
@@ -1321,14 +1462,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                               "home.initialPreferences.dateFormat"
                                             )}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.dateFormat" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "dateFormat",
                                                   value as DateFormat
                                                 );
@@ -1372,7 +1513,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="timeFormat"
                                       render={({ field }) => (
                                         <FormItem>
@@ -1381,14 +1522,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                               "home.initialPreferences.timeFormat"
                                             )}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.timeFormat" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "timeFormat",
                                                   value as TimeFormat
                                                 );
@@ -1432,14 +1573,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="timezone"
                                       render={({ field }) => (
                                         <FormItem>
                                           <FormLabel className="flex items-center">
                                             {tGlobal("common.fields.timezone")}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.timezone" />
                                           </FormLabel>
@@ -1457,7 +1598,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                                 const newValue = selectedOption
                                                   ? selectedOption.id
                                                   : "Etc/UTC";
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "timezone",
                                                   newValue
                                                 );
@@ -1484,7 +1625,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                     />
 
                                     <FormField
-                                      control={form.control}
+                                      control={preferencesForm.control}
                                       name="detailsDisplayMode"
                                       render={({ field }) => (
                                         <FormItem>
@@ -1493,14 +1634,14 @@ const UserProfile: React.FC<UserProfileProps> = ({
                                               "fields.detailsDisplayMode"
                                             )}
                                             <sup>
-                                              <Asterisk className="w-3 h-3 text-destructive" />
+                                              <Asterisk className="h-3 w-3 text-destructive" />
                                             </sup>
                                             <HelpPopover helpKey="user.detailsDisplayMode" />
                                           </FormLabel>
                                           <FormControl>
                                             <Select
                                               onValueChange={(value) => {
-                                                form.setValue(
+                                                preferencesForm.setValue(
                                                   "detailsDisplayMode",
                                                   value as DetailsDisplayMode
                                                 );
@@ -1551,7 +1692,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         {/* API Tokens - Only for own profile and if user has API access */}
                         {user?.id === session?.user?.id && user.isApi && (
                           <AccordionItem value="api-tokens">
-                            <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                            <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                               {tGlobal("admin.menu.apiTokens")}
                             </AccordionTrigger>
                             <AccordionContent>
@@ -1568,7 +1709,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
                         {/* User Activity Statistics */}
                         <AccordionItem value="activity">
-                          <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                          <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                             {tCommon("fields.activity")}
                           </AccordionTrigger>
                           <AccordionContent>
@@ -1660,7 +1801,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                             data-testid="profile-section-trash"
                           >
                             <AccordionTrigger
-                              className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline"
+                              className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline"
                               data-testid="profile-trash-trigger"
                             >
                               {tGlobal("admin.menu.trash")}
@@ -1676,7 +1817,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         {/* Audit Log — own profile or admin only */}
                         {(isOwnProfile || isAdmin) && (
                           <AccordionItem value="auditLog">
-                            <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                            <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                               {t("auditLog.title")}
                             </AccordionTrigger>
                             <AccordionContent>
@@ -1689,7 +1830,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
                         {/* Account History */}
                         <AccordionItem value="history">
-                          <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                          <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                             {tCommon("fields.accountHistory")}
                           </AccordionTrigger>
                           <AccordionContent>
@@ -1779,7 +1920,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         {/* My Comments - Only for own profile */}
                         {user?.id === session?.user?.id && (
                           <AccordionItem value="mentions">
-                            <AccordionTrigger className="text-sm font-medium text-muted-foreground uppercase tracking-wide hover:no-underline">
+                            <AccordionTrigger className="text-sm font-medium tracking-wide text-muted-foreground uppercase hover:no-underline">
                               {t("myComments.title")}
                             </AccordionTrigger>
                             <AccordionContent>

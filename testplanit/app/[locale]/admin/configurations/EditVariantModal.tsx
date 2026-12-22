@@ -119,7 +119,7 @@ export function EditVariantModal({
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="configVariant.name" />
                   </FormLabel>
@@ -134,7 +134,7 @@ export function EditVariantModal({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.type === "custom" &&

@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
+  forgeUserMayGenerateCases,
   FORGE_CORS_HEADERS,
+  type ForgeSourceIssue,
   type ForgeUser,
 } from "@/lib/services/forge-jira-auth";
 import {
@@ -13,6 +15,7 @@ import {
   suggestFolderForIssue,
   type GenerationProject,
 } from "@/lib/services/jira-panel-generation";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /** Derive the Jira project key ("PROJ") from an issue key ("PROJ-123"). */
 function projectKeyFromIssueKey(issueKey: string | null): string | null {
@@ -21,17 +24,28 @@ function projectKeyFromIssueKey(issueKey: string | null): string | null {
   return dash > 0 ? issueKey.slice(0, dash) : issueKey;
 }
 
-async function accessibleProjects(
+/**
+ * The projects the user could save cases generated for the issue into: the
+ * ones they can open and may add test cases and link issues in. The panel
+ * offers generation only for these.
+ */
+async function usableProjects(
   user: ForgeUser,
+  integrationId: number,
+  source: ForgeSourceIssue,
   projects: GenerationProject[]
 ): Promise<GenerationProject[]> {
   const checks = await Promise.all(
-    projects.map((p) => forgeUserHasProjectAccess(user, p.id))
+    projects.map(
+      async (p) =>
+        (await forgeUserHasProjectAccess(user, p.id)) &&
+        (await forgeUserMayGenerateCases(user, p.id, integrationId, source))
+    )
   );
   return projects.filter((_, i) => checks[i]);
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const issueKey = searchParams.get("issueKey");
   const issueId = searchParams.get("issueId");
@@ -50,7 +64,12 @@ export async function GET(request: NextRequest) {
       auth.integrationId,
       projectKeyFromIssueKey(issueKey)
     );
-    const projects = await accessibleProjects(auth.user, all);
+    const projects = await usableProjects(
+      auth.user,
+      auth.integrationId,
+      { issueId, issueKey },
+      all
+    );
 
     if (projects.length === 0) {
       return NextResponse.json(
@@ -64,8 +83,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Resolve the selected project: explicit param (if accessible) → the
-    // issue's mapped project → first accessible project.
+    // Resolve the selected project: explicit param (if usable) → the
+    // issue's mapped project → first usable project.
     const requestedId = projectIdParam ? Number(projectIdParam) : NaN;
     const selected =
       (Number.isFinite(requestedId) &&
@@ -105,6 +124,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function OPTIONS() {
+export const GET = withRequestRouting(handleGET);
+
+async function handleOPTIONS() {
   return new Response(null, { status: 200, headers: FORGE_CORS_HEADERS });
 }
+
+export const OPTIONS = withRequestRouting(handleOPTIONS);

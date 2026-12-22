@@ -59,6 +59,13 @@ vi.mock("@/components/tables/UserNameCell", () => ({
   ),
 }));
 
+// Same for the canonical group cell.
+vi.mock("@/components/tables/GroupNameCell", () => ({
+  GroupNameCell: ({ groupId }: { groupId: string }) => (
+    <span data-testid={`group-name-${groupId}`}>{groupId}</span>
+  ),
+}));
+
 const mockPush = vi.fn();
 vi.mock("~/lib/navigation", () => ({
   Link: ({ href, children, ...rest }: any) => (
@@ -98,14 +105,34 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
 }));
 
 let mockIsProjectAdmin = true;
+let mockCanManageAccess = true;
 let mockPermissionsLoading = false;
 vi.mock("~/hooks/useProjectPermissions", () => ({
-  useProjectPermissions: () => ({
-    permissions: { canAddEdit: false, canDelete: false, canClose: false },
+  useProjectPermissions: (_projectId: unknown, area: string) => ({
+    permissions: {
+      canAddEdit: area === "ProjectAccessControl" && mockCanManageAccess,
+      canDelete: false,
+      canClose: false,
+    },
     isProjectAdmin: mockIsProjectAdmin,
     isLoading: mockPermissionsLoading,
     error: null,
   }),
+}));
+
+// The dialog loads its own data and has its own coverage.
+vi.mock("./ManageAccessDialog", () => ({
+  ManageAccessDialog: ({
+    projectId,
+    onClose,
+  }: {
+    projectId: number;
+    onClose: () => void;
+  }) => (
+    <div data-testid="project-access-dialog" data-project-id={projectId}>
+      <button data-testid="project-access-dialog-close" onClick={onClose} />
+    </div>
+  ),
 }));
 
 type RosterEntry = {
@@ -116,6 +143,7 @@ type RosterEntry = {
   systemAccess: "ADMIN" | "PROJECTADMIN" | "USER";
   effectiveRole: { id: number; name: string } | null;
   source: string;
+  sourceGroup: { id: number; name: string } | null;
 };
 let mockRoster: RosterEntry[] | undefined = [];
 let mockRosterLoading = false;
@@ -143,6 +171,7 @@ const roster: RosterEntry[] = [
     systemAccess: "ADMIN",
     effectiveRole: null,
     source: "SYSTEM_ADMIN",
+    sourceGroup: null,
   },
   {
     userId: "user-9",
@@ -152,6 +181,7 @@ const roster: RosterEntry[] = [
     systemAccess: "USER",
     effectiveRole: { id: 3, name: "Tester" },
     source: "GROUP_PERMISSION",
+    sourceGroup: { id: 30, name: "QA Leads" },
   },
 ];
 
@@ -169,6 +199,7 @@ describe("ProjectAccessPage (Project → Settings → Access)", () => {
     mockProjectData = { id: 42, name: "Apollo", iconUrl: null };
     mockProjectLoading = false;
     mockIsProjectAdmin = true;
+    mockCanManageAccess = true;
     mockPermissionsLoading = false;
     mockRoster = roster;
     mockRosterLoading = false;
@@ -191,9 +222,10 @@ describe("ProjectAccessPage (Project → Settings → Access)", () => {
 
     const userRow = screen.getByTestId("project-access-row-user-9");
     expect(userRow).toHaveTextContent("Tester");
-    expect(userRow).toHaveTextContent(
-      "admin.projects.edit.labels.groupPermissions"
-    );
+    // Access a group gives names the group.
+    expect(
+      userRow.querySelector('[data-testid="group-name-30"]')
+    ).not.toBeNull();
     expect(
       userRow.querySelector('[data-testid="user-name-user-9"]')
     ).not.toBeNull();
@@ -202,17 +234,26 @@ describe("ProjectAccessPage (Project → Settings → Access)", () => {
     ).not.toBeNull();
   });
 
-  it("offers a system ADMIN an Edit Project Access button into Edit Project's Users tab", () => {
+  it("opens the access editor on this page for whoever may change access", () => {
     render(<AccessPage />);
+    expect(screen.queryByTestId("project-access-dialog")).toBeNull();
     const button = screen.getByTestId("project-access-edit-button");
     expect(button).toHaveTextContent("projects.settings.access.editButton");
     fireEvent.click(button);
-    expect(mockPush).toHaveBeenCalledWith("/admin/projects?edit=42&tab=users");
+    expect(screen.getByTestId("project-access-dialog")).toHaveAttribute(
+      "data-project-id",
+      "42"
+    );
+    expect(mockPush).not.toHaveBeenCalled();
     expect(screen.queryByTestId("project-access-admin-note")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("project-access-dialog-close"));
+    expect(screen.queryByTestId("project-access-dialog")).toBeNull();
   });
 
-  it("tells a non-ADMIN settings holder that only administrators change access", () => {
+  it("shows a project admin without the permission who can change access, and no Edit button", () => {
     currentSession = { user: { id: "user-1", access: "PROJECTADMIN" } };
+    mockCanManageAccess = false;
     render(<AccessPage />);
     expect(screen.getByTestId("project-access-admin-note")).toHaveTextContent(
       "projects.settings.access.adminOnlyNote"
@@ -220,17 +261,30 @@ describe("ProjectAccessPage (Project → Settings → Access)", () => {
     expect(screen.queryByTestId("project-access-edit-button")).toBeNull();
   });
 
-  it("only fetches the roster once project-admin authority is confirmed", () => {
+  it("opens for a user whose role grants the permission without project-admin authority", () => {
+    currentSession = { user: { id: "user-1", access: "USER" } };
     mockIsProjectAdmin = false;
+    render(<AccessPage />);
+    expect(mockNotFound).not.toHaveBeenCalled();
+    expect(mockUseRoster).toHaveBeenCalledWith(42, { enabled: true });
+    expect(
+      screen.getByTestId("project-access-edit-button")
+    ).toBeInTheDocument();
+  });
+
+  it("only fetches the roster once the viewer's authority is confirmed", () => {
+    mockIsProjectAdmin = false;
+    mockCanManageAccess = false;
     mockPermissionsLoading = true;
     render(<AccessPage />);
     expect(mockUseRoster).toHaveBeenCalledWith(42, { enabled: false });
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 
-  it("sends a user without project-admin authority to notFound()", () => {
+  it("sends a user with neither project-admin authority nor the permission to notFound()", () => {
     currentSession = { user: { id: "user-1", access: "USER" } };
     mockIsProjectAdmin = false;
+    mockCanManageAccess = false;
     expect(() => render(<AccessPage />)).toThrow("NEXT_NOT_FOUND");
     expect(mockNotFound).toHaveBeenCalled();
   });

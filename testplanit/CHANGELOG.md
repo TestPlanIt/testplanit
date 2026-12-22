@@ -1,3 +1,725 @@
+## [1.3.0-beta.69](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.68...v1.3.0-beta.69) (2026-12-22)
+
+### Bug Fixes
+
+* **api:** read model API requests the way their handler decodes them ([8721595](https://github.com/TestPlanIt/testplanit/commit/8721595f5e0d90511d523fa6d14770cb2fabf33a))
+* **auth:** enforce two-factor on every sign-in path and keep magic links device-bound ([#780](https://github.com/TestPlanIt/testplanit/issues/780)) ([8f7c724](https://github.com/TestPlanIt/testplanit/commit/8f7c7247dea93a970a38f3ac04334c8ede06a898))
+* **auth:** refuse deleted accounts at sign-in and end sessions whose account is deleted or gone ([1fa915e](https://github.com/TestPlanIt/testplanit/commit/1fa915eef6ca17962661ce440a23b136c24ff96d))
+* **automation:** let execution targets use any registered code repository ([#767](https://github.com/TestPlanIt/testplanit/issues/767)) ([bfb68e5](https://github.com/TestPlanIt/testplanit/commit/bfb68e5aa9074edd82c6a07250fda9ae52bc6045)), closes [#766](https://github.com/TestPlanIt/testplanit/issues/766)
+* **db:** keep the process alive when a database connection is lost ([#748](https://github.com/TestPlanIt/testplanit/issues/748)) ([7eb3c85](https://github.com/TestPlanIt/testplanit/commit/7eb3c8566be696ef1abcc70588d3d4697b2c4a89))
+* **deps:** resolve 11 open Dependabot alerts ([45e5600](https://github.com/TestPlanIt/testplanit/commit/45e560071571793870292987b282bea5ed019c06))
+* **deps:** resolve 5 open Dependabot alerts ([8f686de](https://github.com/TestPlanIt/testplanit/commit/8f686de95124cdfbb16a3ed882d010e23a8445dc))
+* **duplicates:** keep test run results when duplicate cases are merged ([6b5172c](https://github.com/TestPlanIt/testplanit/commit/6b5172c1400158cfb15f4facdb437a378e64403b))
+* **editor:** start the cursor at the edge of an empty rich-text field ([#910](https://github.com/TestPlanIt/testplanit/issues/910)) ([ab63cdb](https://github.com/TestPlanIt/testplanit/commit/ab63cdb9207875ad9a16456a3440204705200cee))
+* **execution:** scrub stateless GitHub App installation tokens from errors ([#760](https://github.com/TestPlanIt/testplanit/issues/760)) ([18f8605](https://github.com/TestPlanIt/testplanit/commit/18f8605bcce3a84ed62b76640e76620016518830))
+* **fields:** keep removed field options removed and stop the seed undoing admin edits ([#787](https://github.com/TestPlanIt/testplanit/issues/787)) ([1e7083f](https://github.com/TestPlanIt/testplanit/commit/1e7083fedb8328bf8608e0e977f8704bffc87f7c))
+* **i18n:** correct plural agreement in translations and stop the sync overwriting them ([#753](https://github.com/TestPlanIt/testplanit/issues/753)) ([dedc63c](https://github.com/TestPlanIt/testplanit/commit/dedc63c6bf4318a00c78579bf8e34699ccc1d94e))
+* **i18n:** keep ICU exact selectors in AI translation and report untranslated strings ([#749](https://github.com/TestPlanIt/testplanit/issues/749)) ([b10e7df](https://github.com/TestPlanIt/testplanit/commit/b10e7dfca66353212ac66282877bc32544a55ed3))
+* **i18n:** translations that dropped or invented ICU placeholders ([#783](https://github.com/TestPlanIt/testplanit/issues/783)) ([4deb394](https://github.com/TestPlanIt/testplanit/commit/4deb394283b2fedbb3d4ae0fcfd81fa0b5bd440d)), closes [#782](https://github.com/TestPlanIt/testplanit/issues/782)
+* **i18n:** update Simplified Chinese translations from native review ([ab0b58f](https://github.com/TestPlanIt/testplanit/commit/ab0b58f1d5034bb380605ddbb9079fc1135d6a7d))
+* **import:** create CSV rows with an unmatched ID under a new case ID ([#776](https://github.com/TestPlanIt/testplanit/issues/776)) ([8287106](https://github.com/TestPlanIt/testplanit/commit/82871068165bc87b9c6cfe68d04c15e07c147b9a)), closes [#773](https://github.com/TestPlanIt/testplanit/issues/773)
+* **import:** keep test run results when an import updates a case ([2ce6cd4](https://github.com/TestPlanIt/testplanit/commit/2ce6cd4c57e52d69f502fa969787e87abad8728b))
+* **integrations:** add missing Jira help text, with reporter and MCP package updates ([#741](https://github.com/TestPlanIt/testplanit/issues/741)) ([2263eb9](https://github.com/TestPlanIt/testplanit/commit/2263eb9dc5cb698d50099f97b651daf51243dc4f))
+* **integrations:** prompt to reconnect when creating an issue with a dead OAuth authorization ([#778](https://github.com/TestPlanIt/testplanit/issues/778)) ([ffeeaf0](https://github.com/TestPlanIt/testplanit/commit/ffeeaf09a976849ceb27d424a47291c4d5cfc525))
+* **integrations:** search, list issue types and create issues in Azure DevOps projects ([#917](https://github.com/TestPlanIt/testplanit/issues/917)) ([24c8742](https://github.com/TestPlanIt/testplanit/commit/24c8742aa801d43eb75392e6b4fc38e82566cdb7))
+* **integrations:** stop one dead OAuth refresh token from breaking an integration for every user ([#765](https://github.com/TestPlanIt/testplanit/issues/765)) ([9b597f9](https://github.com/TestPlanIt/testplanit/commit/9b597f99b86506a18f5350ac193ced43f1da898e))
+* **issues:** format Markdown issue descriptions and color the GitLab Opened status ([3056e2d](https://github.com/TestPlanIt/testplanit/commit/3056e2d6db65130c4afa1acff908fb863b3f62ac)), closes [#835](https://github.com/TestPlanIt/testplanit/issues/835) [#836](https://github.com/TestPlanIt/testplanit/issues/836)
+* **issues:** keep the issue hover card where it opened while tracker details load ([#911](https://github.com/TestPlanIt/testplanit/issues/911)) ([89d940e](https://github.com/TestPlanIt/testplanit/commit/89d940e7ef988f9a580d4f8b0ecd1d2ddffa2749))
+* **issues:** link Redmine and MantisBT issues from the issue editor and Testmo import ([#786](https://github.com/TestPlanIt/testplanit/issues/786)) ([e3528c1](https://github.com/TestPlanIt/testplanit/commit/e3528c1ca682848d91d777981b07dafe6c19c620))
+* **issues:** say "Add Issue" in the Simple URL link dialog ([245cbea](https://github.com/TestPlanIt/testplanit/commit/245cbea0c92c36414dc29e36f292c9cdb3aaf6a0)), closes [#831](https://github.com/TestPlanIt/testplanit/issues/831)
+* **issues:** show issue titles in Internal search results; leave out deleted issues ([25b9419](https://github.com/TestPlanIt/testplanit/commit/25b94190db2eef579a54c30e7e742c25d9472ff4)), closes [#820](https://github.com/TestPlanIt/testplanit/issues/820)
+* **jira:** create the issue when Jira refuses the reporter ([#768](https://github.com/TestPlanIt/testplanit/issues/768)) ([577f36c](https://github.com/TestPlanIt/testplanit/commit/577f36c4d56e4aef3cf77c9622160d7391b2421f))
+* keep repository file paths inside the repository, save signed-in OAuth integrations, bump effect ([#784](https://github.com/TestPlanIt/testplanit/issues/784)) ([f807ab9](https://github.com/TestPlanIt/testplanit/commit/f807ab9f58d737cf40c8b99a031a563bf80601c6))
+* **llm:** save AI model cost and budget values whatever loaded first on the server ([#913](https://github.com/TestPlanIt/testplanit/issues/913)) ([12aa96d](https://github.com/TestPlanIt/testplanit/commit/12aa96d9d02cfcd3b457fef2687f276ebb005ca2))
+* **llm:** send Custom LLM chat requests to /chat/completions under a base URL ([#772](https://github.com/TestPlanIt/testplanit/issues/772)) ([4cc9f8f](https://github.com/TestPlanIt/testplanit/commit/4cc9f8fb0237f11d9180527b39cd5dbd460e4d30))
+* lock completed runs, mask sensitive dataset values and tighten AI model handling ([6c13ce2](https://github.com/TestPlanIt/testplanit/commit/6c13ce2fa15d9d6cb66db03a73ef5899752d1cdb))
+* **multi-tenant:** keep search indexes and live updates scoped to the tenant ([733d137](https://github.com/TestPlanIt/testplanit/commit/733d137039a60123e1ce6fde868d8f215f9cc196))
+* **permissions:** keep the system project out of default access ([e685cd1](https://github.com/TestPlanIt/testplanit/commit/e685cd1cf72251edd439c0e298d78eb4e34c29ad))
+* **permissions:** require Delete for moves, merges and case removal; pair Complete with Add/Edit ([41f1e23](https://github.com/TestPlanIt/testplanit/commit/41f1e239c7fd47b4332f297fb1d28b1d9815740d))
+* **permissions:** require the Delete permission to delete ([8cfbbf4](https://github.com/TestPlanIt/testplanit/commit/8cfbbf4ddf8801246a21801351f7ccbae08630fb))
+* purge users who created content, and dispatch automated executions with the repository's stored credential ([#771](https://github.com/TestPlanIt/testplanit/issues/771)) ([8c873f4](https://github.com/TestPlanIt/testplanit/commit/8c873f4fcbbe080255ec3ec81df47990d2f1b56a))
+* **reporters:** respect test.fail() and stop depending on status names ([#777](https://github.com/TestPlanIt/testplanit/issues/777)) ([4cf27f7](https://github.com/TestPlanIt/testplanit/commit/4cf27f74d7732e6516223dd3e557889a18f6dc67)), closes [#774](https://github.com/TestPlanIt/testplanit/issues/774)
+* **repository:** keep links, headings and parameters in the steps of a new case ([#902](https://github.com/TestPlanIt/testplanit/issues/902)) ([2cf45f6](https://github.com/TestPlanIt/testplanit/commit/2cf45f6d7623dc85a27933f4880b3480087f4295))
+* **repository:** show Multi-Select field values when viewing a test case ([#761](https://github.com/TestPlanIt/testplanit/issues/761)) ([0162dd0](https://github.com/TestPlanIt/testplanit/commit/0162dd07f006227d892e83d3c0f2ac41746819b5))
+* **results:** keep step results inside their result's edit window ([7c99dca](https://github.com/TestPlanIt/testplanit/commit/7c99dca4977c0a52098bab080171561cbe2b556b))
+* **results:** refuse deleting a test result after its edit window closes ([2b83151](https://github.com/TestPlanIt/testplanit/commit/2b83151c5699b7a2b73df22641046f4ca5d4704c))
+* **runs:** cover the soft-delete fixes with regression tests ([b4f46a1](https://github.com/TestPlanIt/testplanit/commit/b4f46a11c55d3ffa897119f6788244b699e9af78)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+* **runs:** keep the source run's case order when duplicating a test run ([#912](https://github.com/TestPlanIt/testplanit/issues/912)) ([6ef19f4](https://github.com/TestPlanIt/testplanit/commit/6ef19f4697b0bd4e9f4128088811fc1287f98049))
+* **runs:** list step results in step order in the result history ([#762](https://github.com/TestPlanIt/testplanit/issues/762)) ([2be0261](https://github.com/TestPlanIt/testplanit/commit/2be0261bfde199df229bbc847137a575f4b37fef))
+* **runs:** mark each configuration's row blocked by its own run ([6471242](https://github.com/TestPlanIt/testplanit/commit/6471242da2a390516d5dffcdc566f8036128625d))
+* **runs:** open the clicked configuration's case in the run details panel ([2dfd0a0](https://github.com/TestPlanIt/testplanit/commit/2dfd0a0a96ff51947be0aa217641137e1a0634c3))
+* **runs:** show a result's existing attachments in the Edit Result dialog ([9924ea8](https://github.com/TestPlanIt/testplanit/commit/9924ea86be3c725d71cfdb61023e44ed1ff282a5)), closes [#807](https://github.com/TestPlanIt/testplanit/issues/807)
+* **runs:** show the blocked-by-dependency notice in the warning colours ([305e648](https://github.com/TestPlanIt/testplanit/commit/305e648333d7bb0514b1803e3d9819b0da27779c))
+* **runs:** stop showing soft-deleted results, attachments and other deleted records ([8815348](https://github.com/TestPlanIt/testplanit/commit/8815348e84e0efea06ac0341aea53a518127c610)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+* **security:** apply review, completion and edit-window checks to every model API write ([5c2fc39](https://github.com/TestPlanIt/testplanit/commit/5c2fc393a3e444d2aeb197c4b767ce2645277172))
+* **security:** check project access and job ownership on API routes and model API pre-checks ([a304e3a](https://github.com/TestPlanIt/testplanit/commit/a304e3a19e8ed732bdbafb74b842d2d6d746a1e3))
+* **security:** check project permissions on API routes and tighten access rules ([57df23b](https://github.com/TestPlanIt/testplanit/commit/57df23b510e6f4461dad60a9fc21ba03214bcbd7))
+* **security:** check the address of every issue tracker request ([#785](https://github.com/TestPlanIt/testplanit/issues/785)) ([7ca0aae](https://github.com/TestPlanIt/testplanit/commit/7ca0aae8fdcd1db84371a7fc2c516251a86db6b8))
+* **security:** close permission gaps in access rules, actions and routes ([0a9c515](https://github.com/TestPlanIt/testplanit/commit/0a9c515a1ee4ecec1b9c7eed653835710849ca5b))
+* **security:** limit tracker lookups to users of the integration and lock review request targets and result times ([dce9eed](https://github.com/TestPlanIt/testplanit/commit/dce9eed9f79d7e5738591567dd12a0df155849e4))
+* **security:** refuse read-only tokens in admin trash and check chat project access ([5c2b853](https://github.com/TestPlanIt/testplanit/commit/5c2b853ef84acfb03a6c6318e5995d75056cd5bb))
+* **storage:** show files from buckets not named testplanit-* ([#793](https://github.com/TestPlanIt/testplanit/issues/793)) ([6e20560](https://github.com/TestPlanIt/testplanit/commit/6e20560eb6c8bc5c886f6aced39cae2cee142e19))
+* **ui:** keep pages working when the browser translates them ([6b924e9](https://github.com/TestPlanIt/testplanit/commit/6b924e9386501c0aeb3f155585bcd7fd8d06e724)), closes [#789](https://github.com/TestPlanIt/testplanit/issues/789) [#789](https://github.com/TestPlanIt/testplanit/issues/789)
+* **ui:** mark every required form field with the asterisk ([#759](https://github.com/TestPlanIt/testplanit/issues/759)) ([c149674](https://github.com/TestPlanIt/testplanit/commit/c14967435589254d38ba9f11d36cbfd02bff3eaa))
+* **webhooks:** stop announcing an updated run or session as created ([#781](https://github.com/TestPlanIt/testplanit/issues/781)) ([184f027](https://github.com/TestPlanIt/testplanit/commit/184f027a163e4ba9ec74f7f593c0c9dd9a94d7ce))
+
+### Enhancements
+
+* **api:** add submitTestResult to the API client ([06f8d5a](https://github.com/TestPlanIt/testplanit/commit/06f8d5a2625553a2c09fbea386974f55fca543bf))
+* **integrations:** list versions and categories for MantisBT computed custom fields ([#764](https://github.com/TestPlanIt/testplanit/issues/764)) ([65b4249](https://github.com/TestPlanIt/testplanit/commit/65b42492f16c73a4adeaa98866366ed389754cfd))
+* **integrations:** offer custom fields when creating MantisBT, Redmine and Azure DevOps issues ([#763](https://github.com/TestPlanIt/testplanit/issues/763)) ([9241fc8](https://github.com/TestPlanIt/testplanit/commit/9241fc85e27e586574efb0ab777a5f7bc795b8b7))
+* **playwright-reporter:** copy Playwright tags onto test cases ([#754](https://github.com/TestPlanIt/testplanit/issues/754)) ([8cbe0bd](https://github.com/TestPlanIt/testplanit/commit/8cbe0bd2e58c98a21f99daee8ebcd080906a9dba))
+
+## [1.3.0-beta.68](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.67...v1.3.0-beta.68) (2026-12-22)
+
+### Bug Fixes
+
+* **reports:** export drill-down records in pages of 10,000 ([91f08fd](https://github.com/TestPlanIt/testplanit/commit/91f08fd4a9206e31870c2a6e42117c2b0c90c525))
+* **reports:** export the Execution Log in pages of 10,000 rows ([7e1325d](https://github.com/TestPlanIt/testplanit/commit/7e1325d94bd12443b082ca9ad5c76d974aba271c))
+* **reports:** keep drill-down pages in a stable order ([ead4649](https://github.com/TestPlanIt/testplanit/commit/ead464981c78c1de1e000d72174ee86c5783a36b))
+* **reports:** keep the Execution Log chart still while the table loads more rows ([#915](https://github.com/TestPlanIt/testplanit/issues/915)) ([dc2a8f5](https://github.com/TestPlanIt/testplanit/commit/dc2a8f5580a9ccd270eeb520ccc79edf1c285503))
+* **reports:** show a spinner on Export to CSV while the file is built ([809f120](https://github.com/TestPlanIt/testplanit/commit/809f1200ffbcdc06a648b5dd6c8914550e9d3a8d))
+* **ui:** show the same busy state on every export button ([2eb7f4d](https://github.com/TestPlanIt/testplanit/commit/2eb7f4d6e9b7b300b55f12a7c23d146b1fc6d163))
+
+## [1.3.0-beta.67](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.66...v1.3.0-beta.67) (2026-12-21)
+
+### Features
+
+* **issues:** rich text editor for the description on the Create Issue form ([#909](https://github.com/TestPlanIt/testplanit/issues/909)) ([7ffd0bb](https://github.com/TestPlanIt/testplanit/commit/7ffd0bb3bc92be00e0fc8eee561d6cace7872d63))
+
+## [1.3.0-beta.66](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.65...v1.3.0-beta.66) (2026-12-21)
+
+### Bug Fixes
+
+* **editor:** start the cursor at the edge of an empty rich-text field ([#910](https://github.com/TestPlanIt/testplanit/issues/910)) ([1a02d39](https://github.com/TestPlanIt/testplanit/commit/1a02d39311f2341e9ed3f5aff906e97bc846306b))
+* **issues:** keep the issue hover card where it opened while tracker details load ([#911](https://github.com/TestPlanIt/testplanit/issues/911)) ([ded4c4a](https://github.com/TestPlanIt/testplanit/commit/ded4c4a4252b206c83b0259de9d2bd941c35213d))
+* **llm:** save AI model cost and budget values whatever loaded first on the server ([#913](https://github.com/TestPlanIt/testplanit/issues/913)) ([e797d2d](https://github.com/TestPlanIt/testplanit/commit/e797d2d2322c8a188d0585fa34eb838da5b4f8fe))
+* **runs:** keep the source run's case order when duplicating a test run ([#912](https://github.com/TestPlanIt/testplanit/issues/912)) ([bfab30d](https://github.com/TestPlanIt/testplanit/commit/bfab30ddede344f0bb1f1c196819d4a39f7ad50e))
+
+## [1.3.0-beta.65](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.64...v1.3.0-beta.65) (2026-12-20)
+
+### Features
+
+* **projects:** edit a project with every section of the new project dialog ([4addb80](https://github.com/TestPlanIt/testplanit/commit/4addb8085edd1a1ba5035050be43e7c811609cc4))
+
+### Bug Fixes
+
+* **integrations:** draw tracker marks smaller inside their icon box ([dead785](https://github.com/TestPlanIt/testplanit/commit/dead7852d556666de59401d93379233fdb48fb9e))
+* **tables:** widen the Actions column where it clipped its buttons ([c73ce4b](https://github.com/TestPlanIt/testplanit/commit/c73ce4be1896081721a0d0718837cae492a65db7))
+
+## [1.3.0-beta.64](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.63...v1.3.0-beta.64) (2026-12-20)
+
+### Bug Fixes
+
+* **runs:** put the Attach button of a completed run on its own line ([22d832a](https://github.com/TestPlanIt/testplanit/commit/22d832aa0a0c9c0941e401604acf727c79a96791))
+
+## [1.3.0-beta.63](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.62...v1.3.0-beta.63) (2026-12-18)
+
+### Bug Fixes
+
+* **issues:** show a Simple URL issue's title and link on every issue chip ([0fad6d4](https://github.com/TestPlanIt/testplanit/commit/0fad6d40b890ab5b5c54f2a34c22c7bd9b1c6f63))
+
+## [1.3.0-beta.62](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.61...v1.3.0-beta.62) (2026-12-18)
+
+### Bug Fixes
+
+* **generate:** show saved edits on the review cards and create cases in card order ([31cbfcc](https://github.com/TestPlanIt/testplanit/commit/31cbfcccdf1405f2167d781e308b0c132ca844b3))
+
+## [1.3.0-beta.61](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.60...v1.3.0-beta.61) (2026-12-17)
+
+### Enhancements
+
+* **notifications:** announce the 1.3 release in-app ([3a98667](https://github.com/TestPlanIt/testplanit/commit/3a98667cb9535b23b46b210d0f8385646ca1549e))
+
+## [1.3.0-beta.60](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.59...v1.3.0-beta.60) (2026-12-17)
+
+### Bug Fixes
+
+* **duplicates:** keep test run results when duplicate cases are merged ([92ce7eb](https://github.com/TestPlanIt/testplanit/commit/92ce7ebc19d48c506659a8df1aa5a2c9cfc96f3e))
+
+## [1.3.0-beta.59](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.58...v1.3.0-beta.59) (2026-12-17)
+
+### Bug Fixes
+
+* **import:** keep test run results when an import updates a case ([88bd156](https://github.com/TestPlanIt/testplanit/commit/88bd156b62a8ed46d8ae22ad455ed9815511b6da))
+* **parameters:** apply masking and result permissions consistently ([7ff319b](https://github.com/TestPlanIt/testplanit/commit/7ff319b7b11d112ed7cc385e8e7964d40a185785))
+* **parameters:** keep parameters and dataset rows in runs, imports and generated cases ([18fc328](https://github.com/TestPlanIt/testplanit/commit/18fc32818b97d7f9ea9b406ecb4eb2458d16e9a9))
+* **parameters:** keep what is edited in a shared dataset, and use its rows in runs ([2776c89](https://github.com/TestPlanIt/testplanit/commit/2776c894fbf911238a817a1411513050431b3dbf))
+* **parameters:** save what is entered in a dataset and in parameter settings ([#905](https://github.com/TestPlanIt/testplanit/issues/905), [#906](https://github.com/TestPlanIt/testplanit/issues/906)) ([8648e79](https://github.com/TestPlanIt/testplanit/commit/8648e7904d68f08cff37810a3a05a3b402859259))
+* **seed:** number new milestone types and workflow states after the seeded ones ([73dc3e6](https://github.com/TestPlanIt/testplanit/commit/73dc3e6f75ca6d6dab087809ff3f9a175260b2fd))
+
+## [1.3.0-beta.58](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.57...v1.3.0-beta.58) (2026-12-16)
+
+### Bug Fixes
+
+* **ui:** keep charts, test steps and lists readable on laptop screens ([#881](https://github.com/TestPlanIt/testplanit/issues/881), [#885](https://github.com/TestPlanIt/testplanit/issues/885), [#898](https://github.com/TestPlanIt/testplanit/issues/898), [#899](https://github.com/TestPlanIt/testplanit/issues/899)) ([7fd67ff](https://github.com/TestPlanIt/testplanit/commit/7fd67ffa5b6bd83d09fe8047ccb1b3c7033f6f9b))
+
+## [1.3.0-beta.57](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.56...v1.3.0-beta.57) (2026-12-16)
+
+### Bug Fixes
+
+* **repository:** keep links, headings and parameters in the steps of a new case ([#902](https://github.com/TestPlanIt/testplanit/issues/902)) ([186d0d7](https://github.com/TestPlanIt/testplanit/commit/186d0d73af763d9dd41bac85e868f9bf6b893f83))
+* **tables:** draw the drop line over pinned columns when reordering rows ([0eb11f5](https://github.com/TestPlanIt/testplanit/commit/0eb11f50f74f83639066c97c8e409066b8cc1876))
+
+## [1.3.0-beta.56](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.55...v1.3.0-beta.56) (2026-12-16)
+
+### Features
+
+* **auth:** show the LDAP form on the sign-in page when it is the only option ([#865](https://github.com/TestPlanIt/testplanit/issues/865)) ([631e3c8](https://github.com/TestPlanIt/testplanit/commit/631e3c8ac8f46ebdead049934c4af37f9768696e))
+
+## [1.3.0-beta.55](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.54...v1.3.0-beta.55) (2026-12-16)
+
+### Bug Fixes
+
+* **previews:** show the logo on link preview cards ([24978e9](https://github.com/TestPlanIt/testplanit/commit/24978e940bb04920ace98cba10f4a207fa08a33e))
+* **reports:** count every record in date reports, and weigh rates by group ([80f8798](https://github.com/TestPlanIt/testplanit/commit/80f879803a3d49d1ae85561a17eb1a26a5883137))
+
+## [1.3.0-beta.54](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.53...v1.3.0-beta.54) (2026-12-16)
+
+### Bug Fixes
+
+* **reports:** show correct values and totals on grouped report rows ([a36e568](https://github.com/TestPlanIt/testplanit/commit/a36e56851821fcf6c2a21973f654d943393559b1))
+
+## [1.3.0-beta.53](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.52...v1.3.0-beta.53) (2026-12-16)
+
+### Bug Fixes
+
+* **runs:** reach every case of a large run when scrolling, selecting and assigning ([b16dd3c](https://github.com/TestPlanIt/testplanit/commit/b16dd3c37e9f21d745f78d7cea04dff3dcd8a920))
+
+### Enhancements
+
+* **ui:** return to the search box after picking in a multi-select ([4e51e65](https://github.com/TestPlanIt/testplanit/commit/4e51e650aab3ddf9255c2a7a16945c76c7526f1f))
+
+## [1.3.0-beta.52](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.51...v1.3.0-beta.52) (2026-12-15)
+
+### Bug Fixes
+
+* **issues:** recognize a GitLab issue under its work item URL when reconnecting ([#850](https://github.com/TestPlanIt/testplanit/issues/850)) ([3094e48](https://github.com/TestPlanIt/testplanit/commit/3094e488fc6e3e66068c106f6b0a78c2f5cca424))
+
+## [1.3.0-beta.51](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.50...v1.3.0-beta.51) (2026-12-14)
+
+### Bug Fixes
+
+* **runs:** keep showResult in the URL when the cases table updates it ([3a68e86](https://github.com/TestPlanIt/testplanit/commit/3a68e86e0094a56188f4090a89f361f67da64b86))
+
+## [1.3.0-beta.50](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.49...v1.3.0-beta.50) (2026-12-14)
+
+### Features
+
+* **auth:** sign in with an LDAP directory ([#788](https://github.com/TestPlanIt/testplanit/issues/788)) ([41c31bc](https://github.com/TestPlanIt/testplanit/commit/41c31bc0ecf0256ee27d2fc4abea88db751d3a74))
+
+## [1.3.0-beta.49](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.48...v1.3.0-beta.49) (2026-12-14)
+
+### Features
+
+* **reports:** report on number result fields ([9de0d4f](https://github.com/TestPlanIt/testplanit/commit/9de0d4fcb6cd518bf54b498296c4e0c170c72bb1))
+
+### Bug Fixes
+
+* **reports:** colour multi-metric bars by metric to match the legend ([d931010](https://github.com/TestPlanIt/testplanit/commit/d931010a730248ddd8d26612af7e669d29fa6550))
+
+## [1.3.0-beta.48](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.47...v1.3.0-beta.48) (2026-12-13)
+
+### Features
+
+* **runs:** link to one saved result and copy its link ([#800](https://github.com/TestPlanIt/testplanit/issues/800)) ([0103f35](https://github.com/TestPlanIt/testplanit/commit/0103f354d93c2574f68b4a2f9e9feb676dd6b769))
+
+## [1.3.0-beta.47](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.46...v1.3.0-beta.47) (2026-12-13)
+
+### Features
+
+* **issues:** save a failed result and report an issue from it ([#800](https://github.com/TestPlanIt/testplanit/issues/800)) ([22cd9db](https://github.com/TestPlanIt/testplanit/commit/22cd9dbddb6be19b788da2a35fedb15aa42d25db))
+
+## [1.3.0-beta.46](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.45...v1.3.0-beta.46) (2026-12-13)
+
+### Features
+
+* **integrations:** let system admins limit integrations and code repositories to selected projects ([#823](https://github.com/TestPlanIt/testplanit/issues/823)) ([beb0af7](https://github.com/TestPlanIt/testplanit/commit/beb0af7e6a34d7ec2125c28221ff60ca4762f20d))
+
+### Bug Fixes
+
+* **webhooks:** build a run for the push that creates a branch ([7ace492](https://github.com/TestPlanIt/testplanit/commit/7ace492a1521420f51bf36810563dbccbfbbbc25))
+
+## [1.3.0-beta.45](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.44...v1.3.0-beta.45) (2026-12-13)
+
+### Bug Fixes
+
+* **permissions:** hold restricted test case fields on every write path ([961d7a0](https://github.com/TestPlanIt/testplanit/commit/961d7a0095af5e9d624c2686f9fa052f364de35c))
+* **roles:** move a deleted role's assignments to a role the administrator chooses ([6ac2a42](https://github.com/TestPlanIt/testplanit/commit/6ac2a4226a955ef93b210d02ef3c73ece93d3ed6))
+* **trash:** restore only what a delete removed, and refuse un-deletes through the API ([f8f327a](https://github.com/TestPlanIt/testplanit/commit/f8f327a1b933cc95ccfbfd705807ceed1babcd5c))
+
+## [1.3.0-beta.44](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.43...v1.3.0-beta.44) (2026-12-11)
+
+### Features
+
+* **requirements:** classify GitLab requirements by label, and show tracker labels in colour ([#822](https://github.com/TestPlanIt/testplanit/issues/822)) ([0156ef5](https://github.com/TestPlanIt/testplanit/commit/0156ef5549ff1f69cf931252e691315a86a11e71))
+
+## [1.3.0-beta.43](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.42...v1.3.0-beta.43) (2026-12-11)
+
+### Features
+
+* **runs:** view a case's result details from the run table and case panel ([#821](https://github.com/TestPlanIt/testplanit/issues/821)) ([b2b1b77](https://github.com/TestPlanIt/testplanit/commit/b2b1b77668c50a231fee67f7f3a6ee8d29a01ab6))
+
+## [1.3.0-beta.42](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.41...v1.3.0-beta.42) (2026-12-11)
+
+### Bug Fixes
+
+* **roles:** keep role deletion disabled until the default role has loaded ([64d645d](https://github.com/TestPlanIt/testplanit/commit/64d645d521c60f0f5df9a591340710d3ad704669))
+* **sessions:** copy custom field values when a session is duplicated ([fcc8f91](https://github.com/TestPlanIt/testplanit/commit/fcc8f91ad40d12da93de198c1cb1aa35cad03cd6))
+
+## [1.3.0-beta.41](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.40...v1.3.0-beta.41) (2026-12-11)
+
+### Bug Fixes
+
+* **issues:** keep GitHub, GitLab and Gitea issues per repository ([0d90b7f](https://github.com/TestPlanIt/testplanit/commit/0d90b7f6f15e01b1c54f29a7baaa22182336d76c))
+
+## [1.3.0-beta.40](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.39...v1.3.0-beta.40) (2026-12-11)
+
+### Bug Fixes
+
+* **issues:** reconnect issues and milestones when a deleted tracker integration is added again ([#850](https://github.com/TestPlanIt/testplanit/issues/850)) ([5acfe9d](https://github.com/TestPlanIt/testplanit/commit/5acfe9d9ceb111957273af07a38be6fb87718584))
+
+## [1.3.0-beta.39](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.38...v1.3.0-beta.39) (2026-12-11)
+
+### Bug Fixes
+
+* **datasets:** keep sensitive parameter values from users without Read Sensitive ([80ef8e9](https://github.com/TestPlanIt/testplanit/commit/80ef8e9fd4510b5265b895acdf76a6dfe29e9634))
+* **issues:** tracker label colours in issue lists, and labels in GitLab hover cards ([#848](https://github.com/TestPlanIt/testplanit/issues/848), [#849](https://github.com/TestPlanIt/testplanit/issues/849)) ([2165c5a](https://github.com/TestPlanIt/testplanit/commit/2165c5a36f7bf11662bab431e4ddca2dd2f9c9f5))
+
+## [1.3.0-beta.38](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.37...v1.3.0-beta.38) (2026-12-11)
+
+### Features
+
+* **ai:** give test case generation what it needs to set option fields ([41c1d2b](https://github.com/TestPlanIt/testplanit/commit/41c1d2b56e2d5ebfbaeb1a776dd722879bdb1b25))
+* **issues:** tracker labels column and label filter in project and milestone issue lists ([#834](https://github.com/TestPlanIt/testplanit/issues/834)) ([b1317c5](https://github.com/TestPlanIt/testplanit/commit/b1317c5474a38cd518c46bd059c3a19928808c41))
+
+## [1.3.0-beta.37](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.36...v1.3.0-beta.37) (2026-12-10)
+
+### Features
+
+* **ai:** prompt configuration per template and per webhook action ([c04a665](https://github.com/TestPlanIt/testplanit/commit/c04a6651b3aab29eda8f19e59cb28a1eacb5454f))
+
+## [1.3.0-beta.36](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.35...v1.3.0-beta.36) (2026-12-10)
+
+### Bug Fixes
+
+* **issues:** answer "issues of a project" from a database view ([#845](https://github.com/TestPlanIt/testplanit/issues/845)) ([900ca70](https://github.com/TestPlanIt/testplanit/commit/900ca7088fa83b7ff49736d0d83558c93703d820))
+
+## [1.3.0-beta.35](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.34...v1.3.0-beta.35) (2026-12-10)
+
+### Bug Fixes
+
+* **dashboard:** load Your Assignments without sending every open run id ([#843](https://github.com/TestPlanIt/testplanit/issues/843)) ([ec32db8](https://github.com/TestPlanIt/testplanit/commit/ec32db8d9e305f2dcca9bcc6e51ec3960a9b5eb5))
+* **integrations:** offer GitLab Task as an issue type where the project has it ([#847](https://github.com/TestPlanIt/testplanit/issues/847)) ([dd3db62](https://github.com/TestPlanIt/testplanit/commit/dd3db62abd9a0861730eacbecf41419f62efe60d))
+* **issues:** sync an issue once when it is first linked ([cb5e864](https://github.com/TestPlanIt/testplanit/commit/cb5e864473a9655a060f7635c86df70fa80ccc00)), closes [#847](https://github.com/TestPlanIt/testplanit/issues/847)
+* **overview:** mount only the milestone cards in view on Project Overview ([#846](https://github.com/TestPlanIt/testplanit/issues/846)) ([c2cb386](https://github.com/TestPlanIt/testplanit/commit/c2cb386300fe7ff81679cb4bf1557e2d646afc22))
+* **repository:** keep paged case lists in the same order when rows tie on the sort ([4b1b28b](https://github.com/TestPlanIt/testplanit/commit/4b1b28b8a655260481f30cfbeb6473ca64382124))
+* **runs:** give results submitted at the same moment distinct attempt numbers ([#844](https://github.com/TestPlanIt/testplanit/issues/844)) ([c65ccf2](https://github.com/TestPlanIt/testplanit/commit/c65ccf282319e8dd4ad3116285190fc910ac5571))
+
+## [1.3.0-beta.34](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.33...v1.3.0-beta.34) (2026-12-10)
+
+### Features
+
+* **integrations:** limit tracker lookups to linked external projects ([#823](https://github.com/TestPlanIt/testplanit/issues/823)) ([a37c648](https://github.com/TestPlanIt/testplanit/commit/a37c64883ffdfca5c54c47d0582bad154a5d479a))
+* **webhooks:** linked issues, notes and run link in the test_run.result_added payload ([#833](https://github.com/TestPlanIt/testplanit/issues/833)) ([72088a5](https://github.com/TestPlanIt/testplanit/commit/72088a58518500d47dd06610f2e5a236d5e2eeb8))
+
+## [1.3.0-beta.33](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.32...v1.3.0-beta.33) (2026-12-09)
+
+### Bug Fixes
+
+* **issues:** format Markdown issue descriptions and color the GitLab Opened status ([fd9f665](https://github.com/TestPlanIt/testplanit/commit/fd9f665a5f3648086b22780d9995b1d042156001)), closes [#842](https://github.com/TestPlanIt/testplanit/issues/842)
+
+## [1.3.0-beta.32](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.31...v1.3.0-beta.32) (2026-12-09)
+
+### Features
+
+* **repository:** large case lists, bulk writes and select all matches ([#829](https://github.com/TestPlanIt/testplanit/issues/829)) ([0391a44](https://github.com/TestPlanIt/testplanit/commit/0391a44e10327ca838b7757bf30e06e46687e2b2))
+* **webhook:** add HelpPopover for notification mode help text ([98a7ecc](https://github.com/TestPlanIt/testplanit/commit/98a7ecce30317ba7ab685228e7f9ed6793635bf3))
+
+### Bug Fixes
+
+* **issues:** say "Add Issue" in the Simple URL link dialog ([0b2d477](https://github.com/TestPlanIt/testplanit/commit/0b2d477bedd4576de36833d041c17e95a03f75e1)), closes [#831](https://github.com/TestPlanIt/testplanit/issues/831) [#832](https://github.com/TestPlanIt/testplanit/issues/832)
+
+## [1.3.0-beta.31](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.30...v1.3.0-beta.31) (2026-12-08)
+
+### Features
+
+* **permissions:** enforce the remaining role switches; add a Datasets permission ([7d67a80](https://github.com/TestPlanIt/testplanit/commit/7d67a801c3366858397decd5415700bce1e117e7))
+* **permissions:** require Issues Add/Edit to create, link and unlink issues ([57b8d11](https://github.com/TestPlanIt/testplanit/commit/57b8d1196d9d5638c5337321ab3c43469c630fee))
+
+### Bug Fixes
+
+* **issues:** show issue titles in Internal search results; leave out deleted issues ([23f4922](https://github.com/TestPlanIt/testplanit/commit/23f4922eb968f672a7b1c4e8c43ce9242240262c)), closes [#820](https://github.com/TestPlanIt/testplanit/issues/820)
+* **permissions:** hide the issue actions that need Issues Add/Edit; fix dialog markup warnings ([3342955](https://github.com/TestPlanIt/testplanit/commit/33429559f72a91280cd742ef39b90351d4bbd639))
+* **runs:** keep the result buttons disabled until statuses have loaded ([c5021af](https://github.com/TestPlanIt/testplanit/commit/c5021aff3cf66710a644a6666f856d331b7fb508))
+
+## [1.3.0-beta.30](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.29...v1.3.0-beta.30) (2026-12-07)
+
+### Bug Fixes
+
+* **access:** say that a user override does not take access away ([08b48a5](https://github.com/TestPlanIt/testplanit/commit/08b48a5b9a78df4e31f59f34d30b11ad486ca22d))
+* **multi-tenant:** keep search indexes and live updates scoped to the tenant ([29e2fa1](https://github.com/TestPlanIt/testplanit/commit/29e2fa111a6bbf6b5a159e166123a81dde554b9e))
+* **multi-tenant:** recompute SCIM access in the job's tenant database ([c0ce0d9](https://github.com/TestPlanIt/testplanit/commit/c0ce0d97252482f8f17c83789bb6578c762735b2))
+* **permissions:** require Delete for moves, merges and case removal; pair Complete with Add/Edit ([541aa56](https://github.com/TestPlanIt/testplanit/commit/541aa56a0223507fdcbbc5525840af8374452a18)), closes [#826](https://github.com/TestPlanIt/testplanit/issues/826)
+* **permissions:** require the Delete permission to delete ([e4903a8](https://github.com/TestPlanIt/testplanit/commit/e4903a8ae8674fee18cc0dd4234a55242f26f010)), closes [#824](https://github.com/TestPlanIt/testplanit/issues/824)
+* **runs:** mark each configuration's row blocked by its own run ([1278227](https://github.com/TestPlanIt/testplanit/commit/1278227f5a2a3efaada8e6e7c156321a041e7a31))
+* **runs:** open the clicked configuration's case in the run details panel ([71ab9bf](https://github.com/TestPlanIt/testplanit/commit/71ab9bf91dc2acd1e58d4ead543b744c80afc480))
+* **runs:** show the blocked-by-dependency notice in the warning colours ([7b1a01d](https://github.com/TestPlanIt/testplanit/commit/7b1a01d7843c9b7bf7181da1361b8bd9746cbabc))
+
+## [1.3.0-beta.29](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.28...v1.3.0-beta.29) (2026-12-07)
+
+### Features
+
+* **permissions:** add a role permission for managing project access ([591b8bb](https://github.com/TestPlanIt/testplanit/commit/591b8bb6e6773e2562446f687219d92ba1328581)), closes [#796](https://github.com/TestPlanIt/testplanit/issues/796)
+
+### Bug Fixes
+
+* **permissions:** keep the system project out of default access ([d5b2e97](https://github.com/TestPlanIt/testplanit/commit/d5b2e97d6a6b51cd9833bdca5a5913aedc23c221))
+
+## [1.3.0-beta.28](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.27...v1.3.0-beta.28) (2026-12-06)
+
+### Features
+
+* **auth:** register through Magic Link ([6bf1efc](https://github.com/TestPlanIt/testplanit/commit/6bf1efc375b9c69e963a7509fbd05c5f65a1f7c6))
+
+## [1.3.0-beta.27](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.26...v1.3.0-beta.27) (2026-12-06)
+
+### Bug Fixes
+
+* **api:** read model API requests the way their handler decodes them ([1f6cc20](https://github.com/TestPlanIt/testplanit/commit/1f6cc2024c351c68f1fb77f51ce97d35c563ede1))
+* lock completed runs, mask sensitive dataset values and tighten AI model handling ([b20ad50](https://github.com/TestPlanIt/testplanit/commit/b20ad507b1117f147b14b55dba6510ce9bd84ff0))
+* **results:** keep step results inside their result's edit window ([d28508e](https://github.com/TestPlanIt/testplanit/commit/d28508ee170ec0a030b9f8f6ebf099037c4fbc6e))
+* **results:** refuse deleting a test result after its edit window closes ([c105596](https://github.com/TestPlanIt/testplanit/commit/c105596866cf7a40fa981b977cbceb48545c3d4e))
+* **translations:** add edit window expiration message to remove cases dialog in multiple languages ([e437846](https://github.com/TestPlanIt/testplanit/commit/e4378466fd5e1e2f74b2867bd8e72a83394f71ef))
+
+### Enhancements
+
+* **api:** add submitTestResult to the API client ([04a61eb](https://github.com/TestPlanIt/testplanit/commit/04a61ebe4b5337cc2708b85e4c6b9ab87503c624))
+
+## [1.3.0-beta.26](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.25...v1.3.0-beta.26) (2026-12-05)
+
+### Bug Fixes
+
+* **auth:** refuse deleted accounts at sign-in and end sessions whose account is deleted or gone ([193dbdd](https://github.com/TestPlanIt/testplanit/commit/193dbdd5445f98db19f78cf1e3db2be1ef1d044b))
+* **duplicates:** show the run where a case last had a result ([0b53144](https://github.com/TestPlanIt/testplanit/commit/0b5314472127cb23e2daaa339ab5606fd9e412b9))
+* **import:** leave a Testmo test with no status instead of Untested ([3b8b56d](https://github.com/TestPlanIt/testplanit/commit/3b8b56d9abc52110e802b551b3c8984cdeb9f4b9))
+* **matrix:** label the grey not-run entry "Not run" ([df75ed3](https://github.com/TestPlanIt/testplanit/commit/df75ed38771a05a6e170c064d42f95ed06722c18))
+* **mcp:** count cases recorded as Untested in the untested figure of run and milestone rollups ([d4b05f9](https://github.com/TestPlanIt/testplanit/commit/d4b05f924b16d9d6607d3ef70749811c78d95a7e))
+* **mcp:** read run cases recorded as Untested as untested ([6b358a2](https://github.com/TestPlanIt/testplanit/commit/6b358a28d30310e6e8059dcffc365bc4a70aa1b7))
+* **milestones:** count each case once in the milestone summary ([016afaf](https://github.com/TestPlanIt/testplanit/commit/016afaf3c4d032def2778557cfbbc68336c2cfd7))
+* **reports:** skip deleted results and settle ties when picking a case's latest result ([92defba](https://github.com/TestPlanIt/testplanit/commit/92defbaa151c31ceb6a70aa41dbfab3596e0320e))
+* **runs:** complete an iteration only when a real result stands on it ([6a1cada](https://github.com/TestPlanIt/testplanit/commit/6a1cada43b4af398aa0826e303c4ab4f3c2cd489))
+* **runs:** count cases recorded as Untested in the estimated time remaining ([1b39214](https://github.com/TestPlanIt/testplanit/commit/1b39214a829498e7a4035141d97c7cb8d3255125))
+* **runs:** keep a case recorded as Untested on a hybrid run in its assignee's work ([e8c1c8e](https://github.com/TestPlanIt/testplanit/commit/e8c1c8e6ed9ffcd9d693c444db6cd98422871dbd))
+* **runs:** keep a hybrid run case in its assignee's work after its only result is deleted ([d7602f3](https://github.com/TestPlanIt/testplanit/commit/d7602f3933ca90a1a1cba0758abec9465d6be697))
+* **runs:** keep an iteration on its newest result, tester or CI ([401f2cb](https://github.com/TestPlanIt/testplanit/commit/401f2cbff29d43b580591f1e68151e743046c9cf))
+* **runs:** keep an iteration recorded as Untested from outvoting a real outcome ([669b05e](https://github.com/TestPlanIt/testplanit/commit/669b05eeb4848ab82d3e2d47380da1b4ceadcb3f))
+* **runs:** leave a case not completed when Untested is recorded on a hybrid run ([ed119ca](https://github.com/TestPlanIt/testplanit/commit/ed119caf1776112859af2d0aefde0f366b8363e8))
+* **runs:** read Pending and Untested the same way in reports, alerts, forecasts and milestones ([9cc1d43](https://github.com/TestPlanIt/testplanit/commit/9cc1d439e212424f330a18b1bdfb15767265bf45))
+* **runs:** refresh the case header and result history after resetting an iteration ([4679046](https://github.com/TestPlanIt/testplanit/commit/4679046c765746c5f17e8ef2274f0c5cf03526f1))
+* **runs:** show a case's latest result in the run list's status bar tooltip ([c71d61f](https://github.com/TestPlanIt/testplanit/commit/c71d61f344ee6333e49322c8e2c0f38911c88af3))
+* **runs:** show a result's existing attachments in the Edit Result dialog ([e167f3d](https://github.com/TestPlanIt/testplanit/commit/e167f3d04514ba53ad813b27f4c258f4fd8dc18b)), closes [#807](https://github.com/TestPlanIt/testplanit/issues/807)
+* **security:** apply review, completion and edit-window checks to every model API write ([682bf83](https://github.com/TestPlanIt/testplanit/commit/682bf830c49e06a387b7bce931f33f36be933664))
+* **security:** check project access and job ownership on API routes and model API pre-checks ([8944b63](https://github.com/TestPlanIt/testplanit/commit/8944b6327f714ffbf2524cb2cd0c699d3dbf2e67))
+* **security:** limit tracker lookups to users of the integration and lock review request targets and result times ([c122321](https://github.com/TestPlanIt/testplanit/commit/c122321432141d3c8fffe6e75b3f91ae184f5c68))
+
+## [1.3.0-beta.25](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.24...v1.3.0-beta.25) (2026-12-03)
+
+### Features
+
+* **runs:** assign and execute only the untested or manual cases of a run ([dd60cab](https://github.com/TestPlanIt/testplanit/commit/dd60cab3f7ffbd74603419c9caa2da9af3c74bd1))
+
+### Bug Fixes
+
+* **runs:** cover the soft-delete fixes with regression tests ([c8fba81](https://github.com/TestPlanIt/testplanit/commit/c8fba8133e4015145b291c9d8feb56d71da8f396)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+* **runs:** stop showing soft-deleted results, attachments and other deleted records ([1021051](https://github.com/TestPlanIt/testplanit/commit/1021051c44832affc9197d4aff993a7da9e53a7e)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+
+## [1.3.0-beta.24](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.23...v1.3.0-beta.24) (2026-12-03)
+
+### Bug Fixes
+
+* **dependencies:** update http-proxy-middleware and websocket-driver versions ([0a2a663](https://github.com/TestPlanIt/testplanit/commit/0a2a66373ff997f307cd3468f2c5d04233a3ce44))
+* **fields:** keep removed field options removed and stop the seed undoing admin edits ([#787](https://github.com/TestPlanIt/testplanit/issues/787)) ([e6d5ed8](https://github.com/TestPlanIt/testplanit/commit/e6d5ed8d6ab5cdba08b8326f4616cf1681f1fd0f))
+* **security:** close permission gaps in access rules, actions and routes ([2f70606](https://github.com/TestPlanIt/testplanit/commit/2f70606bf4236a8e03929c0dcb93d75544ff7078))
+* **security:** close permission gaps in features new to 1.3 ([123feb0](https://github.com/TestPlanIt/testplanit/commit/123feb04d5d91c3966105d4bafd6211945a3d305))
+* **security:** refuse read-only tokens in admin trash and check chat project access ([6f995ec](https://github.com/TestPlanIt/testplanit/commit/6f995ec2517e0bc660dc762251a8c51bf0fa5ef5))
+* **storage:** show files from buckets not named testplanit-* ([#793](https://github.com/TestPlanIt/testplanit/issues/793)) ([bdc4313](https://github.com/TestPlanIt/testplanit/commit/bdc4313adcb94aa52f0c3412011ba164e877e2fa))
+* **ui:** keep case field names intact when the browser translates the page ([eb027a1](https://github.com/TestPlanIt/testplanit/commit/eb027a130c09db42603e43822bcb1ff1ec649dcd))
+* **ui:** keep pages working when the browser translates them ([4c604c1](https://github.com/TestPlanIt/testplanit/commit/4c604c1724fb00391a78e7db8b67694a6733a31e)), closes [#789](https://github.com/TestPlanIt/testplanit/issues/789) [#789](https://github.com/TestPlanIt/testplanit/issues/789)
+
+## [1.3.0-beta.23](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.22...v1.3.0-beta.23) (2026-12-02)
+
+### Bug Fixes
+
+* **issues:** link Redmine and MantisBT issues from the issue editor and Testmo import ([#786](https://github.com/TestPlanIt/testplanit/issues/786)) ([4d7d988](https://github.com/TestPlanIt/testplanit/commit/4d7d9889ee0022ce6c6a51348323927b38657586))
+* **security:** check project permissions on API routes and tighten access rules ([18d1fa4](https://github.com/TestPlanIt/testplanit/commit/18d1fa4d8b6b872dcf139322e91373c314ae207a))
+
+## [1.3.0-beta.22](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.21...v1.3.0-beta.22) (2026-12-01)
+
+### Bug Fixes
+
+* **security:** check the address of every issue tracker request ([#785](https://github.com/TestPlanIt/testplanit/issues/785)) ([41e9925](https://github.com/TestPlanIt/testplanit/commit/41e99259e88db812f35ddc2e8e13dc468d3143a4))
+
+## [1.3.0-beta.21](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.20...v1.3.0-beta.21) (2026-11-30)
+
+### Bug Fixes
+
+* **security:** keep repository file paths inside the repository ([a4e4b89](https://github.com/TestPlanIt/testplanit/commit/a4e4b89ae67f4269cf2fbaecc131303c147b92a7))
+
+## [1.3.0-beta.20](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.19...v1.3.0-beta.20) (2026-11-30)
+
+### Bug Fixes
+
+* **attachments:** deleting orphaned files takes seconds and trusts the scan ([eb4c5ea](https://github.com/TestPlanIt/testplanit/commit/eb4c5eacdf404690b0a79a3f867d877ccfe60d8b))
+
+## [1.3.0-beta.19](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.18...v1.3.0-beta.19) (2026-11-30)
+
+### Bug Fixes
+
+* **attachments:** a dead storage scan no longer disables the Scan button ([9afbe2d](https://github.com/TestPlanIt/testplanit/commit/9afbe2dc35301d8cda0e910befd739718821eae3))
+* **attachments:** storage scan no longer runs out of memory on large instances ([d7c5400](https://github.com/TestPlanIt/testplanit/commit/d7c5400d8dc3ea7735f8306662e63f1b1d934ee2))
+* **workers:** give the storage scan worker a 1G memory ceiling ([307e902](https://github.com/TestPlanIt/testplanit/commit/307e902910269ec2dce8ba360e5b663fe7b73826))
+
+## [1.3.0-beta.18](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.17...v1.3.0-beta.18) (2026-11-30)
+
+### Features
+
+* **integrations:** OpenProject as an issue tracker ([c97a588](https://github.com/TestPlanIt/testplanit/commit/c97a5884d2dc7c1a289c0ee8da580e11d7647b45))
+
+### Bug Fixes
+
+* **i18n:** translations that dropped or invented ICU placeholders ([4723fb6](https://github.com/TestPlanIt/testplanit/commit/4723fb63252704cfa45f69be5ea71b8dfc222955)), closes [#782](https://github.com/TestPlanIt/testplanit/issues/782)
+* **integrations:** URL Pattern help showed its key instead of its text in Polish and Chinese ([42cb327](https://github.com/TestPlanIt/testplanit/commit/42cb3271741c2134a0743226bd019537ef2aaa87))
+
+## [1.3.0-beta.17](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.16...v1.3.0-beta.17) (2026-11-30)
+
+### Bug Fixes
+
+* **translations:** update Chinese (Simplified and Traditional) messages for clarity and consistency ([7ba65bc](https://github.com/TestPlanIt/testplanit/commit/7ba65bc7f811887aae1f6128796bc143938a5855))
+
+## [1.3.0-beta.16](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.15...v1.3.0-beta.16) (2026-11-29)
+
+### Features
+
+* **ai:** a project switch that turns every AI feature off ([03a887e](https://github.com/TestPlanIt/testplanit/commit/03a887e44614e73038b476bd1e1b60d206854725))
+* **projects:** a leaner Admin > Projects table with access, counts and features ([818cc07](https://github.com/TestPlanIt/testplanit/commit/818cc07f431b13f4dc2a26a72a1efb61a6b506fd))
+* **projects:** one dialog with every setting for creating a project ([c25522e](https://github.com/TestPlanIt/testplanit/commit/c25522eb7d669b5a59434eb5cab1e02d27bdb755))
+
+## [1.3.0-beta.15](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.14...v1.3.0-beta.15) (2026-11-28)
+
+### Features
+
+* **auth:** sign in with a passkey ([f5e6f35](https://github.com/TestPlanIt/testplanit/commit/f5e6f35d77247ec77aafec39021f2f47517e49f7))
+* **integrations:** attach files on the create form and follow more tracker links ([487f564](https://github.com/TestPlanIt/testplanit/commit/487f5649989ecf272ed99b06ec405377dd366a00))
+* **integrations:** authenticate GitHub as a GitHub App ([a0a3be0](https://github.com/TestPlanIt/testplanit/commit/a0a3be051098ff5d9f674a0834f322f12c5f7423))
+* **integrations:** GitHub issue templates, default issue type and readable statuses ([a8ff31c](https://github.com/TestPlanIt/testplanit/commit/a8ff31c81aa5eecbfac0fa48457da4931a60b37c))
+* **integrations:** GitHub Project iterations as sprints, and result comments on linked issues ([3136028](https://github.com/TestPlanIt/testplanit/commit/31360285dade3ae0ea6e8be566e7d598f7319490))
+* **integrations:** offer GitHub issue fields on the create form ([9180e38](https://github.com/TestPlanIt/testplanit/commit/9180e38a0f120adcb55cee2d05ae4bc785eaee89))
+* **integrations:** sync milestones, attachments and create-form fields on more trackers ([27259bd](https://github.com/TestPlanIt/testplanit/commit/27259bd1371e6671ad307a1f77b0ce7915358217))
+
+### Bug Fixes
+
+* **auth:** enforce two-factor on every sign-in path and keep magic links device-bound ([0bccb5e](https://github.com/TestPlanIt/testplanit/commit/0bccb5ed09ed4f3b525fc2d6e95f9db51d1b576d))
+* **import:** create CSV rows with an unmatched ID under a new case ID ([56fc9ca](https://github.com/TestPlanIt/testplanit/commit/56fc9cab4a06857a266cd8abefae04ba85d5c8e5)), closes [#773](https://github.com/TestPlanIt/testplanit/issues/773)
+* **integrations:** prompt to reconnect when creating an issue with a dead OAuth authorization ([3ae8054](https://github.com/TestPlanIt/testplanit/commit/3ae805415efcad687763b5378f91d67f01ca5e8e))
+* **llm:** send Custom LLM chat requests to /chat/completions under a base URL ([6fb66e6](https://github.com/TestPlanIt/testplanit/commit/6fb66e6fa67aa9cc39614ad4dba73483e5a5a0e0))
+* **milestones:** Sync now on synced milestones, the tracker's own name in their menus, and no created event for an updated run ([8d93b88](https://github.com/TestPlanIt/testplanit/commit/8d93b884ab3d5eb86931f961232e8c5859ee938f))
+* **reporters:** respect test.fail() and stop depending on status names ([f0b324f](https://github.com/TestPlanIt/testplanit/commit/f0b324f2421a5bf8e0b9a77765ef329dd9ff649a)), closes [#774](https://github.com/TestPlanIt/testplanit/issues/774)
+
+### Enhancements
+
+* **users:** edit profile details and preferences separately ([ee1f739](https://github.com/TestPlanIt/testplanit/commit/ee1f73907ed3ec8483d4a2b36d851259376fe891))
+
+## [1.3.0-beta.14](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.13...v1.3.0-beta.14) (2026-11-25)
+
+### Features
+
+* **webhooks:** tell a project's administrators when an endpoint is disabled after repeated failures ([6bedd55](https://github.com/TestPlanIt/testplanit/commit/6bedd552781efe685f9f75b3905a83168d76495b))
+
+### Bug Fixes
+
+* **automation:** dispatch and poll with the repository's stored credential ([86a2ffc](https://github.com/TestPlanIt/testplanit/commit/86a2ffc9d44de29f8a16741cc54b0f2f5124720a))
+* **trash:** purge users who created content ([d9a46e0](https://github.com/TestPlanIt/testplanit/commit/d9a46e0a7649c7e7b5632c4db176f5b914ba2491))
+
+### Enhancements
+
+* **automation:** make the CI provider timeout configurable ([330d7af](https://github.com/TestPlanIt/testplanit/commit/330d7aff4a37f759f5d1c67e3c1f4b7aacc3d7a4))
+
+## [1.3.0-beta.13](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.12...v1.3.0-beta.13) (2026-11-25)
+
+### Bug Fixes
+
+* **automation:** let execution targets use any registered code repository ([8c206b2](https://github.com/TestPlanIt/testplanit/commit/8c206b2b296425be13b2293575b154b58f5ad37e)), closes [#766](https://github.com/TestPlanIt/testplanit/issues/766)
+* **cases:** track every issue link for text changes, and leave automated test cases out of AI updates ([5bc51c4](https://github.com/TestPlanIt/testplanit/commit/5bc51c4bc72803fc3173792c4bedeb791e6a0666))
+* **jira:** create the issue when Jira refuses the reporter ([c593f52](https://github.com/TestPlanIt/testplanit/commit/c593f52a7e9a9e7a499c80b3dd63b17f39e9bcad))
+
+## [1.3.0-beta.12](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.11...v1.3.0-beta.12) (2026-11-25)
+
+### Features
+
+* **webhooks:** update test cases with AI when an issue's text changes ([8c58878](https://github.com/TestPlanIt/testplanit/commit/8c588782c4d4ebc9ad7a9b93d07755a963d3d555))
+
+### Bug Fixes
+
+* **integrations:** stop one dead OAuth refresh token from breaking an integration for every user ([7b930de](https://github.com/TestPlanIt/testplanit/commit/7b930dec2c74cb04aa150569e595b8386d811e1b))
+
+## [1.3.0-beta.11](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.10...v1.3.0-beta.11) (2026-11-24)
+
+### Bug Fixes
+
+* **forms:** keep what is being typed when a form's data refreshes ([471b21b](https://github.com/TestPlanIt/testplanit/commit/471b21b83b172228ce6fa59bd0e9dfa13f8c9720))
+
+### Enhancements
+
+* **integrations:** list versions and categories for MantisBT computed custom fields ([#764](https://github.com/TestPlanIt/testplanit/issues/764)) ([80bdd07](https://github.com/TestPlanIt/testplanit/commit/80bdd074af8f347aa4a4900a2f33936fe57ecf45))
+
+## [1.3.0-beta.10](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.9...v1.3.0-beta.10) (2026-11-24)
+
+### Bug Fixes
+
+* **audit-logs:** keep the CSV export's address alive until the download starts ([4706220](https://github.com/TestPlanIt/testplanit/commit/47062204135446ee27a51b08dbfcb9b70cdc7f78))
+* **copy-move:** show the result when the job finishes between the status route's two reads ([44130f2](https://github.com/TestPlanIt/testplanit/commit/44130f22e008f23d56f8d8801559ec221cd79f26))
+* **export:** keep every export's address alive until the download starts ([42b14a7](https://github.com/TestPlanIt/testplanit/commit/42b14a7f4c6be2f735914b31cd154e99c93512ab))
+* **jobs:** return the result when a job finishes between a status route's two reads ([fcee15f](https://github.com/TestPlanIt/testplanit/commit/fcee15f94f8ec7f483094277f351659c79a11756))
+* **milestones:** remove the source badge after unlinking without waiting for the live stream ([d982b7d](https://github.com/TestPlanIt/testplanit/commit/d982b7d3d7361ddb0dc0428757d976fd6657321a))
+* **prompts:** keep the delete dialog open until the prompt configuration is deleted ([aca1707](https://github.com/TestPlanIt/testplanit/commit/aca170774389834fdcd8163b7ac91d9276766726))
+* **repository:** stop the folder tree and the URL swapping folders without end ([1a935be](https://github.com/TestPlanIt/testplanit/commit/1a935bed40c010f596bffed6a7c72f8db8f1924e))
+* **repository:** stop the page pulling the browser back after navigating away ([d6a9fb6](https://github.com/TestPlanIt/testplanit/commit/d6a9fb61dbe3eb00931c5f873b6a3cbaa9dc3719))
+* stop a double case create in Firefox and an early Next in the run wizard ([cfc8ab1](https://github.com/TestPlanIt/testplanit/commit/cfc8ab167b5994fff81110c01c79d49cf095c212))
+* **ui:** filter searchable pickers when more options load mid-search ([3a53981](https://github.com/TestPlanIt/testplanit/commit/3a5398162966af23bd8c47afd4e5f86ee6a1781e))
+
+### Enhancements
+
+* **integrations:** offer custom fields when creating MantisBT, Redmine and Azure DevOps issues ([#763](https://github.com/TestPlanIt/testplanit/issues/763)) ([dd07001](https://github.com/TestPlanIt/testplanit/commit/dd070013c64e756f1e34cedb4ca0f334ecf8a9fe))
+
+## [1.3.0-beta.9](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.8...v1.3.0-beta.9) (2026-11-22)
+
+### Features
+
+* **import:** import test cases from a TestLink XML export ([b58f533](https://github.com/TestPlanIt/testplanit/commit/b58f5331aaa6c6756ecc85ca8988f42969c13a08))
+
+### Bug Fixes
+
+* **admin:** keep project assignments and typed text when saving edit forms ([6f0afbf](https://github.com/TestPlanIt/testplanit/commit/6f0afbf4ee9c6b4d14ceb53b45507dcfdbf7cafa))
+* **import:** show formatted steps in the import preview and match Summary to Description ([cf655b4](https://github.com/TestPlanIt/testplanit/commit/cf655b4e6df1e9441c04ec31402defe0fc9ecff0))
+
+## [1.3.0-beta.8](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.7...v1.3.0-beta.8) (2026-11-22)
+
+### Bug Fixes
+
+* **i18n:** show the label for two strings whose keys no longer exist ([1433a56](https://github.com/TestPlanIt/testplanit/commit/1433a561d7ce2775be697d2ff016115b1dbaac31))
+
+## [1.3.0-beta.7](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.6...v1.3.0-beta.7) (2026-11-21)
+
+### Features
+
+* **imports:** connect to Qase and fetch a project's data for import ([ee2de5f](https://github.com/TestPlanIt/testplanit/commit/ee2de5f1a216bf9277861d7f3a214e48da2f8bb7))
+* **imports:** create projects and users from the Qase mapping ([80d57db](https://github.com/TestPlanIt/testplanit/commit/80d57dbd85661016e88e3df31440a804e2d615d5))
+* **imports:** import Qase defects and linked tracker issues ([d160c20](https://github.com/TestPlanIt/testplanit/commit/d160c203816b6dc4dac4f005405340818685766e))
+* **imports:** import Qase milestones, test runs and results ([88bb241](https://github.com/TestPlanIt/testplanit/commit/88bb241f9bad691316481d19258d4ed9a42a9d68))
+* **imports:** map fetched Qase data and import its test cases ([848d1d9](https://github.com/TestPlanIt/testplanit/commit/848d1d949a6c3c06534a99f464b73612ad722948))
+
+### Bug Fixes
+
+* **repository:** show Multi-Select field values when viewing a test case ([e7b8e6c](https://github.com/TestPlanIt/testplanit/commit/e7b8e6cf7d7beabcb74621536c9e02144f411b55))
+
+## [1.3.0-beta.6](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.5...v1.3.0-beta.6) (2026-11-21)
+
+### Bug Fixes
+
+* **runs:** list step results in step order in the result history ([72ed36a](https://github.com/TestPlanIt/testplanit/commit/72ed36a24d4fd18613b8f6b51562eb2a9b532ab4))
+
+## [1.3.0-beta.5](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.4...v1.3.0-beta.5) (2026-11-20)
+
+### Features
+
+* **import:** import test cases from a TestRail XML export ([f877856](https://github.com/TestPlanIt/testplanit/commit/f877856034881ccff1772c1db8a636439feb581c))
+* **repository:** load an earlier version into the test case edit form ([e7207ed](https://github.com/TestPlanIt/testplanit/commit/e7207edc5bc4a71157286a8f7eb6ce861f4fdf09))
+
+### Bug Fixes
+
+* **execution:** scrub stateless GitHub App installation tokens from errors ([8f451b9](https://github.com/TestPlanIt/testplanit/commit/8f451b93fe21f59fe9bbe169733ee4f943baf786))
+* **ui:** mark every required form field with the asterisk ([4ea6d89](https://github.com/TestPlanIt/testplanit/commit/4ea6d8963f6d3997ec27f0712b0772fb1805e099))
+
+## [1.3.0-beta.4](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.3...v1.3.0-beta.4) (2026-11-20)
+
+### Features
+
+* **onboarding:** add an admin setup checklist and rework the guided tours ([9087581](https://github.com/TestPlanIt/testplanit/commit/9087581c79652dbfd82cb2dc211c6b3a96841e4c))
+
+### Bug Fixes
+
+* **i18n:** correct grammar, meaning and leftover text in plural translations ([b98ff48](https://github.com/TestPlanIt/testplanit/commit/b98ff486d224e320296bf6cc8689cdd5674fa0f3))
+* **i18n:** make plural and sentence structure translatable, and use formal German ([0fd7e4f](https://github.com/TestPlanIt/testplanit/commit/0fd7e4fae4b60f1148029edaeec7b529cc79acc0))
+* **i18n:** replace wrong-meaning words for product concepts in translations ([ef6b1ee](https://github.com/TestPlanIt/testplanit/commit/ef6b1eecff8dd07a5267742bffa7318a0ad8e3ce))
+* **i18n:** replace wrong-meaning words in Japanese, Korean, Vietnamese and Chinese, and repair shifted translations ([17905b0](https://github.com/TestPlanIt/testplanit/commit/17905b0855423f498e7eee5a88b5af094e458bd8))
+* **i18n:** translate the session count word and add singular wording where it was missing ([9edca06](https://github.com/TestPlanIt/testplanit/commit/9edca0630d5a562fea9d01040c480aa7fb53a6fd))
+
+### Enhancements
+
+* **playwright-reporter:** copy Playwright tags onto test cases ([13a68c8](https://github.com/TestPlanIt/testplanit/commit/13a68c89dbcf799d693d3c7bd82bd1a9caad0322))
+* **repository:** warn when a test case changed while it was being edited ([9eb0138](https://github.com/TestPlanIt/testplanit/commit/9eb0138fad78748fc5e0373de46cc0d5921b72fa))
+
+## [1.3.0-beta.3](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.2...v1.3.0-beta.3) (2026-11-18)
+
+### Features
+
+* **db:** check replica lag and count where reads are routed ([96d751e](https://github.com/TestPlanIt/testplanit/commit/96d751ef142b2e4223c5a1677734baef508cb288))
+* **db:** route every API read through the replica router ([24a1f89](https://github.com/TestPlanIt/testplanit/commit/24a1f89ea0f21dd48e6dbc50f5d72714a9f4e86d))
+
+### Bug Fixes
+
+* **db:** keep the process alive when a database connection is lost ([b29d3ae](https://github.com/TestPlanIt/testplanit/commit/b29d3aed84a9c22c62d46edf51a32033bcf51d74))
+* **db:** open one set of database clients per process ([ced47a7](https://github.com/TestPlanIt/testplanit/commit/ced47a72ebd20c01c5d9699986ed11dbef6cc170))
+* **db:** read repository connections from the primary ([f9e16c3](https://github.com/TestPlanIt/testplanit/commit/f9e16c3984635d4053f196be1773a337cf123c4e))
+* **i18n:** correct plural agreement and broken ICU syntax in translations ([e85095b](https://github.com/TestPlanIt/testplanit/commit/e85095be1788486d9da6cfc1c07e58d923919c95))
+* **i18n:** keep ICU exact selectors in AI translation and report untranslated strings ([8f1accf](https://github.com/TestPlanIt/testplanit/commit/8f1accf1bf1033a49a0fda76dcc9180ae1881c21))
+* **i18n:** stop the sync overwriting corrected translations ([01e428e](https://github.com/TestPlanIt/testplanit/commit/01e428e61c9a524bfcbaeb1d862a58c314dd9a87))
+
+## [1.3.0-beta.2](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.1...v1.3.0-beta.2) (2026-11-18)
+
+### Bug Fixes
+
+* **integrations:** add the missing help text for Jira username and password ([be05fbd](https://github.com/TestPlanIt/testplanit/commit/be05fbd6c1e731eaf4ec035d66a488ab06638c6e))
+
+## [1.3.0-beta.1](https://github.com/TestPlanIt/testplanit/compare/v1.2.0...v1.3.0-beta.1) (2026-11-18)
+
+### Features
+
+* **admin:** list and manage every attachment on the instance ([197b654](https://github.com/TestPlanIt/testplanit/commit/197b6548aee1e1d9bec4c84718c973c8397a3335))
+* **admin:** scan storage for orphaned and missing attachment files ([d07f73b](https://github.com/TestPlanIt/testplanit/commit/d07f73b35fb14f6542ab4eabbe4bdd87ed906808))
+* **admin:** tell administrators when a newer release is published ([aea985c](https://github.com/TestPlanIt/testplanit/commit/aea985c65faf2c0406d30c28d96ea9cc43f6199e))
+* **llm:** let admins write AI generation guidance on each case field ([8ab1421](https://github.com/TestPlanIt/testplanit/commit/8ab14213935e145dc2f60ee02dc82ea75329dd9f))
+* **mcp:** annotate every tool as read-only, additive or destructive ([3eddbd0](https://github.com/TestPlanIt/testplanit/commit/3eddbd07d50303ac4fd1fb6127254ae7ef8eb5a5))
+* **projects:** show what needs the viewer on each project card ([9f30f90](https://github.com/TestPlanIt/testplanit/commit/9f30f90b44ffb804bdc446a52073a8d9412ff2b6))
+* **runs:** track manual execution time automatically ([1838769](https://github.com/TestPlanIt/testplanit/commit/18387696187b4bf066c201f6d5b9d5bd3d7dba34))
+* **security:** enforce the Content-Security-Policy by default ([0f492ee](https://github.com/TestPlanIt/testplanit/commit/0f492eeb72651600a5975b5fc4092d67607373da))
+* **tables:** select a range of rows with shift-click everywhere ([4c3e7d6](https://github.com/TestPlanIt/testplanit/commit/4c3e7d6613eda2bc249ce7929a449f0c767eaf57))
+
+### Bug Fixes
+
+* **a11y:** keep the ellipsis on clamped issue text buttons ([69409a2](https://github.com/TestPlanIt/testplanit/commit/69409a269878b756ef6b91c0b685a6181e92192f))
+* **a11y:** name the case edit form's field controls ([839f44f](https://github.com/TestPlanIt/testplanit/commit/839f44fc824852a88b372de0762ce0a0e7547d45))
+* **a11y:** name the generation wizard's controls and step delete buttons ([c3f0f91](https://github.com/TestPlanIt/testplanit/commit/c3f0f913f6c14d31c4a816dcd05b5f4f0f673cb1))
+* **a11y:** name the risk score badge and unnest the project list link ([dba1fe2](https://github.com/TestPlanIt/testplanit/commit/dba1fe275add5083b111d7dc631c986bb5bfd5e2))
+* **a11y:** name unlabelled controls and make popover triggers real buttons ([23fd89f](https://github.com/TestPlanIt/testplanit/commit/23fd89fb44f7054b5c51fcd4d9473e7145c40b86))
+* **a11y:** tie case field names to their controls as labels ([f00c739](https://github.com/TestPlanIt/testplanit/commit/f00c7396aaa8ba85e4e7fb8edf2f246b767952f9))
+* **attachments:** say why a file on another storage host has no preview ([ed83bb0](https://github.com/TestPlanIt/testplanit/commit/ed83bb0d8e0790632c9a75d2fd6e9d11c4981d2c))
+* **comments:** keep a long mention list inside the window ([3eea2d4](https://github.com/TestPlanIt/testplanit/commit/3eea2d408b189396136265dc9dd69d8499fdce05))
+* **csp:** stop shipping Node's util polyfill to the browser ([0a39b55](https://github.com/TestPlanIt/testplanit/commit/0a39b55ac30c39a2749f3c534b1f8bda1db67a54))
+* **email:** stop retrying emails the mail server permanently rejected ([cc5d29a](https://github.com/TestPlanIt/testplanit/commit/cc5d29a2788e8fd84e3afe8fc00ad7f3e93deb23))
+* **errors:** re-fetch the failed page when Try again is clicked ([0a47514](https://github.com/TestPlanIt/testplanit/commit/0a475148978f90275e2c63c53b3ca158aeab554f))
+* **forge:** keep the TestPlanIt API key in Forge's secret store ([c67afa1](https://github.com/TestPlanIt/testplanit/commit/c67afa11047b8a8f885606b3ac6cac34bb98f5b1))
+* **forge:** stop sending the saved API key to the browser ([be1ae6f](https://github.com/TestPlanIt/testplanit/commit/be1ae6f45aac292944e02f5b6247a7e4f680c5fe))
+* **import:** report only real datasets when analyzing a Testmo export ([dc12c16](https://github.com/TestPlanIt/testplanit/commit/dc12c16e00bc985f2c884c2dd645b8121c32231a))
+* **issues:** keep a row's action menu open while the counts load ([491cdd6](https://github.com/TestPlanIt/testplanit/commit/491cdd677161d8ded7e5b1ddf039a89a67464b1d))
+* **llm:** let a slow model take longer than five minutes to answer ([8559d97](https://github.com/TestPlanIt/testplanit/commit/8559d9722c778db3d4e1eb2813701587c7099cba))
+* **llm:** record the provider's token counts for streamed responses ([50c8306](https://github.com/TestPlanIt/testplanit/commit/50c8306f97c59d6a25a8d3f6bee8350cfe4d7b39))
+* **navigation:** open a new page scrolled to the top ([b321b3b](https://github.com/TestPlanIt/testplanit/commit/b321b3b97fd5de19f3355bee1c76105d8c0241a5))
+* **tables:** apply the saved page size when the session loads late ([76b7818](https://github.com/TestPlanIt/testplanit/commit/76b781832b861f23b16605c653d41c8e5d20d5ed))
+* **tables:** stop rebuilding issue and tag tables when their counts load ([900417d](https://github.com/TestPlanIt/testplanit/commit/900417defab6b7dbc8948099049049202ebf82a4))
+* **wdio-reporter:** attribute commands to the right test in parallel mode ([fa4d8ab](https://github.com/TestPlanIt/testplanit/commit/fa4d8ab7d871ad943ac53dcc8a765fa0bb40eae4))
+
 ## [1.2.47](https://github.com/TestPlanIt/testplanit/compare/v1.2.46...v1.2.47) (2026-12-21)
 
 ### Bug Fixes

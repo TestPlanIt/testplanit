@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const querySchema = z.object({
   projectId: z.coerce.number(),
@@ -11,7 +12,7 @@ const querySchema = z.object({
   limit: z.coerce.number().min(1).default(25),
 });
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -27,7 +28,10 @@ export async function GET(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid query parameters", details: parsed.error.flatten() },
+        {
+          error: "Invalid query parameters",
+          details: z.flattenError(parsed.error),
+        },
         { status: 400 }
       );
     }
@@ -81,3 +85,5 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

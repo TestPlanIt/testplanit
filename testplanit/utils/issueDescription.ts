@@ -10,6 +10,7 @@ const MARKDOWN_TRACKERS = new Map<string, MarkdownOptions>([
   ["GITLAB", { breaks: false }],
   ["GITEA", { breaks: true }],
   ["CLICKUP", { breaks: true }],
+  ["OPENPROJECT", { breaks: true }],
 ]);
 
 /**

@@ -48,6 +48,23 @@ describe("constructExternalUrl", () => {
     }
   });
 
+  it("links an OpenProject work package by number or project-based id", () => {
+    expect(
+      constructExternalUrl(
+        IntegrationProvider.OPENPROJECT,
+        "https://openproject.example.com/",
+        "#12"
+      )
+    ).toBe("https://openproject.example.com/work_packages/12");
+    expect(
+      constructExternalUrl(
+        IntegrationProvider.OPENPROJECT,
+        "https://openproject.example.com",
+        "PROJ-12"
+      )
+    ).toBe("https://openproject.example.com/work_packages/PROJ-12");
+  });
+
   it("links a ClickUp task without a base URL", () => {
     expect(
       constructExternalUrl(IntegrationProvider.CLICKUP, undefined, "86abc123")

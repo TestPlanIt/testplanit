@@ -5,12 +5,13 @@ import { z } from "zod/v4";
 import { getDuplicateScanQueue } from "~/lib/queues";
 import { userCanScanForDuplicates } from "~/lib/services/duplicateScanAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const submitSchema = z.object({
   projectId: z.number(),
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request", details: parsed.error.flatten() },
+        { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
       );
     }
@@ -69,3 +70,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

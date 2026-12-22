@@ -81,6 +81,11 @@ import { useRepoPreviewFiles } from "~/hooks/useRepoPreviewFiles";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { ExportTemplateAssignmentSection } from "./ExportTemplateAssignmentSection";
 import { Link } from "~/lib/navigation";
+import {
+  availableToProject,
+  grantStateSelect,
+  withdrawnFromProject,
+} from "~/lib/connectionGrantFilter";
 
 interface CodeRepository {
   id: number;
@@ -102,6 +107,7 @@ export default function QuickScriptPage() {
   const { session, status, isLoading: isAuthLoading } = useRequireAuth();
   const t = useTranslations("projects.settings.quickScript");
   const tCommon = useTranslations("common");
+  const tAutomation = useTranslations("automation.settings");
   const tDimensions = useTranslations("reports.dimensions");
   const tRepo = useTranslations("projects.settings.codeRepository");
 
@@ -124,15 +130,29 @@ export default function QuickScriptPage() {
     where: { projectId, purpose: "QUICKSCRIPT" },
     include: {
       repository: {
-        select: { id: true, name: true, provider: true },
+        select: {
+          id: true,
+          name: true,
+          provider: true,
+          ...grantStateSelect(projectId),
+        },
       },
     },
   });
+  const repositoryWithdrawn = withdrawnFromProject(existingConfig?.repository);
 
   // Load available repositories for selector
   const { data: repositories, isLoading: repositoriesLoading } =
     useClientQueries(schema).codeRepository.useFindMany({
-      where: { isDeleted: false, status: "ACTIVE" },
+      where: {
+        isDeleted: false,
+        status: "ACTIVE",
+        // A system administrator's own link puts the project on a limited
+        // repository's list, so they are offered every repository.
+        ...(session?.user?.access === "ADMIN"
+          ? {}
+          : availableToProject(projectId)),
+      },
       select: { id: true, name: true, provider: true },
     });
 
@@ -360,8 +380,8 @@ export default function QuickScriptPage() {
   // Project not found after loading
   if (!project) {
     return (
-      <Card className="flex flex-col w-full min-w-100 h-full">
-        <CardContent className="flex flex-col items-center justify-center h-full">
+      <Card className="flex h-full w-full min-w-100 flex-col">
+        <CardContent className="flex h-full flex-col items-center justify-center">
           <PageTitle className="mb-2">
             {tCommon("errors.projectNotFound")}
           </PageTitle>
@@ -475,6 +495,17 @@ export default function QuickScriptPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {repositoryWithdrawn && (
+                      <Alert
+                        variant="destructive"
+                        data-testid="quickscript-repository-withdrawn"
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertDescription>
+                          {tAutomation("errors.repositoryNotGranted")}
+                        </AlertDescription>
+                      </Alert>
+                    )}
                     <FormField
                       control={form.control as any}
                       name="repositoryId"
@@ -483,7 +514,7 @@ export default function QuickScriptPage() {
                           <FormLabel className="flex items-center">
                             {tDimensions("codeRepository")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -577,7 +608,7 @@ export default function QuickScriptPage() {
                       control={form.control as any}
                       name="cacheEnabled"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                           <FormControl>
                             <Switch
                               checked={field.value}
@@ -866,19 +897,23 @@ export default function QuickScriptPage() {
               <AlertTriangle className="h-5 w-5 text-destructive" />
               {tRepo("disconnect")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                {tRepo("confirmDisconnect", {
-                  name: (existingConfig as any)?.repository?.name ?? "",
-                })}
-              </p>
-              <div>
-                <p className="font-medium">{tRepo("disconnectWarningTitle")}</p>
-                <ul className="list-disc ps-5 mt-1">
-                  <li>{tRepo("disconnectWarningCache")}</li>
-                  <li>{tRepo("disconnectWarningPatterns")}</li>
-                  <li>{t("disconnectWarning3")}</li>
-                </ul>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  {tRepo("confirmDisconnect", {
+                    name: (existingConfig as any)?.repository?.name ?? "",
+                  })}
+                </p>
+                <div>
+                  <p className="font-medium">
+                    {tRepo("disconnectWarningTitle")}
+                  </p>
+                  <ul className="mt-1 list-disc ps-5">
+                    <li>{tRepo("disconnectWarningCache")}</li>
+                    <li>{tRepo("disconnectWarningPatterns")}</li>
+                    <li>{t("disconnectWarning3")}</li>
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

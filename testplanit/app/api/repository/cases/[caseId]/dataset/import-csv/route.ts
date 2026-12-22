@@ -8,11 +8,21 @@ import { baseDb } from "~/lib/db";
 import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
 import {
   buildRowSchemaFromParameters,
+  CSV_LABEL_TARGET,
+  CSV_SKIP_TARGET,
   type ParameterShape,
 } from "~/lib/schemas/datasetRowSchema";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import {
+  assertRowsFit,
+  nextRowIndex,
+  TooManyDatasetRowsError,
+} from "~/lib/services/datasetRows";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
+import { isAccessPolicyError } from "~/lib/utils/errors";
+import { lookupOptions } from "~/lib/utils/lookupOptions";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Phase 2 Plan 02-02 — CSV import wizard final commit.
@@ -26,7 +36,6 @@ import { authOptions } from "~/server/auth";
  *   4. Open a single $transaction:
  *      - Resolve / create the dataset (via case.projectId scope).
  *      - Replace mode: soft-delete existing non-deleted rows.
- *      - Append mode: discover max(rowIndex) + 1 as the start.
  *      - Insert each validated row.
  *      - Invoke updateHasParameters(caseId, tx) to keep the helper-invocation
  *        invariant uniform across all dataset/parameter mutation paths
@@ -41,8 +50,9 @@ const importCsvBodySchema = z.object({
 });
 
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
+const INSERT_BATCH = 500;
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ caseId: string }> }
 ) {
@@ -95,7 +105,9 @@ export async function POST(
 
     // Reject up front if any required parameter is missing from the mapping.
     const mappedTargets = new Set(
-      Object.values(data.mapping).filter((v) => v !== "__skip__")
+      Object.values(data.mapping).filter(
+        (v) => v !== CSV_SKIP_TARGET && v !== CSV_LABEL_TARGET
+      )
     );
     const missingRequired = parameters
       .filter((p: { name: string; required: boolean }) => p.required)
@@ -133,20 +145,22 @@ export async function POST(
             // The option values, read without the mask a viewer's own read
             // of the rows may carry: they are compared with the imported
             // cells, not shown.
-            const lookupRows = lookup
-              ? await baseDb.dataSetRow.findMany({
+            const lookupAllowedValues = lookupOptions(
+              p.name,
+              lookup && {
+                rows: await baseDb.dataSetRow.findMany({
                   where: { dataSetId: lookup.id, isDeleted: false },
+                  orderBy: { rowIndex: "asc" },
                   select: { valuesJson: true },
-                })
-              : [];
-            const lookupAllowedValues = lookup
-              ? lookupRows
-                  .map((r: { valuesJson: unknown }) => {
-                    const v = (r.valuesJson ?? {}) as Record<string, unknown>;
-                    return v[p.name] !== undefined ? String(v[p.name]) : "";
-                  })
-                  .filter((s: string) => s.length > 0)
-              : [];
+                }),
+                versions: await baseDb.dataSetVersion.findMany({
+                  where: { dataSetId: lookup.id },
+                  orderBy: { version: "desc" },
+                  take: 1,
+                  select: { parametersJson: true },
+                }),
+              }
+            );
             return {
               name: p.name,
               type: p.type,
@@ -166,21 +180,53 @@ export async function POST(
 
     const rowSchema = buildRowSchemaFromParameters(enrichedParams);
 
+    // A cell that is not one of a lookup dataset's values is reported
+    // without the list of values: the validator's own message names every
+    // allowed value, and those are rows the caller may not be able to read.
+    const lookupBacked = new Set(
+      enrichedParams
+        .filter((p) => Array.isArray(p.lookupAllowedValues))
+        .map((p) => p.name)
+    );
+    const reportable = (issues: readonly { path: PropertyKey[] }[]) =>
+      issues.map((issue) =>
+        lookupBacked.has(String(issue.path[0]))
+          ? {
+              code: "invalid_value",
+              path: issue.path,
+              message: "Not one of the lookup dataset's values",
+            }
+          : issue
+      );
+
     // Validate every row BEFORE the transaction.
     const errors: { rowIndex: number; issues: unknown[] }[] = [];
-    const validatedRows: Record<string, unknown>[] = [];
+    const validatedRows: {
+      label: string | null;
+      values: Record<string, unknown>;
+    }[] = [];
+    const labelHeader = Object.keys(data.mapping).find(
+      (header) => data.mapping[header] === CSV_LABEL_TARGET
+    );
 
     data.rows.forEach((csvRow, idx) => {
       const mapped: Record<string, unknown> = {};
       for (const [csvHeader, target] of Object.entries(data.mapping)) {
-        if (target === "__skip__") continue;
+        if (target === CSV_SKIP_TARGET || target === CSV_LABEL_TARGET) continue;
         mapped[target] = csvRow[csvHeader];
       }
       const result = rowSchema.safeParse(mapped);
       if (!result.success) {
-        errors.push({ rowIndex: idx, issues: result.error.issues });
+        errors.push({ rowIndex: idx, issues: reportable(result.error.issues) });
       } else {
-        validatedRows.push(result.data as Record<string, unknown>);
+        const label =
+          labelHeader === undefined
+            ? ""
+            : String(csvRow[labelHeader] ?? "").trim();
+        validatedRows.push({
+          label: label || null,
+          values: result.data as Record<string, unknown>,
+        });
       }
     });
 
@@ -230,31 +276,27 @@ export async function POST(
           });
         }
 
-        let startIndex = 0;
         if (data.mode === "replace") {
           await tx.dataSetRow.updateMany({
             where: { dataSetId: dataset.id, isDeleted: false },
             data: { isDeleted: true },
           });
-        } else {
-          const max = await tx.dataSetRow.aggregate({
-            where: { dataSetId: dataset.id, isDeleted: false },
-            _max: { rowIndex: true },
-          });
-          startIndex = (max._max.rowIndex ?? -1) + 1;
         }
+        await assertRowsFit(tx, dataset.id, validatedRows.length);
+        const startIndex = await nextRowIndex(tx, dataset.id);
 
-        let createdCount = 0;
-        for (let i = 0; i < validatedRows.length; i++) {
-          await tx.dataSetRow.create({
-            data: {
-              dataSetId: dataset.id,
-              label: null,
-              rowIndex: startIndex + i,
-              valuesJson: validatedRows[i] as never,
-            },
+        const dataSetId = dataset.id;
+        for (let from = 0; from < validatedRows.length; from += INSERT_BATCH) {
+          await tx.dataSetRow.createMany({
+            data: validatedRows
+              .slice(from, from + INSERT_BATCH)
+              .map((row, i) => ({
+                dataSetId,
+                label: row.label,
+                rowIndex: startIndex + from + i,
+                valuesJson: row.values as never,
+              })),
           });
-          createdCount += 1;
         }
 
         // Helper-invocation invariant: even though dataset row writes do not
@@ -262,19 +304,33 @@ export async function POST(
         // uniform across every parameter/dataset mutation path.
         await updateHasParameters(caseId, tx);
 
-        return { datasetId: dataset.id, created: createdCount };
+        return { datasetId: dataset.id, created: validatedRows.length };
       }
     );
 
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
+    if (err instanceof TooManyDatasetRowsError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     if (err instanceof ZodError) {
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
         { status: 400 }
       );
     }
+    if (isAccessPolicyError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this dataset.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[dataset import-csv POST]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

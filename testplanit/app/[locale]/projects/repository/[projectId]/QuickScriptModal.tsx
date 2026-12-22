@@ -17,6 +17,7 @@ import { logDataExport } from "~/lib/services/auditClient";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Command,
   CommandEmpty,
@@ -46,18 +47,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  Asterisk,
-  Check,
-  ChevronsUpDown,
-  Loader2,
-  Sparkles,
-  Star,
-} from "lucide-react";
+import { Asterisk, Check, ChevronsUpDown, Sparkles, Star } from "lucide-react";
 import { cn } from "~/utils";
 import { ExportPreviewPane } from "./ExportPreviewPane";
 import { sanitizeFilename } from "./quickScriptUtils";
 import { apiFetch } from "~/lib/basePath";
+import { releaseDownloadUrl } from "~/utils/releaseDownloadUrl";
 
 /** Strip leading/trailing markdown code fences that some LLMs emit. */
 function stripFences(code: string): string {
@@ -382,7 +377,7 @@ export function QuickScriptModal({
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        releaseDownloadUrl(url);
       } else {
         const JSZip = (await import("jszip")).default;
         const zip = new JSZip();
@@ -402,7 +397,7 @@ export function QuickScriptModal({
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        releaseDownloadUrl(url);
       }
 
       void logDataExport({
@@ -766,8 +761,8 @@ export function QuickScriptModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className={cn(
-          showPreview ? "sm:max-w-225 max-h-[95vh]" : "sm:max-w-125",
-          "transition-all overflow-hidden flex flex-col"
+          showPreview ? "max-h-[95vh] sm:max-w-225" : "sm:max-w-125",
+          "flex flex-col overflow-hidden transition-all"
         )}
         data-testid="quickscript-dialog"
       >
@@ -809,11 +804,11 @@ export function QuickScriptModal({
                 <Label className="flex items-center">
                   {tCommon("fields.template")}
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 </Label>
                 {assignmentsExistButEmpty ? (
-                  <p className="text-sm text-muted-foreground py-4 text-center">
+                  <p className="py-4 text-center text-sm text-muted-foreground">
                     {t("noAvailableTemplates")}
                   </p>
                 ) : (
@@ -981,25 +976,15 @@ export function QuickScriptModal({
               >
                 {tCommon("cancel")}
               </Button>
-              <Button
+              <ExportButton
                 type="button"
                 onClick={handleExport}
-                disabled={
-                  isExporting ||
-                  !effectiveTemplateId ||
-                  assignmentsExistButEmpty
-                }
+                isExporting={isExporting}
+                disabled={!effectiveTemplateId || assignmentsExistButEmpty}
+                label={tCases("export")}
+                icon={null}
                 data-testid="quickscript-button"
-              >
-                {isExporting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {tCommon("actions.exportingPdf")}
-                  </>
-                ) : (
-                  tCases("export")
-                )}
-              </Button>
+              />
             </DialogFooter>
           </>
         )}

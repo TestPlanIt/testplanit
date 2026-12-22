@@ -6,7 +6,6 @@
 // to capture its props; the layout primitives render for real.
 
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({

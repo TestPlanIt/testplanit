@@ -64,7 +64,7 @@ describe("NotificationContent", () => {
         assignedSession: "assigned you to session",
         inProject: "in project",
         testRun: "Test Run:",
-        casesInProject: "{count} cases in",
+        casesInProject: "{count} cases in <project></project>",
         sentBy: "Sent by {name}",
         // New i18n keys for the four notification types we just
         // refactored to render via t() instead of falling back to the
@@ -85,11 +85,39 @@ describe("NotificationContent", () => {
           "{userName} ({userEmail}) has registered via SSO",
         userRegisteredMessageForm:
           "{userName} ({userEmail}) has registered via the registration form",
+        userRegisteredMessageMagicLink:
+          "{userName} ({userEmail}) has registered via Magic Link",
+        magicLinkSendCeilingTitle: "Magic Link registration emails paused",
+        magicLinkSendCeilingMessage: "Reached the limit of {ceiling} an hour.",
         viewUserList: "View user list",
+        newReleaseTitle: "TestPlanIt {version} is available",
+        newReleaseMessage:
+          "You are running {version}. See the release notes before upgrading.",
+        newReleaseOnLine:
+          "{version} is the newest release on your current line.",
+        newReleaseNotesLink: "Release notes",
         casesDraftedTitle: "AI-Drafted Test Cases Ready",
         casesDraftedMessage:
           "{count} test cases were drafted for {issueKey} — review for accuracy.",
         casesDraftedReviewLink: "Review in {folderName}",
+        casesUpdatedTitle: "Test Cases Updated After an Issue Change",
+        casesUpdatedIssueChanged: "The text of {issueKey} changed.",
+        casesUpdatedRewritten: "{count} rewritten",
+        casesUpdatedAdded: "{count} added",
+        casesUpdatedDeleted: "{count} deleted",
+        casesUpdatedSuggested: "{count} suggested",
+        casesUpdatedFailedTitle: "Test Cases Could Not Be Updated",
+        casesUpdatedFailedMessage: "Could not check {issueKey}",
+        casesUpdatedFailedReason: "Reason: {detail}",
+        casesUpdatedFailedLink: "View the project's webhooks",
+        casesUpdatedReminderTitle: "Suggested Changes Are Waiting",
+        casesUpdatedReminderMessage: "{count} still waiting for {issueKey}",
+        casesUpdatedLink: "View the test cases",
+        webhookEndpointDisabledTitle: "Webhook Endpoint Disabled",
+        webhookEndpointDisabledMessage: "{name} in {projectName} was disabled",
+        webhookEndpointDisabledSystemMessage:
+          "System webhook {name} was disabled",
+        webhookEndpointDisabledSystemLink: "View the system webhooks",
         aiStepsDerivedTitle: "AI-Derived Test Steps Ready",
         aiStepsDerivedMessage:
           "{count} test cases were given AI-derived steps — review for accuracy.",
@@ -106,6 +134,19 @@ describe("NotificationContent", () => {
       }
       return result;
     });
+
+    // t.rich: substitute params, then put each <tag></tag> where its
+    // render function says.
+    (mockT as any).rich = (key: string, params: Record<string, any> = {}) => {
+      const text = mockT(key, params) as string;
+      return text
+        .split(/<(\w+)><\/\1>/)
+        .map((part, index) =>
+          index % 2 === 1 && typeof params[part] === "function"
+            ? params[part]()
+            : part
+        );
+    };
 
     (vi.mocked(useTranslations) as any).mockReturnValue(mockT);
   });
@@ -140,6 +181,28 @@ describe("NotificationContent", () => {
         .getByText("Maintenance Notice")
         .parentElement?.querySelector("svg");
       expect(icon).toBeInTheDocument();
+    });
+
+    it("renders the Magic Link send ceiling alert in the reader's language", () => {
+      const notification = {
+        id: "1b",
+        type: "SYSTEM_ANNOUNCEMENT",
+        title: "Stored English title",
+        message: "Stored English message",
+        data: { alert: "magicLinkSendCeiling", ceiling: 200 },
+      };
+
+      render(<NotificationContent notification={notification} />);
+
+      expect(
+        screen.getByText("Magic Link registration emails paused")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Reached the limit of 200 an hour.")
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("Stored English message")
+      ).not.toBeInTheDocument();
     });
 
     it("should render system announcement with rich content", () => {
@@ -274,6 +337,84 @@ describe("NotificationContent", () => {
       expect(screen.getByText("assigned you 5 test cases")).toBeInTheDocument();
       expect(screen.getByText("Sprint 1 Tests")).toBeInTheDocument();
       expect(screen.getByText("2 cases in")).toBeInTheDocument();
+      expect(screen.getByText("Test Project")).toBeInTheDocument();
+    });
+  });
+
+  describe("New Release Available", () => {
+    const notification = (data: Record<string, unknown>) => ({
+      id: "nr-1",
+      type: "NEW_RELEASE_AVAILABLE",
+      title: "stored title",
+      message: "stored message",
+      data,
+    });
+
+    it("renders both versions and an external link to the release notes", () => {
+      render(
+        <NotificationContent
+          notification={notification({
+            currentVersion: "1.2.0",
+            latestVersion: "1.2.1",
+            releaseUrl:
+              "https://github.com/TestPlanIt/testplanit/releases/tag/v1.2.1",
+          })}
+        />
+      );
+
+      expect(
+        screen.getByText("TestPlanIt 1.2.1 is available")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "You are running 1.2.0. See the release notes before upgrading."
+        )
+      ).toBeInTheDocument();
+      const link = screen.getByRole("link", { name: /Release notes/ });
+      expect(link).toHaveAttribute(
+        "href",
+        "https://github.com/TestPlanIt/testplanit/releases/tag/v1.2.1"
+      );
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    });
+
+    it("adds the newest release on the running line", () => {
+      render(
+        <NotificationContent
+          notification={notification({
+            currentVersion: "1.1.20",
+            latestVersion: "1.2.0",
+            latestOnLineVersion: "1.1.22",
+            releaseUrl: "https://example.com/v1.2.0",
+          })}
+        />
+      );
+
+      expect(
+        screen.getByText("1.1.22 is the newest release on your current line.")
+      ).toBeInTheDocument();
+    });
+
+    it("renders no link for an address that is not https", () => {
+      render(
+        <NotificationContent
+          notification={notification({
+            currentVersion: "1.2.0",
+            latestVersion: "1.2.1",
+            releaseUrl: "javascript:alert(1)",
+          })}
+        />
+      );
+
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("falls back to the stored text when the versions are missing", () => {
+      render(<NotificationContent notification={notification({})} />);
+
+      expect(screen.getByText("stored title")).toBeInTheDocument();
+      expect(screen.getByText("stored message")).toBeInTheDocument();
     });
   });
 
@@ -310,6 +451,138 @@ describe("NotificationContent", () => {
         screen.getByText("Review in Drafted from issues")
       ).toBeInTheDocument();
       expect(screen.getByText("Checkout totals")).toBeInTheDocument();
+    });
+  });
+
+  describe("Updated Cases", () => {
+    const updated = (data: Record<string, unknown>) => ({
+      id: "cu-1",
+      type: "CASES_UPDATED",
+      title: "stored title",
+      message: "stored message",
+      data: {
+        projectId: 456,
+        issueId: 100,
+        issueKey: "DEMO-42",
+        issueTitle: "Checkout totals",
+        ...data,
+      },
+    });
+
+    it("summarizes what changed, leaving out what did not, and links to all of the issue's cases", () => {
+      render(
+        <NotificationContent
+          notification={updated({
+            kind: "summary",
+            rewritten: 2,
+            added: 0,
+            deleted: 1,
+            suggested: 3,
+            deletedNames: ["Remember me keeps the session"],
+          })}
+        />
+      );
+
+      expect(
+        screen.getByText("Test Cases Updated After an Issue Change")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("The text of DEMO-42 changed.")
+      ).toBeInTheDocument();
+      expect(screen.getByText("2 rewritten")).toBeInTheDocument();
+      expect(screen.getByText("1 deleted")).toBeInTheDocument();
+      expect(screen.getByText("3 suggested")).toBeInTheDocument();
+      expect(screen.queryByText(/added/)).toBeNull();
+      expect(
+        screen.getByText("Remember me keeps the session")
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link")).toHaveAttribute(
+        "href",
+        "/projects/repository/456?view=issues&f=issues:any:100"
+      );
+      expect(screen.getByText("Checkout totals")).toBeInTheDocument();
+    });
+
+    it("reads an old notification without a kind as a summary", () => {
+      render(
+        <NotificationContent
+          notification={updated({ rewritten: 1, added: 2 })}
+        />
+      );
+      expect(screen.getByText("1 rewritten")).toBeInTheDocument();
+      expect(screen.getByText("2 added")).toBeInTheDocument();
+      expect(screen.queryByText(/suggested/)).toBeNull();
+      expect(screen.getByRole("link")).toHaveAttribute(
+        "href",
+        "/projects/repository/456?view=issues&f=issues:any:100"
+      );
+    });
+
+    it("says the check failed, with the reason and a link to the project's webhooks", () => {
+      render(
+        <NotificationContent
+          notification={updated({ kind: "failed", detail: "rate limited" })}
+        />
+      );
+      expect(
+        screen.getByText("Test Cases Could Not Be Updated")
+      ).toBeInTheDocument();
+      expect(screen.getByText("Could not check DEMO-42")).toBeInTheDocument();
+      expect(screen.getByText("Reason: rate limited")).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View the project's webhooks" })
+      ).toHaveAttribute("href", "/projects/settings/456/webhooks");
+    });
+
+    it("leaves out the reason and the link when a failure carries neither", () => {
+      render(
+        <NotificationContent
+          notification={{
+            id: "cu-3",
+            type: "CASES_UPDATED",
+            title: "stored title",
+            message: "stored message",
+            data: { kind: "failed", issueKey: "DEMO-42" },
+          }}
+        />
+      );
+      expect(screen.getByText("Could not check DEMO-42")).toBeInTheDocument();
+      expect(screen.queryByText(/Reason/)).toBeNull();
+      expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("reminds about suggestions still waiting, with the link", () => {
+      render(
+        <NotificationContent
+          notification={updated({ kind: "reminder", suggested: 2 })}
+        />
+      );
+      expect(
+        screen.getByText("Suggested Changes Are Waiting")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("2 still waiting for DEMO-42")
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link")).toHaveAttribute(
+        "href",
+        "/projects/repository/456?view=issues&f=issues:any:100&f=suggestions:is:1"
+      );
+    });
+
+    it("shows no link and no issue line when the notification lacks them", () => {
+      render(
+        <NotificationContent
+          notification={{
+            id: "cu-2",
+            type: "CASES_UPDATED",
+            title: "stored title",
+            message: "stored message",
+            data: { kind: "summary", suggested: 1 },
+          }}
+        />
+      );
+      expect(screen.getByText("1 suggested")).toBeInTheDocument();
+      expect(screen.queryByRole("link")).toBeNull();
     });
   });
 
@@ -742,6 +1015,26 @@ describe("NotificationContent", () => {
       ).toBeInTheDocument();
     });
 
+    it("should render localized Magic Link registration message", () => {
+      const notification = {
+        id: "18d",
+        type: "USER_REGISTERED",
+        title: "New User Registration",
+        message: "Ann (ann@example.com) has registered via Magic Link",
+        data: {
+          newUserName: "Ann",
+          newUserEmail: "ann@example.com",
+          registrationMethod: "magicLink",
+        },
+      };
+
+      render(<NotificationContent notification={notification} />);
+
+      expect(
+        screen.getByText("Ann (ann@example.com) has registered via Magic Link")
+      ).toBeInTheDocument();
+    });
+
     it("should fall back when newUserName / newUserEmail are absent", () => {
       const notification = {
         id: "18c",
@@ -907,6 +1200,64 @@ describe("NotificationContent", () => {
       // Should fall back to basic rendering
       expect(screen.getByText("Fallback Title")).toBeInTheDocument();
       expect(screen.getByText("Fallback message")).toBeInTheDocument();
+    });
+  });
+
+  describe("WEBHOOK_ENDPOINT_DISABLED notifications", () => {
+    const disabled = (data: Record<string, unknown>) => ({
+      id: "wd-1",
+      type: "WEBHOOK_ENDPOINT_DISABLED",
+      title: "stored title",
+      message: "stored message",
+      data,
+    });
+
+    it("names the endpoint and its project, and links to the project's webhooks", () => {
+      render(
+        <NotificationContent
+          notification={disabled({
+            webhookConfigId: "cfg-1",
+            endpointName: "Release channel",
+            projectId: 456,
+            projectName: "Telco",
+          })}
+        />
+      );
+      expect(screen.getByText("Webhook Endpoint Disabled")).toBeInTheDocument();
+      expect(
+        screen.getByText("Release channel in Telco was disabled")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View the project's webhooks" })
+      ).toHaveAttribute("href", "/projects/settings/456/webhooks");
+      expect(screen.queryByText("stored message")).toBeNull();
+    });
+
+    it("links a system-level endpoint to the system webhooks", () => {
+      render(
+        <NotificationContent
+          notification={disabled({
+            webhookConfigId: "cfg-2",
+            endpointName: "SCIM audit",
+            projectId: null,
+            projectName: "",
+          })}
+        />
+      );
+      expect(
+        screen.getByText("System webhook SCIM audit was disabled")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View the system webhooks" })
+      ).toHaveAttribute("href", "/admin/webhooks");
+    });
+
+    it("still renders when the names are missing", () => {
+      render(<NotificationContent notification={disabled({ projectId: 9 })} />);
+      expect(screen.getByText("in was disabled")).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View the project's webhooks" })
+      ).toHaveAttribute("href", "/projects/settings/9/webhooks");
     });
   });
 });

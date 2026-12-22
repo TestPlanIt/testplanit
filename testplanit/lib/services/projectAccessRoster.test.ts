@@ -14,12 +14,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const {
   mockUserFindMany,
   mockRolesFindMany,
+  mockGroupsFindMany,
   mockAssignmentFindMany,
   mockMemberIds,
   mockResolve,
 } = vi.hoisted(() => ({
   mockUserFindMany: vi.fn(),
   mockRolesFindMany: vi.fn(),
+  mockGroupsFindMany: vi.fn(),
   mockAssignmentFindMany: vi.fn(),
   mockMemberIds: vi.fn(),
   mockResolve: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findMany: mockUserFindMany },
     roles: { findMany: mockRolesFindMany },
+    groups: { findMany: mockGroupsFindMany },
     projectAssignment: { findMany: mockAssignmentFindMany },
   },
 }));
@@ -66,9 +69,10 @@ describe("getProjectAccessRoster", () => {
     mockResolve.mockResolvedValue(
       new Map([
         ["u-b", { roleId: 1, source: "PROJECT_DEFAULT" }],
-        ["u-a", { roleId: 2, source: "GROUP_PERMISSION" }],
+        ["u-a", { roleId: 2, source: "GROUP_PERMISSION", groupId: 30 }],
       ])
     );
+    mockGroupsFindMany.mockResolvedValue([{ id: 30, name: "QA Leads" }]);
 
     const roster = await getProjectAccessRoster(7);
 
@@ -78,10 +82,16 @@ describe("getProjectAccessRoster", () => {
       systemAccess: "USER",
       effectiveRole: { id: 2, name: "Lead" },
       source: "GROUP_PERMISSION",
+      sourceGroup: { id: 30, name: "QA Leads" },
     });
     expect(roster[1]).toMatchObject({
       effectiveRole: { id: 1, name: "Tester" },
       source: "PROJECT_DEFAULT",
+      sourceGroup: null,
+    });
+    expect(mockGroupsFindMany).toHaveBeenCalledWith({
+      where: { id: { in: [30] } },
+      select: { id: true, name: true },
     });
     // Only USER-access members walk the ladder.
     expect(mockResolve).toHaveBeenCalledWith(

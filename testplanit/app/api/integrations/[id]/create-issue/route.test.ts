@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 // Mock dependencies before importing route handler
 vi.mock("next-auth/next", () => ({
   getServerSession: vi.fn(),
@@ -58,7 +74,9 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 }));
 
 vi.mock("@/lib/integrations/editorMediaAttachments", () => ({
+  discardFormUploads: vi.fn(),
   resolveEditorMediaAttachments: vi.fn(),
+  resolveFormAttachments: vi.fn(),
 }));
 
 const mocks = vi.hoisted(() => ({
@@ -77,10 +95,15 @@ vi.mock("~/lib/services/areaPermission", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
+  linkedExternalProjectNames: vi.fn(),
   userHasProjectAccess: vi.fn(),
 }));
 
-import { resolveEditorMediaAttachments } from "@/lib/integrations/editorMediaAttachments";
+import {
+  discardFormUploads,
+  resolveEditorMediaAttachments,
+  resolveFormAttachments,
+} from "@/lib/integrations/editorMediaAttachments";
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
 import { getEnhancedDb } from "~/lib/auth/utils";
@@ -88,7 +111,10 @@ import {
   isProjectAdminFor,
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
-import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import {
+  linkedExternalProjectNames,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { getServerSession } from "next-auth/next";
 import {
   integrationErrorFromStatus,
@@ -137,6 +163,10 @@ describe("POST /api/integrations/[id]/create-issue", () => {
     });
     mockAdapter.searchUsers.mockResolvedValue([]);
     (userHasProjectAccess as any).mockResolvedValue(true);
+    (linkedExternalProjectNames as any).mockImplementation(
+      async (_projectId: number, _integrationId: number, names: string[]) =>
+        names
+    );
     (userHasAreaPermission as any).mockResolvedValue(true);
     (baseDb.projectIntegration.findFirst as any).mockResolvedValue({ id: 5 });
   });
@@ -501,6 +531,192 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       expect(resolveEditorMediaAttachments).not.toHaveBeenCalled();
       expect(attachmentAdapter.uploadAttachment).not.toHaveBeenCalled();
     });
+
+    describe("files added on the create form", () => {
+      const formFiles = [
+        {
+          url: "/api/storage/uploads/attachments/issue-form7user-1_1753651200000_log.txt",
+          name: "log.txt",
+        },
+        {
+          url: "/api/storage/uploads/attachments/issue-form7user-1_1753651200001_shot.png",
+          name: "shot.png",
+        },
+      ];
+
+      it("uploads the caller's own files to the created issue", async () => {
+        (resolveFormAttachments as any).mockResolvedValue({
+          attachments: [
+            { filename: "log.txt", buffer: Buffer.from("log") },
+            { filename: "shot.png", buffer: Buffer.from("png") },
+          ],
+          unreadable: [],
+        });
+
+        const response = await POST(
+          createRequest({
+            title: "With files",
+            projectId: "PROJ",
+            testplanitProjectId: 7,
+            attachments: formFiles,
+          }),
+          params
+        );
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(resolveFormAttachments).toHaveBeenCalledWith(
+          formFiles,
+          "uploads/attachments/issue-form7user-1_"
+        );
+        expect(attachmentAdapter.uploadAttachment).toHaveBeenCalledWith(
+          "PROJ-1",
+          expect.any(Buffer),
+          "log.txt"
+        );
+        expect(attachmentAdapter.uploadAttachment).toHaveBeenCalledWith(
+          "PROJ-1",
+          expect.any(Buffer),
+          "shot.png"
+        );
+        expect(data.attachmentFailures).toBeUndefined();
+        expect(discardFormUploads).toHaveBeenCalledWith(
+          formFiles,
+          "uploads/attachments/issue-form7user-1_"
+        );
+      });
+
+      it("removes the uploaded files from storage when the tracker refuses the issue", async () => {
+        const consoleError = vi
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        attachmentAdapter.createIssue.mockRejectedValueOnce(
+          new Error('HTTP 400: {"message":"Description not specified"}')
+        );
+
+        const response = await POST(
+          createRequest({
+            title: "Refused",
+            projectId: "PROJ",
+            testplanitProjectId: 7,
+            attachments: formFiles,
+          }),
+          params
+        );
+
+        expect(response.status).toBeGreaterThanOrEqual(400);
+        expect(resolveFormAttachments).not.toHaveBeenCalled();
+        expect(attachmentAdapter.uploadAttachment).not.toHaveBeenCalled();
+        expect(discardFormUploads).toHaveBeenCalledWith(
+          formFiles,
+          "uploads/attachments/issue-form7user-1_"
+        );
+        consoleError.mockRestore();
+      });
+
+      it("still answers with the refusal when removing the uploads fails", async () => {
+        const consoleError = vi
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        attachmentAdapter.createIssue.mockRejectedValueOnce(
+          new Error('HTTP 400: {"message":{"title":["is too long"]}}')
+        );
+        (discardFormUploads as any).mockRejectedValueOnce(
+          new Error("storage unreachable")
+        );
+
+        const response = await POST(
+          createRequest({
+            title: "Refused",
+            projectId: "PROJ",
+            testplanitProjectId: 7,
+            attachments: formFiles,
+          }),
+          params
+        );
+        const data = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(data.details).toBe("title: is too long");
+        consoleError.mockRestore();
+      });
+
+      it("leaves storage alone when the form sent no files", async () => {
+        await POST(
+          createRequest({ title: "No files", projectId: "PROJ" }),
+          params
+        );
+
+        expect(discardFormUploads).not.toHaveBeenCalled();
+      });
+
+      it("creates the issue and names the files that did not reach the tracker", async () => {
+        const consoleError = vi
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        (resolveFormAttachments as any).mockResolvedValue({
+          attachments: [{ filename: "shot.png", buffer: Buffer.from("png") }],
+          unreadable: ["log.txt"],
+        });
+        attachmentAdapter.uploadAttachment.mockRejectedValueOnce(
+          new Error("HTTP 413: attachment too large")
+        );
+
+        const response = await POST(
+          createRequest({
+            title: "With files",
+            projectId: "PROJ",
+            testplanitProjectId: 7,
+            attachments: formFiles,
+          }),
+          params
+        );
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(data.key).toBe("PROJ-1");
+        expect(data.attachmentFailures).toEqual(["log.txt", "shot.png"]);
+        consoleError.mockRestore();
+      });
+
+      it("reports every file when the tracker takes no attachments", async () => {
+        attachmentAdapter.getCapabilities.mockReturnValue({
+          attachments: false,
+        });
+
+        const response = await POST(
+          createRequest({
+            title: "No attachments",
+            projectId: "PROJ",
+            testplanitProjectId: 7,
+            attachments: formFiles,
+          }),
+          params
+        );
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(resolveFormAttachments).not.toHaveBeenCalled();
+        expect(data.attachmentFailures).toEqual(["log.txt", "shot.png"]);
+      });
+
+      it("rejects more files than one request may carry", async () => {
+        const response = await POST(
+          createRequest({
+            title: "Too many",
+            projectId: "PROJ",
+            attachments: Array.from({ length: 11 }, (_, index) => ({
+              url: `/api/storage/uploads/attachments/issue-form7user-1_${index}`,
+              name: `file-${index}.txt`,
+            })),
+          }),
+          params
+        );
+
+        expect(response.status).toBe(400);
+        expect(attachmentAdapter.createIssue).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe("Linking to entities", () => {
@@ -543,6 +759,43 @@ describe("POST /api/integrations/[id]/create-issue", () => {
         create: { caseId: 42, issueId: 99 },
         update: {},
       });
+    });
+
+    it("stores an issue of a tracker that numbers per repository under the adapter's id, not its key", async () => {
+      (baseDb.integration.findUnique as any).mockResolvedValue({
+        id: 1,
+        authType: "API_KEY",
+        status: "ACTIVE",
+        provider: "GITHUB",
+      });
+      mockAdapter.createIssue.mockResolvedValue({
+        id: "acme/app#7",
+        key: "#7",
+        title: "Scoped",
+        status: "open",
+        url: "https://github.com/acme/app/issues/7",
+      });
+
+      const response = await POST(
+        createRequest({
+          title: "Scoped",
+          projectId: "PROJ",
+          testCaseId: "42",
+        }),
+        params
+      );
+      expect(response.status).toBe(200);
+
+      const upsertArg = (baseDb.issue.upsert as any).mock.calls[0][0];
+      expect(upsertArg.where).toEqual({
+        externalId_integrationId: {
+          externalId: "acme/app#7",
+          integrationId: 1,
+        },
+      });
+      expect(upsertArg.create.externalId).toBe("acme/app#7");
+      expect(upsertArg.create.externalKey).toBe("#7");
+      expect(upsertArg.create.name).toBe("#7");
     });
 
     it("persists tracker columns (key in name, externalKey/Url/Status, issue type) so it renders like a synced issue", async () => {
@@ -816,6 +1069,97 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       expect(baseDb.issue.upsert).not.toHaveBeenCalled();
     };
 
+    it("refuses an external project the project does not link, before anything is created", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "repo",
+          externalProjectId: "other/repo",
+        }),
+        params
+      );
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(linkedExternalProjectNames).toHaveBeenCalledWith(100, 1, [
+        "repo",
+        "other/repo",
+      ]);
+      expectNothingCreated();
+    });
+
+    it("creates in the linked repository when the request names it without its owner", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue(["acme/repo"]);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "repo" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(mockAdapter.createIssue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: "repo",
+          externalProjectId: "acme/repo",
+        })
+      );
+    });
+
+    it("keeps the external project id the request gives", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue([
+        "acme/repo",
+        "partner/repo",
+      ]);
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "repo",
+          externalProjectId: "partner/repo",
+        }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(mockAdapter.createIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ externalProjectId: "partner/repo" })
+      );
+    });
+
+    it("does not hold a system admin to the linked external projects", async () => {
+      (getServerSession as any).mockResolvedValue({
+        user: { ...mockSession.user, access: "ADMIN" },
+      });
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "OTHER" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(linkedExternalProjectNames).not.toHaveBeenCalled();
+    });
+
+    it("leaves an issue created on the user's own authorization to the tracker", async () => {
+      (baseDb.userIntegrationAuth.findFirst as any).mockResolvedValue({
+        id: 10,
+        userId: "user-1",
+        integrationId: 1,
+        isActive: true,
+        accessToken: "oauth-token",
+        integration: {
+          id: 1,
+          provider: "JIRA",
+          authType: "OAUTH2",
+          status: "ACTIVE",
+        },
+      });
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "OTHER" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(linkedExternalProjectNames).not.toHaveBeenCalled();
+    });
+
     it("asks for the TestPlanIt project when nothing names one", async () => {
       const response = await POST(
         createRequest({
@@ -837,6 +1181,20 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       );
       expect(response.status).toBe(403);
       expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 100);
+      expectNothingCreated();
+    });
+
+    it("refuses a user without Add/Edit on Issues, before anything reaches the tracker", async () => {
+      issueAccess.mayEdit = false;
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ" }),
+        params
+      );
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error:
+          "You do not have permission to add or edit issues in this project.",
+      });
       expectNothingCreated();
     });
 
@@ -1108,6 +1466,23 @@ describe("POST /api/integrations/[id]/create-issue", () => {
         expect(data.details).toContain(detail);
       }
     );
+
+    it("gives the tracker's reason without the HTTP status and JSON around it", async () => {
+      useApiKeyIntegration();
+      mockAdapter.createIssue.mockRejectedValue(
+        new Error(
+          'HTTP 400: {"message":"Description not specified","code":11,"localized":"A necessary field \\"description\\" was empty. Please recheck your inputs."}'
+        )
+      );
+
+      const response = await post();
+      const data = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(data.details).toBe(
+        'A necessary field "description" was empty. Please recheck your inputs.'
+      );
+    });
 
     it("answers with the adapter's own typed message when building it fails", async () => {
       useApiKeyIntegration();

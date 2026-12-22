@@ -19,6 +19,7 @@ import {
   prepareRunCaseRestore,
   type RunCaseRestoreClient,
 } from "~/lib/runCaseRestoreReset";
+import { refreshIterations } from "~/lib/services/iterationFanOut";
 import type { TxClient } from "~/lib/zenstack";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
 
@@ -106,6 +107,7 @@ async function settleSharedRuns(
     );
     await tx.testRunCases.update(restore);
     await restoreIterations?.();
+    await refreshIterations(testRunId, [id], tx);
   }
   return sharedRunIds;
 }

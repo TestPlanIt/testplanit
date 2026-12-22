@@ -7,7 +7,7 @@ import { DateFormatter } from "@/components/DateFormatter";
 import { Loading } from "@/components/Loading";
 import { MatrixReportPreset } from "@/components/matrix/MatrixReportPreset";
 import { DataTable } from "@/components/tables/DataTable";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Card,
   CardContent,
@@ -26,7 +26,6 @@ import {
   OnChangeFn,
   VisibilityState,
 } from "@/components/tables/tableFeatures";
-import { Download } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -452,10 +451,11 @@ export function ReportRenderer({
   // Maximum number of data points to render in charts
   const MAX_CHART_DATA_POINTS = 50;
 
+  // Keyed on what the chart draws, so rows the table loads on scroll leave it alone.
+  const dataForChart = chartData || results;
+
   // Memoize the chart component
   const memoizedChart = useMemo(() => {
-    const dataForChart = chartData || results;
-
     // Check if we should show a chart. Deliberately NOT joined by
     // isRequirementCoverageGaps/isRequirementTraceability -- unlike the five
     // report types listed here, the requirement reports have no chart-shaped
@@ -559,11 +559,10 @@ export function ReportRenderer({
       totalDataPoints: dataForChart.length,
     };
   }, [
-    chartData,
+    dataForChart,
     chartSummary,
     customDateGrouping,
     showChartTotals,
-    results,
     reportType,
     dimensions,
     metrics,
@@ -626,7 +625,7 @@ export function ReportRenderer({
     }
     if (emptyPrompt) {
       return (
-        <div className="flex items-center justify-center h-full">
+        <div className="flex h-full items-center justify-center">
           <Card className="max-w-md" data-testid="report-empty-prompt">
             <CardHeader>
               <CardTitle>
@@ -641,7 +640,7 @@ export function ReportRenderer({
       );
     }
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex h-full items-center justify-center">
         <Card className="max-w-md">
           <CardHeader>
             <CardTitle>{tReports("noResultsFound")}</CardTitle>
@@ -683,7 +682,9 @@ export function ReportRenderer({
   return (
     <ResizablePanelGroup
       direction="vertical"
-      className="h-full min-h-[calc(100vh-14rem)]"
+      // Half of 56rem is the least height that shows a chart whole. On a
+      // shorter window the page scrolls to the results table instead.
+      className="h-full min-h-[max(calc(100vh-14rem),56rem)]"
       autoSaveId={
         readOnly ? "shared-report-panels" : "report-builder-results-panels"
       }
@@ -697,8 +698,8 @@ export function ReportRenderer({
         collapsedSize={0}
         collapsible
       >
-        <Card className="h-full rounded-none border-0 overflow-hidden">
-          <CardHeader className="pt-2 pb-2">
+        <Card className="flex h-full flex-col overflow-hidden rounded-none border-0">
+          <CardHeader className="shrink-0 pt-2 pb-2">
             <div className="flex items-start justify-between">
               <div className="flex-1">
                 <CardTitle>{tCommon("visualization")}</CardTitle>
@@ -716,7 +717,7 @@ export function ReportRenderer({
                   </p>
                 )}
                 {memoizedChart.isTruncated && (
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {tReports("chartDataTruncated.message", {
                       shown: MAX_CHART_DATA_POINTS.toLocaleString(locale),
                       total:
@@ -728,10 +729,10 @@ export function ReportRenderer({
               {headerActions}
             </div>
           </CardHeader>
-          <CardContent className="h-[calc(100%-4rem)] p-6 flex flex-col">
+          <CardContent className="flex min-h-0 flex-1 flex-col px-6 pt-2 pb-4">
             {/* Focusable so keyboard users can scroll a report whose content
                 has nothing else to focus (WCAG 2.1.1). */}
-            <div className="flex-1 min-h-0 w-full overflow-auto" tabIndex={0}>
+            <div className="min-h-0 w-full flex-1 overflow-auto" tabIndex={0}>
               {/* The traceability report's visualization: coverage donut
                   + stat tiles (its legend) + a coverage-by-hierarchy
                   breakdown, all computed from the same rows the table
@@ -775,7 +776,7 @@ export function ReportRenderer({
         collapsedSize={0}
         collapsible
       >
-        <Card className="h-full rounded-none border-0 overflow-hidden">
+        <Card className="h-full overflow-hidden rounded-none border-0">
           <CardHeader className="pt-2 pb-2">
             <div className="flex flex-row items-end justify-between gap-4">
               <CardTitle>{tCommon("results")}</CardTitle>
@@ -799,16 +800,14 @@ export function ReportRenderer({
                   </div>
                 )}
                 {onExportCsv && totalCount > 0 && (
-                  <Button
+                  <ExportButton
                     variant="outline"
                     size="sm"
                     onClick={onExportCsv}
-                    disabled={isExportingCsv}
+                    isExporting={Boolean(isExportingCsv)}
+                    label={tReports("exportCsv")}
                     data-testid="report-export-csv-button"
-                  >
-                    <Download className="h-4 w-4" />
-                    {tReports("exportCsv")}
-                  </Button>
+                  />
                 )}
               </div>
             </div>

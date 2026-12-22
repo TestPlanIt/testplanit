@@ -6,6 +6,7 @@ import { DropTargetMonitor, useDrag, useDrop, XYCoord } from "react-dnd";
 import { getEmptyImage } from "react-dnd-html5-backend";
 import { useDragTargetKind } from "~/hooks/useDragTargetKind";
 import { ItemTypes } from "~/types/dndTypes";
+import { PINNED_CELL_Z_INDEX } from "./dataTableShared";
 import { tableStyles } from "./tableStyles";
 
 // Structure for individual items within draggedItems array
@@ -303,14 +304,15 @@ function SortableItem({
         ref={rowRef}
         style={style}
         className={`
-          relative
-          border-b table-row-divider
+          table-row-divider
+          relative border-b
           data-[state=selected]:bg-muted
           ${isDragging ? "cursor-grabbing" : ""}
           ${isSelected ? "bg-primary/20 hover:bg-primary/20" : "table-row-surface table-row-surface-hover"}
           transition-opacity duration-100 ease-in-out
         `}
         data-row-id={row.original.id}
+        data-row-index={index}
         data-row-selected={isSelected ? "true" : undefined}
         data-testid={`case-row-${row.original.id}`}
         data-handler-id={handlerId}
@@ -341,10 +343,9 @@ function SortableItem({
             isFirstColumn &&
             (hoverPosition === "top" || hoverPosition === "bottom")
           ) {
-            // Ensure this cell's stacking context is above sibling cells.
-            // Sticky cells might have zIndex: 1, non-sticky zIndex: 0.
-            // zIndex: 2 should be sufficient.
-            cellStyle = { ...cellStyle, zIndex: 2 };
+            // One above the pinned cells' z-index (getCommonPinningStyles), so
+            // the line also paints over the other pinned columns.
+            cellStyle = { ...cellStyle, zIndex: PINNED_CELL_Z_INDEX + 1 };
           }
 
           return (
@@ -363,14 +364,14 @@ function SortableItem({
               {isFirstColumn && hoverPosition === "top" && (
                 <div
                   // Position relative to cell, stretch horizontally, place at top
-                  className="absolute top-0 h-[3px] bg-primary z-50 pointer-events-none w-screen"
+                  className="pointer-events-none absolute top-0 z-50 h-[3px] w-screen bg-primary"
                   aria-hidden="true"
                 />
               )}
               {/* Indicator for BOTTOM */}
               {isFirstColumn && hoverPosition === "bottom" && (
                 <div
-                  className="absolute bottom-0 h-[3px] bg-primary z-50 pointer-events-none w-screen -my-1"
+                  className="pointer-events-none absolute bottom-0 z-50 -my-1 h-[3px] w-screen bg-primary"
                   aria-hidden="true"
                 />
               )}

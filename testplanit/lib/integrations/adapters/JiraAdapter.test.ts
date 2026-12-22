@@ -1259,6 +1259,37 @@ describe("JiraAdapter", () => {
       expect(result.url).toBe("https://test.atlassian.net/browse/TEST-123");
     });
 
+    it("asks for the project and names it by id and key", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockJiraIssue,
+            fields: {
+              ...mockJiraIssue.fields,
+              project: { id: "10400", key: "TEST", name: "Test" },
+            },
+          }),
+      });
+
+      const result = await adapter.getIssue("TEST-123");
+
+      const url = new URL(mockFetch.mock.calls.at(-1)![0]);
+      expect(url.searchParams.get("fields")!.split(",")).toContain("project");
+      expect(result.project).toEqual({ id: "10400", key: "TEST" });
+    });
+
+    it("takes the project key from the issue key when the project field is missing", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockJiraIssue),
+      });
+
+      const result = await adapter.getIssue("TEST-123");
+
+      expect(result.project).toEqual({ id: undefined, key: "TEST" });
+    });
+
     it("builds the browse url from the OAuth site host, not the api.atlassian.com gateway", async () => {
       vi.stubEnv("JIRA_CLIENT_ID", "test-client-id");
       vi.stubEnv("JIRA_CLIENT_SECRET", "test-client-secret");

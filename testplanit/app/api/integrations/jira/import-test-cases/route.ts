@@ -13,7 +13,12 @@ import {
   type ImportInput,
 } from "@/lib/services/testCaseImport";
 import { runWithAuditContext } from "@/lib/auditContext";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { NextRequest, NextResponse } from "next/server";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 interface IncomingCase {
   id: string;
@@ -28,7 +33,7 @@ interface IncomingCase {
  * mapped TestPlanIt user. Reuses the same persistence core as the in-app
  * wizard's import server action.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: {
     projectId?: number;
     templateId?: number;
@@ -79,7 +84,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const auth = await authenticateForgeWrite(request, { projectId });
+  const auth = await authenticateForgeWrite(request, {
+    projectId,
+    generatesCasesFor: { issueId, issueKey },
+  });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error },
@@ -146,6 +154,22 @@ export async function POST(request: NextRequest) {
       },
     };
 
+    // Tags named on the cases are created as needed, which takes its own
+    // permission; without it only existing tags are used.
+    const mayCreateTags = await userMayCreateTags(auth.user.id);
+    // The gate above let a user without Add/Edit on Issues through only for
+    // an issue kept as a requirement, which the import still links.
+    const mayEditIssues = await userMayEditIssues(auth.user.id, projectId);
+
+    // A restricted field takes Add/Edit on Test Case Restricted Fields;
+    // without it such a field keeps the value a new case starts with.
+    const canEditRestrictedFields = await userHasAreaPermission(
+      auth.user.id,
+      projectId,
+      ApplicationArea.TestCaseRestrictedFields,
+      "canAddEdit"
+    );
+
     const result = await runWithAuditContext(
       {
         userId: auth.user.id,
@@ -156,6 +180,9 @@ export async function POST(request: NextRequest) {
         persistGeneratedTestCases(input, {
           userId: auth.user.id,
           userName: auth.user.name,
+          mayCreateTags,
+          mayEditIssues,
+          canEditRestrictedFields,
         })
     );
 
@@ -177,6 +204,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function OPTIONS() {
+export const POST = withRequestRouting(handlePOST);
+
+async function handleOPTIONS() {
   return new Response(null, { status: 200, headers: FORGE_CORS_HEADERS });
 }
+
+export const OPTIONS = withRequestRouting(handleOPTIONS);

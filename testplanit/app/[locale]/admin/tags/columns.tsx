@@ -8,6 +8,8 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { CountsLoading } from "@/components/tables/CountsLoading";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 
 export interface ExtendedTags extends Tags {
   repositoryCases: { id: number }[];
@@ -21,7 +23,6 @@ export interface ExtendedTags extends Tags {
 
 export const useColumns = (
   tCommon: ReturnType<typeof useTranslations<"common">>,
-  isLoadingCounts: boolean = false,
   onEditTag?: (tag: ExtendedTags) => void,
   onDeleteTag?: (tag: ExtendedTags) => void
 ): ColumnDef<ExtendedTags>[] =>
@@ -52,19 +53,23 @@ export const useColumns = (
           const count = row.original.repositoryCasesCount;
           return (
             <div className="text-center">
-              <CasesListDisplay
-                count={count}
-                filter={{
-                  caseTags: {
-                    some: {
-                      tag: {
-                        id: row.original.id,
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <CasesListDisplay
+                    count={count}
+                    filter={{
+                      caseTags: {
+                        some: {
+                          tag: {
+                            id: row.original.id,
+                          },
+                        },
                       },
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -81,17 +86,21 @@ export const useColumns = (
           const count = row.original.testRunsCount;
           return (
             <div className="text-center">
-              <TestRunsListDisplay
-                count={count}
-                filter={{
-                  tags: {
-                    some: {
-                      id: row.original.id,
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <TestRunsListDisplay
+                    count={count}
+                    filter={{
+                      tags: {
+                        some: {
+                          id: row.original.id,
+                        },
+                      },
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -108,17 +117,21 @@ export const useColumns = (
           const count = row.original.sessionsCount;
           return (
             <div className="text-center">
-              <SessionsListDisplay
-                count={count}
-                filter={{
-                  tags: {
-                    some: {
-                      id: row.original.id,
-                    },
-                  },
-                }}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <SessionsListDisplay
+                    count={count}
+                    filter={{
+                      tags: {
+                        some: {
+                          id: row.original.id,
+                        },
+                      },
+                    }}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -134,10 +147,14 @@ export const useColumns = (
           const projects = row.original.projects || [];
           return (
             <div className="text-center">
-              <ProjectListDisplay
-                projects={projects}
-                isLoading={isLoadingCounts}
-              />
+              <CountsLoading>
+                {(isLoadingCounts) => (
+                  <ProjectListDisplay
+                    projects={projects}
+                    isLoading={isLoadingCounts}
+                  />
+                )}
+              </CountsLoading>
             </div>
           );
         },
@@ -149,12 +166,12 @@ export const useColumns = (
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onEditTag?.(row.original)}
               aria-label={tCommon("actions.edit")}
             >
@@ -162,7 +179,7 @@ export const useColumns = (
             </Button>
             <Button
               variant="destructive"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onDeleteTag?.(row.original)}
               aria-label={tCommon("actions.delete")}
             >
@@ -172,5 +189,5 @@ export const useColumns = (
         ),
       },
     ],
-    [tCommon, onEditTag, onDeleteTag, isLoadingCounts]
+    [tCommon, onEditTag, onDeleteTag]
   );

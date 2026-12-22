@@ -65,8 +65,13 @@ export function runDetailTestCaseInclude(runId: number) {
         // never TestRunResults. Latest JUnit result for this case WITHIN this
         // run; mapRunDetailTestCase unions it with results[0].
         // NOTE: JUnitTestResult has NO isDeleted column (Cascade deletes only).
+        // A result recorded as Untested is not an execution, so it never
+        // stands as the latest result (same on the TestRun half below).
         junitResults: {
-          where: { testSuite: { testRunId: runId } },
+          where: {
+            testSuite: { testRunId: runId },
+            NOT: { status: { systemName: UNTESTED_STATUS_SYSTEM_NAME } },
+          },
           orderBy: [{ executedAt: "desc" }, { id: "desc" }],
           take: 1,
           select: {
@@ -81,9 +86,12 @@ export function runDetailTestCaseInclude(runId: number) {
     assignedTo: { select: { id: true, name: true, email: true } },
     // CRITICAL: TestRunCases relation IS named `status` (not stepStatus — that's
     // TestRunStepResults). Verified against Prisma TestRunCasesInclude.
-    status: { select: { id: true, name: true } },
+    status: { select: { id: true, name: true, systemName: true } },
     results: {
-      where: { isDeleted: false },
+      where: {
+        isDeleted: false,
+        status: { systemName: { not: UNTESTED_STATUS_SYSTEM_NAME } },
+      },
       orderBy: { executedAt: "desc" }, // matches @@index([testRunCaseId, executedAt(sort: Desc)])
       take: 1,
       select: {
@@ -241,7 +249,13 @@ export const RUN_RESULT_DETAIL_INCLUDE = {
 //     untested; the UI ignores TestRunCases entirely for these runs and so do
 //     we. `untested` for an automated run counts only null-status result rows
 //     (the UI has no untested bucket at all — its total is the row count).
+//
+// `untested` counts the cases with no status together with the cases holding
+// the seeded Untested status; the latter is never a `statusCounts` entry.
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** The seeded default status; its systemName cannot be changed. */
+export const UNTESTED_STATUS_SYSTEM_NAME = "untested";
 
 /**
  * Mirrors AUTOMATED_TEST_RUN_TYPES in testplanit/utils/testResultTypes.ts:
@@ -265,40 +279,61 @@ export interface StatusRollup {
   total: number;
 }
 
+/** Status names by id, and which of them is the seeded Untested status. */
+export interface StatusNames {
+  nameById: Map<number, string>;
+  untestedStatusId: number | null;
+}
+
+export function toStatusNames(
+  statuses: Array<{ id: number; name: string; systemName?: string | null }>
+): StatusNames {
+  return {
+    nameById: new Map<number, string>(statuses.map((s) => [s.id, s.name])),
+    untestedStatusId:
+      statuses.find((s) => s.systemName === UNTESTED_STATUS_SYSTEM_NAME)?.id ??
+      null,
+  };
+}
+
 export function computeStatusRollup(
   groups: StatusGroup[],
-  nameById: Map<number, string>,
+  { nameById, untestedStatusId }: StatusNames
 ): StatusRollup {
-  const untested = groups.find((g) => g.statusId === null)?._count.id ?? 0;
+  let untested = 0;
   // total summed from groups, NEVER a separate count call. Splitting these
   // two queries (rollup + count) lets them disagree on race; keep the source
   // of truth as the groupBy result.
-  const total = groups.reduce((s, g) => s + g._count.id, 0);
-  const statusCounts = groups
-    .filter(
-      (g): g is { statusId: number; _count: { id: number } } =>
-        g.statusId !== null,
-    )
-    .map((g) => ({
-      id: g.statusId,
-      name: nameById.get(g.statusId) ?? "Unknown",
-      count: g._count.id,
-    }));
+  let total = 0;
+  const statusCounts: StatusRollup["statusCounts"] = [];
+  for (const g of groups) {
+    const count = g._count.id;
+    total += count;
+    if (g.statusId === null || g.statusId === untestedStatusId) {
+      untested += count;
+    } else {
+      statusCounts.push({
+        id: g.statusId,
+        name: nameById.get(g.statusId) ?? "Unknown",
+        count,
+      });
+    }
+  }
   return { statusCounts, untested, total };
 }
 
 /**
  * Two-call status-name resolution: groupBy on TestRunCases.statusId for the
  * run, then status.findMany for the non-null statusIds. Returns the raw groups
- * + a name-by-id Map so callers pass both into `computeStatusRollup`.
+ * + the status names so callers pass both into `computeStatusRollup`.
  *
  * R6 efficiency: when every grouped statusId is null (run with no executed
  * cases yet), skip the second call.
  */
 export async function extractStatusNames(
   runId: number,
-  env: EnvConfig,
-): Promise<{ groups: StatusGroup[]; nameById: Map<number, string> }> {
+  env: EnvConfig
+): Promise<{ groups: StatusGroup[]; names: StatusNames }> {
   const groups = await zenstack<StatusGroup[]>(
     "testRunCases",
     "groupBy",
@@ -308,14 +343,14 @@ export async function extractStatusNames(
       where: { testRunId: runId, isDeleted: false },
       _count: { id: true },
     } satisfies TestRunCasesGroupByArgs,
-    env,
+    env
   );
   const safeGroups = groups ?? [];
-  const nameById = await resolveStatusNames(
+  const names = await resolveStatusNames(
     safeGroups.map((g) => g.statusId),
-    env,
+    env
   );
-  return { groups: safeGroups, nameById };
+  return { groups: safeGroups, names };
 }
 
 /**
@@ -325,23 +360,32 @@ export async function extractStatusNames(
  */
 export async function resolveStatusNames(
   statusIds: Array<number | null>,
-  env: EnvConfig,
-): Promise<Map<number, string>> {
+  env: EnvConfig
+): Promise<StatusNames> {
   const ids = Array.from(
-    new Set(statusIds.filter((id): id is number => id !== null)),
+    new Set(statusIds.filter((id): id is number => id !== null))
   );
-  if (ids.length === 0) return new Map();
-  const statuses = await zenstack<Array<{ id: number; name: string }>>(
+  if (ids.length === 0) return toStatusNames([]);
+  const statuses = await zenstack<
+    Array<{ id: number; name: string; systemName: string }>
+  >(
     "status",
     "findMany",
     {
       where: { id: { in: ids } },
-      select: { id: true, name: true },
+      select: STATUS_NAME_SELECT,
     } satisfies StatusFindManyArgs,
-    env,
+    env
   );
-  return new Map<number, string>((statuses ?? []).map((s) => [s.id, s.name]));
+  return toStatusNames(statuses ?? []);
 }
+
+/** What a rollup reads from a Status row. */
+export const STATUS_NAME_SELECT = {
+  id: true,
+  name: true,
+  systemName: true,
+} as const;
 
 /**
  * Automated-run twin of `extractStatusNames`: groupBy on
@@ -352,8 +396,8 @@ export async function resolveStatusNames(
  */
 export async function extractJunitStatusNames(
   runId: number,
-  env: EnvConfig,
-): Promise<{ groups: StatusGroup[]; nameById: Map<number, string> }> {
+  env: EnvConfig
+): Promise<{ groups: StatusGroup[]; names: StatusNames }> {
   const groups = await zenstack<StatusGroup[]>(
     "jUnitTestResult",
     "groupBy",
@@ -362,14 +406,14 @@ export async function extractJunitStatusNames(
       where: { testSuite: { testRunId: runId } },
       _count: { id: true },
     } satisfies JUnitTestResultGroupByArgs,
-    env,
+    env
   );
   const safeGroups = groups ?? [];
-  const nameById = await resolveStatusNames(
+  const names = await resolveStatusNames(
     safeGroups.map((g) => g.statusId),
-    env,
+    env
   );
-  return { groups: safeGroups, nameById };
+  return { groups: safeGroups, names };
 }
 
 /**
@@ -384,7 +428,7 @@ export async function extractJunitStatusNames(
  */
 export async function extractJunitStatusGroupsByRun(
   runIds: number[],
-  env: EnvConfig,
+  env: EnvConfig
 ): Promise<Map<number, StatusGroup[]>> {
   const byRun = new Map<number, StatusGroup[]>();
   if (runIds.length === 0) return byRun;
@@ -396,11 +440,11 @@ export async function extractJunitStatusGroupsByRun(
         where: { testRunId: { in: runIds } },
         select: { id: true, testRunId: true },
       } satisfies JUnitTestSuiteFindManyArgs,
-      env,
+      env
     )) ?? [];
   if (suites.length === 0) return byRun;
   const runBySuite = new Map<number, number>(
-    suites.map((s) => [s.id, s.testRunId]),
+    suites.map((s) => [s.id, s.testRunId])
   );
   const suiteGroups =
     (await zenstack<Array<StatusGroup & { testSuiteId: number }>>(
@@ -411,7 +455,7 @@ export async function extractJunitStatusGroupsByRun(
         where: { testSuiteId: { in: suites.map((s) => s.id) } },
         _count: { id: true },
       } satisfies JUnitTestResultGroupByArgs,
-      env,
+      env
     )) ?? [];
   // Sum across suites: a run's Passed count is the total Passed rows over
   // ALL of its suites, so fold (suite,status) groups down to (run,status).
@@ -429,7 +473,7 @@ export async function extractJunitStatusGroupsByRun(
       Array.from(perStatus, ([statusId, count]) => ({
         statusId,
         _count: { id: count },
-      })),
+      }))
     );
   }
   return byRun;
@@ -545,7 +589,7 @@ export interface RawRunDetailTestCase {
     junitResults?: RawRunCaseLatestJunit[];
   } | null;
   assignedTo: { id: string; name: string | null; email: string } | null;
-  status: { id: number; name: string } | null;
+  status: { id: number; name: string; systemName?: string | null } | null;
   results: RawRunCaseLatestResult[];
 }
 
@@ -595,6 +639,12 @@ export function mapRunDetailTestCase(raw: RawRunDetailTestCase) {
           executedAt: manual.executedAt,
         }
       : null;
+  const ownStatus = raw.status
+    ? { id: raw.status.id, name: raw.status.name }
+    : (latestResult?.status ?? null);
+  const untested =
+    ownStatus === null ||
+    raw.status?.systemName === UNTESTED_STATUS_SYSTEM_NAME;
   return {
     id: raw.id,
     order: raw.order,
@@ -617,9 +667,10 @@ export function mapRunDetailTestCase(raw: RawRunDetailTestCase) {
     // result); otherwise fall back to the latest result's status. Automated
     // runs NEVER set the junction status, so without the fallback every case
     // on a JUNIT/MOCHA run reads status:null despite having results.
-    status: raw.status
-      ? { id: raw.status.id, name: raw.status.name }
-      : (latestResult?.status ?? null),
+    // A case with no status and one recorded as Untested both read as
+    // `untested: true` with `status: null`, like the rollups' `untested`.
+    status: untested ? null : ownStatus,
+    untested,
     latestResult,
   };
 }
@@ -798,7 +849,7 @@ export interface ResultsCursor {
  * reject it as an input error rather than silently restarting from page 1.
  */
 export function parseResultsCursor(
-  cursor: number | string | undefined,
+  cursor: number | string | undefined
 ): ResultsCursor | null {
   if (cursor === undefined) return {};
   if (typeof cursor === "number") return { tr: cursor };
@@ -832,14 +883,19 @@ interface MergeEntry {
  * DB can't order across tables anyway), then id DESC.
  */
 function resultRowBefore(a: MergeEntry, b: MergeEntry): boolean {
-  const at = a.executedAt === null ? Infinity : new Date(a.executedAt).getTime();
-  const bt = b.executedAt === null ? Infinity : new Date(b.executedAt).getTime();
+  const at =
+    a.executedAt === null ? Infinity : new Date(a.executedAt).getTime();
+  const bt =
+    b.executedAt === null ? Infinity : new Date(b.executedAt).getTime();
   if (at !== bt) return at > bt;
   if (a.source !== b.source) return a.source === "TestRun";
   return a.id > b.id;
 }
 
-export interface MergedResultsPage<TR extends MergeEntry, JU extends MergeEntry> {
+export interface MergedResultsPage<
+  TR extends MergeEntry,
+  JU extends MergeEntry,
+> {
   items: Array<TR | JU>;
   hasNextPage: boolean;
   nextCursor: string | null;
@@ -857,7 +913,7 @@ export function mergeResultsPage<TR extends MergeEntry, JU extends MergeEntry>(
   trRows: TR[],
   juRows: JU[],
   limit: number,
-  incoming: ResultsCursor,
+  incoming: ResultsCursor
 ): MergedResultsPage<TR, JU> {
   const items: Array<TR | JU> = [];
   let ti = 0;
@@ -924,7 +980,10 @@ export function mapStepResult(raw: RawStepResult) {
   };
 }
 
-export interface RawRunResultDetail extends Omit<RawRunResultRow, "executedBy"> {
+export interface RawRunResultDetail extends Omit<
+  RawRunResultRow,
+  "executedBy"
+> {
   executedBy: { id: string; name: string | null; email: string } | null;
   editedBy: { id: string; name: string | null; email: string } | null;
   editedAt: string | Date | null;
@@ -1018,7 +1077,7 @@ export type IterationGeneration =
  */
 export async function generateRunIterations(
   runId: number,
-  env: EnvConfig,
+  env: EnvConfig
 ): Promise<IterationGeneration> {
   try {
     const out = await postHostJson<{

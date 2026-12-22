@@ -16,6 +16,7 @@
  * humanization miss must not block an audit write.
  */
 
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 import type { DbClient } from "~/lib/zenstack";
 
 /** The injected catalog lookup: returns the display value for (table, field, id), or null. */
@@ -176,6 +177,7 @@ function tiptapToPlainText(value: unknown): string {
   const walk = (node: any) => {
     if (!node || typeof node !== "object") return;
     if (typeof node.text === "string") out += node.text;
+    out += parameterReferenceText(node) ?? "";
     if (Array.isArray(node.content)) node.content.forEach(walk);
   };
   walk(doc);

@@ -64,7 +64,23 @@ interface FieldValueRendererProps {
   explicitFieldNameForSteps?: string;
   parameters?: ParameterChipMeta[];
   onOpenParametersSheet?: () => void;
+  /** Id for the edit control, so the surface's own label can point at it. */
+  controlId?: string;
 }
+
+const LABELABLE_FIELD_TYPES = new Set([
+  "Text String",
+  "Link",
+  "Number",
+  "Integer",
+  "Dropdown",
+  "Multi-Select",
+  "Checkbox",
+]);
+
+/** Whether a field type's edit control can be the target of a `<label>`. */
+export const hasLabelableControl = (fieldType: string) =>
+  LABELABLE_FIELD_TYPES.has(fieldType);
 
 const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
   fieldValue,
@@ -88,11 +104,22 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
   explicitFieldNameForSteps,
   parameters,
   onOpenParametersSheet,
+  controlId,
 }) => {
   const { theme } = useTheme();
   const customStyles = getCustomStyles({ theme });
   const error = errors?.[fieldId]?.message;
   const t = useTranslations();
+
+  const fieldDefinition =
+    template.caseFields?.find((cf: any) => cf.caseField.id === fieldId)
+      ?.caseField ??
+    template.resultFields?.find(
+      (rf: any) =>
+        rf.resultFieldId === fieldId || rf.resultField?.id === fieldId
+    )?.resultField;
+  const systemName = fieldDefinition?.systemName ?? `field-${fieldId}`;
+  const fieldLabel: string | undefined = fieldDefinition?.displayName;
 
   const isEmptyValue = (value: any): boolean => {
     // Handle Text Long fields with emptyEditorContent
@@ -140,20 +167,20 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
     if (isDifferent) {
       return (
         <div>
-          <div className="relative p-1 rounded">
-            <div className="absolute inset-0 bg-red-500/20 rounded pointer-events-none" />
-            <span className="relative text-red-600 dark:text-red-400 flex space-x-1 items-center">
+          <div className="relative rounded p-1">
+            <div className="pointer-events-none absolute inset-0 rounded bg-red-500/20" />
+            <span className="relative flex items-center space-x-1 text-red-600 dark:text-red-400">
               <div>
-                <Minus className="w-4 h-4" />
+                <Minus className="h-4 w-4" />
               </div>
               {renderer(previous)}
             </span>
           </div>
-          <div className="relative p-1 rounded">
-            <div className="absolute inset-0 bg-green-500/20 rounded pointer-events-none" />
-            <span className="relative text-green-700 dark:text-green-400 flex space-x-1 items-center">
+          <div className="relative rounded p-1">
+            <div className="pointer-events-none absolute inset-0 rounded bg-green-500/20" />
+            <span className="relative flex items-center space-x-1 text-green-700 dark:text-green-400">
               <div>
-                <Plus className="w-4 h-4" />
+                <Plus className="h-4 w-4" />
               </div>
               {renderer(current)}
             </span>
@@ -200,7 +227,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                 return option ? (
                   <div key={val} className="flex items-center space-x-1">
                     <DynamicIcon
-                      className="w-5 h-5 min-w-5 min-h-5"
+                      className="h-5 min-h-5 w-5 min-w-5"
                       name={option.fieldOption.icon?.name as IconName}
                       color={option.fieldOption.iconColor?.value}
                     />
@@ -241,7 +268,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                       label: (
                         <div className="flex items-center">
                           <DynamicIcon
-                            className="h-4 w-4 me-1"
+                            className="me-1 h-4 w-4"
                             name={option.fieldOption.icon?.name as IconName}
                             color={option.fieldOption.iconColor?.value}
                           />
@@ -265,7 +292,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                       label: (
                         <div className="flex items-center">
                           <DynamicIcon
-                            className="h-4 w-4 me-1"
+                            className="me-1 h-4 w-4"
                             name={option.fieldOption.icon?.name as IconName}
                             color={option.fieldOption.iconColor?.value}
                           />
@@ -274,6 +301,8 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                       ),
                     }))}
                   isMulti
+                  inputId={controlId}
+                  aria-label={fieldLabel}
                   isDisabled={isSubmitting}
                   styles={customStyles}
                 />
@@ -293,9 +322,9 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
             (option: any) => option.fieldOption.id === value
           );
           return (
-            <div className="flex items-center space-x-1 ms-1 w-fit">
+            <div className="ms-1 flex w-fit items-center space-x-1">
               <DynamicIcon
-                className="w-5 h-5 min-w-5 min-h-5"
+                className="h-5 min-h-5 w-5 min-w-5"
                 name={option?.fieldOption.icon?.name as IconName}
                 color={option?.fieldOption.iconColor?.value}
               />
@@ -320,7 +349,11 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                 value={value ? value.toString() : ""}
                 disabled={isSubmitting}
               >
-                <SelectTrigger className="mx-1 w-fit">
+                <SelectTrigger
+                  id={controlId}
+                  className="mx-1 w-fit"
+                  aria-label={fieldLabel}
+                >
                   <SelectValue
                     placeholder={t("common.placeholders.selectOption")}
                   />
@@ -334,7 +367,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                       >
                         <div className="flex items-center">
                           <DynamicIcon
-                            className="shrink-0 me-1"
+                            className="me-1 shrink-0"
                             name={option.fieldOption.icon?.name as IconName}
                             color={option.fieldOption.iconColor?.value}
                           />
@@ -368,6 +401,8 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                 checked={value}
                 onCheckedChange={onChange}
                 disabled={isSubmitting}
+                id={controlId}
+                aria-label={fieldLabel}
               />
             )}
           />
@@ -375,10 +410,20 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
           renderDiffWrapper(
             Boolean(fieldValue).toString(),
             Boolean(previousFieldValue).toString(),
-            (val) => <Switch disabled checked={val === "true"} />
+            (val) => (
+              <Switch
+                disabled
+                checked={val === "true"}
+                aria-label={fieldLabel}
+              />
+            )
           )
         ) : (
-          <Switch disabled checked={Boolean(fieldValue)} />
+          <Switch
+            disabled
+            checked={Boolean(fieldValue)}
+            aria-label={fieldLabel}
+          />
         );
       case "Date":
         return isEditMode && !isEffectivelyReadOnly ? (
@@ -420,6 +465,8 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
               <Input
                 className="mx-1"
                 type="url"
+                id={controlId}
+                aria-label={fieldLabel}
                 value={value ?? ""}
                 onChange={onChange}
                 disabled={isSubmitting}
@@ -442,6 +489,8 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
               <Input
                 className="mx-1"
                 type="number"
+                id={controlId}
+                aria-label={fieldLabel}
                 value={value ?? ""}
                 onChange={(e) =>
                   onChange(
@@ -466,6 +515,8 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
             render={({ field: { onChange, value } }) => (
               <Input
                 className="mx-1"
+                id={controlId}
+                aria-label={fieldLabel}
                 value={value ?? ""}
                 onChange={onChange}
                 disabled={isSubmitting}
@@ -524,7 +575,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
               const initialHeight = caseFieldDefinition?.initialHeight;
 
               return (
-                <div className="ring-2 ring-muted rounded-lg">
+                <div className="rounded-lg ring-2 ring-muted">
                   <TipTapEditor
                     key={fieldId}
                     content={initialEditorContent}
@@ -533,6 +584,7 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
                     className=""
                     style={editorMinHeightStyle(initialHeight)}
                     readOnly={!isEditorEditable}
+                    ariaLabel={fieldLabel}
                   />
                 </div>
               );
@@ -599,18 +651,6 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
         return fieldValue;
     }
   };
-
-  // Extract systemName for test IDs (supports both case fields and result fields)
-  const caseFieldDefinition = template.caseFields?.find(
-    (cf: any) => cf.caseField.id === fieldId
-  )?.caseField;
-  const resultFieldDefinition = template.resultFields?.find(
-    (rf: any) => rf.resultFieldId === fieldId || rf.resultField?.id === fieldId
-  )?.resultField;
-  const systemName =
-    caseFieldDefinition?.systemName ??
-    resultFieldDefinition?.systemName ??
-    `field-${fieldId}`;
 
   return (
     <div data-testid={`field-value-${systemName}`}>

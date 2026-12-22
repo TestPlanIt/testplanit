@@ -222,7 +222,7 @@ export function SavedReportsMenu({ projectId }: SavedReportsMenuProps) {
               >
                 {tCommon("name")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input

@@ -373,3 +373,27 @@ describe("GenerateTestCasesWizard — stage selected cases", () => {
     }
   });
 });
+
+describe("GenerateTestCasesWizard — outline review cards", () => {
+  it("keeps one copy of the generated cases, so a saved edit shows on its card", () => {
+    const src = readWizard();
+    expect(src).not.toMatch(/expandedCases/i);
+    expect(src).toMatch(
+      /next\[i\] = \{ \.\.\.next\[i\], status: "done", caseId: tc\.id \};/
+    );
+    expect(src).toMatch(
+      /const tc = outline\.caseId\s*\? generatedTestCases\.find\(\s*\(c\) => c\.id === outline\.caseId\s*\)/
+    );
+  });
+
+  it("imports and stages the cases in the order the cards are listed", () => {
+    const src = readWizard();
+    for (const list of ["testCasesToImport", "testCasesToStage"]) {
+      expect(src).toMatch(
+        new RegExp(
+          `const ${list} = casesInOutlineOrder\\(\\s*generatedTestCases,\\s*caseOutlines\\s*\\)`
+        )
+      );
+    }
+  });
+});

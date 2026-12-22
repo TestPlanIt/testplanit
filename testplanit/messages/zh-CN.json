@@ -27,9 +27,14 @@
     "selectMultiple": "选择多个...",
     "searchUsers": "搜索用户...",
     "searchGroups": "搜索组……",
+    "searchTemplates": "搜索模板……",
+    "searchCaseFields": "搜索用例字段……",
+    "searchResultFields": "搜索结果字段……",
+    "searchMilestoneTypes": "搜索里程碑类型……",
+    "searchVariants": "搜索变体……",
+    "searchLabels": "搜索标签……",
     "searchCases": "{count, plural, =0 {搜索案例} one {搜索案例#} other {搜索案例#}}",
     "searchProjects": "{count, plural, =0 {搜索项目} one {搜索项目#} other {搜索项目#}}",
-    "searchTags": "搜索标签...",
     "searchRuns": "{count, plural, =0 {搜索测试运行次数} one {搜索测试运行次#} other {搜索测试运行次#}}",
     "searchSessions": "{count, plural, =0 {搜索会话} one {搜索会话#} other {搜索会话#}}",
     "searchMilestones": "{count, plural, =0 {搜索里程碑} other {搜索 # 个里程碑}}",
@@ -80,6 +85,7 @@
       "addResult": "添加结果",
       "passAndNext": "通过并继续",
       "viewInRepository": "在存储库中查看",
+      "viewResultDetails": "查看结果详情",
       "resultAdded": "测试结果已添加",
       "resultAddedDescription": "测试结果已成功添加。",
       "resultUpdated": "测试结果已更新",
@@ -100,8 +106,6 @@
       "addedToTestRun": "已添加到测试执行",
       "addedToTestRunDescription": "测试用例已添加到测试执行中。",
       "noAvailableTestRuns": "所有正在进行的测试执行均已包含此测试用例。",
-      "resultUpdateError": "测试结果更新失败",
-      "resultDeleteError": "删除测试结果失败",
       "selectStatus": "选择状态",
       "addToTestRun": "添加到测试执行",
       "status": "状态",
@@ -225,7 +229,6 @@
       "notApplicable": "不适用",
       "redirecting": "正在重定向...",
       "pendingDelete": "将被删除",
-      "pendingChanges": "待定变更",
       "importing": "输入...",
       "addingTestCases": "添加测试用例……"
     },
@@ -239,7 +242,13 @@
       "allStatuses": "所有状态",
       "allPriorities": "所有优先级",
       "allIssueTypes": "所有问题类型",
-      "noIssueType": "无问题类型"
+      "noIssueType": "无问题类型",
+      "allLabels": "所有标签",
+      "labelMatch": "选定的标签如何匹配",
+      "labelsAllOf": "全部包含",
+      "labelsAllOfHelp": "显示包含所有选定标签的问题",
+      "labelsAnyOf": "任意一个",
+      "labelsAnyOfHelp": "显示包含至少一个选定标签的问题"
     },
     "defaults": {
       "firstTitle": "这将成为默认值",
@@ -335,7 +344,6 @@
       "notificationMode": "通知",
       "value": "价值",
       "key": "钥匙",
-      "configurationDetails": "配置详情",
       "isActive": "已启用",
       "members": "成员",
       "milestoneTypes": "里程碑类型",
@@ -350,6 +358,7 @@
       "resultFields": "结果字段",
       "displayName": "显示名称",
       "hint": "暗示",
+      "generationGuidance": "AI生成指导",
       "required": "必需的",
       "restricted": "受限制的",
       "fieldType": "字段类型",
@@ -372,6 +381,7 @@
       "priority": "优先级",
       "integration": "一体化",
       "lastSyncedAt": "上次同步",
+      "labels": "标签",
       "externalKey": "外部键",
       "initialHeight": "初始高度",
       "minValue": "最小值",
@@ -410,13 +420,11 @@
       "API": "API",
       "folder": "文件夹",
       "parentFolder": "新案例的父文件夹",
-      "multipleValues": "多个值",
       "multipleValuesCount": "多个值（{count, number}）",
       "provider": "提供者",
       "updatedAt": "更新于",
       "tools": "工具",
       "codeRepository": "代码库",
-      "aiModels": "默认LLM",
       "configKeys": {
         "edit_results_duration": "编辑结果持续时间",
         "project_docs_default": "项目文档默认",
@@ -450,7 +458,8 @@
         "addCategory": "添加类别",
         "displayName": "输入显示名称",
         "systemName": "输入系统名称",
-        "hint": "输入提示"
+        "hint": "输入提示",
+        "generationGuidance": "告诉AI此字段的含义以及如何选择值"
       },
       "hints": {
         "systemName": "系统名称必须唯一，且只能包含字母、数字和下划线。",
@@ -464,7 +473,11 @@
       },
       "worker": "工作进程",
       "hasCodePins": "有代码固定",
-      "noCodePins": "无代码固定"
+      "noCodePins": "无代码固定",
+      "hasSuggestion": "等待中",
+      "noSuggestion": "无",
+      "promptConfig": "提示配置",
+      "promptConfigUnavailable": "不可用的配置"
     },
     "filter": {
       "placeholder": "筛选 {item}..."
@@ -480,8 +493,6 @@
       "invalidDuration": "请输入有效时长",
       "maxDuration": "持续时间不得超过 {max} 分钟",
       "minLength": "{field} 必须至少包含 {min} 个字符",
-      "emailFormat": "电子邮件格式无效",
-      "passwordMatch": "密码必须匹配",
       "unique": "{field} 必须唯一",
       "roleRequired": "需要此职位",
       "nameMinLength": "名称必须至少包含 2 个字符",
@@ -545,7 +556,6 @@
       "deleteSuccess": "项目已成功删除",
       "deleteError": "删除项目时发生错误",
       "moveSuccess": "物品已成功移动",
-      "moveError": "移动物品时发生错误",
       "updateSuccess": "项目已成功更新",
       "updateSuccessCount": "{count, number} 项目已成功更新",
       "updateError": "更新项目时发生错误",
@@ -553,7 +563,6 @@
       "copyFailed": "复制链接到剪贴板失败",
       "created": "创建成功",
       "createdItem": "{item} 创建成功",
-      "createdDescription": "测试运执行已创建，现在可在测试执行列表中查看。",
       "createError": "发生未知错误，请重试。",
       "emptyActive": "没有正在进行的测试执行",
       "emptyCompleted": "未完成任何测试执行",
@@ -592,7 +601,6 @@
       "selectWorkflowType": "选择工作流程类型",
       "addAnOption": "添加一个选项",
       "optionalDescription": "可选描述……",
-      "projectNotes": "项目笔记……",
       "filterByName": "按名称筛选...",
       "filterByValue": "按值筛选...",
       "selectOperator": "选择运算符",
@@ -631,7 +639,6 @@
       "defaultNotFound": "未找到默认值",
       "emailExists": "已存在使用此电子邮件地址的用户",
       "nameExists": "已存在同名用户",
-      "duplicateValue": "该值已被使用",
       "unauthorized": "您无权执行此操作。",
       "accessDenied": "拒绝访问",
       "sessionNotFound": "未找到会话或会话无效。",
@@ -657,9 +664,6 @@
         "unlinkError": "取消链接问题出错",
         "noActiveIntegration": "未找到此项目的活动集成"
       },
-      "roleRequiredForSpecificRole": "当访问类型为特定角色时，需要提供角色信息。",
-      "projectCreationFailed": "项目创建失败，未返回 ID。",
-      "invalidRoleId": "无效的角色 ID",
       "workflowStateExists": "工作流状态已存在。请选择一个新名称。",
       "failedToLoadCaseData": "案例数据加载失败，无法保存。",
       "atLeastOneTagRequired": "至少需要一个标签",
@@ -692,7 +696,6 @@
       "testRunNameMinLength": "名称必须至少包含 2 个字符。",
       "stateRequiredDot": "必须填写州名。",
       "milestoneTypeNameMinLength": "里程碑类型名称必须至少包含 2 个字符。",
-      "projectNameRequired": "项目名称（必填）",
       "workflowScopeRequired": "请为该州选择一个工作流程。",
       "workflowTypeRequired": "请选择工作流程类型",
       "newTestCaseAdded": "新增测试用例",
@@ -701,12 +704,10 @@
       "permissionDenied": "您没有权限访问此页面。",
       "resultSubmitPermissionDenied": "您无法提交此案例的结果。请联系项目管理员将其分配给您。",
       "dependenciesNotPassed": "被依赖项阻止",
-      "dependenciesNotPassedDescription": "在此运行中，此测试用例必须等到 {count, plural, =0 {它依赖的用例都} one {它依赖的用例} other {它依赖的所有 # 个用例都}} 通过后才能执行。",
-      "justificationRequired": "需要提供理由",
+      "dependenciesNotPassedDescription": "在此运行中，此测试用例必须等到 {count, plural, =0 {它依赖的用例都} =1 {它依赖的用例} other {它依赖的所有 # 个用例都}} 通过后才能执行。",
       "justificationRequiredDescription": "将已完成的结果更改为不同的结果需要结果详情来解释更改。",
       "requiredFieldMissing": "必填结果字段缺少值。",
       "editWindowExpired": "此结果的编辑窗口已关闭。请重新录制一次。",
-      "issueRequiredOnFailure": "需要关联问题",
       "issueRequiredOnFailureDescription": "失败结果至少需要关联一个问题。请在保存前关联问题。",
       "noModelsFound": "未找到模型",
       "failedToFetchModels": "获取模型失败",
@@ -743,11 +744,11 @@
       "reports": "报告",
       "adminSamlConfig": "管理员 - SAML 配置",
       "apiDocumentation": "API 文档",
-      "sharedContent": "共享内容",
       "impact": "影响分析",
       "alerts": "通知和警报",
       "triage": "失败模式",
-      "riskScoring": "风险评分"
+      "riskScoring": "风险评分",
+      "adminLdapConfig": "管理员 - LDAP 目录"
     },
     "aria": {
       "userMenu": "用户菜单",
@@ -805,7 +806,6 @@
       "unknownGroup": "未知团体",
       "file": "文件",
       "files": "文件",
-      "existingAttachments": "现有附件",
       "new": "新的",
       "noElapsedTime": "未记录时间",
       "runDurationHint": "从第一个结果到最后一个结果的时间",
@@ -844,7 +844,6 @@
       "noOptions": "暂无选项",
       "multiConfiguration": "属于多配置组",
       "compositionLocked": "组成已锁定 — 用例集已被冻结",
-      "otherConfigurations": "其他配置",
       "noConfiguration": "无配置",
       "configurationWithName": "{configuration} — {name}",
       "selected": "已选择： {count}",
@@ -854,7 +853,6 @@
       "successRate": "成功率",
       "unassigned": "未分配",
       "testRunName": "测试执行名称",
-      "estimatesEllipsis": "估算……",
       "access": {
         "noAccess": "无访问权限",
         "globalRole": "使用全局角色",
@@ -874,9 +872,7 @@
       "sessions": "无会话",
       "activeSessions": "没有正在进行的会话",
       "completedSessions": "没有已完成的会话",
-      "testCase": "未找到测试用例",
-      "noTestCasesOrSessions": "未找到测试用例或会话",
-      "noTestCasesSessionsOrRuns": "未找到测试用例、会话或执行"
+      "testCase": "未找到测试用例"
     },
     "or": "或者",
     "for": "为了",
@@ -891,7 +887,6 @@
         "resetColumns": "将列重置为默认值"
       },
       "filter": "筛选列表...",
-      "selectNone": "选择“无”",
       "sort": "排序列",
       "sortAscending": "按升序排列",
       "sortDescending": "按降序排列",
@@ -915,7 +910,6 @@
       "showing": "显示",
       "total": "总计 {count, plural, =1 {# 件数} other {# 件数}}",
       "filtered": "已筛选",
-      "pageOfPages": "第 {current} 页，共 {total} 页",
       "loadedOfTotal": "{loaded, number} / {total, number}"
     },
     "upload": {
@@ -924,9 +918,8 @@
       "attachments": {
         "title": "上传附件",
         "description": "拖放文件或点击下方按钮选择文件。",
-        "selectFiles": "{count, plural, =0 {选择文件} one {已选文件数：1} other {已选文件数：#}}",
+        "selectFiles": "{count, plural, =0 {选择文件} =1 {已选文件数：1} other {已选文件数：#}}",
         "selectFile": "{count, plural, =0 {选择文件} other {已选择 1 个文件}}",
-        "filesSelected": "{count, plural, one {已选择 1 个文件} other {已选择 # 个文件}}",
         "addMoreFiles": "添加更多文件...",
         "replaceFile": "替换文件...",
         "invalidFileType": "文件类型无效。仅允许使用 {types} 文件。",
@@ -951,8 +944,7 @@
       "dropToImportTestResults": "将文件拖放到指定位置以导入测试结果",
       "supportedCsvFormats": "支持格式：.csv",
       "supportedResultFormats": "支持的文件格式：.xml、.trx、.json",
-      "unsupportedFileType": "不支持的文件类型。预期格式： {expected}",
-      "noFilesDetected": "未检测到 Drop 文件夹中的任何文件。"
+      "unsupportedFileType": "不支持的文件类型。预期格式： {expected}"
     },
     "editor": {
       "bold": "大胆的",
@@ -967,6 +959,8 @@
       "setColor": "设置颜色",
       "enterUrl": "请输入包含 https:// 的网址。",
       "uploadFile": "上传文件",
+      "insertEmoji": "插入表情符号",
+      "redo": "重做",
       "video": {
         "controls": "视频播放器控制"
       },
@@ -1005,9 +999,7 @@
         "strikethrough": "删除线",
         "code": "代码",
         "codeBlock": "代码块",
-        "highlightText": "高亮文本",
         "textColor": "文本颜色",
-        "moreOptions": "更多选项",
         "subscript": "下标",
         "superscript": "上标",
         "alignLeft": "左对齐",
@@ -1015,9 +1007,7 @@
         "alignRight": "右对齐",
         "justify": "证明合法",
         "setLink": "设置链接",
-        "editLink": "编辑链接",
-        "removeLink": "移除链接",
-        "resetColorToDefault": "重置颜色为默认值"
+        "removeLink": "移除链接"
       }
     },
     "ai": {
@@ -1074,9 +1064,6 @@
       "breadcrumb": {
         "more": "更多的"
       },
-      "clickToViewDetails": "点击查看详情",
-      "clickToExpand": "点击展开",
-      "clickToCollapse": "点击收起",
       "search": {
         "filters": "过滤器",
         "noResultsFound": "未找到结果",
@@ -1094,10 +1081,8 @@
         "openInExternalSystem": "打开方式 {provider}",
         "assignee": "受让人",
         "status": "状态： ",
-        "clickToOpenInNewTab": "点击在新标签页中打开",
         "url": "网址： ",
         "externalId": "外部 ID： ",
-        "viewIn": "查看",
         "fieldType": "字段类型： ",
         "richTextContent": "富文本内容",
         "fieldInformation": "现场信息"
@@ -1116,10 +1101,7 @@
       },
       "import": {
         "encoding": {
-          "utf8": "UTF-8",
-          "iso88591": "ISO-8859-1",
-          "iso885915": "ISO-8859-15",
-          "windows1252": "Windows-1252"
+          "utf8": "UTF-8"
         }
       },
       "loadingIssueTracker": "正在加载问题跟踪信息……",
@@ -1127,6 +1109,7 @@
       "noAutomatedTestResults": "本次运行未找到自动测试结果。",
       "automatedResults": "自动化结果",
       "latestAutomatedResult": "最新自动化结果",
+      "latestResultInRun": "此测试运行中的最新结果",
       "hybridRunHint": "此次运行包含手动和自动化案例。自动化结果报告到运行中会更新每个案例的状态；任何案例仍然可以手动执行。"
     },
     "time": {
@@ -1140,6 +1123,7 @@
       "case": "{count, plural, =1 {用例} other {用例}}",
       "result": "{count, plural, =1 {结果} other {结果}}",
       "run": "{count, plural, =1 {运行} other {运行}}",
+      "session": "{count, plural, =1 {会话} other {会话}}",
       "comment": "{count, plural, =1 {# 评论} other {# 评论数}}"
     },
     "success": {
@@ -1189,8 +1173,7 @@
   "api": {
     "testResults": {
       "import": {
-        "iterationCapExceeded": "迭代索引 {index} 超过了支持的最大值 {cap}。请减少迭代次数或拆分运行。",
-        "iterationCapExceededMulti": "{count} 测试用例请求的迭代索引大于支持的最大值 {cap}。减少迭代次数或拆分运行。"
+        "iterationCapExceeded": "迭代索引 {index} 超过了支持的最大值 {cap}。请减少迭代次数或拆分运行。"
       }
     }
   },
@@ -1203,8 +1186,7 @@
         "apple": "继续使用 Apple",
         "microsoft": "继续使用 Microsoft",
         "samlProvider": "使用 {name}登录",
-        "magicLink": "使用一次性 Magic Link 登录",
-        "emailLogin": "继续通过电子邮件"
+        "magicLink": "使用一次性 Magic Link 登录"
       },
       "magicLink": {
         "description": "请输入您的电子邮件地址，我们将向您发送一个安全链接以供登录。无需密码。您必须已拥有一个帐户。",
@@ -1214,7 +1196,14 @@
         "checkEmail": "请查看您的电子邮件",
         "success": "如果您有账户，我们已向您的邮箱 {email} 发送了一个魔法链接。点击邮件中的链接即可登录。",
         "error": "发送魔法链接失败，请重试。",
-        "backToSignIn": "返回登录页面"
+        "backToSignIn": "返回登录页面",
+        "continueWithEmail": "继续使用邮箱",
+        "descriptionSelfRegistration": "输入您的邮箱地址，我们将发送给您一个链接和代码以继续。无需密码。",
+        "sentLinkAndCode": "我们已将链接和代码发送到 {email}。打开链接或输入代码以继续。",
+        "resend": "重新发送邮件",
+        "resendIn": "{seconds, plural, one {# 秒后重新发送} other {# 秒后重新发送}}",
+        "useDifferentEmail": "使用其他邮箱",
+        "stillNothing": "仍未收到邮件？请检查垃圾箱，或使用其他方式登录。"
       },
       "passwordless": {
         "waitingInstructions": "点击电子邮件中的链接以从此浏览器登录，或在下方输入电子邮件中的代码。",
@@ -1231,12 +1220,27 @@
         "codeEntryDescription": "请输入登录电子邮件中的代码。代码仅在您请求链接的浏览器中有效。",
         "backToRequest": "改为请求新链接"
       },
+      "passkey": {
+        "signIn": "使用密钥登录",
+        "failed": "该密钥无法用于登录。请重试或选择其他登录方式。",
+        "unavailable": "密钥登录目前不可用。",
+        "addressMismatch": "密钥设置的地址与浏览器中的地址不同。请要求管理员检查应用程序URL。",
+        "tooManyRequests": "尝试次数过多。请稍候片刻后重试。"
+      },
       "twoFactor": {
         "title": "双因素身份验证",
         "description": "输入身份验证器应用程序中的 6 位验证码，或使用备用验证码。"
       },
       "troubleSigningIn": "登录遇到问题？",
-      "contactAdmin": "请联系系统管理员"
+      "contactAdmin": "请联系系统管理员",
+      "ldap": {
+        "description": "使用您的 {name} 用户名和密码登录。",
+        "unavailable": "目前无法访问该目录。请联系您的管理员。",
+        "noEmail": "您的目录帐户没有电子邮件地址。请联系您的管理员。",
+        "noAccount": "没有 TestPlanIt 帐户与您的目录帐户匹配。请联系您的管理员。",
+        "accountDisabled": "此帐户已被禁用。请联系您的管理员。",
+        "domainNotAllowed": "注册仅限于已批准的电子邮件域。请联系您的管理员。"
+      }
     },
     "passwordless": {
       "completingSignIn": "正在为您登录……",
@@ -1275,7 +1279,6 @@
       "error": "电子邮件验证失败",
       "expired": "验证链接已过期",
       "invalid": "无效的验证链接",
-      "alreadyVerified": "邮箱已验证",
       "toast": {
         "verifySuccess": {
           "description": "您现在可以登录您的账户了。"
@@ -1310,7 +1313,6 @@
       "title": "验证您的身份",
       "description": "请输入身份验证器应用程序中显示的 6 位验证码以继续。",
       "backupCodeLabel": "备份代码",
-      "backupCodeHint": "您还可以输入一个 8 位字符的备用代码。",
       "useAuthenticator": "请改用验证码",
       "useBackupCode": "改用备用代码",
       "signOut": "退出登录并使用其他帐户"
@@ -1323,24 +1325,14 @@
       "confirmPasswordLabel": "确认新密码",
       "signOut": "退出登录",
       "passwordsMustMatch": "密码不匹配。",
-      "genericError": "发生错误，请重试。",
-      "policyTitle": "密码要求：",
-      "policyMinLength": "至少 {count, number} 个字符",
-      "policyUppercase": "至少包含一个大写字母",
-      "policyLowercase": "至少包含一个小写字母",
-      "policyNumbers": "至少一个数字",
-      "policySpecialChars": "至少包含一个特殊字符（{chars}）"
+      "genericError": "发生错误，请重试。"
     }
   },
   "account": {
     "linkSso": {
       "description": "将您的帐户与单点登录提供商关联",
-      "availableProviders": "可用的单点登录提供商",
-      "linkWithGoogle": "与谷歌链接",
-      "linkWithSaml": "链接至 {name}",
       "accountLinked": "账户已成功关联",
       "linkingFailed": "账户关联失败",
-      "noProvidersAvailable": "目前没有可用于连接的单点登录 (SSO) 提供商。",
       "linkingInfo": "关联单点登录 (SSO) 提供商后，您可以使用该提供商而非密码登录。您现有的帐户数据将保持不变。",
       "signInWithGoogle": "使用 Google 登录",
       "enterpriseSamlSso": "企业级 SAML 单点登录",
@@ -1384,7 +1376,6 @@
       "seeAllMilestones": "{count, plural, =1 {查看 # 个里程碑} =2 {查看两个里程碑} other {查看全部 # 个里程碑}}",
       "seeAllTestCases": "{count, plural, =1 {查看 # 个测试用例} =2 {查看两个测试用例} other {查看全部 # 个测试用例}}",
       "latestTestCases": "最新测试用例",
-      "createdOn": "创建于",
       "seeAllTagsCount": "{count, plural, =1 {查看 # 个标签} =2 {查看两个标签} other {查看全部 # 个标签}}",
       "seeAllActiveSessions": "{count, plural, =1 {查看 # 个活动会话} =2 {查看两个活动会话} other {查看全部 # 个活动会话}}",
       "latestSessions": "最新会话",
@@ -1407,8 +1398,6 @@
     },
     "settings": {
       "description": "管理 {projectName}的设置",
-      "moreSettingsComingSoon": "更多设置即将推出",
-      "moreSettingsDescription": "更多项目配置选项将在未来的更新中在此处提供。",
       "junitIterationProperties": {
         "title": "迭代属性映射",
         "description": "导入时，每个测试用例的迭代索引将从名称与以下条目之一匹配的属性、特性或 trait 中读取（JUnit 属性、TestNG 特性、xUnit 特性、NUnit 属性）。请添加您的测试用例生成器使用的名称；查找不区分大小写。",
@@ -1430,23 +1419,17 @@
         "description": "管理此项目的第三方问题集成",
         "availableIntegrations": "可用的问题集成",
         "availableDescription": "选择一个问题集成方案来连接到此项目",
-        "configuredIntegration": "配置集成",
         "noIntegrationAssigned": "未分配集成问题",
         "noIntegrationDescription": "从可用选项中选择一个问题集成方案即可开始。",
         "selectIntegration": "选择要配置的问题集成",
         "integration": {
-          "assignError": "分配问题集成失败",
           "updateSuccess": "集成设置已更新",
           "updateError": "问题集成设置更新失败",
           "removeError": "移除问题集成失败",
           "removeIntegration": "移除集成",
           "confirmRemove": "您确定要移除 {name} 集成吗？",
-          "authDescription": "您需要使用 {provider} 进行身份验证才能使用此问题集成",
           "authenticating": "正在验证……",
-          "authSuccess": "身份验证成功",
           "selectProject": "选择 {provider} 项目",
-          "selectProjectPlaceholder": "选择要链接的项目",
-          "linkedProject": "关联项目",
           "loadProjectsError": "项目加载失败",
           "settingsSaved": "集成设置已成功保存",
           "saveSettingsError": "问题集成设置保存失败",
@@ -1457,22 +1440,12 @@
           "authorizeIntegration": "授权 {name}",
           "integrationSettings": "{name} 设置",
           "integrationSettingsDescription": "为该项目配置问题集成设置",
-          "selectExternalProject": "选择外部项目",
-          "refreshProjects": "刷新项目",
           "defaultIssueType": "默认问题类型",
           "selectDefaultIssueType": "选择默认问题类型",
-          "defaultIssueTypeDescription": "创建新问题时，此问题类型将被预先选中。",
-          "issueTypePlaceholder": "例如：缺陷、任务、故事",
-          "defaultComponent": "默认组件",
-          "componentPlaceholder": "例如，前端、后端",
           "automaticSync": "自动同步",
-          "automaticSyncDescription": "自动同步TestPlanIt与外部系统之间的问题",
           "simpleUrlDescription": "此问题集成使用简单的 URL 模式链接到外部问题。问题将使用配置的 URL 模式在新标签页中打开。",
-          "externalProjectHelp": "这将设置从 TestPlanIt 创建新问题的默认项目。您仍然可以链接和同步来自其他外部项目的问题——每个问题都跟踪其自身的源项目。",
           "linkedProjects": "链接的外部项目",
           "linkedProjectsDescription": "通过此集成连接的外部项目",
-          "noLinkedProjects": "没有链接外部项目",
-          "noLinkedProjectsDescription": "添加外部项目以启用问题搜索和同步。",
           "addProjects": "添加项目",
           "addSelected": "添加所选内容",
           "setAsDefault": "设置为默认值",
@@ -1484,8 +1457,6 @@
           "syncStatusCompleted": "已同步",
           "syncStatusError": "同步错误",
           "fanOutPartialFailure": "无法访问 {count} 个项目。正在显示 {successCount} 个项目的结果。",
-          "projectSelectorLabel": "项目",
-          "defaultIssueTypeHelp": "使用 TestPlanIt 创建新问题时，系统会自动选择此问题类型。如果您经常创建相同类型的问题，这将节省时间。",
           "automaticSyncHelp": "启用此功能后，当外部系统（通过 Webhook）检测到更改时，问题将自动同步。您也可以随时手动同步。",
           "removeWarningTitle": "移除此集成问题将导致：",
           "removeWarning1": "断开所有与此问题集成相关的问题（问题仍保留在数据库中）",
@@ -1493,7 +1464,7 @@
           "removeWarning3": "如果想再次使用此问题集成，则需要重新配置。",
           "removeWarning4": "移除为此集成配置的入站 Webhook",
           "switchIntegration": "交换机集成",
-          "switchWarningTitle": "切换到不同的AI模型将：",
+          "switchTrackerWarningTitle": "切换到不同的问题集成将：",
           "switchWarning1": "断开当前与问题集成关联的所有问题",
           "switchWarning2": "保留数据库中的问题（它们将不再关联）",
           "switchWarning3": "将当前问题集成配置替换为新的配置。",
@@ -1525,6 +1496,11 @@
             "settingsSaved": "里程碑同步设置已保存",
             "saveError": "保存里程碑同步设置失败"
           },
+          "resultComments": {
+            "title": "结果注释",
+            "description": "测试运行完成后，将其结果作为注释发布到其覆盖的{provider}问题上：链接到其测试用例、结果和运行的问题。每个问题包含一条注释，后续运行将更新该注释。注释会命名测试运行和链接的测试用例及其结果，并在TestPlanIt中链接到它们。",
+            "enableLabel": "在关联问题上发布结果"
+          },
           "requirementsConfig": {
             "title": "需求同步",
             "description": "同步哪些跟踪器问题类型计为需求。现有问题将被重新分类以匹配。",
@@ -1535,6 +1511,7 @@
             "labelsLabel": "标签",
             "labelsPlaceholder": "选择标签",
             "labelsAriaLabel": "需求标签",
+            "classifyBy": "按以下方式分类",
             "labelPreviewNote": "保存后，带有任何所选标签的问题将成为需求；未带有所选标签的问题将不再是需求。",
             "previewHeading": "此更改的影响",
             "becomingRequirements": "{count, plural, other {{count} 个问题将成为需求}}",
@@ -1549,6 +1526,9 @@
             "importStarted": "导入已开始。问题将在导入时显示。",
             "importFailed": "无法启动导入",
             "importAlreadyRunning": "此跟踪器项目已有一个正在运行的导入",
+            "importOfferBodyExactLabels": "{count, plural, one {{count} 个带有所选标签的问题在跟踪器中。} other {{count} 个带有所选标签的问题在跟踪器中。}}",
+            "importOfferBodyFloorLabels": "{count, plural, one {至少 {count} 个带有所选标签的问题在跟踪器中——导入不限于此数量。} other {至少 {count} 个带有所选标签的问题在跟踪器中——导入不限于此数量。}}",
+            "importOfferBodyUnknownLabels": "无法确定跟踪器中有多少个具有所选标签的问题。导入仍可以继续进行，并将导入每个匹配项。",
             "importNoTypes": "导入前请选择并保存至少一种问题类型",
             "importCountUnavailable": "无法确定跟踪器中有多少个问题",
             "importStopAction": "停止",
@@ -1562,6 +1542,7 @@
           }
         },
         "integrationAssigned": "集成任务已成功分配",
+        "integrationAssignedReconnecting": "{count, plural, one {一个没有集成的问题正在与此跟踪器进行检查，如果匹配将重新连接。} other {# 个没有集成的问题正在与此跟踪器进行检查，如果匹配将重新连接。}}",
         "integrationAssignError": "未能将问题集成分配给项目",
         "integrationRemoved": "集成已成功移除",
         "integrationRemoveError": "未能从项目中移除问题集成",
@@ -1592,6 +1573,9 @@
           },
           "clickup": {
             "description": "连接到 ClickUp 进行任务跟踪和项目管理。"
+          },
+          "openproject": {
+            "description": "连接到 OpenProject 以进行工作包跟踪。"
           }
         }
       },
@@ -1599,7 +1583,7 @@
         "description": "配置入站 Webhook 以保持关联问题同步。",
         "inboundDescription": "从您的问题跟踪器接收问题更新，并从连接的存储库提取请求和推送。",
         "outboundDescription": "配置出站 webhook，将 TestPlanIt 事件发送到 Slack 或任何 HMAC 签名的 URL。",
-        "directionInbound": "入境",
+        "directionInbound": "入站",
         "directionOutbound": "出站",
         "inboundAddButtonAllConfigured": "入站适配器已配置完成。",
         "inboundEmptyNoIntegration": "接收入站问题更新需要<link>问题集成</link>。请为您的项目分配一个以开始使用。",
@@ -1631,7 +1615,7 @@
         "secretCopied": "Webook 密钥已复制到剪贴板",
         "nextSteps": "接下来：将这些信息粘贴到问题跟踪器的 webhook 配置中，然后点击下方的“发送测试 webhook”来验证流程。保存密钥后，点击“完成”——密钥将无法再次显示。",
         "pageTitle": "网络钩子",
-        "inboundTab": "入境",
+        "inboundTab": "入站",
         "outboundTab": "出站",
         "outboundEmpty": "未配置任何出站 Webhook。请添加一个 Webhook，以便将 TestPlanIt 事件发送到 Slack 或任何经过 HMAC 签名的 URL。",
         "outboundAddButton": "添加出站 webhook",
@@ -1646,12 +1630,10 @@
         "outboundCreateUrlHelp": "目标 URL。Slack 传入 webhook URL 会自动检测。",
         "outboundCreateUrlPlaceholder": "https://hooks.slack.com/services/...",
         "outboundDetectedSlack": "检测到：Slack",
-        "outboundDetectedHmac": "检测到：通用 HMAC",
         "adapterLabelSlack": "松弛",
         "adapterLabelGenericHmac": "通用 HMAC webhook",
         "outboundCreateSubscriptionsTitle": "订阅",
         "outboundCreateSubscriptionsHelp": "选择哪些事件会触发到此目标位置。您可以稍后更改这些设置。",
-        "outboundSubsTestRunsAndSessions": "测试执行和会话",
         "outboundSubsTestRuns": "测试执行",
         "outboundSubsSessions": "会话",
         "outboundSubsScimUsers": "SCIM 用户",
@@ -1677,7 +1659,6 @@
           "scimGroupMemberAddedSummary": "新增成员（批量同步摘要）",
           "triggered": "已触发"
         },
-        "iterationResultHelp": "每次记录迭代结果时触发——无论是通过、失败、跳过还是其他任何状态。在长时间的自动化运行中应谨慎使用（每次迭代触发一次事件）。",
         "events": {
           "testRunCreated": "测试执行已创建",
           "testRunStateChanged": "测试执行状态已更改",
@@ -1705,11 +1686,12 @@
           "adoWorkitemCreated": "创建 Azure DevOps 工作项",
           "adoWorkitemUpdated": "Azure DevOps 工作项已更新",
           "adoWorkitemDeleted": "Azure DevOps 工作项已删除",
+          "openprojectWorkPackageCreated": "OpenProject 工作包已创建",
+          "openprojectWorkPackageUpdated": "OpenProject 工作包已更新",
           "webhookTest": "测试活动"
         },
         "outboundSubsIssues": "问题",
         "outboundSubsCases": "案例",
-        "outboundSubsSelectAll": "请选中此部分中的所有内容",
         "outboundCreateSubmit": "创建 webhook",
         "outboundCreateSuccess": "已创建出站 webhook。",
         "outboundCreateError": "创建出站 webhook 失败。",
@@ -1766,11 +1748,13 @@
         "setupStepsJiraStep1": "在 Jira 中，转到“设置”→“系统”→“WebHooks”（或您的 Jira 管理员的 webhook 配置页面）。",
         "setupStepsJiraStep2": "单击",
         "setupStepsJiraStep3": "在“问题相关事件”下，选中“已更新”，以便发送问题状态更改。",
+        "setupStepsJiraMilestones": "如果此项目从 Jira 同步里程碑，还请检查版本和冲刺事件。",
         "setupStepsJiraStep4": "保存 webhook。使用下面的“发送测试 webhook”来验证管道。",
         "setupStepsGithubStep1": "在您的 GitHub 存储库中，转到“设置”→“Webhooks”→“添加 webhook”。",
         "setupStepsGithubStep2": "将以下 URL 粘贴到“有效负载 URL”字段中。将内容类型设置为 application/json。",
         "setupStepsGithubStep3": "将以下秘密粘贴到“秘密”字段中。",
         "setupStepsGithubStep4": "选择",
+        "setupStepsGithubMilestones": "如果此项目从 GitHub 同步里程碑，还请检查\"里程碑\"。",
         "setupStepsGithubStep5": "点击“添加 webhook”。使用下面的“发送测试 webhook”来验证管道。",
         "setupStepsAdoStep1": "在 Azure DevOps 项目中，转到项目设置 → 服务挂钩 → 创建订阅。",
         "setupStepsAdoStep2": "选择",
@@ -1780,24 +1764,23 @@
         "setupStepsGitlabStep1": "在 GitLab 中，转到您的项目 → 设置 → Webhooks。",
         "setupStepsGitlabStep2": "将下方网址粘贴到网址栏中。将下方密钥粘贴到密钥令牌栏中。",
         "setupStepsGitlabStep3": "在“触发器”下，选中“问题事件”。",
+        "setupStepsGitlabMilestones": "如果此项目从 GitLab 同步里程碑，还请检查\"里程碑事件\"。",
         "setupStepsGitlabStep4": "点击“添加 webhook”。使用下面的“发送测试 webhook”来验证管道。",
         "setupStepsGiteaStep1": "在 Gitea 中，转到您的存储库 → 设置 → Webhooks。",
         "setupStepsGiteaStep2": "点击“添加 Webhook”，然后选择“Gitea”。",
         "setupStepsGiteaStep3": "将下方 URL 粘贴到“目标 URL”字段中。将下方密钥粘贴到“密钥”字段中。",
         "setupStepsGiteaStep4": "在“触发条件”下，选择“问题”。",
+        "setupStepsGiteaMilestones": "如果此项目从 Gitea 同步里程碑，还请选择\"问题已达成里程碑\"。",
         "setupStepsGiteaStep5": "点击“添加 Webhook”。使用下面的“发送测试 Webhook”来验证管道。",
-        "deliveriesTab": "送货",
+        "deliveriesTab": "投递",
         "filterConfigPlaceholder": "所有 webhook",
         "filterEventPlaceholder": "所有事件",
         "filterStatusFailed": "失败的",
-        "filterSinceDefault": "自…",
-        "filterUntilDefault": "直到…",
         "filterReset": "重置筛选器",
         "filterBulkReplayButton": "批量重放 {count, number} 出站失败",
         "filterBulkReplayHidden": "所有可见的故障都发生在入站端——请重新触发上游事件。",
         "deliveriesEmpty": "没有符合这些筛选条件的订单。",
         "deliveriesResetFilters": "重置筛选器",
-        "deliveriesLoadMore": "加载更多",
         "tableHeaderConfig": "Webhook",
         "tableHeaderEvent": "事件",
         "tableHeaderSubjectRef": "引用",
@@ -1853,11 +1836,12 @@
         "toastReEnableFailed": "重新启用失败： {error}",
         "inboundChooserRedmine": "Redmine",
         "inboundRedmineTitle": "Redmine 入站 webhook",
-        "inboundRedmineScopeHint": "redmine_webhook 插件不会对请求进行签名，因此此 webhook URL 即为凭据 — 请将其视为机密信息，如泄露应及时轮换。",
-        "setupStepsRedmineStep1": "在您的 Redmine 服务器上安装 redmine_webhook 插件（Redmine 没有内置的 webhook）。",
-        "setupStepsRedmineStep2": "在您的 Redmine 项目中，打开“设置”→“模块”并启用 Webhooks。",
-        "setupStepsRedmineStep3": "打开“设置”→“Webhooks”，粘贴上方的 URL，然后保存。",
-        "setupStepsRedmineStep4": "在 Redmine 中创建或更新一个问题；关联问题的状态将在此处同步。",
+        "inboundRedmineScopeHint": "Redmine 7.0 及更高版本使用 webhook 密钥对每次交付进行签名。Redmine 6 及更早版本通过 redmine_webhook 插件发送，该插件无法签名：webhook URL 因此成为唯一凭证，请妥善保管。",
+        "setupStepsRedmineStep1": "Redmine 7.0 或更高版本：管理员在\"管理\"→\"设置\"→\"API\"下启用\"启用 webhook\"，并为您的角色授予\"使用 webhook\"权限。",
+        "setupStepsRedmineStep2": "打开\"我的账户\"→\"Webhook\"，然后单击\"新建 webhook\"。将下方的 URL 粘贴到 URL 字段，将密钥粘贴到\"密钥\"字段。",
+        "setupStepsRedmineStep3": "选择您的项目，然后选择\"问题已创建\"和\"问题已更新\"事件。如果此项目从 Redmine 同步里程碑，还请选择三个版本事件。",
+        "setupStepsRedmineStep4": "保存 webhook。使用下方的\"发送测试 webhook\"来验证管道。",
+        "setupStepsRedmineStep5": "Redmine 6 或更早版本：安装 redmine_webhook 插件，在项目的\"设置\"→\"模块\"下启用 Webhook，在\"设置\"→\"Webhook\"下粘贴 URL，然后在此 webhook 上启用\"接受未签名的交付\"。",
         "inboundChooserMantisbt": "MantisBT",
         "inboundMantisbtTitle": "MantisBT 入站 webhook",
         "inboundMantisbtScopeHint": "MantisBT webhook 插件不会对请求进行签名，因此此 webhook URL 即为凭据 — 请将其视为机密信息，如泄露应及时轮换。",
@@ -1874,6 +1858,13 @@
         "setupStepsClickupStep1": "如果您将密钥留空，TestPlanIt 已为关联的列表在 ClickUp 中注册了此 webhook — ClickUp 中无需配置任何内容。",
         "setupStepsClickupStep2": "如果您通过 ClickUp 的 Create Webhook API 自己注册了 webhook，请确保其端点是下面的 URL，并将其订阅到 taskStatusUpdated 事件。",
         "setupStepsClickupStep3": "使用下面的",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject 入站 webhook",
+        "inboundOpenprojectScopeHint": "OpenProject 管理员为每个项目或选定的项目添加 webhook。当 webhook 具有签名密钥时，OpenProject 会对每个交付进行签名，并在其聚合期过后发送一次更改：5 分钟，除非管理员更改了它。",
+        "setupStepsOpenprojectStep1": "在 OpenProject 中，管理员打开 Administration → API 和 webhooks → Webhooks 并添加 webhook。",
+        "setupStepsOpenprojectStep2": "将以下 URL 粘贴到 Payload URL 字段中，并将密钥粘贴到 Signature secret 字段中。",
+        "setupStepsOpenprojectStep3": "在",
+        "setupStepsOpenprojectStep4": "保存 webhook。使用下面的\"发送测试 webhook\"来验证管道。",
         "actions": {
           "description": "TestPlanIt 在此 webhook 接收事件时所执行的操作。操作按列出的顺序运行。",
           "empty": "无操作。事件会被记录，但不会发生任何事情。",
@@ -1882,12 +1873,14 @@
           "dialogDescription": "选择触发此操作的事件以及它执行的操作。",
           "trigger": {
             "ISSUE_EVENT": "任何问题事件",
-            "ISSUE_STATUS_ENTERED": "问题状态更改"
+            "ISSUE_STATUS_ENTERED": "问题状态更改",
+            "ISSUE_CONTENT_CHANGED": "问题文本变更"
           },
           "triggerHelp": {
             "ISSUE_EVENT": "跟踪器发送的关于问题的任何事件。",
             "ISSUE_CREATED": "TestPlanIt 之前未见过的问题。",
-            "ISSUE_STATUS_ENTERED": "问题进入所选状态之一。"
+            "ISSUE_STATUS_ENTERED": "问题进入所选状态之一。",
+            "ISSUE_CONTENT_CHANGED": "TestPlanIt 中某问题的标题或描述已发生变更。"
           },
           "outcome": {
             "cases_drafted": "测试用例已起草",
@@ -1898,8 +1891,22 @@
             "no_target": "无存储库或默认状态",
             "draft_failed": "起草失败",
             "already_composed": "已为此更改创建运行",
-            "execute_failed": "未请求执行"
+            "execute_failed": "未请求执行",
+            "update_queued": "正在检查测试用例",
+            "cases_updated": "测试用例已更新",
+            "no_changes": "无需更改",
+            "up_to_date": "测试用例已是最新版本",
+            "update_failed": "检查测试用例失败"
           },
+          "updateCases": "使用 AI 更新测试用例",
+          "updateHelp": "问题的编辑确定后，AI 会将每个关联的测试用例与新文本进行对比。未经任何人确认的草稿将被重写。其他所有测试用例都会获得一条建议的变更，供人员应用或拒绝。",
+          "updateScope": "要检查的测试用例",
+          "updateScopeOptions": {
+            "all_linked": "所有关联到该问题的测试用例",
+            "ai_drafted": "仅限 AI 起草的测试用例"
+          },
+          "updateStateHelp": "更新添加的测试用例的状态。",
+          "updateNotifyHelp": "通知谁哪些内容发生了变更。如果未选择任何人，则会通知此问题的Draft操作所涉及的人员，或在没有这些人员时通知项目的管理员。每个人的通知偏好设置仍然适用。",
           "dragToReorder": "拖动以重新排序",
           "requirementsOnly": "仅需求",
           "requirementsOnlyHelp": "仅项目分类为需求的问题。",
@@ -1910,7 +1917,11 @@
           "notifyHelp": "草稿准备好供审查时，通知谁。每个人的通知首选项仍然适用。",
           "draftFolderNote": "由 {webhook} webhook 自动起草的测试用例。",
           "draftFolderNoteCases": "由系统用户起草；每个案例都链接到它所起草的问题。",
-          "viewFolder": "查看文件夹"
+          "viewFolder": "查看文件夹",
+          "promptConfigNone": "使用模板的或项目的",
+          "promptConfigHelp": "此规则生成测试用例所使用的提示。如果未选择任何提示，则使用模板的配置，然后使用项目的配置。",
+          "promptConfigUnavailableHelp": "此提示配置已被删除或停用。该操作改为使用模板的或项目的配置。",
+          "updatePromptConfigHelp": "此规则检查测试用例所使用的提示，无论其模板如何。如果未选择任何提示，则使用每个模板的配置，然后使用项目的配置。"
         },
         "codeRepos": {
           "empty": "没有为影响分析连接任何存储库。请先<link>连接一个</link>。",
@@ -1936,8 +1947,7 @@
           "autoExecute": "执行自动化用例",
           "autoExecuteHelp": "运行组成后,请求在此目标上自动执行其自动化用例。手动用例保留在运行中供测试人员使用。",
           "autoExecuteNoTargets": "未为此项目配置执行目标。<link>添加一个</link>以自动执行运行。",
-          "autoExecuteTargetMissing": "所选的执行目标已删除或禁用。运行仍会组成,但在您选择另一个目标之前不会请求执行。",
-          "autoExecuteSaveError": "无法保存自动执行设置"
+          "autoExecuteTargetMissing": "所选的执行目标已删除或禁用。运行仍会组成,但在您选择另一个目标之前不会请求执行。"
         },
         "inboundEmptyState": "还没有入站 webhook。<link>添加一个</link>以接收来自您的问题跟踪器的问题更新，或来自连接的存储库的拉取请求和推送。",
         "inboundChooserBitbucket": "Bitbucket",
@@ -1956,38 +1966,23 @@
       "aiModels": {
         "description": "配置AI模型以实现智能测试用例生成和分析",
         "availableModelsDescription": "从系统管理员配置的模型中选择一个默认的 AI 模型用于此项目。",
-        "currentModelSettings": "当前模型设置",
-        "currentModelDescription": "当前激活的 AI 模型配置详情： {name}",
         "noModelsAvailable": "目前没有可用的AI模型。请联系您的系统管理员，为您的组织配置AI模型。",
         "monthlyBudget": "每月预算",
-        "model": "模型",
-        "budget": "预算",
-        "streamingTooltip": "启用实时响应流",
         "systemDefault": "系统默认设置",
-        "setAsDefault": "设置为默认值",
-        "clearDefault": "清除默认设置",
-        "useForProject": "用于项目",
-        "removeModel": "清除默认设置",
-        "removeWarningTitle": "清除默认AI模型将：",
-        "removeWarning1": "除非已配置每个功能的单独设置，否则禁用 AI 驱动的功能。",
-        "removeWarning2": "移除用于测试用例生成和分析的备用模型",
-        "switchModel": "更改默认值",
-        "switchWarningTitle": "更改默认AI模型将：",
-        "switchWarning1": "改变本项目中人工智能功能的行为方式",
-        "switchWarning2": "可能会影响生成内容的质量和风格。",
         "modelAssigned": "本项目默认AI模型集",
         "modelAssignError": "设置默认AI模型失败",
-        "modelRemoved": "默认AI模型已清除",
-        "modelRemoveError": "清除默认AI模型失败",
-        "confirmRemove": "您确定要将“{name}”清除为该项目的默认值吗？",
         "confirmSwitch": "您确定要将默认值从“{from}”更改为“{to}”吗？",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/月"
-        },
         "promptConfig": "提示配置",
         "promptConfigDescription": "选择此项目要使用的 AI 提示配置。",
         "useSystemDefault": "使用系统默认值",
+        "defaultModel": "默认AI模型",
+        "noModelChosen": "尚未选择模型。选择一个以在此项目的屏幕上提供AI操作。",
+        "aiFeatures": {
+          "label": "AI功能",
+          "description": "关闭后，此项目中不会运行任何AI功能，其AI操作将被隐藏。模型设置会保留。",
+          "turnedOn": "此项目已启用AI功能",
+          "turnedOff": "此项目已禁用AI功能"
+        },
         "promptConfigChanged": "提示符配置已成功更新。",
         "featureOverrides": {
           "title": "每个特征的 LLM 覆盖",
@@ -2002,11 +1997,13 @@
           "projectOverride": "项目覆盖",
           "promptConfig": "提示配置",
           "noLlmConfigured": "未配置LLM",
+          "aiOff": "AI已关闭",
           "selectIntegration": "选择集成方式...",
           "overrideSaved": "功能覆盖已保存",
           "overrideCleared": "功能覆盖已清除",
           "overrideError": "保存功能覆盖失败"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {模板 {names} 有其自己的提示配置。对其测试用例的AI工作使用该配置，而不是这个。} other {这些模板有其自己的提示配置：{names}。对其测试用例的AI工作使用那些配置，而不是这个。}}"
       },
       "shares": {
         "title": "管理股份",
@@ -2030,10 +2027,6 @@
           "assignments": "正在使用"
         },
         "versionLabel": "v{version, number}",
-        "assignmentsCount": "{count, plural, =0 {0 个案例} =1 {# 个案例} other {# 个案例}}",
-        "rowsCount": "{count, plural, =0 {0 行} =1 {# 行} other {# 行}}",
-        "columnsCount": "{count, plural, =0 {0 列} =1 {# 列} other {# 列}}",
-        "actionsMenuLabel": "打开数据集操作",
         "actionOpen": "打开编辑器",
         "openLink": "打开",
         "create": {
@@ -2066,13 +2059,11 @@
           "saving": "保存",
           "savedHint": "所有更改已保存至版本 {version, number}",
           "unsavedHint": "未保存的更改",
-          "currentVersionLabel": "v{version, number} （当前）",
-          "currentVersionInitialLabel": "当前的",
-          "historicalVersionLabel": "v{version, number}",
           "historicalReadOnlyBanner": "您正在查看版本 {version, number}。编辑此版本将创建一个基于此版本的新分支。",
           "branchingBanner": "保存操作将创建一个从 v{version, number} 分支出来的新版本。",
           "saveError": "无法保存数据集",
-          "validationError": "部分数据无效，请在保存前检查。"
+          "validationError": "部分数据无效，请在保存前检查。",
+          "conflict": "此数据集的版本 {version, number} 在您编辑时已保存。您可以放弃您的更改并加载该版本，或用您的版本覆盖它。它保留在版本历史中。"
         },
         "saveSuccess": "已保存版本 {version, number}",
         "saveSuccessBranched": "已保存版本 {newVersion, number} （分支自 v{fromVersion, number}）",
@@ -2083,9 +2074,7 @@
           "historicalItemLabel": "v{version, number}",
           "historicalItemBy": "作者： {name}",
           "noVersionsYet": "暂无已保存版本"
-        },
-        "datasetTabSharedReadOnlyHint": "版本 {version, number}的只读视图。切换到当前版本进行编辑。",
-        "datasetTabSharedEditorHint": "完成后点击“保存”。每次保存都会创建一个新版本。"
+        }
       },
       "quickScript": {
         "description": "启用 QuickScript 并连接代码库，以进行 AI 辅助测试生成。",
@@ -2118,7 +2107,6 @@
           "assignedLabel": "已分配模板",
           "selectPlaceholder": "选择要分配的模板……",
           "defaultLabel": "默认模板",
-          "defaultPlaceholder": "无（使用全局默认值）",
           "assigned": "已分配",
           "save": "保存模板作业",
           "saved": "模板分配已保存",
@@ -2164,7 +2152,6 @@
           "pathLabel": "路径",
           "patternLabel": "模式",
           "previewFiles": "预览文件",
-          "scanningRepo": "正在扫描存储库文件… ({seconds}s)",
           "title": "路径模式",
           "truncatedBadge": "结果可能不完整（受提供商限制）"
         },
@@ -2177,8 +2164,6 @@
         },
         "refreshComplete": "缓存已刷新：{fileCount} 个文件",
         "refreshInProgress": "缓存刷新仍在后台运行。完成后将在此处更新。",
-        "refreshRateLimited": "缓存已刷新：列出了 {fileCount} 个文件，缓存了 {contentCached}/{fileCount} 个内容（速率受限——请再次刷新以完成）",
-        "refreshSuccess": "缓存已刷新： {fileCount} 个文件（已缓存{contentCached} 个内容）",
         "repository": {
           "branchLabel": "分支",
           "branchesTruncatedHint": "显示前 {count, number} 个分支。输入以搜索整个存储库。",
@@ -2280,7 +2265,7 @@
         "editWindow": {
           "label": "结果编辑窗口",
           "description": "结果记录后，仍可在一段时间内进行编辑。窗口关闭后，修改需要重新尝试。系统管理员始终可以进行编辑。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeInheritNoLimit": "继承系统默认值（无限制）",
           "modeDisable": "禁用此项目的编辑功能",
           "modeCustom": "自定义窗口",
@@ -2298,7 +2283,7 @@
         "abandonedRuns": {
           "label": "废弃自动化清理",
           "description": "在自动化运行因废弃而关闭之前，等待下一个结果的时长。手动运行不受影响。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeInheritOff": "继承系统默认值（关闭）",
           "modeDisable": "为此项目禁用",
           "modeCustom": "自定义空闲阈值",
@@ -2317,7 +2302,7 @@
           "description": "审核人有多长时间可以在此项目中撤销自己的决定。系统管理员不受此限制的约束。",
           "systemLockedTitle": "系统范围内已禁用恢复功能",
           "systemLockedDescription": "管理员已为每个项目关闭恢复审核决定的功能。此设置无法在此处更改。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeDisable": "禁用此项目的恢复功能",
           "modeCustom": "自定义窗口",
           "minutesBefore": "限制",
@@ -2428,11 +2413,11 @@
           "scanCancelled": "上次扫描已取消"
         },
         "bulk": {
-          "label": "{count, plural, other {所有 # 个存储库:}}",
-          "scanRecentHint": "在{count, plural, other {所有 # 个已连接的存储库}}中重新扫描最近的提交。",
-          "scanFullHint": "遍历{count, plural, other {所有 # 个已连接的存储库}}的分支上的每个提交，并为现有工单回填代码引脚。",
-          "scanFullConfirm": "这将遍历{count, plural, other {所有 # 个已连接的存储库}}的分支上的每个提交。存储库一次扫描一个，因此这可能需要很长时间，每次遍历都会通过提供商的 API 读取提交，这会计入其速率限制。",
-          "checkStaleHint": "根据每个分支提示检查{count, plural, other {所有 # 个已连接的存储库}}的代码引脚。",
+          "label": "{count, plural, =1 {您的存储库:} other {所有 # 个存储库:}}",
+          "scanRecentHint": "在{count, plural, =1 {已连接的存储库} other {所有 # 个已连接的存储库}}中重新扫描最近的提交。",
+          "scanFullHint": "遍历{count, plural, =1 {已连接的存储库} other {所有 # 个已连接的存储库}}的分支上的每个提交，并为现有工单回填代码固定。",
+          "scanFullConfirm": "这将遍历{count, plural, =1 {已连接的存储库} other {所有 # 个已连接的存储库}}的分支上的每个提交。存储库一次扫描一个，因此这可能需要很长时间，每次遍历都会通过提供商的 API 读取提交，这会计入其速率限制。",
+          "checkStaleHint": "根据每个分支提示检查{count, plural, =1 {已连接的存储库} other {所有 # 个已连接的存储库}}的代码固定。",
           "removeStaleHint": "删除{repos, plural, other {# 个存储库}}中的{count, plural, other {# 个过期的代码固定}}。",
           "removeConfirm": "删除上次检查无法在分支提示处找到的{count, plural, other {# 个代码固定}}，跨越{repos, plural, other {# 个存储库}}？",
           "queued": "已为{count, plural, other {# 个存储库}}排队。{skipped, plural, =0 {} other { # 个已在运行。}}",
@@ -2474,30 +2459,34 @@
       },
       "access": {
         "editButton": "编辑项目访问权限",
-        "adminOnlyNote": "只有系统管理员可以修改项目访问权限。"
+        "adminOnlyNote": "项目访问权限由系统管理员和在此项目中具有项目访问控制角色权限的用户更改。",
+        "saveError": "某些项目访问权限更改无法保存。",
+        "lockedRow": "只有系统管理员可以更改此访问权限。",
+        "sourceColumn": "访问来源",
+        "sourceUserOverride": "用户覆盖",
+        "usersTabNote": "只有直接添加到此项目的用户才会在此列出。其他用户则通过组或项目的默认访问权限获得访问权限；访问页面上的列表显示了所有用户。",
+        "sourceHelp": {
+          "userOverride": "为此用户在此项目上所做的设置。它决定了哪个角色适用于他们。它不会删除他们的群组或项目默认允许的内容；只有",
+          "group": "此用户在此项目上没有自己的设置。他们从组 {group} 获得此处的角色。",
+          "projectDefault": "此用户及其任何组在此项目上都没有设置。项目的默认访问权限决定了其角色。",
+          "systemAdmin": "系统管理员对每个项目都拥有完全访问权限，无论此处设置如何。",
+          "systemProjectAdmin": "作为此项目成员的系统项目管理员对其拥有完全访问权限。"
+        }
       }
     },
     "matrix": {
-      "metaTitle": "矩阵视图",
       "pageTitle": "参数化测试迭代矩阵",
       "loading": "载荷矩阵…",
       "loadError": "无法加载矩阵视图。请重试或缩小筛选范围。",
-      "cellCapShort": "此矩阵将生成 {cells, number} 个单元格，超出 {threshold, number} 个单元格的限制。请缩小筛选范围以继续。",
       "caseColumnHeader": "案例/参数行",
       "cellSummary": "{pass, number} 通过， {fail, number} 失败， {notRun, number} 未运行",
       "popoverTitle": "{count, plural, =1 {# 迭代次数} other {# 迭代次数}}",
-      "iterationUnlabeled": "迭代 #{index, number}",
       "popoverInflightHint": "飞行中的迭代一旦记录下来，就会显示在这里。",
       "popoverNoTimestamp": "—",
-      "filterStatus": "{count, plural, =0 {状态} one {状态 (#)} other {状态 (#)}}",
-      "filterConfig": "{count, plural, =0 {配置} one {配置 (#)} other {配置 (#)}}",
-      "filterDataset": "{count, plural, =0 {数据集} one {数据集 (#)} other {数据集 (#)}}",
       "filterDatasetLabel": "数据集",
       "filterStatusPlaceholder": "任何状态",
       "filterConfigPlaceholder": "任何配置",
       "filterDatasetPlaceholder": "任何数据集",
-      "filterDateFrom": "从",
-      "filterDateTo": "到",
       "configNone": "（无配置）",
       "clearFilter": "清除",
       "resetFilters": "重置筛选器",
@@ -2578,7 +2567,6 @@
       "reopen": "重新开放"
     },
     "dates": {
-      "pickStartDate": "选择开始日期",
       "pickCompletionDate": "拣货完成日期",
       "selectDate": "选择日期...",
       "completionWarning": "警告：这将把该里程碑标记为已完成"
@@ -2649,6 +2637,8 @@
       "kindRelease": "发布",
       "kindSprint": "迭代",
       "searchPlaceholder": "搜索发布和迭代……",
+      "searchPlaceholderReleases": "搜索发布版本……",
+      "searchPlaceholderSprints": "搜索冲刺……",
       "emptyFiltered": "没有符合筛选条件的里程碑。",
       "partialWarning": "无法获取部分 {provider} 项目：",
       "importing": "正在从 {provider} 导入 {count, plural, other {# 个里程碑}}……",
@@ -2658,15 +2648,15 @@
     "sync": {
       "managedByJira": "由 {provider} 管理",
       "lastSynced": "上次同步：{time}",
-      "providerJira": "Jira",
-      "providerGitHub": "GitHub",
       "sourceBadge": "{provider} · {kind} · {state}",
-      "syncNow": "立即同步",
       "unlinkMenuItem": "取消与 {provider} 的链接",
       "unlinkConfirmTitle": "取消链接里程碑？",
       "unlinkConfirmDescription": "这将停止与跟踪器的同步：字段将再次变为可编辑状态，已同步的问题链接将变为手动链接（您可以保留或移除），之后可以通过重新导入该工件来重新建立链接。",
       "unlinkSuccess": "里程碑已与跟踪器取消链接。",
       "unlinkError": "取消里程碑链接失败。",
+      "syncNow": "立即同步",
+      "syncSuccess": "里程碑已与 {provider} 同步。",
+      "syncError": "里程碑同步失败。",
       "sourceRemoved": "在 {provider} 中已移除源",
       "mergedInto": "已合并到 {target}"
     },
@@ -2697,29 +2687,23 @@
       "columnCoverage": "覆盖率",
       "columnSource": "来源",
       "sourceSynced": "已同步",
-      "coveragePassed": "通过",
-      "coverageFailed": "失败",
-      "coverageInProgress": "进行中",
-      "coverageNotRun": "未运行",
       "coverageUncovered": "未覆盖",
       "filterAllCoverage": "所有覆盖率",
       "filterAllSources": "所有来源",
       "filterAllTypes": "所有类型",
       "empty": "尚无问题链接到此里程碑。",
       "emptyFiltered": "没有符合当前筛选条件的问题。",
-      "managedByJira": "由 Jira 管理 — 请在 Jira 中的版本/迭代中移除它",
       "linkSuccess": "问题已链接到此里程碑。",
       "linkError": "将问题链接到此里程碑失败。",
       "unlinkSuccess": "问题已从此里程碑中移除。",
       "unlinkError": "从此里程碑中移除问题失败。",
-      "overflowTitle": "Jira 中还有更多问题",
-      "overflowDescription": "这些问题存在于已链接的 Jira 版本/迭代中，但尚未在此处链接。",
-      "overflowCapped": "已限制为 {cap, number} 个 — Jira 中还有 {overflowTotal, number} 个",
-      "overflowMoreAvailable": "Jira 中还有 {overflowTotal, number} 个可用",
+      "overflowTitle": "{provider} 中的更多问题",
+      "overflowDescription": "这些问题在关联的 {provider} 版本或冲刺中，但还未在此链接。",
+      "overflowCapped": "上限为 {cap, number} — {provider} 中还有 {overflowTotal, number} 个",
+      "overflowMoreAvailable": "{provider} 中还有 {overflowTotal, number} 个可用",
       "overflowImportAction": "导入并链接",
       "overflowImportSuccess": "导入已开始 — 问题将在同步后显示。",
-      "overflowImportError": "从 Jira 导入成员问题失败。",
-      "emptyCta": "链接一个问题以开始使用。",
+      "overflowImportError": "无法从 {provider} 导入成员问题。",
       "unlinkConfirmTitle": "取消链接问题？",
       "unlinkConfirmDescription": "这将从此里程碑中移除该问题。问题本身会被保留，之后可以再次链接。",
       "totalsUncovered": "{count, plural, other {# 个未覆盖问题}}",
@@ -2777,8 +2761,7 @@
     "messages": {
       "createSuccess": "会话创建成功",
       "createSuccessMultiple": "{count, number} 会话创建成功",
-      "duplicateSuccess": "会话已成功复制",
-      "duplicateSuccessMultiple": "{count} 会话已成功复制"
+      "restrictedValuesNotCopied": "{count, plural, one {一个受限字段值未被复制。您的角色需要在会话受限字段上具有添加/编辑权限才能设置。} other {# 个受限字段值未被复制。您的角色需要在会话受限字段上具有添加/编辑权限才能设置它们。}}"
     },
     "duplicateDialog": {
       "title": "重复会话",
@@ -2790,8 +2773,7 @@
       "failedToCreate": "创建新会话失败",
       "failedToCreateVersion": "创建会话版本失败",
       "nameAlreadyExists": "会话名称已存在。请选择一个新名称。",
-      "createFailed": "创建会话失败",
-      "duplicateFailed": "会话复制失败"
+      "createFailed": "创建会话失败"
     },
     "validation": {
       "nameMinLength": "名称必须至少包含 2 个字符。",
@@ -2830,7 +2812,6 @@
     "summary": {
       "workDistributionDescription": "预计剩余总时间：",
       "recentResultsTitle": "近期业绩概要",
-      "recentResultsDescription": "会话结果总结。",
       "noRecentResults": "近期未记录任何会话结果。",
       "completionTrendTitle": "完成趋势",
       "completionTrendDescription": "每月完成的会话数量。",
@@ -2916,12 +2897,6 @@
       "adminAddProject": "添加您的第一个项目即可开始！",
       "footer": "需要获得访问权限才能查看和参与测试计划活动。"
     },
-    "getStarted": {
-      "title": "开始使用",
-      "description": "当您准备开始规划时，添加您自己的项目。",
-      "adminAddProject": "创建您的第一个项目",
-      "footer": "演示项目包含示例数据，您可以随时浏览或删除。"
-    },
     "noProjectAccess": {
       "description": "您无权访问此项目。",
       "contact": "请联系您的项目管理员申请访问权限。"
@@ -2932,7 +2907,29 @@
       "activeRuns": "{count, plural, =0 {# 当前运行} =1 {# 当前运行} other {# 当前运行}}",
       "automationRunsInProgress": "{count, plural, =0 {# 个自动化运行正在进行} =1 {# 个自动化运行正在进行} other {# 个自动化运行正在进行}}",
       "activeSessions": "{count, plural, =0 {# 当前会话} =1 {# 当前会话} other {# 当前会话}}",
-      "issues": "{count, plural, =0 {# 问题} =1 {# 问题} other {# 问题}}"
+      "issues": "{count, plural, =0 {# 问题} =1 {# 问题} other {# 问题}}",
+      "assignedToYou": "{count, plural, =1 {# 个分配给你的测试用例在等待} other {# 个分配给你的测试用例在等待}}"
+    },
+    "lastActivity": "最后活动",
+    "noActivity": "还没有测试活动",
+    "setupChecklist": {
+      "title": "设置 TestPlanIt",
+      "progress": "{done} 个（共 {total} 个）已完成",
+      "items": {
+        "createProject": "创建您的第一个项目",
+        "inviteTeam": "邀请您的团队",
+        "connectIssueTracker": "连接问题跟踪器",
+        "connectAiProvider": "连接 AI 提供商",
+        "setUpSso": "设置单点登录"
+      },
+      "open": "打开",
+      "hint": "勾选您已通过其他方式完成或不需要的任何项目。勾选适用于所有管理员。",
+      "hide": "隐藏检查清单",
+      "hideConfirm": {
+        "title": "隐藏设置检查清单？",
+        "description": "它将不再出现在您的主页上。若要重新显示，请从帮助菜单中选择“设置清单”。其他管理员在自行隐藏之前仍会看到它。"
+      },
+      "demoNote": "演示项目包含示例数据，您可以随时浏览或删除。"
     }
   },
   "users": {
@@ -2941,11 +2938,8 @@
     "profile": {
       "title": "用户个人资料",
       "edit": {
-        "title": "编辑个人资料",
         "timezonePlaceholder": "选择或搜索时区...",
         "timezoneRequired": "必须填写时区信息。",
-        "avatarUpdated": "头像更新成功。",
-        "avatarUpdateError": "头像更新失败。",
         "deleteAvatar": "删除头像",
         "deleteAvatarConfirm": "您确定要删除您的 {name}吗？",
         "emailDisabledForSso": "单点登录 (SSO) 帐户的电子邮件地址无法更改。请通过您的身份提供商更新电子邮件地址。",
@@ -2989,7 +2983,6 @@
       "notifications": {
         "title": "通知偏好设置",
         "description": "自定义接收通知的方式",
-        "currentGlobal": "当前全局设置： {mode}",
         "mode": {
           "label": "通知模式",
           "useGlobal": "使用全局设置"
@@ -3074,9 +3067,17 @@
             "label": "AI 起草的测试用例",
             "description": "webhook 操作为问题起草了测试用例，并将您列为审阅者。"
           },
+          "CASES_UPDATED": {
+            "label": "问题变更后测试用例已更新",
+            "description": "某问题的文本已变更，且 Webhook 操作已重写草稿或建议对您审核或已命名的测试用例进行变更。"
+          },
           "INTEGRATION_AUTH_EXPIRED": {
             "label": "集成需要重新授权",
             "description": "与集成的连接已过期或被撤销，必须重新连接。"
+          },
+          "WEBHOOK_ENDPOINT_DISABLED": {
+            "label": "Webhook端点已禁用",
+            "description": "您管理的项目中的出站webhook因连续发送失败次数过多而被关闭。"
           },
           "SYSTEM_ANNOUNCEMENT": {
             "label": "管理员公告",
@@ -3089,6 +3090,10 @@
           "USER_REGISTERED": {
             "label": "新用户注册",
             "description": "新用户通过表单、SSO 或 SAML 注册。"
+          },
+          "NEW_RELEASE_AVAILABLE": {
+            "label": "新的TestPlanIt版本",
+            "description": "此实例运行的TestPlanIt版本比发布的较新版本要旧。"
           },
           "ALERT_TRIGGERED": {
             "label": "警报",
@@ -3129,7 +3134,6 @@
         "loadMore": "加载中",
         "viewDetails": "查看详情",
         "columnAction": "操作",
-        "columnTimestamp": "时间戳",
         "allActions": "所有操作",
         "allTypes": "所有类型",
         "noMatchingEntries": "没有符合所选筛选条件的条目。",
@@ -3137,6 +3141,7 @@
       },
       "trash": {
         "description": "已删除的项目仍可从此处恢复。",
+        "truncated": "仅列出每种类型最近删除的 {count, number} 项。恢复其中一些以查看较旧的项。",
         "empty": "您的垃圾箱中没有内容。删除的项目可在{days, plural, one {# 天} other {# 天}}内从此处恢复。",
         "disabled": "自助恢复已关闭。请向管理员咨询以从",
         "timeLeftColumn": "剩余时间",
@@ -3218,6 +3223,32 @@
         "errors": {
           "nameRequired": "令牌名称为必填项。"
         }
+      },
+      "passkeys": {
+        "title": "密钥",
+        "description": "密钥让您可以使用设备的指纹、面部或PIN码而不是密码登录。",
+        "add": "添加密钥",
+        "addTitle": "添加密钥",
+        "addDescription": "确认您的身份，然后按照浏览器提示创建密钥。",
+        "nameLabel": "密钥名称",
+        "namePlaceholder": "例如：MacBook、手机",
+        "passwordLabel": "当前密码",
+        "codeLabel": "身份验证器代码",
+        "noPasskeys": "尚未添加任何密钥。",
+        "removeTitle": "删除密钥？",
+        "removeDescription": "此密钥将不再能登录此账户。它也将保留在持有它的设备或密码管理器中，直到在那里被删除。",
+        "disabledNotice": "密钥登录已关闭。在管理员重新启用之前，无法添加或使用密钥。",
+        "notSupported": "此浏览器不支持密钥。",
+        "errors": {
+          "invalidPassword": "当前密码不正确。",
+          "passwordNotSet": "添加密钥前请先设置密码。",
+          "tooManyAttempts": "尝试次数过多。请稍后重试。",
+          "limitReached": "此账户已达到密钥数量上限。请删除一个后再添加。",
+          "alreadyRegistered": "此设备已为此账户注册了密钥。",
+          "registrationFailed": "无法添加密钥。请重试。",
+          "unavailable": "此账户不支持密钥。",
+          "removeFailed": "无法删除密钥。"
+        }
       }
     },
     "access": {
@@ -3261,7 +3292,16 @@
       "metadataRegion": "测试用例元数据",
       "versionCreated": "版本 {version}",
       "latestVersionUpdated": "版本 {version, number}（最新）",
-      "historyView": "测试用例历史记录视图"
+      "historyView": "测试用例历史记录视图",
+      "loadFromVersion": "从版本加载值",
+      "loadConfirmTitle": "将版本 {version} 加载到表单中？",
+      "loadConfirmDescription": "您未保存的编辑将被版本 {version} 中的值替换。",
+      "loadConfirmAction": "加载版本",
+      "loadedFromVersion": "表单保存了此测试用例的版本 {version}。工作流状态和文件夹保持不变。在您保存之前，不会保存任何内容，保存会创建一个新版本。",
+      "fieldValuesNotRecorded": "该版本未记录其自定义字段值，因此字段保留测试用例现在拥有的值。",
+      "skippedFields": "{count, plural, one {字段 {fields} 不在此模板中，因此未加载其值。} other {字段 {fields} 不在此模板中，因此未加载其值。}}",
+      "skippedTags": "{count, plural, one {标签 {tags} 不再存在，未加载。} other {标签 {tags} 不再存在，未加载。}}",
+      "skippedIssues": "{count, plural, one {该版本中的 # 个关联问题不再可链接，未加载。} other {该版本中的 # 个关联问题不再可链接，未加载。}}"
     },
     "auditLog": {
       "description": "此测试用例记录的所有更改。"
@@ -3289,22 +3329,16 @@
       "removedFromCase": "已从测试用例中移除",
       "confirmDelete": "确认删除步骤 {number, number}？",
       "createSharedSteps": "创建共享 {number, plural, one {步骤} other {步骤}}",
-      "sharedStepsName": "共享步骤名称",
       "sharedStepsDescription": "输入您新共享的步骤 {number, plural, one {的名称} other {步骤}}。这将包括 {number, plural, one {# 已选步骤} other {# 已选步骤}}。",
       "notifications": {
         "noStepsSelectedOrNameEmptyWarning": "请选择步骤并输入名称以创建共享步骤。",
-        "failedToCreateSharedStepGroupError": "创建共享步骤失败，请重试。",
-        "sharedStepGroupCreatedSuccess": "共享步骤创建成功！",
-        "genericSharedStepCreationError": "创建共享步骤时发生未知错误。请重试。",
         "errorCreatingSharedGroup": "创建共享步骤失败，请重试。",
         "sharedGroupCreatedSuccess": "共享步骤组创建成功！",
         "failedToCreateSharedGroupError": "创建共享组失败，请重试。"
       },
       "selectSharedStepsTitle": "选择共享步骤",
       "selectSharedStepsDescription": "选择要添加到测试用例中的共享步骤。",
-      "sharedStepsListPlaceholder": "正在加载共享步骤...",
       "sharedStepsNamePlaceholder": "输入名称以标识共享步骤",
-      "noSharedStepsFound": "未找到此项目的共享步骤。",
       "sharedStepGroupTitle": "共享步骤： {name}",
       "confirmDeleteSharedStepBlock": "您确定要从此测试用例中移除共享步骤块“{name}”吗？这不会删除共享步骤组本身。",
       "removeBlockButton": "移除障碍",
@@ -3313,7 +3347,6 @@
       "searchSharedStepsPlaceholder": "选择共享步骤...",
       "stepsCountLabel": "{count, plural, =0 {# 步骤} =1 {# 步骤} other {# 步骤}}",
       "reviewSelectedStepsTitle": "回顾选定步骤",
-      "noStepsInSelectedGroup": "所选组没有步骤。",
       "sharedGroupSuffix": "（共享步骤）",
       "unnamedSharedGroup": "未命名的共享步骤",
       "noStepsInSelectedSharedGroup": "所选共享组没有步骤。",
@@ -3324,8 +3357,6 @@
       }
     },
     "testCase": {
-      "toggleAutomated": "切换自动测试",
-      "editAttachmentsIndividually": "单独编辑附件。",
       "automatedStatus": "自动化测试是 {status}"
     },
     "templateNotAssignedWarning": "此测试用例使用了模板“{templateName}”，但该模板当前未分配给项目“{projectName}”。您可能需要将此模板分配给该项目，或者修改测试用例以使用其他模板。",
@@ -3356,12 +3387,10 @@
     },
     "dragDrop": {
       "move": "移动",
-      "promptTitle": "你想做什么？",
       "copying": "正在复制…",
       "copyComplete": "{count, plural, =1 {已复制 1 个案例至 {folder}} other {已复制 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
       "moveComplete": "{count, plural, =1 {已移动 1 个案例至 {folder}} other {已移动 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
       "copyError": "{count, plural, =1 {无法将 1 个案例复制到 {folder}} other {无法将 # 个案例复制到 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
-      "moveError": "{count, plural, =1 {无法将 1 个案例移动到 {folder}} other {无法将 # 个案例移动到 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
       "copyAlreadyRunning": "另一份拷贝正在制作中，请稍候。",
       "currentSuffix": "（当前的）",
       "moveDisabledSameFolder": "案例已在此文件夹中",
@@ -3407,12 +3436,12 @@
       "testResultHistoryDescription": "查看此测试用例的测试结果历史记录",
       "viewElapsedTimeReport": "经过时间报告",
       "noTestResults": "未找到此测试用例的测试结果",
+      "resultLinkNotFound": "找不到链接的结果。它可能已被删除。",
       "unknownRun": "未知运行",
       "currentRunBadge": "当前",
       "currentRunTooltip": "您正在查看的测试运行",
       "attempt": "试图",
       "invalidProject": "无效项目",
-      "noSearchResults": "没有符合您搜索条件的案例。",
       "bulkEdit": "批量编辑",
       "createTestRun": "创建测试执行",
       "addToRunDraftBlocked": "如果此项目的“从测试运行中排除草稿案例”选项已启用，则无法将草稿案例添加到运行中。",
@@ -3446,7 +3475,7 @@
         "errors": {
           "templateRequired": "需要选择模板",
           "folderRequired": "此导入位置需要选择文件夹。",
-          "fileRequired": "需要 CSV 或 Markdown 文件。",
+          "fileRequired": "需要CSV、Markdown或TestRail XML文件",
           "markdownParseFailed": "解析 Markdown 文件失败",
           "markdownLlmFailed": "AI解析不可用，使用标准解析器",
           "validationTitle": "导入验证失败",
@@ -3490,7 +3519,13 @@
         },
         "page2": {
           "title": "将 CSV 列映射到字段",
+          "titleMarkdown": "将Markdown字段映射到模板字段",
+          "titleTestRail": "将TestRail字段映射到模板字段",
+          "titleTestLink": "将 TestLink 字段映射到模板字段",
           "description": "将 CSV 文件中的每一列映射到模板中的一个字段，或者选择忽略它。",
+          "descriptionMarkdown": "将Markdown文件中找到的每个字段映射到模板中的字段，或选择忽略它。",
+          "descriptionTestRail": "将每个TestRail字段映射到模板中的字段，或选择忽略它。",
+          "descriptionTestLink": "将每个 TestLink 字段映射到模板中的字段，或选择忽略它。",
           "ignoreColumn": "忽略列",
           "requiredFieldsWarning": "{count, plural, one {# 必填字段为} other {# 必填字段为}} 未映射",
           "caseIdHint": "这必须是数字案例ID — 此项目中的匹配案例将被覆盖。其他行将以新ID创建。"
@@ -3519,6 +3554,40 @@
             "noStepColumn": "已启用多行模式，但未检测到步骤列。预期列类型为：步骤内容、步骤、步骤、操作、描述（不区分大小写）。每个 CSV 行将作为单独的测试用例导入。",
             "noKeyColumn": "已启用多行模式，但未映射 ID 或名称列。请在上一步映射 ID 或名称列，以便将行分组到案例中。",
             "noGrouping": "已启用多行模式，但未对任何行进行分组。每行都有不同的 ID/名称，因此每一行都将成为单独的测试用例。对于后续行，请将 ID 和名称留空，或者在属于同一测试用例的行中重复使用相同的 ID/名称。"
+          }
+        },
+        "testRail": {
+          "summary": "{cases, plural, one {TestRail套件\"{suite}\"包含# 个测试用例，共{sections, plural, one {# 个部分}other {# 个部分}}。} other {TestRail套件\"{suite}\"包含# 个测试用例，共{sections, plural, one {# 个部分}other {# 个部分}}。}}",
+          "summaryUnnamed": "{cases, plural, one {此TestRail套件包含#个测试用例在{sections, plural, one {#个部分} other {#个部分}}中。} other {此TestRail套件包含#个测试用例在{sections, plural, one {#个部分} other {#个部分}}中。}}",
+          "notIncluded": "导出仅包含测试用例和部分。不包括附件、图像、测试运行、结果、用户和用例历史记录。导入不会创建模板和字段，请在导入前设置模板。",
+          "unrecognizedFields": "{count, plural, one {字段{fields}的结构此导入不识别。其值作为纯文本导入。} other {字段{fields}的结构此导入不识别。其值作为纯文本导入。}}",
+          "suiteFolder": "将部分放在新文件夹中",
+          "suiteFolderName": "文件夹名称",
+          "templateFilter": {
+            "label": "TestRail模板",
+            "all": "所有模板({count, number})",
+            "option": "{name}({count, number})",
+            "help": "每次导入将用例映射到一个模板。如果TestRail模板需要不同的模板，请分别为每个模板运行一次导入。"
+          },
+          "imageMarker": "[图像未导入]",
+          "imagesReplaced": "{count, plural, one {文本中# 张图像指向TestRail且无法导入。已用\"{marker}\"替换。} other {文本中# 张图像指向TestRail且无法导入。每张都已用\"{marker}\"替换。}}",
+          "variables": "{count, plural, one {#个测试用例在其步骤中使用TestRail变量。每个变量都成为测试用例的参数。这些值不在文件中，因此请在导入后将它们添加到测试用例的数据集中。} other {#个测试用例在其步骤中使用TestRail变量。每个变量都成为其测试用例的参数。这些值不在文件中，因此请在导入后将它们添加到每个测试用例的数据集中。}}",
+          "unreadEstimates": "{count, plural, one {# 个测试用例的预计值无法读取且保留为空。} other {# 个测试用例的预计值无法读取且保留为空。}}",
+          "errors": {
+            "invalidXml": "此文件无法作为XML读取。",
+            "notASuite": "此 XML 文件不是 TestRail 或 TestLink 导出文件。在 TestRail 中，打开套件的测试用例页面并将其导出为 XML。在 TestLink 中，将测试项目或测试套件导出为 XML。",
+            "noCases": "此TestRail导出不包含任何测试用例。"
+          }
+        },
+        "testLink": {
+          "summary": "{cases, plural, one {此 TestLink 导出在 {suites, plural, =0 {无测试套件} one {# 个测试套件} other {# 个测试套件}} 中包含 # 个测试用例。} other {此 TestLink 导出在 {suites, plural, =0 {无测试套件} one {# 个测试套件} other {# 个测试套件}} 中包含 # 个测试用例。}}",
+          "notIncluded": "导出文件包含每个测试用例的最新版本。测试计划、构建、执行、用户和早期版本不在文件中。导入不会创建模板和字段，因此请在导入前设置模板。",
+          "attachments": "{count, plural, one {导出文件包含 # 个附加到测试用例的文件。当附件列映射到附件时，将导入该文件。} other {导出文件包含 # 个附加到测试用例的文件。当附件列映射到附件时，将导入这些文件。}}",
+          "suiteAttachments": "{count, plural, one {# 个附加到测试套件的文件将不被导入。} other {# 个附加到测试套件的文件将不被导入。}}",
+          "relations": "{count, plural, one {导出文件包含 # 个测试用例之间的关系。将不导入该关系。} other {导出文件包含 # 个测试用例之间的关系。将不导入这些关系。}}",
+          "errors": {
+            "noCases": "此 TestLink 导出不包含任何测试用例。",
+            "attachmentUpload": "附件 \"{name}\" 无法上传。未导入任何内容。"
           }
         }
       }
@@ -3549,6 +3618,49 @@
       "bannerAction": "继续编辑",
       "bannerDiscard": "放弃它们"
     },
+    "caseChanged": {
+      "title": "此测试用例已更改",
+      "description": "在您编辑时，其他人更新了此测试用例。您可以放弃您的更改并重新加载测试用例，或保存您的更改以覆盖当前版本。",
+      "keepEditing": "继续编辑",
+      "reload": "放弃我的更改并重新加载",
+      "overwrite": "覆盖"
+    },
+    "suggestions": {
+      "updateTitle": "AI 建议变更此测试用例",
+      "retireTitle": "AI 建议删除此测试用例",
+      "unreviewedDraft": "AI 编写了此测试用例，但尚未有人确认",
+      "issueChanged": "{issue} 在编写此测试用例后发生了变更。",
+      "issueChangedList": "关联的问题已变更，此测试用例尚未针对新文本进行检查",
+      "issueChangedUnchecked": "{issue} 在此测试用例上次针对其进行检查后已发生变更。此测试用例尚未针对新文本进行检查。",
+      "retireDescription": "此问题不再要求进行此测试用例测试的操作。",
+      "stale": "自建议变更以来，此测试用例已被编辑，因此无法按原样应用该建议。",
+      "name": "名称",
+      "steps": "步骤",
+      "step": "步骤 {number}",
+      "expectedResult": "预期结果：{text}",
+      "review": "查看变更",
+      "hide": "隐藏变更",
+      "apply": "应用",
+      "dismiss": "拒绝",
+      "regenerate": "重新建议",
+      "applied": "已应用建议的变更。",
+      "appliedExceptRestricted": "{count, plural, one {建议的更改已应用，但受限字段 {fields} 除外，您没有权限编辑该字段。} other {建议的更改已应用，但受限字段 {fields} 除外，您没有权限编辑这些字段。}}",
+      "retired": "测试用例已被删除。",
+      "dismissed": "建议已被拒绝。",
+      "regenerated": "新建议已准备就绪。",
+      "nothingToChange": "测试用例无需更改。",
+      "markAligned": "标记为最新",
+      "markedAligned": "测试用例已标记为与问题保持同步。",
+      "markAlignedFailed": "无法将测试用例标记为最新。",
+      "errors": {
+        "not_found": "建议不再存在。",
+        "gone": "测试用例或其问题不再存在。",
+        "not_pending": "建议已被决定。",
+        "stale": "自建议变更以来，测试用例已发生变更。",
+        "no_llm": "此项目没有活跃的 AI 模型。",
+        "failed": "无法处理建议。请重试。"
+      }
+    },
     "templateSwitch": {
       "title": "切换模板？",
       "description": "\"{templateName}\"不包含{count, plural, =1 {此字段} other {这些字段}},因此对{count, plural, =1 {它} other {它们}}的更改将被丢弃:",
@@ -3575,7 +3687,7 @@
       "activeRunWarningMessage": "此测试用例属于 {count, plural, =1 {# 活动测试运行} other {# 活动测试运行}}。删除它会将这些运行标记为已删除。"
     },
     "deleteFolder": {
-      "confirmMessage": "{count, plural, =0 {删除此文件夹将同时删除所有子文件夹。您确定要继续吗？} other {删除此文件夹将同时删除该文件夹及其所有子文件夹中的 # 个测试用例。您确定要继续吗？}}",
+      "confirmMessage": "{count, plural, =0 {删除此文件夹将同时删除所有子文件夹。您确定要继续吗？} =1 {删除此文件夹将同时删除该文件夹及其所有子文件夹中的 1 个测试用例。您确定要继续吗？} other {删除此文件夹将同时删除该文件夹及其所有子文件夹中的 # 个测试用例。您确定要继续吗？}}",
       "warning": "此文件夹及其所有测试用例将从项目中移除。这些测试用例的历史数据（包括结果）仍将保留在项目中。",
       "confirm": "确认删除文件夹",
       "success": "文件夹及其所有子文件夹/案例已成功删除。"
@@ -3586,9 +3698,11 @@
       }
     },
     "views": {
+      "label": "查看",
       "byAutomation": "自动化",
       "byParameterized": "参数化",
       "byReview": "审查",
+      "bySuggestion": "建议的变更",
       "allTemplates": "所有模板",
       "allStates": "所有州",
       "allCreators": "所有创作者",
@@ -3601,10 +3715,7 @@
       "anyIssue": "任何问题",
       "noIssues": "没问题"
     },
-    "noFoldersTitle": "暂无文件夹",
-    "noFoldersDescription": "首先创建你的第一个文件夹来整理你的测试用例。",
     "noFoldersOrCasesNoPermission": "没有要显示的文件夹或测试用例。",
-    "createFirstFolder": "创建你的第一个文件夹",
     "bulkEdit": {
       "title": "批量编辑 {count, plural, one {# 个案例} other {# 个案例}}",
       "description": "正在编辑 {count, plural, one {# 已选案例} other {# 已选案例}}。选中字段即可启用编辑。",
@@ -3623,19 +3734,13 @@
         }
       },
       "errors": {
-        "fetchErrorTitle": "加载案例时出错",
-        "fetchErrorDescription": "无法加载所选案例的数据。请关闭此窗口并重试。",
-        "updateErrorTitle": "更新失败",
-        "updateFailed": "保存更改时出错。请检查数据并重试。",
-        "fetchError": "获取案例数据时出错。"
+        "updateFailed": "保存更改时出错。请检查数据并重试。"
       },
       "success": {
-        "casesUpdated": "{count, number} 案例已成功更新"
+        "casesUpdated": "{count, number} 案例已成功更新",
+        "casesDeleted": "{count, plural, one {已删除 # 个用例。} other {已删除 # 个用例。}}"
       },
       "validationError": "验证错误",
-      "stepsCannotBeBulkEdited": "步骤无法批量编辑",
-      "stepsInfoTitle": "步骤信息",
-      "stepsCannotBeBulkEditedInfo": "步骤无法批量编辑。请逐个编辑各个案例来修改步骤。",
       "confirmDeleteCases": "您确定要删除 {count, plural, one {# 已选案例} other {# 已选案例}}吗？此操作无法撤销。",
       "replaceAll": "全部替换",
       "searchReplace": "搜索和替换",
@@ -3696,7 +3801,6 @@
         "single": "每用例单行",
         "multi": "每步多行"
       },
-      "comingSoon": "即将推出",
       "exportError": "导出失败，请重试。"
     },
     "quickScript": {
@@ -3777,19 +3881,13 @@
       "loadingDetails": "正在加载用例详情……",
       "caseDetailsError": "用例详情加载失败。",
       "sourceLabel": "来源",
-      "fieldValuesLabel": "字段值",
       "lastRunLabel": "最后一次",
-      "noFieldValues": "无字段值",
       "noLastRun": "从未运行",
-      "stepExpectedResult": "{step} → {result}",
-      "runStatusDate": "{status} — {date}",
       "noFolder": "没有文件夹",
       "duplicateWarning": "发现可能重复项",
       "duplicateWarningDescription": "{count, plural, one {# 现有案例} other {# 现有案例}} 可能涵盖类似功能",
       "duplicateWarningReview": "审查",
-      "importWarning": "可能重复",
       "importWarningTooltip": "此案例名称类似于 {count, plural, one {# 现有案例} other {# 现有案例}}: {names}",
-      "importIntraWarning": "导入过程中出现重复项",
       "importIntraWarningTooltip": "此导入中的行 {rows} 具有相同或非常相似的名称",
       "checkingDuplicates": "正在检查重复项……"
     },
@@ -3819,12 +3917,8 @@
         "currentFolder": "当前文件夹",
         "fromIssue": "从问题",
         "fromDocument": "从文档",
-        "documentTitle": "文件标题",
-        "documentTitlePlaceholder": "请输入您的需求文档标题",
         "documentDescription": "需求文档",
         "documentDescriptionPlaceholder": "请将需求文档内容粘贴到此处……",
-        "documentPriority": "优先级（可选）",
-        "selectPriority": "选择优先级",
         "saveDocument": "保存文档要求",
         "fromUrl": "来自 URL",
         "recentGenerations": "最近的从 URL 生成测试用例的作业",
@@ -3891,15 +3985,11 @@
         "title": "审查生成的测试用例",
         "description": "查看 AI 生成的测试用例，进行必要的修改，并选择要导入的用例。",
         "selected": "{count, number} 中的 {total, number} 已选",
-        "moreSteps": "……以及 {count, plural, one {# 更多步骤} other {# 更多步骤}}",
         "templateFields": "模板字段：",
-        "moreFields": "……以及 {count, plural, one {# 更多字段} other {# 更多字段}}",
-        "crawledUrls": "{count, plural, one {# 已抓取页面数} other {# 已抓取页数}}",
         "spaWarning": "此页面可能需要 JavaScript 渲染。结果可能不完整。",
         "filterByPage": "按页面筛选",
         "allPages": "所有页面（{pages, plural, one {# 页} other {# 页数}}, {cases, plural, one {# 案例} other {# 案例数}}）"
       },
-      "generatingLegacy": "利用人工智能生成测试用例……",
       "expandProgress": "{done, number} 的 {total, number} 生成",
       "import": "{count, plural, =0 {导入测试用例} =1 {导入 1 个测试用例} other {导入 # 个测试用例}}",
       "stage": "{count, plural, =0 {阶段测试用例} =1 {阶段 1 个测试用例} other {阶段 # 个测试用例}}",
@@ -3941,11 +4031,6 @@
         "repositoryNotFound": "项目仓库未找到。请联系管理员。",
         "workflowNotConfigured": "项目工作流程未配置。请检查项目设置。",
         "authenticationError": "身份验证错误。请刷新页面后重试。",
-        "caseCreationFailed": "创建测试用例失败： {name}",
-        "caseAlreadyExists": "此文件夹中已存在测试用例“{name}”。",
-        "invalidTemplateConfig": "测试用例“{name}”的模板配置无效。",
-        "nameTooLong": "测试用例名称“{name}”过长，请使用较短的名称。",
-        "caseCreationError": "创建“{name}”失败： {error}",
         "templateNotFound": "找不到所选模板。请刷新页面重试。",
         "repositoryConfigError": "项目仓库配置错误。请联系您的管理员。",
         "workflowConfigError": "项目工作流程配置错误。请检查项目设置。",
@@ -3953,9 +4038,7 @@
         "validationFailed": "数据验证失败。请检查测试用例内容并重试。",
         "databaseError": "数据库连接错误，请稍后再试。",
         "genericImportError": "导入失败： {error}",
-        "networkRoutingError": "网络路由或服务器配置问题 - 收到的是 HTML 错误页面而不是 API 响应",
         "invalidSourceConfig": "无效的源配置",
-        "failedToCreateCaseVersion": "创建案例版本失败",
         "noUrlProvided": "请输入要从中生成测试用例的 URL",
         "urlFetchFailed": "无法从提供的URL获取内容。请检查URL并重试。",
         "llm": {
@@ -4161,7 +4244,6 @@
       "startLine": "起始行",
       "symbolHint": "声明通过文件中的名称定位。",
       "symbolNoneDetected": "未检测到符号，请输入名称。",
-      "symbolPlaceholder": "functionName",
       "symbolSelectPlaceholder": "选择或输入符号……",
       "updateSuccess": "代码固定已更新",
       "updateFailed": "无法更新代码固定",
@@ -4188,9 +4270,6 @@
     "add": {
       "button": "添加标签",
       "title": "添加新标签",
-      "fields": {
-        "name_error": "标签名称为必填项"
-      },
       "errors": {
         "nameExists": "已存在同名标签"
       }
@@ -4230,6 +4309,7 @@
     },
     "preview": {
       "unavailable": "预览不可用",
+      "blocked": "无法预览此文件，因为它存储在另一台主机上。",
       "tooLarge": "此文件过大，无法预览。",
       "empty": "此文档似乎为空。",
       "download": "下载以查看",
@@ -4298,8 +4378,7 @@
       "filterEntityTypeRun": "测试执行",
       "filterAllProjects": "所有项目",
       "actionRevert": "恢复决定",
-      "revertedBadge": "已恢复",
-      "revertedBadgeTooltip": "{count, plural, one {之前恢复过一次} other {之前恢复过 # 次}}"
+      "revertedBadgeTooltip": "{count, plural, =1 {之前恢复过一次} other {之前恢复过 # 次}}"
     },
     "requester": {
       "openButton": "请求审核",
@@ -4317,9 +4396,7 @@
       "cannotSelfAssign": "你不能给自己分配评论；请选择其他用户或角色。",
       "defaultComment": "请检查从 {fromState} 到 {toState}的过渡。",
       "defaultCommentRole": "请求 {roleName} 组批准从 {fromState} 过渡到 {toState}。",
-      "ineligibleAssigneeError": "此用户/角色无权审核此区域的评论。请选择其他人。",
-      "ineligibleAssigneeErrorUser": "{name} 无法审核此区域的评论。请选择其他用户或角色。",
-      "ineligibleAssigneeErrorRole": "{roleName} 角色无权审核此区域的评论。请选择其他角色或用户。"
+      "ineligibleAssigneeError": "此用户/角色无权审核此区域的评论。请选择其他人。"
     },
     "bulkRequester": {
       "saveAndRequestButton": "保存并请求审核",
@@ -4358,8 +4435,7 @@
       "rejectSuccess": "审核被驳回。",
       "ineligibleError": "您已不再具备对此复审请求作出决定的资格。",
       "alreadyDecidedError": "本次审查结果已确定。",
-      "decideError": "无法记录您的决定。请稍后再试。",
-      "panelSummary": "来自 {requesterName}的审核请求：过渡到 {targetStateName}"
+      "decideError": "无法记录您的决定。请稍后再试。"
     },
     "revert": {
       "confirm": "恢复决定",
@@ -4380,6 +4456,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}：{caseName}",
+      "lead": "{caseName} 在测试运行 {runName} 中被记录为 {status}。",
+      "linkLabel": "在 TestPlanIt 中查看结果",
+      "saveAndReport": "保存并报告问题",
+      "moreSaveActions": "更多保存操作",
+      "prefillFailed": "结果已保存，但无法从中填入问题表单。您仍可以从结果中报告该问题。"
+    },
     "bulk": {
       "completeTitle": "完成 {count, plural, other {# 个测试执行}}",
       "completeDescription": "您确定要完成{count, plural, other {这些测试运行}}吗？",
@@ -4402,9 +4486,13 @@
     "dependencies": {
       "blocked": "已屏蔽",
       "blockedBy": "屏蔽直到 {count, plural, one {此用例通过} other {这些用例通过}} 在此运行中：",
-      "blockedNotice": "测试用例无法执行，直到 {count, plural, one {它所依赖的用例已} other {它所依赖的所有 # 个用例已}} 在此运行中通过。",
+      "blockedNotice": "测试用例无法执行，直到 {count, plural, =1 {它所依赖的用例已} other {它所依赖的所有 # 个用例已}} 在此运行中通过。",
       "notInRun": "{count, plural, one {此用例依赖的 # 个用例是} other {此用例依赖的 # 个用例是}} 不在此运行中，不会阻止执行：",
       "unblocked": "此用例依赖的所有用例都在此运行中通过。"
+    },
+    "pagingFiltered": {
+      "some": "{total, plural, other {在此运行中按测试运行用例列表筛选后，分页查看第 {count} 个，共 # 个用例。}}",
+      "all": "{total, plural, =1 {在此运行中按测试运行用例列表筛选后，分页查看唯一的用例。} other {在此运行中按测试运行用例列表筛选后，分页查看全部 # 个用例。}}"
     },
     "completedEvidence": {
       "hint": "此运行已完成。您仍然可以附加文件和链接并将问题链接到它。已有的内容无法更改或删除。",
@@ -4432,11 +4520,16 @@
       "existingLabel": "现有分配",
       "existingOnlyUnassigned": "仅填充未分配的用例",
       "existingReassignAll": "重新分配所有内容",
+      "onlyManualLabel": "仅手动用例",
+      "onlyManualHint": "将自动化用例排除在分配之外。",
+      "executionInFlightHint": "自动化执行仍在运行，因此尚未报告结果的自动化用例也会被分配。",
       "previewTitle": "预览",
       "previewNoUsers": "选择团队成员以预览分配情况。",
       "previewUser": "团队成员",
       "previewCases": "用例",
-      "previewSkipped": "{count, plural, other {# 个用例已跳过}}（已分配或已完成）",
+      "previewSkippedStatus": "{count, plural, one {# 个用例因其状态未被选中而被排除。} other {# 个用例因其状态未被选中而被排除。}}",
+      "previewSkippedAutomated": "{count, plural, one {# 个自动化用例被排除。} other {# 个自动化用例被排除。}}",
+      "previewSkippedAssigned": "{count, plural, one {# 个用例因已分配而被排除。} other {# 个用例因已分配而被排除。}}",
       "confirming": "正在分配…",
       "success": "已将 {count, plural, other {# 个用例}} 分配给 {users, plural, other {# 个成员}}",
       "errorGeneric": "分配任务失败",
@@ -4480,17 +4573,12 @@
         "noMatchesDescription": "测试运行名称和描述与任何测试用例都不匹配。请返回上一步，添加更具体的详细信息，例如功能名称、组件名称或测试用例中出现的关键字。",
         "maxResultsTitle": "最大测试用例匹配数",
         "maxResultsDescription": "搜索条件匹配了大量测试用例。为了获得更精准的结果，请返回上一步，为测试运行添加更具体的详细信息。",
-        "batchSize": "批量大小",
-        "batchSizeAll": "所有案例（单个请求）",
-        "batchSizePercent": "{percent}% ({count} 个案例)",
-        "requestsNeeded": "{count, plural, =1 {# 将发出 AI 请求} other {# 将发出 AI 请求}}",
-        "batchNote": "所有批次的结果将合并。"
+        "batchSize": "批量大小"
       },
       "loading": {
         "batch": "正在处理批次 {current} ，共 {total}",
         "analyzing": "分析测试用例……",
         "progress": "分析了 {analyzed, number} 中的 {total, number} 个测试用例...",
-        "waitingForAi": "正在等待 AI 响应（批次 {batch} ，共 {total} 批次）...",
         "selectedSoFar": "{count, plural, =1 {# 目前已选择的测试用例数} other {# 目前已选择的测试用例数}}",
         "resolving_integration": "解决人工智能集成问题……",
         "fetching_cases": "正在获取测试用例..."
@@ -4513,7 +4601,6 @@
       },
       "actions": {
         "start": "分析测试用例",
-        "startBatched": "分析测试用例（{count, plural, one {# 批次} other {# 批次数}}）",
         "accept": "添加到选择"
       },
       "errors": {
@@ -4538,13 +4625,8 @@
     "summary": {
       "title": "测试执行总结",
       "description": "查看测试运行摘要",
-      "activeRunsAndEstTime": "活跃运行次数及预计时间",
-      "activeRunsLabel": "运行",
-      "totalEstTime": "预计总时间",
-      "responsibleUsers": "负责任的用户",
       "allActiveRuns": "所有正在进行的运行",
       "recentResultsTitle": "近期手动结果",
-      "recentResultsDescription": "查看测试运行的最新结果",
       "recentAutomatedResultsTitle": "近期自动结果",
       "noRecentAutomatedResults": "未找到最近的自动搜索结果。",
       "automationRunsInProgress": "{count, plural, =1 {# 个自动化运行正在进行} other {# 个自动化运行正在进行}}",
@@ -4567,13 +4649,11 @@
       "fields": {
         "duplicateScope": {
           "label": "待复现的测试用例",
-          "allCases": "所有测试用例",
-          "specificStatuses": "具有特定状态的测试用例"
+          "allCases": "所有测试用例"
         },
         "statusesToInclude": {
           "label": "测试用例包括",
           "description": "选择要包含在重复测试运行中的测试用例的状态。",
-          "noStatuses": "本次测试运行未发现任何特定状态，或结果仍在加载中。",
           "noStatusesRecorded": "本次运行未记录任何具体状态。复制操作将包含所有测试用例（通常标记为“未测试”）。"
         },
         "copyAssignments": {
@@ -4654,9 +4734,7 @@
         "previousAnalysisPlaceholder": "选择一个分析……",
         "previousAnalysisOption": "{sha} · {date} · {count, plural, other {# 个受影响的测试}}",
         "sameCommit": "基础和头部是同一个提交。",
-        "swapped": "基础和头部已交换，以便变更向前读取。",
-        "loadingCommits": "正在加载提交……",
-        "noCommits": "未找到提交。"
+        "swapped": "基础和头部已交换，以便变更向前读取。"
       },
       "diff": {
         "summary": "{files, plural, other {# 个文件}} 已更改 · +{additions, number} −{deletions, number}",
@@ -4664,13 +4742,9 @@
         "noChanges": "这些提交之间没有变化。",
         "statusModified": "已修改",
         "statusRenamed": "已重命名",
-        "showPatch": "显示变更",
-        "hidePatch": "隐藏变更",
-        "largePatch": "大补丁（{lines, number} 行）",
         "showFullPatch": "显示完整补丁",
         "binary": "二进制文件",
         "noPatch": "补丁不可用",
-        "pinnedFiles": "{count, plural, other {# 个代码固定}}",
         "loading": "正在比较提交……"
       },
       "loading": {
@@ -4756,7 +4830,6 @@
       },
       "actions": {
         "analyze": "分析",
-        "reanalyze": "重新分析",
         "refine": "返回更改",
         "accept": "{count, plural, other {添加 # 个用例}}",
         "cancelAnalysis": "取消分析"
@@ -4783,9 +4856,9 @@
       "description": "最值得运行的用例，默认按最高风险优先。已在此运行中的用例不包括在内。",
       "minimumScore": "最低风险分数",
       "showing": "{shown, plural, one {已加载 # 个用例} other {已加载 # 个用例}}，共 {total, plural, one {# 个匹配项} other {# 个匹配项}}",
-      "loadedSelected": "{shown, plural, =2 {两个已加载的用例已被选中} one {已加载的用例已被选中} other {所有 # 个已加载的用例已被选中}}。",
-      "selectAllMatches": "{total, plural, =2 {选择两个匹配项} one {选择唯一的匹配项} other {选择全部 # 个匹配项}}",
-      "allMatchesSelected": "{total, plural, =2 {两个匹配项已被选中} one {唯一的匹配项已被选中} other {所有 # 个匹配项已被选中}}。",
+      "loadedSelected": "{shown, plural, =2 {两个已加载的用例已被选中} =1 {已加载的用例已被选中} other {所有 # 个已加载的用例已被选中}}。",
+      "selectAllMatches": "{total, plural, =2 {选择两个匹配项} =1 {选择唯一的匹配项} other {选择全部 # 个匹配项}}",
+      "allMatchesSelected": "{total, plural, =2 {两个匹配项已被选中} =1 {唯一的匹配项已被选中} other {所有 # 个匹配项已被选中}}。",
       "noneMatch": "没有评分的用例达到或超过此分数。",
       "caseColumn": "测试用例",
       "scoreColumn": "风险分数",
@@ -4796,6 +4869,12 @@
     }
   },
   "admin": {
+    "newRelease": {
+      "available": "TestPlanIt {version} 可用。此实例运行 {currentVersion}。",
+      "onLine": "{version} 是你当前分支上的最新版本。",
+      "releaseNotes": "发行说明",
+      "howToUpgrade": "如何升级"
+    },
     "menu": {
       "header": "主要的",
       "fields": "田野",
@@ -4812,6 +4891,7 @@
       "codeRepositories": "代码库",
       "sso": "验证",
       "security": "安全",
+      "attachments": "附件",
       "trash": "垃圾",
       "shares": "管理股份",
       "elasticsearch": "搜索引擎",
@@ -4830,8 +4910,18 @@
     },
     "imports": {
       "description": "将外部测试管理工具中的数据导入TestPlanIt。",
-      "tabs": {
-        "testmoJson": "Testmo JSON"
+      "sources": {
+        "heading": "选择导入来源",
+        "importingFrom": "正在从 {source} 导入",
+        "change": "选择其他来源",
+        "testmo": {
+          "title": "Testmo",
+          "description": "上传从 Testmo 导出的 JSON 文件。"
+        },
+        "qase": {
+          "title": "Qase",
+          "description": "使用 API 令牌连接到 Qase，然后选择要导入的项目。"
+        }
       },
       "testmo": {
         "intro": "上传 Testmo JSON 导出文件以分析其内容并准备迁移映射。",
@@ -4850,13 +4940,6 @@
         "analyzing": "分析中……",
         "reset": "结果清晰",
         "job": {
-          "discoveringDatasets": "发现数据集……",
-          "scanningFile": "正在扫描 testmo 导出文件...",
-          "datasetsProcessed": "{processed, number} 数据集{processed, plural, one {} other {s}} 已处理",
-          "datasetsProcessedWithTotal": "{processed, number} 的 {total, number} 数据集{total, plural, one {} other {s}} 已处理",
-          "rowsProcessed": "已处理 {value, number} 行",
-          "itemsProcessed": "已处理 {processed, number} 项中的 {total, number} 项",
-          "analysisInProgress": "分析导出…",
           "cancel": "取消导入",
           "cancelRequested": "取消请求",
           "processingRate": "速度：",
@@ -4888,12 +4971,9 @@
         "mappingDescription": "查看分析详情并将 Testmo 实体映射到现有的 TestPlanIt 记录，或者选择创建新记录。",
         "mappingAnalysisError": "我们无法生成映射分析。请重试。",
         "mappingLoading": "建筑测绘分析…",
-        "mappingSummaryHeading": "检测到的实体",
-        "mappingSummaryPending": "{count, plural, =1 {# 待处理} other {# 待处理}}",
         "mappingOutstandingTitle": "解决未决映射问题",
         "mappingOutstandingDescription": "在开始导入之前，请完成剩余的映射。",
         "mappingOutstandingItem": "{count, plural, =1 {# 未解决项} other {# 未解决项}} 在 {label}",
-        "mappingSummaryTemplateFields": "模板字段",
         "mappingDatasetLabels": {
           "field_values": "字段值",
           "repository_case_values": "存储库案例值",
@@ -4962,7 +5042,7 @@
           "issue_targets": "将 Testmo 问题目标映射到 TestPlanIt 集成（Jira、GitHub 等）。"
         },
         "mappingDatasetDefaultDescription": "在 Testmo 导出中检测到评论 {dataset} 。",
-        "mappingDatasetCount": "{count, number} 记录{count, plural, one {} other {s}} 检测到",
+        "mappingDatasetCount": "{count, plural, one {# 条记录已检测} other {# 条记录已检测}}",
         "mappingDatasetNoEntitiesTitle": "地图上没有任何东西。",
         "mappingDatasetNoEntitiesDescription": "此数据集无需映射。准备就绪后，请继续处理下一个数据集。",
         "mappingDatasetUnsupportedTitle": "无需映射",
@@ -4970,7 +5050,6 @@
         "mappingDatasetEmptyTitle": "未保存任何数据集",
         "mappingDatasetEmptyDescription": "分析过程中未保留任何用于配置的数据集。如果您需要其他数据，请上传其他导出文件。",
         "importProgressTitle": "导入进度",
-        "importProgressDescription": "{count, plural, =0 {所有记录均已导入（涵盖所有跟踪实体）。} =1 {还剩 1 条记录（涵盖所有跟踪实体）。} other {还剩 # 条记录（涵盖所有跟踪实体）。}}",
         "importProgressTotalRemaining": "{count, plural, =0 {无剩余记录} =1 {剩余 1 条记录} other {剩余记录#}}",
         "importProgressProcessed": "{processed, number}/{total, number} 记录已导入",
         "importProgressAria": "导入完成 {percent, number}%",
@@ -4995,7 +5074,6 @@
         "jobLoadFailed": "我们无法加载该导入作业。",
         "uploadProgressAnalyzing": "上传完成。正在分析文件…",
         "uploadProgressComplete": "上传完成",
-        "etaLabel": "预计到达时间： {time}",
         "startImportButton": "开始导入",
         "workflowCreate": {
           "nameLabel": "工作流名称",
@@ -5005,18 +5083,11 @@
           "typeLabel": "工作流程类型",
           "scopeLabel": "工作流程范围"
         },
-        "mappingDatasets": "需要审核的数据集",
         "mappingImportConfiguration": "导入配置",
         "mappingExportConfiguration": "导出配置",
         "mappingImportConfigurationFailed": "我们无法导入该配置文件。请确认其为有效的 JSON 格式，然后重试。",
-        "mappingInvalidConfiguration": "配置必须为有效的JSON格式。",
-        "mappingSaveFailed": "配置保存失败，请重试。",
         "mappingSaveConfiguration": "保存配置",
-        "mappingSavingConfiguration": "正在保存…",
-        "mappingStartImport": "开始后台导入",
-        "mappingStartingImport": "开始导入…",
         "mappingImportFailed": "后台导入失败，请稍后再试。",
-        "mappingImportDisabled": "启动后台导入前请保存配置。",
         "mappingImportInProgress": "后台导入进行中",
         "mappingImportInProgressDescription": "导入进程正在处理配置。您可以在上方监控状态。",
         "mapping": {
@@ -5076,11 +5147,7 @@
           "templateFieldTargetResult": "结果字段",
           "templateFieldSelectPlaceholder": "选择字段",
           "templateFieldNoExistingTargets": "没有可映射的字段。",
-          "templateFieldTypePlaceholder": "选择字段类型",
           "templateFieldRestrictedLabel": "受限字段",
-          "templateFieldOptionsLabel": "下拉选项",
-          "templateFieldOptionsPlaceholder": "每行输入一个选项",
-          "templateFieldOptionsHint": "每个选项之间用新行隔开。",
           "templateFieldOptionsListLabel": "选项",
           "templateFieldOptionsCheckedLabel": "默认选中",
           "templateFieldOptionsMinValueLabel": "最小值",
@@ -5133,7 +5200,6 @@
           "milestoneNamePlaceholder": "输入里程碑类型名称",
           "milestoneDefaultLabel": "默认里程碑类型",
           "milestoneIconRequired": "选择一个图标",
-          "statusColorPlaceholder": "颜色十六进制代码（可选）",
           "issueTargetSelectPlaceholder": "选择集成方式...",
           "noIssueTargetsAvailable": "目前没有可用的集成方案。",
           "issueTargetNamePlaceholder": "集成名称...",
@@ -5166,6 +5232,213 @@
         "nextSteps": "后台导入完成后，您可以查看从目标项目迁移的数据。",
         "nextStepsDescription": "后台导入是异步运行的。您可以监控上方的状态或刷新页面查看更新。"
       },
+      "qase": {
+        "intro": "使用 API 令牌连接到 Qase，选择要导入的项目，TestPlanIt 会复制这些数据供您在导入前审查。",
+        "steps": {
+          "connect": "连接到 Qase",
+          "fetch": "获取数据",
+          "mapping": "配置映射",
+          "import": "监控导入"
+        },
+        "tokenLabel": "Qase API 令牌",
+        "tokenHelp": "在 Qase 的个人资料中的 API 令牌下创建令牌。TestPlanIt 会加密存储它，导入结束时删除它。",
+        "hostLabel": "Qase API 主机",
+        "hostHelp": "除非您在自己的域上使用 Qase Enterprise，否则请保持原样。",
+        "connect": "连接",
+        "connecting": "连接中……",
+        "projectsHeading": "要导入的项目",
+        "projectsEmpty": "此令牌无法读取任何 Qase 项目。",
+        "projectCounts": "{cases, plural, one {# 个测试用例} other {# 个测试用例}} · {suites, plural, one {# 个测试套件} other {# 个测试套件}} · {runs, plural, one {# 个测试运行} other {# 个测试运行}}",
+        "fetch": "获取数据",
+        "fetching": "启动中……",
+        "fetchDescription": "TestPlanIt 正在从 Qase 复制所选项目。尚未添加到您的项目中。",
+        "fetchReady": "数据已复制，准备好进行映射。",
+        "fetchCanceled": "此获取已取消，复制的数据已被删除。",
+        "fetchFailed": "从 Qase 获取失败。",
+        "entityColumn": "数据",
+        "countColumn": "记录",
+        "countOfTotal": "{fetched, number}，共 {total, number}",
+        "entities": {
+          "user": "用户",
+          "custom_field": "自定义字段",
+          "shared_parameter": "共享参数",
+          "suite": "测试套件",
+          "shared_step": "共享步骤",
+          "case": "测试用例",
+          "milestone": "里程碑",
+          "environment": "环境",
+          "configuration": "配置组",
+          "run": "测试运行",
+          "result": "结果",
+          "defect": "缺陷"
+        },
+        "status": {
+          "QUEUED": "已排队",
+          "RUNNING": "运行中",
+          "READY": "就绪",
+          "COMPLETED": "已完成",
+          "FAILED": "失败",
+          "CANCELED": "已取消"
+        },
+        "cancel": "取消获取",
+        "cancelImport": "取消导入",
+        "cancelRequested": "取消已请求",
+        "retry": "重试",
+        "startOver": "开始新导入",
+        "previousHeading": "之前的导入",
+        "previousPlaceholder": "选择之前的导入",
+        "previousEmpty": "未找到帐户的之前导入。",
+        "deleteJob": "删除导入",
+        "deleteConfirmTitle": "删除此导入？",
+        "deleteConfirmDescription": "从 Qase 为此导入复制的数据将被删除。已导入到 TestPlanIt 的任何内容都将保留。",
+        "errors": {
+          "unauthorized": "Qase 拒绝了 API 令牌。检查是否完整复制且未被撤销。",
+          "invalid_host": "Qase API 主机无效。输入主机，例如 api.qase.io。",
+          "rate_limited": "达到了 Qase 的速率限制。稍等片刻后重试。",
+          "request_failed": "无法访问 Qase。稍后重试。",
+          "bad_response": "Qase 发送了 TestPlanIt 无法读取的响应。",
+          "generic": "出错了。重试。"
+        },
+        "continueToMapping": "继续映射",
+        "importDescription": "TestPlanIt 正在将数据写入您的项目。您可以离开此页面；导入会继续运行。",
+        "importCompleted": "导入已完成。从 Qase 复制的数据和 API 令牌已被删除。",
+        "importCanceled": "此导入已取消。已导入到 TestPlanIt 的内容保留；复制的数据和 API 令牌已被删除。",
+        "importFailed": "导入已停止",
+        "importedColumn": "已导入",
+        "importEntities": {
+          "folders": "文件夹",
+          "sharedSteps": "共享步骤",
+          "cases": "测试用例",
+          "milestones": "里程碑",
+          "runs": "测试运行",
+          "results": "结果",
+          "issues": "问题",
+          "files": "文件和图像"
+        },
+        "warningsHeading": "{count, plural, one {# 项需要您的关注} other {# 项需要您的关注}}",
+        "warnings": {
+          "option_unmatched": "\"{subject}\" 没有匹配的选项；该值为空。",
+          "image_failed": "\"{subject}\" 中的图像无法复制。",
+          "attachment_failed": "无法复制附件 \"{subject}\"。",
+          "case_failed": "测试用例 \"{subject}\" 未导入。",
+          "shared_step_missing": "\"{subject}\" 使用的共享步骤在 Qase 中找不到，已忽略。",
+          "shared_step_files_skipped": "附加到共享步骤 \"{subject}\" 的文件未复制。",
+          "parameter_rows_skipped": "\"{subject}\" 有太多参数组合；其参数已导入但无行。",
+          "storage_not_configured": "文件存储未设置，因此附件和图像未复制。",
+          "run_failed": "测试运行 \"{subject}\" 未导入。",
+          "run_case_missing": "测试运行 \"{subject}\" 包含未导入的测试用例；已将其从运行中排除。",
+          "result_failed": "\"{subject}\" 的结果未导入。",
+          "result_skipped": "\"{subject}\" 的结果已被排除，因为其测试运行或测试用例未导入。",
+          "issue_failed": "问题 \"{subject}\" 未导入。"
+        },
+        "mapping": {
+          "description": "选择 Qase 数据的每个部分的去向。在您启动导入之前，不会进行任何写入。",
+          "back": "返回获取的数据",
+          "loadFailed": "映射无法加载。",
+          "columnQase": "在 Qase 中",
+          "columnTestPlanIt": "在 TestPlanIt 中",
+          "columnAction": "操作",
+          "noStorageTitle": "附件将不被复制",
+          "noStorageDescription": "此安装未设置文件存储，因此无法复制 Qase 数据中的附件和图像。",
+          "projectsTitle": "项目",
+          "projectsDescription": "每个 Qase 项目都导入到新的 TestPlanIt 项目或现有项目中。新项目会获得每个工作流状态、状态和里程碑类型以及默认模板。",
+          "projectActionLabel": "{name} 的操作",
+          "projectCreate": "创建新项目",
+          "projectExisting": "使用现有项目",
+          "projectNameLabel": "{name} 的新项目名称",
+          "projectPickerLabel": "{name} 的 TestPlanIt 项目",
+          "projectPlaceholder": "选择项目",
+          "statusesTitle": "测试用例状态",
+          "statusesDescription": "每个 Qase 状态都会变成工作流状态。您选择的状态会添加到上面的项目中，如果那里还没有的话。",
+          "statusPickerLabel": "{name} 的工作流状态",
+          "statusPlaceholder": "选择状态",
+          "templateTitle": "模板",
+          "templateDescription": "所有导入的测试用例都使用一个模板。如果模板没有以下字段，这些字段将被添加到模板中。",
+          "templateActionLabel": "模板选择",
+          "templateCreate": "创建新模板",
+          "templateExisting": "使用现有模板",
+          "templateNameLabel": "模板名称",
+          "templatePickerLabel": "现有模板",
+          "templatePlaceholder": "选择模板",
+          "fieldsTitle": "字段",
+          "fieldsDescription": "为每个 Qase 字段选择目标。现有字段必须具有相同的类型。",
+          "fieldActionLabel": "{name} 的操作",
+          "fieldCreate": "创建新字段",
+          "fieldExisting": "使用现有字段",
+          "fieldSkip": "不导入",
+          "fieldNameLabel": "{name} 的新字段名称",
+          "fieldPickerLabel": "{name} 的现有字段",
+          "fieldPlaceholder": "选择字段",
+          "fieldUnmatchedOptions": "{count, plural, one {此字段没有名为 {options} 的选项；该值将为空。} other {此字段没有名为 {options} 的选项；这些值将为空。}}",
+          "resultStatusesTitle": "结果状态",
+          "resultStatusesDescription": "每个 Qase 结果状态都会变成 TestPlanIt 状态，出现在结果和步骤结果上。您选择的状态会添加到上面的项目中。",
+          "resultStatusActionLabel": "{name} 的操作",
+          "resultStatusCreate": "创建新状态",
+          "resultStatusExisting": "使用现有状态",
+          "resultStatusNameLabel": "{name} 的新状态名称",
+          "resultStatusPickerLabel": "{name} 的 TestPlanIt 状态",
+          "resultStatusPlaceholder": "选择状态",
+          "runStatesTitle": "测试运行",
+          "runStatesDescription": "选择导入的测试运行获得的工作流状态。在 Qase 中完成的运行导入为已完成。",
+          "runStates": {
+            "active": "在 Qase 中仍然开放的运行",
+            "completed": "在 Qase 中完成的运行"
+          },
+          "milestonesTitle": "里程碑",
+          "milestonesDescription": "Qase 里程碑没有类型。选择导入它们时使用的里程碑类型。",
+          "milestoneTypeLabel": "里程碑类型",
+          "milestoneTypePlaceholder": "选择里程碑类型",
+          "issueTrackersTitle": "问题追踪器",
+          "issueTrackersDescription": "Qase 缺陷以及链接到测试用例和测试运行的追踪器问题都作为问题集成的问题导入。新集成没有连接详细信息；管理员之后设置。您选择的集成会添加到上面的项目中。",
+          "issueTrackerDefects": "Qase 缺陷",
+          "issueTrackerLinked": "链接的 {name} 问题",
+          "issueTrackerCreate": "创建新集成",
+          "issueTrackerExisting": "使用现有集成",
+          "issueTrackerActionLabel": "{name} 的操作",
+          "issueTrackerPickerLabel": "{name} 的集成",
+          "issueTrackerPlaceholder": "选择集成",
+          "issueTrackerNameLabel": "{name} 的新集成名称",
+          "usersTitle": "用户",
+          "usersDescription": "导入的测试用例、测试运行和结果归功于您选择或创建的用户。如果选择现有用户且没有选择，它们归功于您。新用户获得随机密码，并通过重置密码或单点登录进行登录。",
+          "userActionLabel": "{name} 的操作",
+          "userCreate": "创建新用户",
+          "userExisting": "使用现有用户",
+          "userAccessLabel": "{name} 的访问权限",
+          "userRoleLabel": "{name} 的角色",
+          "userRolePlaceholder": "选择角色",
+          "userEmailInUse": "具有此电子邮件地址的用户已存在，将被使用。",
+          "userPickerLabel": "{name} 的 TestPlanIt 用户",
+          "userPlaceholder": "我",
+          "problems": {
+            "project_unmapped": "选择项目。",
+            "project_name_missing": "命名新项目。",
+            "project_name_taken": "具有此名称的项目已存在。使用现有项目或选择其他名称。",
+            "user_email_missing": "输入电子邮件地址。",
+            "user_email_invalid": "输入有效的电子邮件地址。",
+            "user_email_reused": "另一个新用户已有此电子邮件地址。",
+            "user_role_missing": "选择角色。",
+            "result_status_unmapped": "选择状态。",
+            "result_status_name_missing": "命名新状态。",
+            "result_status_name_taken": "具有此名称的状态已存在。使用现有状态或选择其他名称。",
+            "milestone_type_missing": "选择里程碑类型。",
+            "issue_tracker_unmapped": "选择集成。",
+            "issue_tracker_name_missing": "命名新集成。",
+            "issue_tracker_name_taken": "具有此名称的集成已存在。使用现有集成或选择其他名称。",
+            "status_unmapped": "选择状态。",
+            "template_missing": "命名新模板或选择现有模板。",
+            "template_name_taken": "具有此名称的模板已存在。使用现有模板或选择其他名称。",
+            "field_unmapped": "选择字段。",
+            "field_type_mismatch": "所选字段的类型不同。",
+            "field_target_reused": "此字段已是另一个 Qase 字段的目标。",
+            "field_name_missing": "命名新字段。",
+            "field_name_taken": "具有此名称的字段已存在。使用现有字段或选择其他名称。"
+          },
+          "problemsSummary": "{count, plural, one {# 个上述选择仍需要您的关注。} other {# 个上述选择仍需要您的关注。}}",
+          "start": "开始导入",
+          "starting": "启动中……",
+          "startFailed": "导入无法启动。重试。"
+        }
+      },
       "comingSoon": {
         "description": "导入 TestRail、Zephyr 和其他工具的功能已列入开发计划。"
       },
@@ -5180,7 +5453,7 @@
       "sections": {
         "providers": {
           "title": "登录提供商",
-          "addSaml": "添加 SAML 提供商",
+          "add": "添加提供商",
           "samlBadge": "SAML",
           "description": "配置用户如何登录您的应用程序"
         }
@@ -5206,6 +5479,9 @@
         "magicLink": {
           "title": "魔法链接认证",
           "description": "启用或禁用基于电子邮件的无密码身份验证"
+        },
+        "passkeys": {
+          "title": "密钥"
         }
       },
       "providers": {
@@ -5213,8 +5489,7 @@
         "delete": "删除提供商",
         "entryPoint": "入口点： ",
         "autoProvision": "自动配置： ",
-        "defaultAccess": "默认访问权限： ",
-        "configurationMessage": "SAML配置尚未设置。请点击设置按钮进行配置。"
+        "defaultAccess": "默认访问权限： "
       },
       "samlConfiguration": {
         "title": "配置 SAML 提供程序",
@@ -5286,7 +5561,9 @@
         "magicLinkDisabled": "Magic Link 身份验证已禁用",
         "magicLinkCreated": "Magic Link 提供商创建",
         "magicLinkUpdateFailed": "更新 Magic Link 提供程序失败",
-        "samlConfigSaved": "SAML 配置已成功保存",
+        "passkeysEnabled": "密钥登录已启用",
+        "passkeysDisabled": "密钥登录已禁用",
+        "passkeysUpdateFailed": "更新密钥设置失败",
         "configureFirst": "请先配置提供程序，然后再启用它。",
         "domainRestrictionEnabled": "已启用电子邮件域限制",
         "domainRestrictionDisabled": "电子邮件域名限制已禁用",
@@ -5304,13 +5581,15 @@
         "defaultAccessUpdated": "默认访问级别已更新",
         "defaultAccessUpdateFailed": "更新默认访问级别失败",
         "emailVerificationEnabled": "新用户现在需要进行电子邮件验证。",
-        "emailVerificationDisabled": "新用户不再需要进行电子邮件验证。",
         "emailVerificationDisabledAndVerified": "电子邮件验证已禁用，{count, plural, other {# 个用户帐户}}已验证",
         "emailVerificationUpdateFailed": "电子邮件验证设置更新失败",
         "emailServerNotConfigured": "无法启用电子邮件验证：电子邮件服务器未配置",
         "openRegistrationEnabled": "自助注册功能现已启用。",
         "openRegistrationDisabled": "自助注册功能现已关闭",
-        "openRegistrationUpdateFailed": "更新自助注册设置失败"
+        "openRegistrationUpdateFailed": "更新自助注册设置失败",
+        "magicLinkRegistrationEnabled": "通过魔法链接注册已启用",
+        "magicLinkRegistrationDisabled": "通过魔法链接注册已禁用",
+        "magicLinkRegistrationUpdateFailed": "更新魔法链接注册设置失败"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5358,10 +5637,6 @@
           "issuer": "发行人（实体 ID）",
           "callbackUrl": "ACS（回调）URL",
           "logoutUrl": "SLO 注销 URL（可选）",
-          "entryPointPlaceholder": "https://your-idp.com/sso/saml",
-          "issuerPlaceholder": "urn:你的身份提供商:实体ID",
-          "certPlaceholder": "-----开始证书-----...",
-          "logoutUrlPlaceholder": "https://your-idp.com/slo/saml",
           "instructions": {
             "title": "配置 SAML：",
             "step1": "请联系您的 SAML 身份提供商管理员",
@@ -5419,10 +5694,78 @@
         "allowOpenRegistration": {
           "title": "允许自助注册",
           "description": "禁用此功能后，新用户无法直接注册或通过单点登录 (SSO) 创建帐户。现有用户仍然可以登录。"
+        },
+        "magicLinkRegistration": {
+          "title": "通过魔法链接注册",
+          "needsOpenRegistration": "启用允许自助注册以使用此功能。",
+          "needsMagicLink": "启用魔法链接登录提供商以使用此功能。",
+          "needsEmailServer": "未配置电子邮件服务器，因此无法发送登录代码。",
+          "needsDeviceBound": "当 PASSWORDLESS_DEVICE_BOUND 设置为 false 时不可用。"
         }
       },
       "errors": {
         "invalidProvider": "无效的提供商或不是 SAML 提供商。"
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP 目录",
+        "created": "LDAP 目录已添加",
+        "saved": "LDAP 目录已保存",
+        "saveFailed": "无法保存 LDAP 目录",
+        "invalidProvider": "此登录提供商不是 LDAP 目录。",
+        "required": "输入名称、服务器 URL 和搜索基础。",
+        "title": "配置 LDAP 目录",
+        "description": "{name} 的登录设置",
+        "nameDescription": "显示在登录按钮上，因此请为每个目录指定用户能识别的名称。",
+        "connection": {
+          "title": "连接",
+          "description": "TestPlanIt 如何到达目录。连接始终是加密的，服务器的证书始终进行检查。",
+          "url": "服务器 URL",
+          "urlDescription": "使用 ldaps://host:636 或 ldap://host:389（使用 StartTLS）。",
+          "startTls": "使用 StartTLS",
+          "startTlsDescription": "ldap:// 服务器需要此项。在发送任何内容之前，连接会被加密。",
+          "caCertificate": "CA 证书",
+          "caCertificateDescription": "签署服务器证书的颁发机构的 PEM 证书。当由公共颁发机构签署时，请留空。",
+          "bindDn": "绑定 DN",
+          "bindDnDescription": "搜索登录人员的帐户。留空以进行匿名搜索。",
+          "bindPassword": "绑定密码"
+        },
+        "search": {
+          "title": "用户搜索",
+          "description": "如何在目录中找到所输入的用户名，以及它属于哪个 TestPlanIt 用户。",
+          "searchBase": "搜索基础",
+          "searchBaseDescription": "在此处及其下面的每一级别中搜索人员。",
+          "loginAttribute": "登录属性",
+          "loginAttributeDescription": "保存人员输入的用户名的属性：OpenLDAP 使用 uid，Active Directory 使用 sAMAccountName 或 userPrincipalName。",
+          "userFilter": "用户筛选器",
+          "userFilterDescription": "可选。条目还必须与此筛选器匹配，例如 (objectClass=person)。",
+          "emailAttributeDescription": "此属性中的电子邮件标识已登录的 TestPlanIt 用户。"
+        },
+        "provisioningDescription": "目录接受的人员如果没有 TestPlanIt 帐户，将在首次登录时获得帐户。",
+        "test": {
+          "title": "测试连接",
+          "description": "尝试这些设置而不保存它们。没有人登录。",
+          "username": "要查找的用户名（可选）",
+          "testing": "正在测试……",
+          "connected": "通过加密连接连接",
+          "bound": "目录接受了绑定帐户",
+          "boundAnonymous": "匿名搜索",
+          "searchBaseFound": "找到了搜索基础",
+          "lookupFound": "找到 {dn}",
+          "lookupEmail": "电子邮件：{email}",
+          "lookupNoEmail": "此条目没有电子邮件，因此此人无法登录。",
+          "detail": "详细信息：{detail}",
+          "failed": {
+            "invalid_config": "无法使用这些设置。",
+            "connection_failed": "无法访问该目录，或无法验证其证书。",
+            "service_bind_failed": "目录拒绝了绑定帐户。",
+            "search_failed": "搜索被拒绝或搜索基础不存在。",
+            "user_not_found": "没有条目具有此用户名。",
+            "ambiguous_user": "有多个条目具有此用户名。",
+            "invalid_credentials": "目录拒绝了密码。",
+            "bind_refused": "目录拒绝了登录。"
+          }
+        }
       }
     },
     "projects": {
@@ -5435,21 +5778,59 @@
       },
       "add": {
         "button": "添加项目",
-        "title": "添加新项目",
-        "defaultFields": "创建项目时，将向项目中添加默认模板、默认里程碑类型以及所有工作流程和状态。",
-        "selectIssueTracker": "选择问题跟踪器",
-        "issueTrackerRequired": "需要问题跟踪系统。"
+        "title": "添加新项目"
       },
       "wizard": {
         "title": "创建新项目",
-        "description": "创建一个包含所有必要配置的新项目",
-        "steps": {
-          "details": "项目详情",
-          "workflows": "工作流程、状态和里程碑类型",
-          "permissions": "用户与权限"
+        "description": "命名项目并创建它，或打开任何部分以更改其起始配置。",
+        "sectionsLabel": "项目设置部分",
+        "sections": {
+          "details": "详情",
+          "rules": "规则",
+          "features": "功能"
+        },
+        "intro": {
+          "details": "仅需要名称。每个其他部分都已有默认值，因此您可以立即创建项目，稍后在其设置中更改任何内容。",
+          "templates": "模板决定测试用例包含哪些字段。选择此项目可以使用的模板以及新测试用例开始使用的模板。",
+          "workflows": "每个状态、结果状态和里程碑类型最初都被选中。清除此项目不需要的内容；您可以稍后添加回来。配置开始时为空。",
+          "integrations": "可选。连接问题跟踪器以便结果可以链接到问题，以及连接AI模型以使用AI功能。",
+          "rules": "有关审查、测试运行和结果的规则。除非您在此处更改它们，否则它们都处于关闭状态或遵循系统策略。",
+          "features": "此项目的可选功能。每个功能稍后都可以在项目的设置中打开或关闭。",
+          "access": "决定谁可以打开此项目以及使用哪个角色。"
+        },
+        "summaries": {
+          "detailsEmpty": "需要名称",
+          "templates": "{count, plural, one {# 个模板} other {# 个模板}}",
+          "workflowsAll": "所有状态和结果状态",
+          "workflowsSome": "{workflows, plural, one {# 个状态} other {# 个状态}},{statuses, plural, one {# 个结果状态} other {# 个结果状态}}",
+          "integrationsNone": "未连接",
+          "aiOff": "AI已关闭",
+          "rulesDefault": "无额外规则",
+          "rulesChanged": "{count, plural, one {# 个规则已更改} other {# 个规则已更改}}",
+          "featuresOn": "已启用 {on} 项（共 {total} 项）",
+          "accessGlobalRole": "{count, plural, one {全局角色, # 个用户} other {全局角色, # 个用户}}",
+          "accessNoAccess": "{count, plural, one {无访问权限, # 个用户} other {无访问权限, # 个用户}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # 个用户} other {{role}, # 个用户}}"
+        },
+        "selection": {
+          "count": "已选择 {selected} 项（共 {total} 项）"
+        },
+        "groups": {
+          "caseWorkflows": "测试用例状态",
+          "caseWorkflowsDescription": "测试用例经历的状态，从初稿到完成。",
+          "runWorkflows": "测试运行状态",
+          "runWorkflowsDescription": "测试运行经历的状态，从计划到完成。",
+          "sessionWorkflows": "探索性会话状态",
+          "sessionWorkflowsDescription": "探索性会话经历的状态。",
+          "statusesDescription": "测试人员可以为结果记录的结果，例如通过或失败。",
+          "issueTrackersDescription": "在测试期间发现的问题在此跟踪器中创建并从中链接。一个项目使用一个跟踪器。",
+          "noIssueTrackers": "尚未设置问题跟踪器。管理员可以在管理中添加一个，您可以稍后将其连接到此项目。",
+          "noAiModels": "尚未设置AI模型。管理员可以在管理中添加一个，您可以稍后将其连接到此项目。",
+          "issueOnFailureNeedsTracker": "在集成部分中选择问题跟踪器以使用此规则。",
+          "aiRootCausesNeedsAi": "在集成部分中启用AI功能以使用此功能。",
+          "exportTemplatesDescription": "将其留空以提供每个导出模板。分配模板以将导出对话框限制为这些模板。"
         },
         "labels": {
-          "selected": "已选",
           "statuses": "测试状态",
           "issueTrackers": "问题跟踪器"
         },
@@ -5458,18 +5839,12 @@
           "selectDefaultAccess": "选择默认访问类型"
         },
         "descriptions": {
-          "templates": "请选择至少一个模板来定义本项目中的测试用例结构。",
-          "workflows": "配置工作流程、状态和里程碑类型，以管理项目活动。",
-          "integrations": "可选：连接外部问题跟踪器和AI模型，以增强功能。",
-          "noIntegrations": "目前尚未配置任何集成。您可以跳过此步骤或稍后配置集成。",
-          "aiModels": "启用AI模型，用于生成测试用例和提供智能建议。",
-          "permissions": "配置此项目的用户访问权限和组权限。",
+          "aiModels": "为此项目的AI功能选择默认AI模型，例如测试用例生成。",
           "milestoneTypes": "选择里程碑类型以跟踪项目进度和截止日期。",
           "configurations": "请选择此项目中可用的配置。项目初始状态下不包含任何配置，然后根据需要选择启用哪些配置。",
           "noConfigurations": "目前尚未定义任何配置。您可以稍后在管理后台添加配置。"
         },
         "actions": {
-          "selectDefault": "使用默认值",
           "create": "创建项目",
           "creating": "创建项目..."
         },
@@ -5488,20 +5863,11 @@
       },
       "edit": {
         "title": "编辑项目",
+        "intro": "打开任何部分进行更改。在您选择保存之前，不会保存任何内容。",
         "labels": {
-          "groupProjectAccess": "小组项目访问权限",
           "groupPermissions": "群组权限",
-          "userPermissions": "用户权限",
-          "noEffect": "无影响",
-          "access": {
-            "groupsGlobalRole": "集团的全球角色",
-            "groupDefault": "组默认值",
-            "groupSpecificRole": "特定角色",
-            "groupProjectDefault": "小组项目默认设置",
-            "groupProjectNoAccess": "小组项目无访问权限",
-            "groupProjectSpecificRole": "小组项目特定角色",
-            "effectiveAccess": "有效获取"
-          },
+          "membersGet": "成员获得",
+          "noAccessFromGroup": "无法从此组进行访问",
           "accessHints": {
             "noAccess": "除非通过直接分配或加入群组等方式明确授予权限，否则用户将无法访问此项目。",
             "globalRole": "所有拥有网站访问权限的用户均可查看此项目。他们的权限取决于其全局分配的角色。",
@@ -5509,12 +5875,7 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "选择默认访问权限",
-          "groupPermissionsUI": "群组权限管理界面将放在这里……",
-          "userPermissionsUI": "用户权限管理界面将放在这里……",
-          "selectAccess": "选择访问权限...",
-          "selectRole": "选择角色...",
-          "searchUsersToAdd": "搜索要添加的用户..."
+          "selectAccess": "选择访问权限..."
         },
         "tableHeaders": {
           "globalRole": "全球角色",
@@ -5594,7 +5955,8 @@
           "confirmMessage": "您确定要删除 <strong>{name}</strong>吗？",
           "warning": "结果字段将从所有模板中移除。此操作无法撤销。"
         }
-      }
+      },
+      "promptConfigNone": "无（使用项目的）"
     },
     "codeRepositories": {
       "title": "代码库",
@@ -5697,9 +6059,7 @@
         "button": "添加用户",
         "title": "添加新用户",
         "fields": {
-          "email_invalid": "无效的电子邮件地址",
           "password_error": "需要密码",
-          "confirmPassword_error": "需要确认密码",
           "passwordOptionalHelp": "留空则要求用户通过魔法链接或单点登录登录。"
         }
       },
@@ -5740,19 +6100,12 @@
       "title": "安全",
       "description": "配置登录强制执行、密码策略、锁定设置和强制执行措施",
       "passwordPolicyTitle": "密码策略",
-      "passwordPolicyDescription": "设置用户密码要求",
       "lockoutPolicyTitle": "锁定政策",
-      "lockoutPolicyDescription": "配置登录失败后账户锁定",
       "enforcementTitle": "执法行动",
-      "enforcementDescription": "强制基于凭证的用户更改密码",
       "signInEnforcementTitle": "签到执法",
-      "signInEnforcementDescription": "要求单点登录并强制执行双因素身份验证",
       "forceSsoTitle": "强制 SSO 登录",
-      "forceSsoDescription": "禁用电子邮件登录，要求用户使用单点登录 (SSO)。",
       "force2FANonSSOTitle": "密码登录需要启用双因素身份验证",
-      "force2FANonSSODescription": "使用邮箱/密码登录的用户必须设置并使用双因素身份验证",
       "force2FAAllLoginsTitle": "所有登录均需启用双因素身份验证",
-      "force2FAAllLoginsDescription": "所有用户（包括单点登录用户）登录后都必须进行双因素身份验证。",
       "forceSsoEnabled": "全球强制启用 SSO",
       "forceSsoDisabled": "强制全局禁用 SSO",
       "forceSsoUpdateFailed": "更新强制 SSO 设置失败",
@@ -5802,7 +6155,6 @@
       "noExpiry": "无有效期",
       "revokeToken": "撤销令牌",
       "revokeConfirmTitle": "撤销 API 令牌",
-      "revokeConfirmMessage": "您确定要撤销此 API 令牌吗？此操作无法撤销。",
       "revokeConfirmDescription": "属于 {user} 的令牌“{name}”将被立即撤销，并且不能再用于 API 访问。",
       "revokeSuccess": "API令牌已成功撤销",
       "revokeError": "撤销 API 令牌失败",
@@ -5826,9 +6178,6 @@
       "noTokens": "尚未创建任何 SCIM 令牌。",
       "emptyTitle": "暂无 SCIM 令牌",
       "emptyBody": "铸造一个令牌，让你的身份提供商能够自动在 TestPlanIt 中创建和更新用户。",
-      "emptyCta": "铸造你的第一个代币",
-      "sectionConflicts": "外部ID冲突",
-      "conflictsPlaceholder": "目前没有冲突。冲突跟踪功能将在后续版本中推出。",
       "conflicts": {
         "title": "外部 ID 冲突日志",
         "description": "SCIM 身份事件需要系统干预（链接、恢复、显示名称覆盖、跳过成员）。",
@@ -5912,7 +6261,6 @@
         "networkError": "无法连接到SCIM端点。请重试。"
       },
       "fallbackDefaultTitle": "默认映射访问权限",
-      "fallbackDefaultDescription": "分配给未被任何组映射覆盖的用户的访问层级。",
       "fallbackDefaultLabel": "默认访问层级",
       "fallbackDefaultSaved": "已保存默认回退设置",
       "rotate": {
@@ -5978,13 +6326,12 @@
         "remindersToggleAriaLabel": "切换评论提醒通知",
         "thresholdLabel": "提醒审稿人",
         "thresholdUnit": "{count, plural, other {天}}",
-        "thresholdHelp": "审核请求最多可以保留多少天才会向审核员发送提醒通知？新请求从提交之日起开始计时。",
         "thresholdUpdateSuccess": "查看提醒设置是否已更新。",
         "thresholdUpdateError": "更新提醒设置失败，请稍后再试。",
         "revertPolicy": {
           "label": "恢复审核决定",
           "modeAria": "恢复策略模式",
-          "modeNone": "由项目决定（默认为 {hours}h）",
+          "modeNone": "项目决定(默认为 {duration})",
           "modeDisabled": "在任何地方禁用恢复",
           "modeMax": "允许恢复最长",
           "minutesUnit": "{minutes, plural, other {分钟}}",
@@ -6006,7 +6353,10 @@
       "editWorkflow": {
         "requiresReviewFeatureDisabled": "系统级已禁用审阅工作流程功能。请切换项目的“高级设置”或设置 TESTPLANIT_REVIEW_FEATURE_ENABLED 以重新启用该功能。",
         "requiresReviewDefaultDisabled": "默认工作流状态不需要审核——新实体进入此状态，并且没有先前的状态需要控制。",
-        "requiresReviewLabel": "需要审核"
+        "requiresReviewLabel": "需要审核",
+        "aiDraftLabel": "保存没有人确认的 AI 草稿",
+        "aiDraftDefaultDisabled": "默认状态不能保存 AI 草稿：人员编写的新测试用例会落在其中。",
+        "aiDraftBadge": "AI 草稿"
       },
       "add": {
         "button": "添加工作流",
@@ -6039,14 +6389,11 @@
       "description": "通过切换每个应用程序区域的权限，定义用户可以执行的操作。",
       "confirmDefaultDescription": "您确定要将此角色设置为默认角色吗？",
       "defaultWarning": "新用户将默认分配此角色。",
-      "defaultLockedDescription": "要更改默认设置，请编辑其他角色并将其设置为默认。",
+      "defaultLockedDescription": "此角色是默认角色，因此开关已锁定。您仍然可以编辑此处的所有其他内容。要使另一个角色成为默认角色，请编辑该角色并打开",
       "filterPlaceholder": "筛选角色...",
       "add": {
         "button": "添加角色",
         "title": "添加新角色",
-        "fields": {
-          "name_error": "角色名称为必填项"
-        },
         "errors": {
           "nameExists": "已存在同名角色"
         }
@@ -6056,6 +6403,9 @@
         "permissionsTitle": "权限",
         "areaHeader": "应用领域"
       },
+      "permissionGroups": {
+        "planning": "规划和报告"
+      },
       "permissionNotices": {
         "addEditTurnedOn": "为{area}打开了添加/编辑,因为完成功能需要它。",
         "completeTurnedOff": "关闭了{area}的完成功能,因为它需要添加/编辑。"
@@ -6063,7 +6413,7 @@
       "delete": {
         "title": "删除角色",
         "confirmMessage": "您确定要删除 {name} 角色吗？",
-        "warning": "此操作无法撤销。具有此角色的用户将被分配到默认角色。",
+        "inUseWarning": "此角色仍被分配给用户、群组或项目。分配给它的所有内容将被移动到您选择的角色。",
         "errors": {
           "defaultNotFound": "无法删除默认角色"
         }
@@ -6113,8 +6463,7 @@
       "edit": {
         "title": "编辑状态",
         "systemNameHelp": "系统名称用于标识自动化流程的此状态。创建后无法更改。",
-        "unmodifiableHelp": "“未测试”状态是系统状态，无法修改。",
-        "untestedHelp": "“未测试”这个名称保留用于系统状态，不能使用。",
+        "untestedHelp": "这是内置的未测试状态。您可以更改其名称、别名和颜色。其系统名称、开关、范围和项目是固定的。",
         "success": "状态已成功更新"
       },
       "delete": {
@@ -6129,9 +6478,6 @@
       "fields": {
         "final": "最终的",
         "system": "系统状态",
-        "forTestCase": "测试用例",
-        "forTestRun": "测试执行",
-        "forSession": "会话",
         "color": "颜色"
       }
     },
@@ -6153,9 +6499,7 @@
       "description": "管理全局应用程序配置",
       "addConfig": "添加应用程序配置",
       "editConfig": "编辑应用程序配置",
-      "keyPlaceholder": "请输入配置键...",
       "valuePlaceholder": "请输入JSON值...",
-      "currentTranslation": "当前翻译",
       "filterPlaceholder": "按关键词筛选...",
       "errors": {
         "keyRequired": "需要钥匙",
@@ -6175,7 +6519,6 @@
         "noneAssigned": "未分配到任何项目（您可以稍后从配置管理中分配）。"
       },
       "addConfiguration": "添加配置",
-      "editConfiguration": "编辑配置",
       "filterPlaceholder": "过滤器配置...",
       "allProjects": "所有项目",
       "selectAllTooltip": "选中/取消选中此页面上的所有配置",
@@ -6183,20 +6526,18 @@
       "deselectAllShiftTooltip": "取消选择/选择所有页面上的所有配置",
       "shiftClickHint": "按住 Shift 键可选择/取消选择所有页面",
       "bulkEdit": {
-        "button": "{count, plural, one {编辑 1 个配置} other {编辑 # 个配置}}",
-        "title": "{count, plural, one {编辑 1 个配置上的项目} other {编辑 # 个配置上的项目}}",
+        "button": "{count, plural, =1 {编辑 1 个配置} other {编辑 # 个配置}}",
+        "title": "{count, plural, =1 {编辑 1 个配置上的项目} other {编辑 # 个配置上的项目}}",
         "description": "替换所选配置中的项目分配。配置名称无法批量编辑。",
-        "applyButton": "{count, plural, one {应用于 1 个配置} other {应用于 # 个配置}}",
-        "deleteButton": "{count, plural, one {删除 1 个配置} other {删除 # 个配置}}",
-        "deleteConfirmTitle": "{count, plural, other {删除 # 个配置？}}",
-        "deleteConfirmMessage": "{count, plural, other {这将删除 # 个配置。此操作无法撤消。}}",
+        "applyButton": "{count, plural, =1 {应用于 1 个配置} other {应用于 # 个配置}}",
+        "deleteButton": "{count, plural, =1 {删除 1 个配置} other {删除 # 个配置}}",
+        "deleteConfirmTitle": "{count, plural, =1 {删除 1 个配置？} other {删除 # 个配置？}}",
+        "deleteConfirmMessage": "{count, plural, =1 {这将删除 1 个配置。此操作无法撤消。} other {这将删除 # 个配置。此操作无法撤消。}}",
         "applyEnabledLabel": "更改已启用状态"
       },
       "categories": {
         "title": "类别",
         "description": "管理全球类别",
-        "editCategory": "编辑类别",
-        "selectCategory": "选择类别",
         "filterPlaceholder": "筛选类别...",
         "add": {
           "title": "添加新类别"
@@ -6216,14 +6557,12 @@
         "title": "组合",
         "description": "管理全局组合",
         "confirmDescription": "将创建以下 {count, number} 个配置：",
-        "addCombination": "添加组合",
-        "editCombination": "编辑组合",
         "selectCombination": "选择组合",
         "selectCombinationDescription": "请选择要添加的变体组合。已存在的组合将显示为禁用状态。",
         "alreadyExists": "（已存在）",
         "reviewTitle": "查看配置",
-        "createButton": "{count, plural, one {创建 1 个配置} other {创建 # 个配置}}",
-        "creating": "{count, plural, one {正在创建 1 个配置...} other {正在创建 # 个配置...}}",
+        "createButton": "{count, plural, =1 {创建 1 个配置} other {创建 # 个配置}}",
+        "creating": "{count, plural, =1 {正在创建 1 个配置...} other {正在创建 # 个配置...}}",
         "allExist": "所有组合都已存在。",
         "selectAtLeast": "请至少选择一种组合。"
       },
@@ -6268,7 +6607,6 @@
         "deleteGroupDescription": "此操作将删除该群组及其所有关联用户。",
         "confirmMessage": "您确定要删除此群组吗？"
       },
-      "noUsersSelected": "暂无用户选择。",
       "noUsersAssigned": "此组暂无用户。",
       "scimManagedBadge": "SCIM",
       "scimManagedTooltip": "由SCIM管理。请从SCIM管理页面进行管理。",
@@ -6291,7 +6629,6 @@
       "downgradeConfirmTitle": "确认访问权限更改",
       "downgradeConfirmDescription": "{count, plural, other {# 位用户}} 的访问权限将被降低。是否继续？",
       "downgradeConfirmApplyAnyway": "仍然应用",
-      "downgradeConfirmUserRow": "{name}：{from} → {to}",
       "downgradeConfirmAccessChange": "{from} → {to}"
     },
     "milestones": {
@@ -6302,10 +6639,9 @@
       "confirmDefaultDescription": "您确定要将此里程碑类型设置为默认值吗？",
       "warning": "此里程碑类型将添加到所有项目中。",
       "defaultLockedTitle": "默认里程碑类型",
-      "defaultLockedDescription": "要更改默认设置，请编辑其他里程碑类型并将其设置为默认。",
+      "defaultLockedDescription": "此里程碑类型是默认类型，因此开关已锁定。您仍然可以编辑此处的所有其他内容。要使另一个里程碑类型成为默认类型，请编辑该类型并打开",
       "wizard": {
         "selectProjects": "选择项目",
-        "projectsSelected": "{count, plural, =0 {未选择任何项目} one {已选择项目#} other {已选择项目#}}",
         "createMilestone": "创建里程碑",
         "noCommonTypesTitle": "没有常见的里程碑类型",
         "noCommonTypesDescription": "所选项目之间没有任何共同的里程碑类型。请确保所有选定项目至少有一个共同的里程碑类型，或者选择其他项目。"
@@ -6345,48 +6681,27 @@
       "delete": {
         "confirmMessage": "您确定要删除 {name} 根本原因吗？",
         "inUse": "{count, plural, other {# 个失败模式使用它。}}",
-        "moveLabel": "{count, plural, one {将模式移动到} other {将 # 个模式移动到}}"
+        "moveLabel": "{count, plural, =1 {将模式移动到} other {将 # 个模式移动到}}"
       }
     },
     "issue_config": {
-      "link_title": "链接问题跟踪器",
-      "link_description": "配置手动链接问题的基本 URL。当仅使用外部 ID 链接问题时，此基本 URL 将添加到完整链接的前面。",
-      "filter": {
-        "show_inactive": "显示非活动配置",
-        "search_placeholder": "按配置名称筛选..."
-      },
       "base_url": "基本 URL",
-      "link_update_success": "链路配置已成功更新",
-      "link_update_error": "链路配置更新失败",
       "description": "配置与外部问题跟踪系统的集成。",
       "delete": {
         "title": "删除问题配置",
         "confirmMessage": "您确定要删除配置 <bold>{name}</bold>吗？",
         "warning": "此操作无法撤销。当前分配给此跟踪器的所有项目都将被重新分配给默认跟踪器。建议您考虑停用此配置。",
-        "cannotDeleteDefault": "默认问题跟踪器无法删除。",
-        "noDefaultFound": "无法删除：未找到可重新分配项目的默认问题跟踪器。"
+        "cannotDeleteDefault": "默认问题跟踪器无法删除。"
       },
       "add": {
         "title": "添加问题跟踪器",
         "description": "为问题跟踪系统创建新配置。",
         "name": "配置名称",
-        "name_placeholder": "例如，Jira 项目链接",
-        "system_type": "系统类型",
-        "select_system_type": "选择系统类型",
-        "base_url": "包含问题占位符的基本 URL",
-        "base_url_placeholder": "例如，https://your-tracker.com/issues/'{issueId}'",
-        "create_success": "问题配置已成功创建",
-        "create_error": "创建问题配置时出错",
-        "setDefaultWarning": "将此项设置为默认值将从当前默认配置中移除默认状态。"
+        "base_url": "包含问题占位符的基本 URL"
       },
       "edit": {
         "title": "编辑问题跟踪器",
-        "description": "更新此问题配置的详细信息。",
-        "name_placeholder": "输入配置名称",
-        "select_project": "选择项目……",
-        "update_success": "问题配置已成功更新",
-        "update_error": "更新问题配置失败",
-        "edit_not_supported": "目前不支持编辑此系统类型的配置。"
+        "description": "更新此问题配置的详细信息。"
       }
     },
     "issues": {
@@ -6408,6 +6723,75 @@
       "syncSuccessDescription": "问题“{name}”已使用来自外部系统的最新信息进行更新。",
       "syncError": "同步问题失败",
       "syncErrorDescription": "问题同步失败，请稍后再试。"
+    },
+    "attachments": {
+      "description": "附加到此实例中的测试用例、运行、结果、会话和问题的所有文件和链接。",
+      "filterPlaceholder": "按名称或备注筛选……",
+      "attachedTo": {
+        "label": "附加到",
+        "sessionResult": "会话结果",
+        "testRunResult": "测试结果",
+        "testRunStepResult": "步骤结果",
+        "junitTestResult": "自动化结果",
+        "issue": "问题或需求"
+      },
+      "status": {
+        "parentDeleted": "父项已删除",
+        "noParent": "未附加",
+        "fileMissing": "文件丢失",
+        "otherHost": "在另一台主机上"
+      },
+      "storage": {
+        "tab": "存储",
+        "neverScanned": "存储尚未扫描。扫描会将存储中的文件与数据库进行比较，以查找未被使用的文件和缺少文件的附件。",
+        "summary": "{objects, plural, one {# 个文件} other {# 个文件}}在存储中 ({size})。{orphans, plural, =0 {没有孤立文件。} one {# 个孤立 ({orphanSize})。} other {# 个孤立 ({orphanSize})。}}",
+        "missingFiles": "{count, plural, one {# 个附件在已配置的存储中没有文件。} other {# 个附件在已配置的存储中没有文件。}}",
+        "allFolders": "所有文件夹",
+        "status": {
+          "ORPHAN": "孤立",
+          "REFERENCED": "正在使用"
+        },
+        "loadedSelected": "{shown, plural, =1 {已加载的文件已选中} other {所有 # 个已加载的文件已选中}}。",
+        "confirmDelete": "{count, plural, =0 {所有选定的文件都无法删除。} =1 {从存储中删除此文件（{size}）？此操作无法撤销。} other {从存储中删除 # 个文件（{size}）？此操作无法撤销。}}",
+        "skipped": "{count, plural, one {# 个选定文件被保留，因为上次扫描未发现它是孤立的。} other {# 个选定文件被保留，因为上次扫描未发现它们是孤立的。}}",
+        "deleted": "{count, plural, one {# 个文件已从存储中删除} other {# 个文件已从存储中删除}}",
+        "scanNotReady": "存储扫描正在运行或上次扫描未完成，在扫描完成前无法删除任何内容。",
+        "staleScan": "上次扫描完成于 {date}。自那以后文件可能已被使用，删除操作不会再次检查。建议在删除前运行新的扫描。"
+      },
+      "columns": {
+        "sharedFile": "共享文件"
+      },
+      "sharedFile": {
+        "count": "{count, plural, other {# 其他附件}}",
+        "hint": "此文件也为 {count, plural, other {# 其他附件}} 存储，通常是因为附加到的记录被复制了。选择以列出它们。",
+        "showing": "共享 {name} 文件的附件"
+      },
+      "detail": {
+        "storageKey": "存储键",
+        "notInStorage": "不在此实例的存储中",
+        "attachedThrough": "附加通过"
+      },
+      "selection": {
+        "loadedSelected": "{shown, plural, =1 {已选择已加载的附件} other {已选择所有 # 个已加载的附件}}。",
+        "selectAllMatches": "{total, plural, =1 {选择唯一的匹配项} other {选择所有 # 个匹配项}}",
+        "allMatchesSelected": "{total, plural, =1 {已选择唯一的匹配项} other {已选择所有 # 个匹配项}}。",
+        "tooMany": "最多可以一次选择 {max} 个。缩小筛选器范围以选择每个匹配项。"
+      },
+      "actions": {
+        "detach": "分离",
+        "confirm": {
+          "detach": "{count, plural, =0 {这些附件中没有一个附加到任何内容。} =1 {分离此附件？它将从所附加的项目中移除，并作为未附加的附件保留在此列表中。} other {分离 # 个附件？它们将从附加到的项目中删除，并作为未附加的附件保留在此列表中。}}",
+          "softDelete": "{count, plural, =0 {这些附件已被删除。} =1 {删除此附件？它将从所附加的项目中隐藏，并可以从此列表恢复。} other {删除 # 个附件？它们将从附加到的项目中隐藏，并可以从此列表恢复。}}",
+          "restore": "{count, plural, =0 {这些附件中没有一个被删除。} =1 {恢复此附件？} other {恢复 # 个附件？}}",
+          "purge": "{count, plural, =0 {只有已删除的附件可以清除。请先删除它们。} =1 {永久删除此附件？此操作无法撤销。} other {永久删除 # 个附件？此操作无法撤销。}}"
+        },
+        "purgeFiles": "{count, plural, =0 {没有存储文件被删除。} one {# 个存储文件（{size}）已删除。} other {# 个存储文件（{size}）已删除。}}",
+        "purgeShared": "{count, plural, other {# 个文件保留在存储中，因为其他附件使用它们。}}",
+        "purgeInVersions": "{count, plural, other {# 个文件显示在已保存的版本中，这些版本将不再能够打开它们。}}",
+        "skipped": "{count, plural, other {# 个选定的附件保留原样，因为此操作不适用于它们。}}",
+        "done": "{count, plural, other {# 个附件已更新}}",
+        "filesFailed": "{count, plural, other {# 个存储文件无法删除。}}"
+      }
     },
     "trash": {
       "itemTypes": {
@@ -6515,6 +6899,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "可用于",
+      "limitLabel": "限制为选定的项目",
+      "limitDescription": "关闭此选项时，每个项目都可以使用此连接。",
+      "noProjects": "未选择任何项目，因此没有项目可以使用此连接。",
+      "externalProjectsLabel": "外部项目",
+      "externalProjectsPlaceholder": "所有外部项目",
+      "externalProjectsHelp": "对于每个项目，请输入它可以链接的外部项目的名称，用逗号分隔。使用 * 代表任意文本，如 {example}。将字段留空以允许所有外部项目。",
+      "saveFailed": "连接已保存，但其项目列表无法保存。请重新打开以重试。",
+      "impact": {
+        "projectLinks": "{count, plural, one {# 个项目将失去此集成。} other {# 个项目将失去此集成。}}",
+        "externalProjectLinks": "{count, plural, one {# 个关联的外部项目将被关闭。} other {# 个关联的外部项目将被关闭。}}",
+        "projectConfigs": "{count, plural, one {# 个 QuickScript 或 Impact Analysis 配置将停止工作。} other {# 个 QuickScript 或 Impact Analysis 配置将停止工作。}}",
+        "executionTargets": "{count, plural, one {# 个执行目标将被关闭。} other {# 个执行目标将被关闭。}}"
+      }
+    },
     "integrations": {
       "description": "管理用于问题跟踪的第三方集成",
       "list": {
@@ -6525,20 +6925,17 @@
         "message": "尚未配置任何问题集成"
       },
       "addIntegration": "添加问题集成",
-      "allIntegrations": "所有问题集成",
-      "manageDescription": "配置和管理您的外部服务集成问题",
       "status": {
         "active": "积极的",
         "inactive": "非活跃状态",
         "awaitingAuthorization": "等待授权"
       },
-      "connectedProjects": "关联项目",
       "noIntegrations": "未配置任何问题集成",
       "testConnection": "测试连接",
       "testSuccess": "连接成功",
       "testSuccessDescription": "问题集成已正确配置并连接",
-      "testCredentialsSaved": "凭据验证通过",
-      "testCredentialsSavedDescription": "您的 OAuth 客户端 ID 和密钥有效。请保存此集成，然后点击“授权”以连接您的账户 — OAuth 2.0 按用户连接，因此在至少有一人授权之前将保持未激活状态。",
+      "testCredentialsSaved": "OAuth 凭据未检查",
+      "testCredentialsSavedDescription": "此测试无法检查 OAuth 客户端 ID 和密钥。当有人点击已保存集成上的",
       "testFailed": "连接失败",
       "testFailedDescription": "无法连接到外部服务",
       "testError": "测试错误",
@@ -6559,8 +6956,8 @@
         "warningTitle": "此操作将：",
         "warning1": "永久删除问题集成配置和凭据",
         "warning2": "断开此问题集成的所有用户身份验证令牌",
-        "warning3": "保留数据库中所有已链接的问题（问题将取消链接）。",
-        "warning4": "首先需要从所有项目中移除该问题集成。"
+        "warning3": "保留其问题和同步的里程碑及其与测试用例、运行和结果的链接，但将其保留为不带集成。当通过新集成再次连接相同的跟踪器时，它们会重新连接。",
+        "warning4": "从使用它的每个项目中删除它，以及每个项目的相关设置。当再次连接跟踪器时，这些设置不会被恢复。"
       },
       "deleteSuccess": "问题集成已删除",
       "deleteSuccessDescription": "问题集成已成功移除。",
@@ -6606,6 +7003,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "连接到 ClickUp 进行任务跟踪和项目管理"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "连接到 OpenProject（云端或自托管）以进行工作包跟踪"
         }
       },
       "filterPlaceholder": "过滤器集成……",
@@ -6621,14 +7022,11 @@
         "successDescription": "问题集成设置已保存"
       },
       "editIntegration": "编辑问题集成",
-      "saveIntegration": "保存问题集成",
       "deleteIntegration": "删除问题集成",
       "config": {
         "name": "问题集成名称",
         "namePlaceholder": "请为此问题集成输入名称",
-        "nameHelp": "用于识别此问题集成的描述性名称",
         "authType": "身份验证类型",
-        "authTypeHelp": "选择如何通过外部服务进行身份验证",
         "emailPlaceholder": "您的邮箱地址@example.com",
         "emailHelp": "您的账户电子邮件地址。Jira Cloud 需要此项（与下方的 API 令牌配对使用）。Jira Server / Data Center 不使用此项 — 请留空，并单独使用下方的 API 令牌字段（个人访问令牌）或用户名/密码字段。",
         "apiToken": "API令牌",
@@ -6650,15 +7048,9 @@
         "clientSecretPlaceholder": "请输入您的 OAuth 客户端密钥",
         "clientSecretHelp": "来自您的 OAuth 应用程序的客户端密钥",
         "cloudId": "云 ID",
-        "cloudIdPlaceholder": "请输入您的 Atlassian 云 ID",
-        "cloudIdHelp": "您的 Atlassian Cloud 实例 ID（可在您的 Jira URL 中找到）",
-        "apiUrl": "API 地址",
-        "apiUrlPlaceholder": "https://api.example.com",
-        "apiUrlHelp": "服务 API 的基本 URL",
         "personalAccessTokenPlaceholder": "请输入您的个人访问令牌",
         "personalAccessTokenHelp": "具有相应权限的个人访问令牌",
         "apiKeyPlaceholder": "请输入您的 API 密钥",
-        "apiKeyHelp": "用于身份验证的 API 密钥",
         "baseUrl": "URL模式",
         "baseUrlPlaceholder": "https://example.com/issues/'{issueId}'",
         "baseUrlHelp": "问题 URL 格式。使用 {issueId} 作为占位符",
@@ -6674,6 +7066,15 @@
         "githubBaseUrl": "API 基本 URL",
         "githubBaseUrlPlaceholder": "https://github.example.com/api/v3",
         "githubBaseUrlHelp": "GitHub 企业服务器的完整 GitHub API 根目录（通常以 /api/v3 结尾）。留空则使用 api.github.com。",
+        "githubAppId": "应用 ID",
+        "githubAppIdPlaceholder": "123456",
+        "githubAppIdHelp": "在您的 GitHub 应用的设置页面上显示的应用 ID",
+        "githubAppInstallationId": "安装 ID",
+        "githubAppInstallationIdPlaceholder": "12345678",
+        "githubAppInstallationIdHelp": "安装设置 URL 末尾的数字",
+        "githubAppPrivateKey": "私钥",
+        "githubAppPrivateKeyPlaceholder": "-----BEGIN RSA PRIVATE KEY-----",
+        "githubAppPrivateKeyHelp": "为 GitHub 应用生成的私钥 (.pem) 文件的内容",
         "giteaInstanceUrlPlaceholder": "https://gitea.example.com",
         "owner": "所有者",
         "ownerPlaceholder": "用户名或组织",
@@ -6682,7 +7083,6 @@
         "repoPlaceholder": "仓库名称",
         "repoHelp": "Gitea 仓库的名称",
         "encrypted": "加密",
-        "encryptedHelp": "该字段已加密并安全存储。",
         "leaveBlankToKeep": "留空以保留现有值",
         "apiKeyWarningTitle": "每个问题都可能由API令牌所有者报告",
         "apiKeyWarningDescription": "使用API密钥身份验证时，从TestPlanIt创建的每个问题都由拥有API令牌的账户在Jira中报告，除非Jira允许该账户设置其他报告者：",
@@ -6692,6 +7092,7 @@
         "apiKeyWarningPoint4": "在Jira Cloud上，改为使用OAuth 2.0，以便由创建问题的人报告每个问题。Jira Server或Data Center不支持OAuth 2.0。",
         "tokenCreatorNoticeTitle": "问题创建者归属",
         "tokenCreatorNoticeDescription": "通过此集成创建的问题始终记录为拥有此访问令牌的帐户，而不是创建问题的 TestPlanIt 用户。此提供商的 API 不允许代表其他用户设置创建者。",
+        "appCreatorNoticeDescription": "通过此集成创建的问题记录为 GitHub 应用自身的机器人账户,而非创建问题的 TestPlanIt 用户。",
         "callbackUrlLabel": "回调 URL（重定向 URI）",
         "callbackUrlDescription": "请在您的提供程序 OAuth 应用中将此确切 URL 注册为回调 / 重定向 URI。必须完全匹配，否则授权将失败。",
         "callbackUrlCopied": "已复制",
@@ -6717,6 +7118,12 @@
         "mantisBTUrl": "MantisBT URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "您的 MantisBT 实例的基本 URL",
+        "openProjectApiToken": "OpenProject API Token",
+        "openProjectApiTokenPlaceholder": "输入您的 OpenProject API token",
+        "openProjectApiTokenHelp": "在 Account settings → Access tokens → API token 下创建一个",
+        "openProjectUrl": "OpenProject URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "您的 OpenProject 实例的基本 URL",
         "clickupTeamId": "ClickUp 团队（工作区）ID",
         "clickupTeamIdPlaceholder": "例如 9013456789",
         "clickupTeamIdHelp": "在 ClickUp 网址中 app.clickup.com/ 之后找到",
@@ -6727,16 +7134,12 @@
       "authType": {
         "api_key": "API密钥",
         "oauth2": "OAuth 2.0",
-        "personal_access_token": "个人访问令牌"
+        "personal_access_token": "个人访问令牌",
+        "github_app": "GitHub 应用"
       },
       "validation": {
         "nameRequired": "问题集成名称为必填项",
-        "clientIdRequired": "需要客户端 ID",
-        "clientSecretRequired": "需要客户端密钥",
-        "cloudIdRequired": "需要 Cloud ID",
-        "apiUrlRequired": "需要提供 API URL",
-        "tokenRequired": "需要个人访问令牌",
-        "apiKeyRequired": "需要 API 密钥"
+        "tokenRequired": "需要个人访问令牌"
       },
       "errors": {
         "updateFailed": "问题集成更新失败",
@@ -6755,12 +7158,8 @@
         "testing": "正在测试连接..."
       },
       "oauth": {
-        "connectAccount": "连接帐户",
         "connected": "已连接",
-        "notConnected": "未连接",
-        "authDescription": "您需要使用 {provider} 进行身份验证才能使用此集成",
-        "authError": "身份验证失败",
-        "authErrorDescription": "无法通过外部服务进行身份验证"
+        "authError": "身份验证失败"
       }
     },
     "llm": {
@@ -6805,7 +7204,6 @@
         "monthlyBudgetDescription": "可选的通知消费目标（不会限制使用）",
         "billingPeriodStartDay": "计费周期起始日",
         "billingPeriodStartDayPlaceholder": "1",
-        "billingPeriodStartDayDescription": "账单周期开始的日期（1-31）。29-31 使用的是较短月份的最后一天。",
         "defaultTemperature": "默认温度",
         "defaultMaxTokens": "默认最大令牌数",
         "repoContextBudgetLabel": "仓库上下文预算（QuickScript）",
@@ -6837,7 +7235,6 @@
       "edit": {
         "title": "编辑 AI 模型集成",
         "description": "更新 {name} AI 模型集成的配置",
-        "statusDescription": "启用或禁用此集成",
         "apiKeyPlaceholder": "请输入新的 API 密钥进行更新...",
         "update": "更新",
         "modelListUpdated": "模型列表已成功更新",
@@ -6884,10 +7281,8 @@
       },
       "budgetAlert": {
         "budgetDisclaimer": "设定月度预算并不能阻止LLM的使用超出预算。预算限制仅供管理员决策参考。",
-        "budgetDisclaimerShort": "预算限制仅供参考，不会限制使用。",
         "spendLabel": "本月支出",
         "spendOfBudget": "{currentSpend} 的 {budgetLimit}",
-        "overBudget": "超出预算",
         "budgetPercentage": "{percentage}已用预算百分比",
         "spendReset": "本月支出已重置",
         "spendSinceReset": "自<date></date>重置以来计算。早期使用情况保留在使用情况报告中。"
@@ -6899,7 +7294,6 @@
       "addPromptConfig": "添加提示配置",
       "filterPlaceholder": "筛选提示配置...",
       "features": "特征",
-      "featureCount": "{count, plural, one {# 功能} other {# 功能}}",
       "llmIntegration": "LLM整合",
       "modelOverride": "模型覆盖",
       "modelOverridePlaceholder": "集成默认值",
@@ -6911,7 +7305,6 @@
       "maxOutputTokens": "最大输出令牌",
       "variables": "变量",
       "insertVariable": "插入变量",
-      "noConfigs": "未找到任何配置。请添加您的第一个配置以开始使用。",
       "add": {
         "title": "添加提示配置",
         "description": "创建一个新的AI提示配置，为每个功能添加提示。默认值已自动应用。"
@@ -6923,7 +7316,7 @@
       "delete": {
         "title": "删除提示配置",
         "confirmMessage": "您确定要删除 <strong>{name}</strong>吗？使用此提示的项目将回退到系统默认值。",
-        "warning": "此操作无法撤销。所有使用此配置的项目都将恢复为默认提示配置。"
+        "warning": "此操作无法撤销。所有使用此配置的项目将还原为默认提示配置。使用它的模板将使用其项目的提示配置。"
       },
       "llmColumn": "法学硕士",
       "mixedLlms": "{count, number} 法学硕士",
@@ -6943,7 +7336,8 @@
         "automation_candidates": "自动化候选报告",
         "derive_case_steps": "AI 步骤推导",
         "impact_analysis": "影响：受影响测试选择",
-        "failure_triage": "失败模式：根本原因"
+        "failure_triage": "失败模式：根本原因",
+        "case_upkeep": "来自问题变更的测试用例更新"
       }
     },
     "elasticsearch": {
@@ -7016,6 +7410,7 @@
         "emails": "电子邮件队列",
         "issue-sync": "问题同步",
         "testmo-imports": "Testmo 导入",
+        "qase-imports": "Qase 导入",
         "elasticsearch-reindex": "Elasticsearch 重新索引",
         "audit-logs": "审计日志",
         "budget-alerts": "预算警报",
@@ -7040,7 +7435,6 @@
       "concurrency": {
         "title": "工作并发",
         "description": "并发性控制每个工作进程同时处理的作业数量。更高的并发性可以提高吞吐量，但会占用更多系统资源（CPU 和内存）。",
-        "configureTitle": "配置并发性",
         "configureDescription": "要调整并发数，请设置环境变量并重启工作进程。详情请参阅文档。",
         "envVars": {
           "TESTMO_IMPORT_CONCURRENCY": "Testmo 导入（默认值：1，占用大量内存）",
@@ -7075,12 +7469,7 @@
         "irreversible": "此操作无法撤销。请确认是否继续。"
       },
       "success": {
-        "actionCompleted": "操作完成",
-        "queuePaused": "队列已暂停",
-        "queueResumed": "队列已恢复。",
-        "queueCleaned": "队列已清理完毕",
-        "queueDrained": "队列已清空",
-        "queueObliterated": "队列已被删除"
+        "actionCompleted": "操作完成"
       },
       "error": {
         "loadFailed": "队列加载失败",
@@ -7106,10 +7495,7 @@
           "finished": "完成的"
         },
         "success": {
-          "actionCompleted": "工作操作已完成",
-          "jobRetried": "任务已重试",
-          "jobPromoted": "职位已晋升",
-          "jobRemoved": "职位已移除"
+          "actionCompleted": "工作操作已完成"
         },
         "error": {
           "loadFailed": "加载作业失败",
@@ -7124,6 +7510,7 @@
         "cancelJob": {
           "button": "取消任务"
         },
+        "promote": "提升任务",
         "activeJob": {
           "title": "一个工作进程正在处理此任务",
           "cancelHint": "取消要求工作进程在下次检查时停止；任务停止后将离开队列。强制移除仅在持有该任务的工作进程已消失且其锁已过期时才有效。"
@@ -7158,17 +7545,12 @@
       "exportCsv": "导出 CSV 文件",
       "timeRange": "时间范围",
       "timeRangeOptions": {
-        "last24h": "过去24小时",
-        "last7d": "过去7天",
-        "last30d": "过去30天",
-        "last90d": "过去90天",
         "allTime": "所有时间"
       },
       "systemActor": "系统",
       "systemActorTooltip": "系统执行的操作，而非登录用户执行的操作。",
       "sourceScim": "SCIM",
-      "relatedChanges": "相关更改",
-      "groupedEntry": "来自单个操作的分组更改"
+      "relatedChanges": "相关更改"
     }
   },
   "components": {
@@ -7211,7 +7593,7 @@
         "mentionedYouInComment": "在评论中提到了你",
         "inProject": "项目",
         "testRun": "测试执行：",
-        "casesInProject": "{count, plural, =1 {# 案例} other {# 案例}}",
+        "casesInProject": "{count, plural, =1 {# 案例} other {# 案例}} <project></project>",
         "sentBy": "发送者： {name}",
         "milestoneDueSoonTitle": "里程碑即将到来",
         "milestoneOverdueTitle": "里程碑逾期",
@@ -7222,12 +7604,16 @@
         "shareLinkAccessedTitle": "分享链接已访问",
         "shareLinkAccessedAnonymousViewer": "某人",
         "shareLinkAccessedMessage": "{viewer} 查看了您共享的报告：\"{shareTitle}\"",
-        "viewedYourSharedLink": "我已查看您分享的链接",
         "viewedAt": "查看于",
         "userRegisteredTitle": "新用户注册",
         "userRegisteredMessageSso": "{userName} ({userEmail}) 已通过 SSO 注册",
         "userRegisteredMessageForm": "{userName} ({userEmail}) 已通过注册表单注册",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) 已通过魔法链接注册",
         "viewUserList": "查看用户列表",
+        "newReleaseTitle": "TestPlanIt {version} 可用",
+        "newReleaseMessage": "你正在运行 {version}。升级前请查看发行说明。",
+        "newReleaseOnLine": "{version} 是你当前分支上的最新版本。",
+        "newReleaseNotesLink": "发行说明",
         "reviewRequestedTitle": "请求审查",
         "reviewApprovedTitle": "审核已获批准",
         "reviewChangesRequestedTitle": "请求更改",
@@ -7265,6 +7651,23 @@
         "casesDraftedTitle": "AI 起草的测试用例已就绪",
         "casesDraftedMessage": "{count, plural, one {# 个测试用例已} other {# 个测试用例已}}为 {issueKey} 起草 — 请检查其准确性。",
         "casesDraftedReviewLink": "在 {folderName} 中审查",
+        "casesUpdatedTitle": "问题变更后测试用例已更新",
+        "casesUpdatedIssueChanged": "{issueKey} 的文本已变更。",
+        "casesUpdatedRewritten": "{count, plural, one {# 个 AI 草稿已被重写。} other {# 个 AI 草稿已被重写。}}",
+        "casesUpdatedAdded": "{count, plural, one {# 个测试用例已作为草稿添加。} other {# 个测试用例已作为草稿添加。}}",
+        "casesUpdatedDeleted": "{count, plural, one {# 个 AI 草稿已被删除。系统管理员可以从管理员 > 垃圾箱还原它。} other {# 个 AI 草稿已被删除。系统管理员可以从管理员 > 垃圾箱还原它们。}}",
+        "casesUpdatedSuggested": "{count, plural, one {# 条建议的变更正在等待决定。} other {# 条建议的变更正在等待决定。}}",
+        "casesUpdatedFailedTitle": "无法更新测试用例",
+        "casesUpdatedFailedMessage": "无法根据 {issueKey} 的新文本检查其测试用例。",
+        "casesUpdatedFailedReason": "原因：{detail}",
+        "casesUpdatedFailedLink": "查看项目的 Webhook",
+        "casesUpdatedReminderTitle": "建议的变更正在等待",
+        "casesUpdatedReminderMessage": "{count, plural, one {# 条 {issueKey} 的建议变更仍在等待决定。} other {# 条 {issueKey} 的建议变更仍在等待决定。}}",
+        "casesUpdatedLink": "查看测试用例",
+        "webhookEndpointDisabledTitle": "Webhook端点已禁用",
+        "webhookEndpointDisabledMessage": "网络钩子\"{name}\"在{projectName}中因连续发送失败次数过多而被禁用。在重新启用之前，不会向其发送任何内容。",
+        "webhookEndpointDisabledSystemMessage": "系统webhook\"{name}\"因连续发送失败次数过多而被禁用。在重新启用之前，不会向其发送任何内容。",
+        "webhookEndpointDisabledSystemLink": "查看系统webhook",
         "integrationAuthExpiredTitle": "集成连接已过期",
         "integrationAuthExpiredMessage": "您与“{integrationName}”的连接已过期。请重新连接以恢复问题同步。",
         "integrationAuthExpiredReconnect": "重新连接",
@@ -7281,7 +7684,6 @@
         "alertTriggeredRule": "规则：{ruleName}",
         "alertTriggeredEmailMessage": "警报 \"{ruleName}\" 在项目 \"{projectName}\" 中的 {subjectLabel} \"{subjectName}\" 上触发：{detail}",
         "alertTriggeredEmailMessageSystem": "警报 \"{ruleName}\" 为 {subjectLabel} \"{subjectName}\" 触发：{detail}",
-        "alertTriggeredReason": "您收到此通知是因为您订阅了此警报。",
         "alertSubject": {
           "CASE": "测试用例",
           "RUN": "测试运行",
@@ -7297,8 +7699,8 @@
         },
         "alertMetric": {
           "RESULT_DURATION_DEVIATION": "结果耗时 {elapsed}，距离基线 {baseline} 的 {deviation}%（允许超过 {threshold}%）。",
-          "CASE_REGRESSED": "在通过其最后 {passedBefore, plural, one {# 个结果} other {# 个结果}} 后，用例失败。",
-          "CASE_RECOVERED": "在失败其最后 {failedBefore, plural, one {# 个结果} other {# 个结果}} 后，用例通过。",
+          "CASE_REGRESSED": "在通过其最后 {passedBefore, plural, =1 {# 个结果} other {# 个结果}} 后，用例失败。",
+          "CASE_RECOVERED": "在失败其最后 {failedBefore, plural, =1 {# 个结果} other {# 个结果}} 后，用例通过。",
           "RUN_DURATION_DEVIATION": "运行耗时 {elapsed}，距离基线 {baseline} 的 {deviation}%（允许超过 {threshold}%）。",
           "RUN_NOT_PROGRESSING": "运行已 {idleHours, plural, one {# 小时} other {# 小时}} 无新结果（阈值 {threshold}）。",
           "AUTOMATED_EXECUTION_FAILED": "在 {target} 上的自动化执行以 {status}{error, select, other {: {error}}} 结束",
@@ -7331,13 +7733,14 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} 恢复了他们对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。",
         "reviewDecisionRevertedTitle": "审核决定已恢复",
         "reviewDecisionRevertedActionOther": "恢复了 {deciderName} 对以下内容的决定",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} 恢复了 {deciderName} 对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。"
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} 恢复了 {deciderName} 对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。",
+        "magicLinkSendCeilingTitle": "魔法链接注册邮件已暂停",
+        "magicLinkSendCeilingMessage": "发送到无账户地址的登录邮件达到每小时 {ceiling, number} 的限制。新地址在该小时结束前不会收到邮件；现有账户不受影响。如果您未预料到这么多注册，可能有人在使用登录表单发送邮件。此限制由 PASSWORDLESS_SEND_CEILING_PER_HOUR 设置。"
       }
     },
     "issues": {
       "manage_issues": {
-        "placeholder": "搜索或链接问题……",
-        "create_label": "链接问题“{name}”"
+        "placeholder": "搜索或链接问题……"
       },
       "create_issue_dialog": {
         "placeholders": {
@@ -7355,16 +7758,8 @@
             "helper": "在外部问题跟踪器中选择项目"
           }
         },
-        "loading_metadata": "正在加载集成设置...",
-        "errors": {
-          "creation_failed": "创建问题失败，请重试。"
-        },
         "success": {
-          "created": "问题已成功创建",
-          "external_created": "问题已创建并链接到外部跟踪器"
-        },
-        "warnings": {
-          "external_failed": "问题已在本地创建，但无法与外部跟踪器同步。"
+          "created": "问题已成功创建"
         }
       },
       "integration_auth_prompt": {
@@ -7402,6 +7797,7 @@
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自动将缺失的模板分配给目标项目",
       "templatesMayNotDisplay": "目标项目中将无法使用缺失的模板。案例将被复制，但模板中的字段可能无法正确显示。",
+      "parametersNotCopied": "{count, plural, one {# 个用例有参数。其步骤已转移，但其参数和数据集未转移。} other {# 个用例有参数。其步骤已转移，但其参数和数据集未转移。}}",
       "workflowFallback": "目标项目中某些工作流状态不可用。这些用例将使用目标项目的默认状态。",
       "default": "（默认）",
       "conflicts": "适用于所有冲突：",
@@ -7426,16 +7822,9 @@
   },
   "issues": {
     "linkedIssues": "相关问题",
-    "linkedIssuesDescription": "与此项目相关的问题",
     "refreshed": "问题已更新",
-    "refreshedDescription": "相关问题列表已更新",
     "unlinked": "问题未关联",
-    "unlinkedDescription": "该问题已从此项目中移除。",
     "linked": "相关问题",
-    "linkedDescription": "该问题与此项目有关",
-    "searchAndLink": "搜索和链接",
-    "createAndLink": "创建和链接",
-    "noLinkedIssues": "没有相关问题",
     "viewExternal": "在 {provider}中查看",
     "unlink": "取消链接",
     "linkError": "链接问题失败",
@@ -7450,8 +7839,6 @@
     "alreadyLinked": "已链接",
     "authenticate": "认证",
     "authenticationRequired": "需要身份验证",
-    "authenticationDescription": "您需要使用 {provider} 进行身份验证才能搜索问题。",
-    "searchIn": "在 {provider}中搜索",
     "searchPlaceholder": "搜索问题……",
     "searchIssues": "搜索问题",
     "searchIssuesDescription": "查找与此项目相关的内部问题。",
@@ -7468,34 +7855,27 @@
     "createIssueDescription": "创建新问题",
     "createIssueDescriptionWithIntegration": "使用 {provider}创建新问题",
     "createIssueDescriptionSimpleUrl": "创建新的内部问题（简单 URL 集成）",
-    "iterationContextHint": "正文会自动填充迭代参数值和深度链接。创建前可根据需要进行编辑。",
-    "creatingWith": "创建问题 {provider}",
-    "authenticatedAndReady": "已通过身份验证，可以创建问题。",
+    "iterationContextHint": "从测试运行中填入。在创建前根据需要进行编辑。",
     "created": "问题已创建",
     "createdInExternal": "问题创建于 {provider}",
     "createdReporterRejected": "Jira不接受您作为报告人，因此此问题由拥有集成API令牌的帐户报告。您的TestPlanIt管理员可以在Jira集成设置中查看原因。",
+    "createdAttachmentsFailed": "{count, plural, one {已创建问题，但无法附加 # 个文件：{names}} other {已创建问题，但无法附加 # 个文件：{names}}}",
+    "tooManyAttachments": "最多向一个问题附加 {max, number} 个文件。",
     "createdInternal": "本地创建的问题",
     "createdInternalSimpleUrl": "此问题已在内部创建，可通过简单 URL 链接。",
     "createError": "创建问题失败",
     "useIntegration": "使用 {provider}",
-    "useIntegrationDescription": "在外部系统中创建问题",
     "externalProject": "外部项目",
     "issueType": "问题类型",
     "selectIssueType": "选择问题类型",
-    "noIssueTypes": "暂无问题类型",
     "assignees": "受派人员",
     "selectAssignees": "选择受派人员",
     "assigneesLimit": "最多 {max} 名受派人员",
     "priorityUrgent": "紧迫的",
     "additionalFields": "附加字段",
+    "showMoreFields": "{count, plural, one {显示 # 个更多字段} other {显示 # 个更多字段}}",
     "createIssueInJira": "在 Jira 中创建问题",
-    "createIssueInJiraDescription": "使用 Jira 的界面创建一个包含所有可用字段和选项的新问题",
-    "createIssueInJiraFallbackDescription": "在新标签页中打开 Jira，即可创建带有预填信息的问题。",
-    "jiraIframeError": "无法加载 Jira 界面。请尝试在新标签页中打开。",
-    "jiraIframeFallback": "出于安全考虑，Jira 需要新标签页中打开。请点击下方按钮创建您的问题。",
-    "jiraFallbackNote": "在 Jira 中创建问题后，返回此处继续将其链接到您的测试用例。",
     "openInNewTab": "在新标签页中打开",
-    "jiraIframeNote": "在 Jira 中创建问题后，您可以关闭此对话框并刷新问题列表。",
     "fillInRequiredFields": "填写必填字段以创建新问题",
     "failedToFetchFields": "无法从 Jira 获取问题字段",
     "enterSummary": "请简要概述该问题。",
@@ -7505,7 +7885,6 @@
     "addLabel": "添加标签并按 Enter 键",
     "labelHint": "空格将被替换为连字符。",
     "labelFormatNote": "标签中不能包含空格。空格将被自动替换为连字符。",
-    "enterIssueKey": "输入问题编号（例如，PROJ-123）",
     "issueLinkHelp": "输入现有问题的键值以进行链接",
     "searchForIssue": "查找要链接的问题",
     "searchUsers": "搜索用户",
@@ -7611,8 +7990,7 @@
       "dialogTitle": "编辑需求",
       "submit": "保存更改",
       "success": "需求已更新。",
-      "failed": "更新需求失败。",
-      "lockedTooltip": "此需求已从连接的跟踪器同步。请分离后再重命名。"
+      "failed": "更新需求失败。"
     },
     "delete": {
       "dialogTitle": "删除需求",
@@ -7620,13 +7998,10 @@
       "confirmWithChildren": "{count, plural, other {此需求有 {count} 个子项也将被删除。此操作可以撤销。}}",
       "success": "需求已删除。",
       "failed": "删除需求失败。",
-      "undo": "撤销",
-      "undoSuccess": "需求已恢复。",
-      "undoFailed": "恢复需求失败。"
+      "undo": "撤销"
     },
     "attachments": {
       "empty": "无附件",
-      "uploadSuccess": "附件已上传。",
       "uploadFailed": "上传附件失败。",
       "removeSuccess": "附件已移除。",
       "removeFailed": "移除附件失败。"
@@ -7680,13 +8055,9 @@
     "coverage": {
       "title": "覆盖率",
       "uncovered": "未覆盖",
-      "uncoveredTooltip": "没有测试用例关联到此需求或其任何后代。",
       "statusPassed": "通过",
       "statusFailed": "失败",
       "statusNotRun": "未运行",
-      "countLabel": "{passed}/{total}",
-      "breakdownTooltip": "通过：{passed} · 失败：{failed} · 进行中：{inProgress} · 未运行：{notRun}",
-      "showOnlyUncovered": "仅显示未覆盖项",
       "showOnlyUncoveredUnavailable": "覆盖率数据目前不可用。",
       "loadFailed": "加载覆盖率失败。",
       "retry": "重试",
@@ -7803,7 +8174,6 @@
       "deleted": "执行目标已删除",
       "enabledToast": "目标已启用",
       "disabledToast": "目标已禁用",
-      "revealedSecretTitle": "立即复制签名秘密",
       "revealedSecretWarning": "此秘密仅显示一次。您的接收方使用它来验证每次分派的 X-TestPlanIt-Signature 标头；使用其他身份验证方式的系统（例如 Jenkins 触发令牌）可以忽略它。将其存储在 CI 系统的秘密存储中；TestPlanIt 无法再次显示它。",
       "secretCopied": "秘密已复制",
       "errors": {
@@ -7813,6 +8183,7 @@
         "urlBlocked": "网络钩子URL指向私有或内部地址。",
         "repositoryRequired": "选择一个代码仓库。",
         "repositoryNotFound": "代码仓库不再存在。",
+        "repositoryNotGranted": "此代码存储库对此项目不可用。系统管理员选择哪些项目可以使用它。",
         "repositoryProviderMismatch": "仓库提供商与目标提供商不匹配。",
         "workflowRequired": "选择工作流文件。",
         "nameTaken": "已存在同名目标。",
@@ -7915,10 +8286,12 @@
       "SessionResults": "会话结果",
       "Tags": "标签",
       "SharedSteps": "共享步骤",
+      "Datasets": "数据集",
       "Issues": "问题",
       "Reporting": "报告",
       "Settings": "项目管理",
-      "Alerts": "警报"
+      "Alerts": "警报",
+      "ProjectAccessControl": "项目访问控制"
     },
     "WorkflowType": {
       "NOT_STARTED": "尚未开始",
@@ -7936,7 +8309,6 @@
     "seconds": "{seconds}s",
     "testCases": "{count, plural, one {# 测试用例} other {# 测试用例}}",
     "estimate": "估计： {value}",
-    "partOf": "（ {parent}的一部分）",
     "status": "状态： {status}",
     "lane": "通道 {number}",
     "worker": "工作进程 {id}"
@@ -7977,7 +8349,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## 标签\n问题在您的跟踪器中携带的标签。操作仅获取至少有其中一个的问题；将其留空以获取任何标签的问题。\n\n- Jira、GitHub、GitLab 和 Gitea：问题的标签\n- Azure DevOps、ClickUp 和 MantisBT：问题的标签\n- Redmine：问题的类别\n- 匹配忽略大小写"
+      "labels": "## Labels\n问题在您的跟踪器中所具有的标签。该操作仅针对至少有一个这些标签的问题；将其留空以处理任何标签的问题。\n\n- Jira、GitHub、GitLab 和 Gitea：问题的标签\n- Azure DevOps、ClickUp 和 MantisBT：问题的标签\n- Redmine：问题的类别\n- OpenProject：工作包的类别和标签\n- 匹配时忽略大小写"
     },
     "auditLogs": "## 审计日志\n查看系统范围内的审计跟踪，以进行安全性和合规性跟踪",
     "statuses": "## 状态\n管理测试人员在记录测试结果时分配的状态，例如已通过、失败和已阻止。",
@@ -8007,18 +8379,22 @@
     "projectIntegrations": "## 问题集成\n将此项目连接到问题跟踪系统，以便其测试用例、运行和会话可以与外部问题和里程碑关联并同步。",
     "projectWebhooks": "## Webhook\n发送和接收此项目的事件通知——入站钩子引入外部更改，出站钩子推送测试事件，交付记录已发送的内容。",
     "webhookAllowUnsigned": "## 接受未签名的交付\n为没有密钥字段的 Jira Server 或 Data Center 版本打开此选项。然后，WebHook URL 是唯一的凭证，因此请将其保密。已签名的交付仍会进行验证。",
+    "webhookAllowUnsignedRedmine": "## 接受未签名的交付\n对于 Redmine 6 或更早版本，请启用此选项，其中 redmine_webhook 插件发送无法签名的交付。webhook URL 因此成为唯一凭证，请妥善保管。已签名的交付仍会被验证。",
+    "webhookAllowUnsignedOpenproject": "## Accept unsigned deliveries\n当 OpenProject webhook 没有签名密钥时打开此选项。webhook URL 是唯一凭据，因此请保持其私密性。已签名的交付仍会得到验证。",
     "projectAiModels": "## AI 模型\n选择此项目用于其 AI 辅助功能——例如测试用例生成和自动标记——所使用的 AI 模型和提示配置。",
     "projectQuickScript": "## QuickScript\n连接代码库，以便此项目可以根据您的自动化测试文件生成测试用例，并选择要包含的分支和路径。",
     "projectParameters": "## 测试用例参数\n配置此项目的数据驱动测试——用于导入结果的 JUnit 迭代属性名称，以及用于参数化用例的可重用数据集。",
     "projectAdvanced": "## 高级\n按项目设置，分组为常规、评论、测试运行和结果。打开设置的？了解其功能。开关在更改时立即保存；项目代码和时间窗口设置使用各自的保存按钮保存。",
     "projectShares": "## 管理共享\n此项目报告的可共享链接，每个链接都有自己的访问级别——公开、需要登录或密码保护。撤销链接会切断其访问权限。",
-    "projectAccess": "## 访问权限\n项目中的每个用户及其角色决定了他们可以在此项目中执行的操作。用户的角色来自于他们自身的项目访问设置、所属的群组或项目的默认访问权限（按此优先级）。系统管理员和项目管理员无论角色如何都拥有完全访问权限。访问权限由管理员在",
+    "projectAccess": "## 访问权限\n每个可以打开此项目的用户和决定其可以在此处执行的操作的角色。用户的角色来自其自己的项目访问设置、其所属的组或项目的默认访问权限（按此顺序）。**访问来源**列指示其中哪一项适用：为该用户在此项目上设置的**用户覆盖**、组的名称或**项目默认值**。系统管理员和项目管理员无论角色如何都拥有完全访问权限。访问权限在此处由系统管理员或其在此项目中的角色授予项目访问控制权限的用户更改。只有系统管理员才能发放包括项目管理或项目访问控制的角色、更改项目管理员的访问权限或更改项目的默认访问权限。",
     "groups": "## 群组\n群组允许您一次性为多个用户分配项目访问权限和角色。您可以直接添加成员，或从身份提供商映射群组。",
     "roles": "## 角色\n角色控制用户可以执行的操作——每个角色都会针对各应用领域切换权限。您可以直接为用户分配角色，或将其设为项目默认角色。",
     "sso": "## 身份验证\n管理用户登录方式以及是否允许注册新帐户。",
     "ssoProviders": "## 登录提供商\n配置用户如何登录您的应用程序。",
+    "ssoPasskeys": "## 密钥\n具有密码的用户可以在其个人资料中添加密钥，并使用设备的指纹、面部或PIN码登录。密钥登录计为双因素身份验证。\n\n密钥需要应用程序通过HTTPS（或在localhost上）提供；否则此行显示未配置。启用强制SSO登录时，密钥不可用。",
     "ssoRegistration": "## 注册设置\n控制谁可以注册新帐户。",
     "ssoAllowRegistration": "## 允许自助注册\n禁用此功能后，新用户无法直接注册，也无法通过 SSO 创建帐户。现有用户仍可登录。",
+    "ssoMagicLinkRegistration": "## 通过魔法链接注册\n无账户的邮箱地址可以通过魔法链接登录进行注册。账户仅在用户打开邮件链接或输入代码时才会创建，因此没有人会获得他们不控制的地址的账户。\n\n新账户将获得下面的默认访问级别。使用**无访问权限**时，他们在管理员授予访问权限前不会看到任何项目。\n\n发送到无账户地址的邮件受每个地址和每小时的限制。",
     "ssoDefaultAccess": "## 默认访问级别\n新用户注册时分配的系统访问级别。",
     "ssoRequireEmailVerification": "## 要求电子邮件验证\n用户必须先验证其电子邮件地址才能访问系统。",
     "ssoRestrictDomains": "## 限制电子邮件域\n仅允许来自特定电子邮件域名的注册。",
@@ -8050,6 +8426,7 @@
     "elasticsearchConfig": "## Elasticsearch 配置\n为您的部署配置 Elasticsearch 设置。",
     "elasticsearchReindex": "## 重建索引数据\n重建搜索索引以提高搜索性能。",
     "queues": "## 后台作业队列\n监控和管理后台作业处理队列。",
+    "attachments": "## 附件\n附加到测试用例、运行、结果、会话和问题的每个文件和链接。\n\n- **分离**从其附加的项中删除附件\n- **删除**将其移到垃圾箱并将其文件保留在存储中\n- **清除**永久删除已删除的附件并删除其文件，除非另一个附件仍使用该文件",
     "trash": "## 回收站\n恢复或永久清除系统中已软删除的记录。",
     "userTrashWindow": "## 自助恢复窗口\n用户可以从其个人资料的**垃圾箱**部分恢复自己删除的项目的天数。设置为**0**以关闭自助恢复。超出时间范围的项目将停止出现在用户的垃圾箱中——不会清除任何内容，管理员仍可在此处恢复或清除任何内容。",
     "systemWebhooks": "## 系统 Webhook\n用于处理不与单个项目关联的系统级事件的出站 Webhook 目标——目前是 SCIM 2.0 用户和组生命周期事件。请改用项目设置页面配置入站和项目范围的出站 Webhook。",
@@ -8072,8 +8449,6 @@
       "overview": "## 项目\n项目是测试用例、运行、会话和里程碑的顶级容器。您可以在此处创建和管理所有项目。",
       "settings": {
         "integrations": {
-          "externalProjectHelp": "## 外部项目\n选择要与此 TestPlanIt 项目关联的外部系统中的项目或存储库。\n\n- 从 TestPlanIt 创建的问题将在此项目中创建。\n- 启用系统间的问题跟踪集成。\n- 必须在外部系统中拥有相应的权限。",
-          "defaultIssueTypeHelp": "## 默认问题类型\n从 TestPlanIt 创建新问题时将预先选择的问题类型。\n\n- 默认为最常用的问题类型，节省时间。\n- 创建单个问题时可以覆盖此设置。\n- 必须是所选外部项目的有效问题类型。\n- 如果您的工作流程发生更改，请更新此设置。",
           "automaticSyncHelp": "## 自动同步\n启用 TestPlanIt 与外部系统之间的问题状态自动同步。\n\n- 与测试用例关联的问题将自动更新其状态。\n- 有助于保持跨系统问题跟踪的一致性。\n- 可能会增加外部服务的 API 使用量。\n- 如果更喜欢手动控制，可以禁用此功能。"
         }
       }
@@ -8163,11 +8538,35 @@
       "name": "## 角色名称\n一个清晰、简洁、描述性的名称或关键词，用于所有项目。\n\n- 帮助团队成员快速找到相关的测试用例、测试运行和会话。",
       "isDefault": "## 默认角色\n指示此角色是否为项目的默认角色。\n\n- 默认角色已预先为新用户选择。\n- 可随时更改。",
       "permissions": {
-        "canAddEdit": "## 添加/编辑\n表示此角色是否可以添加和编辑相关应用区域。\n\n- **自动执行** 授予在 CI 提供商上启动、重试和取消自动执行的权限。记录结果仍然需要 **测试运行结果** 添加/编辑，从存储库启动还需要 **测试运行** 添加/编辑，因为它会创建或扩展运行。\n- **失败模式** 授予设置或清除失败模式根本原因或要求 AI 提供原因、解决、忽略或重新打开、编辑其注释、链接和取消链接问题以及隔离或发布其测试用例的权限。任何有权访问项目的人都可以看到其失败模式；项目管理员管理失败模式设置。\n- **警报** 授予在项目中创建警报以及编辑、暂停和删除您创建的警报的权限。项目管理员管理每个警报和其他用户的订阅；任何人都可以关注或离开警报。",
-        "canDelete": "## 删除\n指示此角色是否可以删除相关的应用程序区域。",
+        "canAddEdit": "## 添加/编辑\n允许此角色在应用程序区域中添加和编辑。每行上的帮助确切说明这涵盖的内容。",
+        "canDelete": "## 删除\n允许此角色在应用程序区域中删除。每行上的帮助确切说明这涵盖的内容。",
         "canClose": "## 关闭\n指示此角色是否可以关闭相关的应用程序区域。",
         "canApprove": "## 批准\n指示此角色是否可以批准相关应用程序领域的审核请求。仅适用于测试用例库、测试执行和会话。",
-        "canReadSensitive": "## 读取敏感数据\n指示此角色在读取受限字段数据时是否可以查看敏感参数值。如果没有此权限，敏感值在数据集行和迭代单元格中将显示为 ●●●●●●，在 issue-prefill 正文和 CSV 导出中将显示为 [REDACTED]。仅适用于测试用例受限字段和测试执行结果受限字段。"
+        "canReadSensitive": "## 读取敏感信息\n表示此角色在读取受限字段数据时是否可以查看敏感参数值。如果没有此权限，敏感值在数据集行和迭代单元格中呈现为 ●●●●●●，在问题预填充正文和 CSV 导出中呈现为 [REDACTED]。仅适用于测试用例受限字段和测试运行结果受限字段。它遵循适用于在所查看项目中的用户的角色，因此用户可以在一个项目中看到敏感值，但在另一个项目中看不到。项目管理员不会自动获得此权限。"
+      },
+      "areas": {
+        "TestCaseRepository": "## 测试用例存储库\n- **添加/编辑**：创建、编辑、复制和移动测试用例和文件夹，包括用例的步骤、字段值、标签、链接和问题。还可以导入或生成用例并请求对用例进行审查。\n- **删除**：从存储库中删除测试用例。\n- **批准**：可以被选中作为测试用例的审阅者并决定其审查请求。项目管理员也需要它。",
+        "TestCaseRestrictedFields": "## 测试用例限制字段\n- **添加/编辑**：更改标记为受限的用例字段的值。如果没有此权限，这些字段是只读的。\n- **读取敏感内容**：查看用例数据集中敏感参数的实际值；否则它们会被屏蔽。它从用户的全局角色读取；在单个项目上授予的角色不会授予它。",
+        "SharedSteps": "## 共享步骤\n- **添加/编辑**：创建和编辑共享步骤组及其步骤。\n- **删除**：删除共享步骤组及其步骤。\n\n两者之一会在项目菜单中显示。",
+        "Datasets": "## 数据集\n- **添加/编辑**：创建和编辑数据集及其行：共享数据集和参数化测试用例的数据行。\n- **删除**：删除共享数据集。",
+        "Tags": "## 标签\n- **添加/编辑**：在标记项目时创建新标签。\n\n将现有标签放在项目上需要对该项目自己的区域进行添加/编辑。重命名和删除标签是系统管理员的工作。",
+        "TestRuns": "## 测试运行\n- **添加/编辑**：创建和编辑测试运行，添加和分配用例，锁定运行的组成，导入自动化结果，链接问题，并请求对运行进行审查。\n- **删除**：删除测试运行。\n- **完成**：完成测试运行。\n- **批准**：可以被选中作为测试运行的审阅者并决定其审查请求。项目管理员也需要它。\n\n运行的创建者总是可以编辑和删除他们自己的运行。",
+        "ClosedTestRuns": "## 已关闭的测试运行\n- **删除**：从已完成的测试运行的自己的页面删除它。",
+        "TestRunResults": "对话框中删除结果。\n\n运行的创建者和用例的分配人无需此权限即可记录结果。已完成的运行的结果无法更改，编辑遵循项目的结果编辑窗口。",
+        "TestRunResultRestrictedFields": "## 测试运行结果限制字段\n- **添加/编辑**：在添加或编辑结果时填写标记为受限的结果字段。\n- **读取敏感内容**：查看运行端敏感参数的实际值：迭代值、矩阵及其导出，以及从失败的迭代预填充的问题文本。它从用户的全局角色读取；在单个项目上授予的角色不会授予它。",
+        "AutomatedExecution": "## 自动化执行\n- **添加/编辑**：在 CI 提供程序上启动、重试和取消自动化执行。\n\n它与**测试运行结果**添加/编辑一起使用；从存储库启动一个也需要**测试运行**添加/编辑。导入自动化结果仅需要**测试运行**添加/编辑。执行目标由项目管理员管理。",
+        "FailurePatterns": "## 故障模式\n- **添加/编辑**：设置或清除模式的根本原因或向 AI 请求根本原因，解决、忽略或重新打开它，编辑其注释，链接和取消链接问题，以及隔离或发布其测试用例。\n\n有权访问项目的任何人都可以查看其故障模式。项目管理员管理故障模式设置。",
+        "Sessions": "## 会话\n- **添加/编辑**：创建和编辑会话，链接问题，并请求对会话进行审查。\n- **删除**：删除会话。\n- **完成**：完成会话。\n- **批准**：可以被选中作为会话的审阅者并决定其审查请求。项目管理员也需要它。\n\n会话的创建者总是可以编辑和删除他们自己的会话。",
+        "ClosedSessions": "## 已关闭的会话\n- **删除**：从已完成的会话的自己的页面删除它。",
+        "SessionResults": "## 会话结果\n- **添加/编辑**：在会话中添加和编辑结果，并将问题链接到它们。\n- **删除**：在会话打开时删除结果。\n\n结果的作者总是可以编辑和删除他们自己的。",
+        "SessionsRestrictedFields": "## 会话限制字段\n- **添加/编辑**：在记录或编辑会话结果时填写标记为受限的结果字段。",
+        "Milestones": "## 里程碑\n- **添加/编辑**：创建和编辑里程碑，以及在里程碑上链接或取消链接问题。\n- **删除**：删除里程碑。\n- **完成**：完成或重新打开里程碑。完成还需要添加/编辑权限。",
+        "Documentation": "## 文档\n- **添加/编辑**：编辑项目的文档页面。\n\n有权访问项目的任何人都可以阅读它。",
+        "Issues": "## 问题\n- **添加/编辑**：创建问题，并将其链接到测试用例、运行、结果、会话、里程碑和失败模式，或从中取消链接。您还可以从回收站恢复已删除的问题。\n\n链接还需要对问题所附加的项目具有添加/编辑权限。链接需求仅遵循该项目的权限。",
+        "Reporting": "## 报告\n- **添加/编辑**：打开项目的报告页面，保存或共享冻结的报告，捕获需求可追溯性快照，以及生成自动化候选报告。\n- **删除**：删除已保存的可追溯性和自动化候选快照。它还打开报告页面。",
+        "Alerts": "## 警报\n- **添加/编辑**：在项目中创建警报，以及编辑、暂停和删除您创建的警报。\n\n任何人都可以关注或离开他们可以看到的警报。项目管理员管理每个警报和其他用户的订阅。",
+        "Settings": "## 项目管理\n- **添加/编辑**：使此成为项目管理员角色。在用户持有它的项目中，他们在除**项目访问控制**外的所有其他区域获得添加/编辑、删除和完成权限，查看项目的设置页面和审计日志，以及管理其集成、webhook、共享链接和警报。\n- **删除**：从项目中删除集成。\n\n它不包括**批准**、**读取敏感内容**或**项目访问控制**。",
+        "ProjectAccessControl": "## 项目访问控制\n**添加/编辑**允许角色在用户持有它的项目中更改谁可以访问项目：添加现有用户，在项目的**设置 > 访问权限**页面上设置用户或组的角色，以及移除他们。\n\n- 它仅适用于用户持有此角色的项目。项目管理员也需要它。\n- 它无法发放包括**项目管理**或**项目访问控制**的角色、更改包括其中一个的访问权限，或添加或移除系统项目管理员。那些需要系统管理员。\n- 它不会到达项目的默认访问权限、角色、组的成员或用户的系统访问权限。"
       }
     },
     "group": {
@@ -8182,7 +8581,8 @@
       "isDefault": "## 默认值\n如果选中此项，则新项目将自动选择此模板；如果未设置项目特定的默认值，则此模板将作为所有项目的默认模板。所有项目只能有一个默认模板。启用此选项将禁用当前设置为默认模板的任何其他模板。",
       "caseFields": "## 用例字段\n选择并排序使用此模板创建或编辑测试用例时可用的自定义字段。\n\n- 从下拉列表中添加字段以将其包含在模板中\n- 拖放以重新排序字段\n- 顺序决定字段在表单中的显示方式\n- 只有已启用的用例字段才可供选择\n- 用例字段定义测试用例的结构和捕获的数据\n- 闪光图标开关控制字段在生成测试用例向导中是否默认被选中；用户仍可在该向导中更改选择",
       "resultFields": "## 结果字段\n选择并排序使用此模板添加测试结果时可用的自定义字段。\n\n- 从下拉列表中添加字段以将其包含在模板中。\n- 拖放以重新排序字段。\n- 顺序决定输入测试结果时字段的显示方式。\n- 只有已启用的结果字段才可供选择。\n- 结果字段捕获特定于测试执行结果的其他数据。",
-      "projects": "## 关联项目\n选择此模板将适用于哪些项目。如果未选择任何项目，则该模板将全局可用。将模板分配给特定项目后，其使用范围将仅限于这些项目。"
+      "projects": "## 关联项目\n选择此模板将适用于哪些项目。如果未选择任何项目，则该模板将全局可用。将模板分配给特定项目后，其使用范围将仅限于这些项目。",
+      "promptConfig": "## 提示配置\n此模板创建或更新测试用例时AI使用的提示。\n\n- 模板的配置优先于项目的配置。\n- Webhook操作可以命名其自己的配置，该配置优先于两者。\n- 如果未选择任何内容，则应用项目的配置。"
     },
     "llm": {
       "name": "## 集成名称\n此 LLM 集成的描述性标签。\n\n- 用于在列表和设置中标识它。\n- 例如：“OpenAI GPT-4o”或“内部 Ollama”。",
@@ -8205,7 +8605,7 @@
     },
     "integration": {
       "name": "## 集成名称\n用于在整个系统中标识此集成的描述性名称。\n\n- 必须唯一，以便与其他集成区分开来。\n- 用于项目设置和配置。\n- 应清晰地表明服务和用途。",
-      "authType": "## 身份验证类型\n选择如何与外部服务进行身份验证。\n\n- **API 密钥：** 使用电子邮件和 API 令牌进行简单身份验证\n- **OAuth 2.0：** 使用 OAuth 流程进行安全身份验证\n- **个人访问令牌：** 基于令牌的直接身份验证",
+      "authType": "## 身份验证类型\n选择如何与外部服务进行身份验证。\n\n- **API 密钥:**使用电子邮件和 API 令牌进行简单身份验证\n- **OAuth 2.0:**使用 OAuth 流进行安全身份验证\n- **个人访问令牌:**直接基于令牌的身份验证\n- **GitHub 应用:**作为安装在您的存储库中的 GitHub 应用进行身份验证",
       "email": "## 电子邮件地址\n您的外部服务帐户电子邮件地址。\n\n- 用于 API 密钥身份验证\n- 必须与生成 API 令牌的帐户匹配\n- Jira Cloud 必需；Jira Server / Data Center 留空",
       "apiToken": "## API 令牌\n在外部服务的帐户设置中生成 API 令牌。\n\n- 通常位于“帐户设置”→“安全”→“API 令牌”中。\n- 提供安全访问，无需暴露您的密码。\n- 可根据需要撤销和重新生成。",
       "username": "## 用户名\n您的 Jira 服务器/数据中心账户用户名，用于基本身份验证。\n\n- 与密码一起使用\n- Jira Cloud 请留空\n- 使用个人访问令牌进行身份验证时请留空",
@@ -8227,9 +8627,14 @@
       "redmineUrl": "## Redmine URL\n您的 Redmine 实例的基本 URL。\n\n- 格式：https://redmine.example.com\n- 请勿包含 /issues 或其他路径\n- 必须可从此服务器访问",
       "mantisBTApiKey": "## MantisBT API 令牌\n您的个人 REST API 令牌。\n\n- 在您的 MantisBT 账户设置 →“API 令牌”下创建一个\n- 权限范围限定于您用户的权限；共享集成请使用服务账户",
       "mantisBTUrl": "## MantisBT URL\n您的 MantisBT 实例的基本 URL。\n\n- 格式：https://mantisbt.example.com\n- 请勿包含 /api/rest 或其他路径\n- 必须可从此服务器访问",
-      "clickupTeamId": "## ClickUp 团队（工作区）ID\nClickUp 团队（也称为工作区）的任务所属的数字 ID。\n\n- 可在 ClickUp URL 中找到：app.clickup.com/{teamId}/...\n- 选择项目时需要浏览空间/文件夹/列表",
+      "openProjectApiToken": "## OpenProject API Token\nTestPlanIt 作用的 OpenProject 用户的 API token。\n\n- 在 Account settings → Access tokens → API token 下创建一个\n- OpenProject 只显示一次，因此在创建时复制它\n- 必须在 Administration → API 和 webhooks → API 下启用 API tokens\n- 限于该用户的权限；对于共享集成，使用服务账户",
+      "openProjectUrl": "## OpenProject URL\n您的 OpenProject 实例的基本 URL。\n\n- 格式：https://openproject.example.com\n- 不要包括 /projects 或其他路径\n- 必须可从此服务器访问",
+      "clickupTeamId": "## ClickUp Team (Workspace) ID\nClickUp Team（也称为 Workspace）的数值 ID，任务属于该 ID。\n\n- 位于 ClickUp URL 中：app.clickup.com/'{teamId}'/...\n- 选择项目时浏览 Spaces/Folders/Lists 时为必需",
       "clickupListId": "## 默认 ClickUp 列表 ID\n默认创建新任务的列表。\n\n- 可在 ClickUp URL 中找到，或通过列表的",
-      "githubBaseUrl": "## API 基础 URL\nGitHub Enterprise Server 的完整 GitHub API 根目录。\n\n- 通常以 /api/v3 结尾\n- 留空则使用 api.github.com\n- 必须可从此服务器访问"
+      "githubBaseUrl": "## API 基础 URL\nGitHub Enterprise Server 的完整 GitHub API 根目录。\n\n- 通常以 /api/v3 结尾\n- 留空则使用 api.github.com\n- 必须可从此服务器访问",
+      "githubAppId": "## 应用 ID\n您的 GitHub 应用的数字 ID。\n\n- 在应用的设置页面(常规部分)顶部显示\n- 不是客户端 ID",
+      "githubAppInstallationId": "## 安装 ID\n识别 GitHub 应用的安装位置。\n\n- 打开您的组织或账户的应用安装设置\n- ID 是该页面 URL 末尾的数字\n- 一个集成涵盖一次安装",
+      "githubAppPrivateKey": "## 私钥\n为 GitHub 应用生成的私钥。\n\n- 在应用的设置页面"
     },
     "config": {
       "name": "## 配置名称\n此配置的清晰、描述性名称。\n\n- 有助于描述构成配置的变体组合（例如“Chrome，Windows 10”、“Safari/macOS 15.5”、“Edge/Windows 11”等）。",
@@ -8245,7 +8650,6 @@
     "issueConfig": {
       "name": "## 问题配置名称\n一个清晰、描述性的名称，在所有项目中使用。\n\n- 有助于描述问题配置（例如 Jira、GitHub 等）。",
       "baseUrl": "## 基本 URL\n问题配置的基本 URL，包括问题占位符（例如 https://your-jira-instance.atlassian.net/browse/'{issueId}'）。",
-      "systemType": "## 系统类型\n问题跟踪系统的类型（例如 LINK Jira 等）。",
       "isActive": "## 活动\n指示此问题配置是否处于活动状态。",
       "isDefault": "## 默认值\n指示此问题配置是否为项目的默认配置。\n\n- 默认问题配置已预先选中，适用于新问题。\n- 可随时更改。",
       "projects": "## 项目\n指示分配给此问题配置的项目。"
@@ -8287,11 +8691,12 @@
       "isEnabled": "## 已启用\n指示此工作流程是否已启用。",
       "isActive": "## 活动\n指示此工作流状态是否处于活动状态且可供使用。\n\n- 更新测试运行、会话或自动化时，可以选择活动工作流。\n- 非活动工作流将隐藏，但会保留在现有项中。",
       "requiresReview": "## 需要审核\n启用后，将用例、测试运行或会话转换为此状态需要经过已批准的审核请求。如果没有获得批准的请求，转换将被阻止。\n\n- 批准请求即会执行该转换。审核人员批准后，用例、运行或会话将进入所请求的状态；请求人无需再手动进行状态更改。\n- 当系统级功能关闭时，现有待处理的审核将被静默保留，并在重新启用后重新出现。\n- 当测试人员从实体详情页面点击",
+      "isAiDraft": "## 保存没有人确认的 AI 草稿\nWebhook 操作使用 AI 起草的测试用例从此状态开始，将测试用例移出此状态即确认了该草稿。\n\n- 当草稿保留在此处且没有人保存时，更新测试用例操作可能会在其问题变更时重写该草稿。\n- 一旦人员将其移出或保存，AI 仅建议为人员应用或拒绝的变更。\n- 将测试用例移出此状态的人员将被记录为其审核人。\n\n只有测试用例状态可以标记，默认状态永远不能标记。",
       "projects": "## 项目\n指示可以使用此工作流程的项目。"
     },
     "testResult": {
       "status": "## 状态\n选择测试执行的总体状态。您选择的状态可能会影响项目指标和报告。",
-      "elapsedTime": "## 运行时间\n输入执行此测试用例所花费的总时间。您可以使用 **s** 表示秒，**m** 表示分钟，**h** 表示小时（例如，30s、5m、1h 20m）。",
+      "elapsedTime": "## 经历时间\n执行此测试用例所花费的总时间。\n\n对于单个测试用例，时间从您在测试运行中打开该用例时自动开始计时，当您在另一个窗口中工作时继续计时。当您离开时暂停时钟，或自己输入时间。您可以使用 **s** 表示秒、**m** 表示分钟、**h** 表示小时等单位（例如 30s、5m、1h 20m）。\n\n当您一次向多个测试用例添加一个结果时，不会跟踪任何内容：启动时钟或输入时间。",
       "resultData": "## 结果详情\n提供有关整个测试执行的详细笔记、观察结果或任何其他相关数据。这可以包括设置详情、偏离计划时所采取的步骤或一般性评论。",
       "evidence": "## 证据/附件\n上传任何可作为本次测试结果证据的文件（例如，屏幕截图、日志、数据文件）。这些附件将与本次测试结果关联。",
       "issues": "## 关联问题\n将集成问题跟踪系统中与此测试结果相关的任何问题链接起来。这有助于跟踪与此测试结果相关的缺陷或任务。",
@@ -8325,6 +8730,7 @@
       "displayName": "## 显示名称\n这是将在表单和视图中向用户显示的字段的易读名称。请确保名称清晰明了且具有描述性。",
       "systemName": "## 系统名称\n此字段在系统内部使用的唯一标识符（例如，在 API 调用、数据库查询中）。它将根据显示名称自动生成，但可以自定义。必须以字母开头。只能包含字母、数字和下划线（不能包含空格或特殊字符）。",
       "hint": "## 提示文本（可选）\n提供简短的说明或示例，显示在字段下方，以指导用户。这可以阐明预期的输入或格式。",
+      "generationGuidance": "## AI生成指导（可选）\nAI生成测试用例时的说明，随此字段每次发送。说明字段的含义、量表的哪一端最高以及如何选择值。例如：\"严重优先级最高。使用源问题的优先级作为基线。\"\n\n与提示不同，测试人员从不看到此文本。它不会改变字段的类型或允许的选项。",
       "enabled": "## 启用\n确定此字段是否处于活动状态，并可在模板和测试用例中使用。禁用的字段将被隐藏，其数据将被保留但不使用。",
       "required": "## 必填\n如果选中，则用户在使用包含此字段的模板创建或编辑测试用例时，必须为此字段提供值。",
       "restricted": "## 受限\n如果选中此项，则只有拥有特殊权限的用户（例如超级管理员或拥有“案例受限字段”权限的用户）才能在案例创建后编辑此字段的值。其他用户将只能看到此字段。这对于“审核人”或“批准日期”等字段非常有用，这些字段在特定阶段之后不应由普通用户更改。",
@@ -8366,6 +8772,12 @@
       "passRate": "## 通过率\n此组结果中通过状态的比例。",
       "avgElapsed": "## 平均耗时\n此组结果的平均耗时。",
       "sumElapsed": "## 总耗时\n此组结果的耗时总和。",
+      "resultFieldAvg": "## 平均值\n此组中具有值的结果的该结果字段的平均值。自动化结果没有结果字段，不计入统计。",
+      "resultFieldMedian": "## 中位数\n此组中具有值的结果的该结果字段的中间值。其中一半低于中位数，一半高于中位数。",
+      "resultFieldP90": "## 第90百分位数\n此组中结果的该结果字段的值，使得该组中90%的结果在此值或以下。",
+      "resultFieldMin": "## 最小值\n此组中结果的该结果字段的最低值。",
+      "resultFieldMax": "## 最大值\n此组中结果的该结果字段的最高值。",
+      "resultFieldCount": "## 具有值的结果\n此组中在此结果字段中具有数字的结果数。该字段的其他数据由这些结果计算得出。",
       "executionCount": "## 测试执行\n已执行的测试总次数。",
       "testCaseCount": "## 测试用例计数\n此组中的测试用例总数。",
       "testRunCount": "## 测试执行次数\n此组中的测试执行总数。",
@@ -8478,7 +8890,8 @@
       "startTour": "欢迎导览",
       "startProjectTour": "项目导览",
       "startAdminTour": "管理导览",
-      "startDemoProjectTour": "演示项目导览"
+      "startDemoProjectTour": "演示项目导览",
+      "setupChecklist": "设置清单"
     },
     "tour": {
       "mainTour": {
@@ -8491,7 +8904,8 @@
         },
         "project": {
           "title": "项目卡",
-          "content": "点击项目卡片即可查看其详细信息。从帮助菜单中选择“项目导览”，即可获得项目功能导览。"
+          "content": "点击项目卡片打开。在项目内，从帮助菜单中选择项目导览以获得功能引导。",
+          "contentWithDemo": "点击项目卡片打开。完成此导览后，演示项目的导览将启动。这是一个您可以自由浏览的示例项目。"
         },
         "globalFeatures": {
           "title": "全球专题",
@@ -8569,6 +8983,15 @@
         "settings": {
           "title": "项目设置",
           "content": "从这里管理项目级集成、AI 模型配置和共享链接。"
+        },
+        "requirements": {
+          "content": "将项目必须交付的内容写下来作为需求树，并将测试用例链接到它们以查看哪些需求已覆盖且通过。"
+        },
+        "triage": {
+          "content": "失败结果按其失败模式分组。为每个匹配的失败记录一次根本原因，并在修复原因时隔离不稳定的用例。"
+        },
+        "auditLogs": {
+          "content": "查看谁在此项目中创建、更改或删除了任何内容，以及时间。"
         }
       },
       "adminTour": {
@@ -8576,69 +8999,13 @@
           "title": "欢迎使用管理员控制功能",
           "content": "通过引导式教程了解 TestPlanIt 的管理功能。您可以通过此中央管理面板管理项目、用户、配置和系统设置。"
         },
-        "projects": {
-          "title": "项目管理",
-          "content": "管理组织内的所有项目。创建、配置和归档项目。设置项目范围的权限和访问控制。"
-        },
-        "templatesAndFields": {
-          "content": "创建和管理测试用例模板和自定义字段。定义字段类型、验证规则，并组织模板，以确保跨项目的测试用例结构一致。"
-        },
-        "workflows": {
-          "title": "工作流管理",
-          "content": "定义测试用例工作流程和状态转换。配置测试用例如何经历不同的状态，例如草稿、审核和批准。"
-        },
-        "statuses": {
-          "title": "测试结果状态",
-          "content": "配置可用的测试结果状态，例如通过、失败、已阻止和跳过。设置自定义状态并定义其行为和外观。"
-        },
-        "milestones": {
-          "content": "定义项目跟踪的里程碑类型。配置发布类型、迭代类别和其他项目里程碑分类。"
-        },
-        "configurations": {
-          "title": "测试配置",
-          "content": "管理测试配置和环境。设置浏览器组合、设备类型、操作系统和其他测试执行上下文。"
-        },
-        "users": {
-          "title": "用户管理",
-          "content": "管理用户帐户、权限和访问级别。创建新用户、分配角色并配置身份验证设置。"
-        },
-        "groups": {
-          "title": "集团管理",
-          "content": "将用户分组，以便更轻松地管理权限。创建部门组、项目团队和基于角色的访问组。"
-        },
-        "roles": {
-          "title": "角色管理",
-          "content": "定义用户角色和权限。配置不同角色在项目和系统管理中可以执行的操作。"
-        },
-        "tags": {
-          "title": "全局标签",
-          "content": "管理组织范围内的标签，用于对测试用例、项目和其他实体进行分类。创建标签层级结构，并规范跨项目的标签使用。"
-        },
-        "reports": {
-          "content": "生成跨多个项目的报告。分析整个工作空间内的趋势、绩效指标和组织测试有效性。"
-        },
-        "notifications": {
-          "title": "通知设置",
-          "content": "配置系统级通知偏好设置。设置用户通知的电子邮件模板、通知规则和默认设置。"
-        },
-        "integrations": {
-          "title": "系统集成",
-          "content": "管理第三方集成和 API 连接。为您的组织配置 Jira、GitHub 和其他外部工具集成。"
-        },
-        "llm": {
-          "title": "AI配置",
-          "content": "配置用于自动生成测试用例和智能功能的AI模型和设置。管理API密钥和模型偏好设置。"
-        },
-        "sso": {
-          "title": "单点登录",
-          "content": "配置单点登录 (SSO) 提供商和身份验证方法。设置 SAML、OAuth 和其他身份提供商集成，以实现无缝用户访问。"
-        },
-        "appConfig": {
-          "content": "管理全局应用程序设置和系统偏好设置。配置默认值、功能开关和系统级行为。"
-        },
-        "trash": {
-          "title": "系统垃圾",
-          "content": "查看和管理所有项目中已删除的项目。恢复意外删除的内容或从系统中永久清除项目。"
+        "sections": {
+          "testManagement": "每个项目的基础：测试用例记录的模板和字段、它经历的工作流、结果状态、里程碑类型和配置。",
+          "peopleAndAccess": "谁可以使用此实例、他们如何分组，以及每个角色在项目中可以做什么。",
+          "authentication": "人员如何登录、密码和锁定规则，以及工具和身份提供商使用的令牌和配置。",
+          "toolsAndIntegrations": "连接问题跟踪器和代码仓库，并选择 TestPlanIt 发送给其他工具的内容。",
+          "aiTools": "连接AI提供商并调整他们生成的提示和脚本模板。",
+          "system": "实例范围的设置、导入、搜索、后台作业，以及更改或删除的记录。"
         }
       },
       "demoProjectTour": {
@@ -8749,13 +9116,9 @@
       },
       "reportsTabDescription": "查看和分析您项目的预置报告。",
       "reportType": "报告类型",
-      "selectReportType": "选择报告类型",
       "selectReport": "选择报告",
       "dimensions": "方面",
-      "dimensionsSubtitle": "尺寸（拖动重新排序，在下方添加）",
       "metrics": "指标",
-      "addDimension": "添加维度……",
-      "addMetric": "添加指标……",
       "runReport": "运行报告",
       "exportCsv": "导出 CSV 文件",
       "noResultsFound": "未找到结果。",
@@ -8764,8 +9127,6 @@
       "noDataMatchingCriteriaWithDateFilter": "未找到符合所选维度和指标的数据。请尝试调整日期范围筛选器。",
       "noDataAvailable": "本报告暂无可用数据。",
       "generatedAt": "报告生成于",
-      "crossProjectAnalytics": "跨项目分析与报告",
-      "unauthorizedAdmin": "未经授权：需要管理员权限。",
       "title": "报表生成器",
       "description": "构建自定义报告以分析项目数据",
       "crossProjectDescription": "分析工作区中所有项目的数据",
@@ -8940,7 +9301,6 @@
         "newest": "新的",
         "oldest": "老的",
         "noFlakyTests": "未发现符合标准的不稳定测试",
-        "includeFilter": "包括",
         "caseTags": "测试用例标签",
         "runTags": "测试执行标签",
         "testRunDeleted": "测试执行已被删除",
@@ -8964,7 +9324,6 @@
         "minExecutionsHelp": "计算有意义的通过率统计数据所需的最少执行次数（3-20）。",
         "lookbackDays": "回顾期",
         "lookbackDaysHelp": "分析执行历史的天数（30-365）。",
-        "includeFilter": "包括",
         "staleFilter": "陈旧",
         "stale": "陈旧",
         "notStale": "未过期",
@@ -8974,11 +9333,9 @@
         "executions": "执行",
         "passCount": "通行证",
         "failCount": "失败",
-        "daysSince": "执行完毕至今已过去数天",
         "count": "数数",
         "totalTests": "测试用例",
         "noData": "未找到测试用例",
-        "noExecutedTests": "没有已执行的测试要显示",
         "healthStatus": {
           "healthy": "健康",
           "stale": "陈旧",
@@ -8987,11 +9344,7 @@
           "alwaysFailing": "总是失败"
         },
         "chart": {
-          "distribution": "状态分布",
-          "healthyRecent": "健康与近期",
-          "unhealthyStale": "需要关注",
-          "daysAxis": "自上次执行以来的天数",
-          "healthScoreAxis": "健康评分"
+          "distribution": "状态分布"
         },
         "stats": {
           "totalTests": "总测试次数",
@@ -9119,9 +9472,6 @@
         }
       },
       "issueTestCoverage": {
-        "viewMode": "查看模式",
-        "summaryView": "摘要（按问题）",
-        "detailView": "详细信息（按测试用例）",
         "issue": "问题",
         "testCase": "测试用例",
         "testCases": "{count, plural, =1 {测试用例} other {测试用例}}",
@@ -9133,18 +9483,15 @@
         "lastExecuted": "最后执行",
         "notTested": "未经测试",
         "noData": "未发现关联测试用例存在问题。",
-        "noIssuesNeedingAttention": "所有问题都通过了测试——干得好！",
         "stats": {
           "totalIssues": "问题总数",
           "issuesWithFailures": "失败",
           "issuesWithFailuresTooltip": "至少有一个测试用例失败，存在问题",
           "issuesWithUntested": "未经测试",
           "issuesWithUntestedTooltip": "至少有一个尚未执行的测试用例存在问题。",
-          "issuesAllPassing": "全部通过",
-          "numberOfIssues": "问题数量"
+          "issuesAllPassing": "全部通过"
         },
         "charts": {
-          "passRateDistribution": "考试通过率分布",
           "linkedTestCases": "关联测试用例数量",
           "untestedTestCases": "未测试用例数量",
           "testCoverageVsExecution": "测试覆盖率与执行状态"
@@ -9178,7 +9525,6 @@
         "otherRoots": "其他（{count, plural, other {# 个层级}}）",
         "snapshotLabel": "快照",
         "snapshotLive": "实时矩阵",
-        "snapshotHelp": "显示矩阵的已保存时点快照，而非实时数据。快照是不可变的记录，您可以导出、共享和比较它们。",
         "snapshotPlaceholder": "选择快照",
         "snapshotRequirementsCount": "{count, plural, other {# 项需求}}",
         "snapshotUncoveredCount": "{count} 个未覆盖",
@@ -9309,7 +9655,6 @@
         "triggerPush": "推送",
         "outcomeNotExecuted": "未执行",
         "outcomeNoRun": "未运行",
-        "allRepositories": "所有存储库",
         "analysis": "分析",
         "changedFiles": "已更改文件",
         "changedFilesDetail": "{files, number} 个文件 · +{additions, number} −{deletions, number}",
@@ -9430,23 +9775,15 @@
     },
     "errors": {
       "adminOnly": "只有项目管理员和管理员才能访问项目报告。",
-      "projectIdRequired": "项目 ID 为必填项",
       "missingRequiredFields": "缺少必填字段",
-      "unsupportedDimension": "不支持的维度： {dimension}",
-      "unsupportedMetric": "不支持的度量： {metric}",
       "atLeastOneDimensionMetricRequired": "至少需要一个维度和一个度量",
-      "atLeastOneMetricRequired": "必须指定至少一项指标。",
-      "projectDimensionsMetricsRequired": "需要项目 ID、维度和指标。",
-      "unsupportedDimensions": "不支持的维度： {dimensions}",
-      "unsupportedMetrics": "不支持的度量值： {metrics}",
-      "unexpectedError": "发生意外错误。"
+      "atLeastOneMetricRequired": "必须指定至少一项指标。"
     },
     "dimensions": {
       "executor": "执行人",
       "assignedTo": "分配给",
       "executionDate": "执行日期",
       "creationDate": "创建日期",
-      "activityDate": "活动日期",
       "testCase": "测试用例",
       "creator": "创作者",
       "source": "来源",
@@ -9524,6 +9861,14 @@
       "affectedCasesSelected": "选定的受影响案例",
       "selectionPrecision": "选择精度 (%)"
     },
+    "resultFieldMetrics": {
+      "avg": "平均 {field}",
+      "median": "中位数 {field}",
+      "p90": "P90 {field}",
+      "min": "最小值 {field}",
+      "max": "最大值 {field}",
+      "count": "{field} 数量"
+    },
     "drillDown": {
       "title": "详细记录",
       "loading": "正在加载记录...",
@@ -9596,9 +9941,6 @@
           "title": "分享链接已过期",
           "description": "此分享链接已过期，无法再访问。"
         }
-      },
-      "footer": {
-        "poweredBy": "供电"
       },
       "manageShares": {
         "title": "管理股份",
@@ -9782,7 +10124,6 @@
   "sharedSteps": {
     "filterPlaceholder": "筛选共享步骤...",
     "noGroups": "未找到共享步骤。",
-    "noTestCases": "没有测试用例使用此共享步骤组。",
     "selectGroupPrompt": "选择共享步骤组以查看其步骤。",
     "deleteTitle": "删除共享步骤组？",
     "deleteDescription": "您确定要删除此共享步骤组吗？删除后，所有使用这些步骤的测试用例中的步骤都将被移除。",
@@ -9951,8 +10292,6 @@
     },
     "startTyping": "开始输入以进行搜索",
     "typesSelected": "{count, plural, one {# 类型} other {# 类型们}}",
-    "customFieldFilters": "自定义字段筛选器",
-    "customFiltersApplied": "自定义过滤器",
     "customFields": "自定义字段",
     "addFilter": "添加筛选器",
     "filter": "筛选",
@@ -10017,14 +10356,12 @@
       "junit": "JUnit",
       "hybrid": "混合",
       "automatedOnly": "仅限自动",
-      "archivedOnly": "仅存档",
       "completedOnly": "仅完成",
       "manualOnly": "仅限手动",
       "estimateRange": "估算范围",
       "elapsedRange": "经过时间范围",
       "minValue": "敏",
       "maxValue": "最大限度",
-      "dueDateRange": "到期日范围",
       "milestoneType": "里程碑类型",
       "minutes": "分钟",
       "hours": "小时",
@@ -10079,7 +10416,9 @@
     "passwordless": {
       "codeIntro": "在不同设备上打开此链接？请在您请求链接的登录界面上输入以下代码：",
       "deviceNotice": "此链接会从您请求它的浏览器为您登录。如果您在其他地方打开它，系统会向您显示上方的代码，供您在原始窗口中输入。",
-      "textBody": "登录 TestPlanIt\n\n点击下方链接登录：\n{url}\n\n在不同设备上打开此链接？请在您请求链接的登录界面上输入此代码：{code}\n\n如果您没有请求此电子邮件，可以放心忽略它。"
+      "textBody": "登录 TestPlanIt\n\n点击下方链接登录：\n{url}\n\n在不同设备上打开此链接？请在您请求链接的登录界面上输入此代码：{code}\n\n如果您没有请求此电子邮件，可以放心忽略它。",
+      "newAddressNotice": "有人要求使用此邮箱地址登录 TestPlanIt。如果不是您，请忽略此邮件：尚未创建账户。",
+      "newAddressTextBody": "登录 TestPlanIt\n\n点击下面的链接以登录：\n{url}\n\n在不同的设备上打开此链接？请在您请求链接的登录屏幕上输入此代码：{code}\n\n有人要求使用此邮箱地址登录 TestPlanIt。如果不是您，请忽略此邮件：尚未创建账户。"
     }
   },
   "comments": {
@@ -10129,11 +10468,7 @@
   },
   "autoTag": {
     "actions": {
-      "aiTag": "AI标签",
-      "tagAll": "全部标记",
       "aiAutoTag": "自动标签",
-      "tagActions": "标签操作",
-      "startTagging": "开始标记",
       "selectEntityType": "选择实体类型",
       "selectProject": "选择一个项目",
       "entityTypes": {
@@ -10145,11 +10480,8 @@
     "review": {
       "title": "评论标签建议",
       "description": "点击标签可切换是否接受标签。双击可编辑标签名称。",
-      "selectEntity": "选择一个实体以查看标签建议。",
       "noTagsSelected": "未选择任何标签",
-      "footerSummary": "{assignCount, plural, one {# 标签} other {# 标签}} 将被分配， {newCount, plural, one {# 新标签} other {# 新标签}} 将被创建",
       "footerAssignCount": "{assignCount, plural, one {# 标签} other {# 标签}} 将被分配",
-      "footerNewCount": "{newCount, plural, one {# 新标签} other {# 新标签}} 将创建",
       "newTagsPopoverTitle": "要创建的新标签",
       "applying": "正在申请……",
       "applySuccess": "{tagCount, plural, one {# 标签} other {# 标签}} 应用于 {entityCount, plural, one {# 实体} other {# 实体集}}",
@@ -10168,7 +10500,6 @@
       "tooltipExisting": "现有标签",
       "tooltipNew": "将创建新标签",
       "tooltipAssign": "分配现有标签",
-      "toggleFailed": "显示/隐藏失败的实体",
       "showFailed": "显示失败"
     },
     "progress": {
@@ -10306,7 +10637,6 @@
     "datasetRowResultEmpty": "—",
     "pasteCsvPlaceholder": "请在此处粘贴 CSV 数据行。第一行将作为标题行。",
     "pasteCsvParseButton": "解析",
-    "pasteCsvReplaceWarning": "现有数据集行（{existingCount}）将被删除。",
     "cellErrorString": "必填字段不能为空。",
     "cellErrorInteger": "必须是整数。",
     "cellErrorSelect": "值必须是以下之一： {allowed}。",
@@ -10340,6 +10670,7 @@
     "importSuccess": "导入 {count, plural, =1 {# 行} other {# 行数}}",
     "addSuccess": "已添加参数“{name}”。",
     "addError": "无法添加参数",
+    "nameInUse": "已存在名为\"{name}\"的参数。",
     "updateSuccess": "参数已保存",
     "deleteSuccess": "参数“{name}”已删除",
     "toastVersionBumped": "已保存 · 创建版本 {version}",
@@ -10351,14 +10682,8 @@
     "chooserEmpty": "尚未声明任何参数。",
     "chooserConfigureLink": "配置参数",
     "autocompleteEmpty": "没有匹配的参数。请键入内容进行搜索，或使用工具栏插入参数。",
-    "chipTooltipType": "类型： {type}",
-    "chipTooltipDefault": "默认值： {value}",
-    "chipTooltipNoDefault": "默认值：（无）",
-    "chipTooltipUndeclared": "\"@{name}\" 不是已声明的参数。请打开“配置参数”添加它。",
     "editorUndeclaredWarning": "未声明的引用： {names}。通过配置参数添加它们以启用迭代替换。",
     "runProgressTitle": "正在为“{runName}”生成迭代",
-    "runProgressDescriptionAsync": "正在后台创建 {count, plural, =1 {# 次迭代} other {# 次迭代}} 。您可以继续工作——完成后我们会通知您。",
-    "runProgressDescriptionSync": "创建 {count, plural, =1 {# 迭代} other {# 迭代次数}}。",
     "runProgressFailed": "无法启动迭代生成",
     "runHardRefuseTitle": "创建次数过多",
     "runHardRefuseDescription": "本次运行将产生 {count} 次迭代，超过 {cap}次迭代的限制。请减少数据集的行数、取消选择某些案例，或将其拆分为多次运行。",
@@ -10366,7 +10691,6 @@
     "runPreflightAsync": "将创建 {n, plural, =1 {# 次迭代} other {# 次迭代}} （后台作业）",
     "runPreflightSoftConfirm": "将创建 {n, plural, =1 {# 次迭代} other {# 次迭代}} — 需要确认",
     "runPreflightHardRefuse": "无法创建 — {n} 超出 {cap} 上限",
-    "runPreflightTooltip": "{iterations, plural, =1 {# 迭代次数} other {# 迭代次数}} = {cases, plural, =1 {# 案例数} other {# 案例数}} × {configs, plural, =1 {# 配置数} other {# 配置数}} × 数据集行数",
     "runPreflightTooltipHeader": "{iterations, plural, =1 {# 迭代次数} other {# 迭代次数}} 跨度 {cases, plural, =1 {# 参数化案例} other {# 参数化案例}} × {configs, plural, =1 {# 配置} other {# 配置项}}",
     "runPreflightTooltipCaseRow": "{title} — {rows, plural, =1 {# 行} other {# 行数}}",
     "chipClickToReveal": "点击显示",
@@ -10378,7 +10702,6 @@
     "iterationAddResult": "添加结果",
     "iterationPassAndNext": "通过和下一次迭代",
     "iterationOtherStatuses": "其他状态",
-    "iterationAllComplete": "所有迭代完成",
     "hardRefuseTitle": "无法创建——迭代次数过多",
     "hardRefuseDescription": "为保持系统响应速度，测试运行创建次数上限为 {cap} 次。请减少以下贡献者之一。",
     "hardRefuseColumnCase": "用例",
@@ -10401,15 +10724,12 @@
     "iterationsHeaderCount": "{complete}/{total}",
     "iterationsHeaderCountPending": "0/{total} （生成中）",
     "iterationStatusLegendAria": "状态图例",
-    "iterationActionSkipped": "跳过",
     "iterationBulkPickStatusPrompt": "选择要应用于所选迭代的状态。",
-    "iterationBulkApplyStatus": "标记为状态…",
     "iterationSelectAria": "选择迭代 {n}",
     "iterationRowMenuAria": "迭代 {n} 操作",
     "iterationOverrideValues": "覆盖值…",
     "iterationSkip": "标记为状态…",
     "iterationReset": "重置迭代结果",
-    "iterationSelectedCount": "{count} 已选择",
     "iterationBulkSkip": "标记 {count, plural, =1 {# 迭代次数} other {# 迭代次数}} 状态…",
     "iterationIssueTitleSnapshot": "迭代 {n} 的 {total} 问题： {caseName}",
     "iterationIssueTitleCiExtended": "迭代 {n} （CI 扩展）问题： {caseName}",
@@ -10450,13 +10770,6 @@
     "iterationBulkReasonHelp": "记录在每项结果中。",
     "iterationBulkSuccess": "{count, plural, =1 {# 迭代次数} other {# 迭代次数}} 已标记 {action}",
     "iterationBulkError": "无法标记迭代。",
-    "iterationBulkNa": "标记 N/A",
-    "iterationListLoadError": "无法加载迭代结果。",
-    "iterationResetUntestedMissing": "未测试状态未找到",
-    "overrideTitle": "覆盖迭代 {n} 的值",
-    "overrideDescription": "更改仅影响本次迭代。数据集快照和源数据集保持不变。此操作已记录在审计日志中。",
-    "overrideValidationItem": "@{param}：{message}",
-    "overrideSensitiveDenied": "您没有权限编辑敏感值。",
     "datasetSourceLocal": "当地的",
     "datasetSourceShared": "共享",
     "datasetSharedRefBadge": "+ 共享引用",
@@ -10564,7 +10877,7 @@
     "deleteRule": "删除警报",
     "deleteConfirm": "删除警报\"{name}\"？其订阅者将停止接收通知，可从垃圾箱恢复。",
     "pauseTitle": "暂停所有人的此警报？",
-    "pauseConfirm": "\"{name}\"将停止为{count, plural, =0 {所有人} one {其唯一订阅者} =2 {其两个订阅者} other {其全部 # 个订阅者}}触发，不仅仅是您，直到有人再次启用它。要仅停止您自己的通知，请改为关闭通知我。",
+    "pauseConfirm": "\"{name}\"将停止为{count, plural, =0 {所有人} =1 {其唯一订阅者} =2 {其两个订阅者} other {其全部 # 个订阅者}}触发，不仅仅是您，直到有人再次启用它。要仅停止您自己的通知，请改为关闭通知我。",
     "columns": {
       "name": "规则",
       "condition": "条件",
@@ -10591,7 +10904,6 @@
     },
     "history": "历史",
     "subscribers": "订阅者",
-    "subscriberCount": "{count, plural, =0 {无订阅者} one {# 个订阅者} other {# 个订阅者}}",
     "toasts": {
       "created": "规则已创建。",
       "updated": "规则已更新。",
@@ -10601,7 +10913,6 @@
       "subscribed": "此规则触发时，您将收到通知。",
       "unsubscribed": "您将不再收到此规则的通知。",
       "subscriberAdded": "{name} 已订阅。",
-      "subscriberRemoved": "{name} 已取消订阅。",
       "saveError": "无法保存规则。",
       "subscriptionError": "无法更新订阅。"
     },
@@ -10623,7 +10934,6 @@
       "scopeRunNamePlaceholder": "例如 每晚",
       "scopePickFolder": "选择一个文件夹",
       "scopePickTag": "选择一个标签",
-      "scopePickCase": "选择一个测试用例",
       "scopePickMilestone": "选择一个里程碑",
       "scopeWebhook": "网络钩子",
       "scopePickWebhook": "选择一个 webhook",
@@ -11020,8 +11330,7 @@
     "unclassified": "无根本原因",
     "source": {
       "AI": "AI 建议的根本原因",
-      "labelAI": "AI",
-      "labelMANUAL": "手动"
+      "labelAI": "AI"
     },
     "columns": {
       "classification": "根本原因",
@@ -11093,6 +11402,7 @@
       "enableDescription": "在结果到达时，按异常、消息和堆栈帧对此项目中的每个自动化失败进行分组。",
       "autoClassifyLabel": "使用 AI 建议根本原因",
       "autoClassifyDescription": "要求项目的 AI 模型从根本原因目录中为每个新失败模式选择根本原因。需要为失败模式指定 AI 模型：根本原因功能。",
+      "autoClassifyNeedsAi": "此项目禁用了AI功能。在项目的AI模型设置中启用它们以使用此功能。",
       "backfillLabel": "分析现有结果",
       "backfillDescription": "对此项目中已记录的每个自动化失败进行分组。在后台运行。",
       "backfillStarted": "分析已开始",

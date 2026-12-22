@@ -138,18 +138,42 @@ const processor = async (job: Job<DeriveCaseStepsJobData>): Promise<void> => {
     return;
   }
 
-  // Resolve the configurable prompt ONCE per import (project override → default
-  // config → hard-coded fallback). Admins can customize it in Prompt Configurations.
+  // Resolve the configurable prompt once per template in the import (the
+  // template's configuration → the project's → default config → hard-coded
+  // fallback). Admins can customize it in Prompt Configurations.
   const promptResolver = new PromptResolver(db);
-  const prompt = await promptResolver.resolve(
-    LLM_FEATURES.DERIVE_CASE_STEPS,
-    projectId
-  );
+  const templateIdByCase = new Map<number, number>();
+  const caseIds = cases.map((c) => c.testCaseId);
+  for (let start = 0; start < caseIds.length; start += 5000) {
+    const rows = await db.repositoryCases.findMany({
+      where: { id: { in: caseIds.slice(start, start + 5000) } },
+      select: { id: true, templateId: true },
+    });
+    for (const row of rows) templateIdByCase.set(row.id, row.templateId);
+  }
+  const promptByTemplate = new Map<
+    number | undefined,
+    Awaited<ReturnType<PromptResolver["resolve"]>>
+  >();
+  const promptFor = async (testCaseId: number) => {
+    const templateId = templateIdByCase.get(testCaseId);
+    let found = promptByTemplate.get(templateId);
+    if (!found) {
+      found = await promptResolver.resolve(
+        LLM_FEATURES.DERIVE_CASE_STEPS,
+        projectId,
+        { templateId }
+      );
+      promptByTemplate.set(templateId, found);
+    }
+    return found;
+  };
 
   let derivedCount = 0;
 
   for (const c of cases) {
     try {
+      const prompt = await promptFor(c.testCaseId);
       const request: LlmRequest = {
         messages: [
           { role: "system", content: prompt.systemPrompt },

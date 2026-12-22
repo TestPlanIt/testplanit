@@ -260,7 +260,7 @@ export function CreateRequirementDialog({
               >
                 {t("common.name")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -309,7 +309,7 @@ export function CreateRequirementDialog({
               <Label className="flex items-center">
                 {t("requirements.create.promoteIssueLabel")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <div className="flex items-center gap-2">

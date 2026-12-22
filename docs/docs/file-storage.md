@@ -348,6 +348,8 @@ Full Office documents render only in the large preview (details view and carouse
 
 An Office document falls back to a generic file icon with a download link when it can't be previewed — files larger than 25 MB, empty spreadsheets, and legacy binary `.doc` and `.ppt` files, which have no client-side renderer.
 
+A PDF, text file or Office document stored on a host other than the configured storage shows the same icon and download link, with a note that it can't be previewed because it is stored on another host. See [Files on a previous storage host](#files-on-a-previous-storage-host).
+
 ### Deleting Attachments
 
 Users with appropriate permissions can:
@@ -361,6 +363,63 @@ An administrator can restore a deleted attachment from **Admin > Trash**, or pur
 :::warning
 Purged attachments cannot be recovered. Ensure you have backups if needed.
 :::
+
+### Managing All Attachments
+
+**Admin > Attachments** lists every file and external link attached anywhere on the instance: test cases, test runs, results, sessions, issues and requirements. It is available to administrators only.
+
+Each row shows the attachment's name, size, status, what it is attached to, the project, type, who created it and when, and its note. The **Shared file** column shows how many other attachments are stored as the same file, which happens when the item it was attached to has been copied; select the count to list them.
+
+#### Finding attachments
+
+- The search box matches the name and the note.
+- **Status**: Active, Deleted, Parent deleted (the item it is attached to is in the Trash) or Unattached (attached to nothing).
+- **Attached to**: the kind of item, such as test case, test run or session result.
+- **Project**, **Type** and **Created by**.
+
+Every filter accepts more than one value. External links appear in the Type filter as **Links**.
+
+The info button on a row opens its details, including the storage key of the file.
+
+#### Acting on attachments
+
+Tick one or more rows to act on them together, or use the buttons in a row's details. The header checkbox selects the rows loaded so far; once they are all selected, **Select all matches** selects every attachment that matches the current filters, up to 50,000 at a time.
+
+| Action | What it does |
+| --- | --- |
+| **Detach** | Removes the attachment from the item it is attached to. It stays in the list as Unattached. |
+| **Delete** | Moves the attachment to the Trash. It is hidden from the item it is attached to, and its file stays in storage. |
+| **Restore** | Brings a deleted attachment back. |
+| **Purge** | Permanently removes a deleted attachment and deletes its file from storage. |
+
+Only deleted attachments can be purged, so removing an attachment for good is two steps: Delete, then Purge.
+
+Before anything changes, a confirmation shows how many of the selected attachments the action applies to. For a purge it also shows:
+
+- how many stored files will be deleted, and their total size
+- how many files stay in storage because another attachment still uses them
+- how many files are still shown in a saved test case or session version; those versions will no longer be able to open the file
+
+Each action is recorded in the audit log. An action on several attachments is recorded as a single entry that lists them.
+
+#### Finding what storage holds
+
+The **Storage** tab compares the files in the storage bucket with the database. Select **Scan** to start a scan; it runs in the background and the tab updates when it finishes. Scans are only started by hand.
+
+A scan looks at everything under `uploads/` and gives each file a status:
+
+| Status | Meaning |
+| --- | --- |
+| **In use** | Something refers to the file: an attachment, an image embedded in rich text, a saved version, a user avatar, a project icon or an import. |
+| **Orphaned** | Nothing refers to the file. |
+
+The tab shows how many files storage holds, how much of that is orphaned, and when the last scan ran. The list can be searched by key and filtered by status and folder, and opens on every file, largest first.
+
+Orphaned files can be deleted: tick them and select **Delete**. The delete goes by the last scan and does not search the database again, so a file that came into use after the scan would be deleted with the rest. When the last scan is more than a day old, the dialog says so; run a new scan first if that matters. Nothing can be deleted while a scan is running or after one that did not finish. A file uploaded to a form that has not been saved yet is an orphan until it is, so deleting very recent orphans can remove an upload someone is still working with.
+
+A scan also finds attachments whose file is not in the configured storage. The tab shows how many there are, and **Show** lists them on the Attachments tab, where they carry a **File missing** status that can also be chosen in the Status filter.
+
+A file whose address points at a host other than the configured storage, such as the storage an instance used before it was moved, carries an **On another host** status. Hover over it to see the host. These files are outside the bucket a scan reads, so a scan neither lists them nor reports them missing, and purging the attachment does not remove them from that host.
 
 ## Security Features
 
@@ -448,6 +507,18 @@ Response:
 - Check if attachment still exists in storage
 - Ensure storage credentials are valid
 - Review bucket permissions
+
+### Files on a previous storage host
+
+**Issue**: PDF, text and Office attachments show "This file can't be previewed because it is stored on another host" instead of a preview. Images and videos on the same host still display.
+
+**Cause**: The attachment's address points at a storage host the instance no longer uses, for example a bucket it was moved away from. The [Content Security Policy](environment-variables.md#content-security-policy) allows pages to read files only from the configured storage, and the browser blocks the rest.
+
+**Solutions**:
+
+- In **Admin > Attachments**, choose **On another host** in the Status filter to list the affected files, and hover over the status to see the host.
+- If the old host still serves the files, add its origin to `CSP_ALLOWED_ORIGINS`, for example `CSP_ALLOWED_ORIGINS=https://old-bucket.s3.us-east-1.amazonaws.com`, and restart TestPlanIt.
+- The application log names each blocked host in a `[csp] violation` line.
 
 ### Broken Images (400 from `/_next/image`)
 

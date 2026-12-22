@@ -15,7 +15,9 @@
  */
 
 import { baseDb as db } from "@/lib/db";
-import { IntegrationProvider } from "~/zenstack/models";
+import { ApplicationArea, IntegrationProvider } from "~/zenstack/models";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { createHmac, timingSafeEqual } from "crypto";
 
@@ -128,10 +130,48 @@ export async function forgeUserHasProjectAccess(
   return userHasProjectAccess(user, projectId);
 }
 
+/** The Jira issue the panel is open on, as the Forge app names it. */
+export interface ForgeSourceIssue {
+  issueId?: string | null;
+  issueKey?: string | null;
+}
+
+/**
+ * Whether `user` may generate test cases for a Jira issue into `projectId`.
+ * The cases are saved linked to the issue, so it takes what the in-app import
+ * asks for to do both: Add/Edit on the Test Case Repository to add the cases,
+ * and Add/Edit on Issues to link them. An issue kept in TestPlanIt as a
+ * requirement is linked on the repository permission alone.
+ */
+export async function forgeUserMayGenerateCases(
+  user: ForgeUser,
+  projectId: number,
+  integrationId: number,
+  source: ForgeSourceIssue
+): Promise<boolean> {
+  const mayAddCases = await userHasAreaPermission(
+    user.id,
+    projectId,
+    ApplicationArea.TestCaseRepository,
+    "canAddEdit"
+  );
+  if (!mayAddCases) return false;
+  if (await userMayEditIssues(user.id, projectId)) return true;
+  const externalId = source.issueId || source.issueKey;
+  if (!externalId) return false;
+  const requirement = await db.issue.findFirst({
+    where: { externalId, integrationId, isRequirement: true, isDeleted: false },
+    select: { id: true },
+  });
+  return requirement !== null;
+}
+
 /**
  * One-call gate for the Forge write endpoints: validate the API key, map the
- * forwarded Jira user, and (optionally) enforce project access. Returns a
- * discriminated result the route maps to a JSON response.
+ * forwarded Jira user, and (optionally) enforce project access. With
+ * `generatesCasesFor`, the user must also be allowed to generate test cases
+ * for that Jira issue into the project. Returns a discriminated result the
+ * route maps to a JSON response.
  */
 export type ForgeAuthResult =
   | { ok: true; integrationId: number; user: ForgeUser }
@@ -139,7 +179,7 @@ export type ForgeAuthResult =
 
 export async function authenticateForgeWrite(
   request: Request,
-  options?: { projectId?: number }
+  options?: { projectId?: number; generatesCasesFor?: ForgeSourceIssue }
 ): Promise<ForgeAuthResult> {
   const integration = await authenticateForgeIntegration(
     request.headers.get("X-Forge-Api-Key")
@@ -173,6 +213,22 @@ export async function authenticateForgeWrite(
         ok: false,
         status: 403,
         error: "You don't have access to the selected TestPlanIt project.",
+      };
+    }
+    if (
+      options.generatesCasesFor &&
+      !(await forgeUserMayGenerateCases(
+        user,
+        options.projectId,
+        integration.id,
+        options.generatesCasesFor
+      ))
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "You don't have permission to add test cases and link issues in the selected TestPlanIt project.",
       };
     }
   }

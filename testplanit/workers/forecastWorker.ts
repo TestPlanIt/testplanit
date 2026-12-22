@@ -12,6 +12,7 @@ import {
 import {
   FORECAST_QUEUE_NAME,
   JOB_AUTO_COMPLETE_MILESTONES,
+  JOB_CHECK_FOR_RELEASES,
   JOB_MILESTONE_DUE_NOTIFICATIONS,
   JOB_PURGE_STALE_CASE_DRAFTS,
   JOB_REVIEW_REMINDERS,
@@ -29,8 +30,10 @@ import {
 import { CASE_DRAFT_RETENTION_DAYS } from "../lib/services/caseDraft";
 import { captureAuditEvent } from "../lib/services/auditLog";
 import { NotificationService } from "../lib/services/notificationService";
+import { runReleaseCheck } from "../lib/services/releaseCheck";
 import { sweepReportBuilderStates } from "../lib/services/reportBuilderState";
 import { getReviewReminderThresholdDays } from "../lib/services/reviewReminderConfig";
+import { remindAboutWaitingSuggestions } from "../lib/services/caseUpkeep/reminders";
 import { withTenantContext } from "../lib/tenantContext";
 import { emitReviewReminderEvent } from "../lib/webhooks/event-emitters/reviewEvents";
 import { emitTestRunUpdateEvents } from "../lib/webhooks/event-emitters/testRunEvents";
@@ -69,6 +72,7 @@ interface ForecastJobDataBase extends MultiTenantJobData {
 
 export {
   JOB_AUTO_COMPLETE_MILESTONES,
+  JOB_CHECK_FOR_RELEASES,
   JOB_MILESTONE_DUE_NOTIFICATIONS,
   JOB_REVIEW_REMINDERS,
   JOB_PURGE_STALE_CASE_DRAFTS,
@@ -681,6 +685,26 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
           );
           let staleCount = 0;
 
+          // Suggested test case changes nobody has decided share this scan
+          // and its threshold. A failure here must not stop the review
+          // reminders below, or the other way round.
+          try {
+            const suggestionReminders = await remindAboutWaitingSuggestions(
+              db,
+              { cutoff, now, tenantId: job.data.tenantId }
+            );
+            if (suggestionReminders.suggestions > 0) {
+              console.log(
+                `Job ${job.id}: ${suggestionReminders.reminders} reminder(s) sent for ${suggestionReminders.suggestions} suggested test case change(s).`
+              );
+            }
+          } catch (err) {
+            console.error(
+              `Job ${job.id}: suggestion-reminder scan failed`,
+              err
+            );
+          }
+
           const pendingReviews = await db.reviewRequest.findMany({
             where: {
               status: "PENDING",
@@ -1049,6 +1073,20 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
           );
         } catch (error) {
           console.error(`Job ${job.id}: Error in abandoned-run sweep`, error);
+          throw error;
+        }
+        break;
+
+      case JOB_CHECK_FOR_RELEASES:
+        console.log(`Job ${job.id}: Checking for a newer release.`);
+        try {
+          const outcome = await runReleaseCheck(db, job.data.tenantId);
+          successCount = outcome.notified;
+          console.log(
+            `Job ${job.id}: Release check ${outcome.status}; notified ${outcome.notified} administrators.`
+          );
+        } catch (error) {
+          console.error(`Job ${job.id}: Failed to check for releases`, error);
           throw error;
         }
         break;

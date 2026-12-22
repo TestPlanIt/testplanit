@@ -245,6 +245,26 @@ describe("getTestRunSummary", () => {
     expect(summary.totalEstimate).toBe(12345);
   });
 
+  it("sums the estimates of the cases still to run, whether or not they hold a result", async () => {
+    const fakeClient = makeFakeClient({
+      testRunType: "REGULAR",
+      issues: [],
+      workflowType: "IN_PROGRESS",
+    });
+
+    await getTestRunSummary(1, { client: fakeClient as any });
+
+    const call = fakeClient.$queryRaw.mock.calls.find((args) =>
+      (args[0] as TemplateStringsArray).join("?").includes('"totalEstimate"')
+    );
+    expect(call).toBeDefined();
+    const [strings, ...values] = call!;
+    const sql = (strings as TemplateStringsArray).join("?");
+    expect(sql).toContain('AND (es.id IS NULL OR es."systemName" = ?)');
+    expect(sql).not.toContain("TestRunResults");
+    expect(values).toContain("untested");
+  });
+
   it("includes mapped issues with projectIds populated from the test run", async () => {
     const fakeClient = makeFakeClient({
       testRunType: "REGULAR",

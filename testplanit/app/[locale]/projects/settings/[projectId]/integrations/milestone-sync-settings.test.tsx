@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- Stable mock refs via vi.hoisted() ---
@@ -107,21 +106,39 @@ describe("MilestoneSyncSettings", () => {
     expect(screen.getByText("title")).toBeInTheDocument();
   });
 
-  it("hides for a non-milestones-capable integration (GITLAB)", () => {
+  it("hides for a non-milestones-capable integration (CLICKUP)", () => {
     const { container } = render(
       <MilestoneSyncSettings
         projectIntegration={makeProjectIntegration()}
-        integration={{ ...githubIntegration, provider: "GITLAB" }}
+        integration={{ ...githubIntegration, provider: "CLICKUP" }}
       />
     );
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("offers GitHub only the kinds it has: releases, no sprints", () => {
+  it("offers Azure DevOps only the kind it has: sprints, no releases", () => {
     render(
       <MilestoneSyncSettings
         projectIntegration={makeProjectIntegration()}
-        integration={githubIntegration}
+        integration={{ ...githubIntegration, provider: "AZURE_DEVOPS" }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("switch", { name: /enableLabel/i }));
+
+    expect(
+      screen.getByRole("checkbox", { name: /sprintsLabel/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: /releasesLabel/i })
+    ).toBeNull();
+  });
+
+  it("offers GitLab only the kind it has: releases, no sprints", () => {
+    render(
+      <MilestoneSyncSettings
+        projectIntegration={makeProjectIntegration()}
+        integration={{ ...githubIntegration, provider: "GITLAB" }}
       />
     );
 
@@ -133,6 +150,29 @@ describe("MilestoneSyncSettings", () => {
     expect(
       screen.queryByRole("checkbox", { name: /sprintsLabel/i })
     ).toBeNull();
+  });
+
+  it("offers GitHub both kinds and leaves sprints off where only releases were saved", () => {
+    render(
+      <MilestoneSyncSettings
+        projectIntegration={makeProjectIntegration({
+          milestoneSync: {
+            enabled: true,
+            kinds: ["RELEASE"],
+            autoTrack: true,
+            autoTrackAdminId: "admin-1",
+          },
+        })}
+        integration={githubIntegration}
+      />
+    );
+
+    expect(
+      screen.getByRole("checkbox", { name: /releasesLabel/i })
+    ).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: /sprintsLabel/i })
+    ).not.toBeChecked();
   });
 
   it("save button starts disabled, and toggling a setting alone does not persist", async () => {

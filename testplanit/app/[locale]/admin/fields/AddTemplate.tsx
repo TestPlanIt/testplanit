@@ -39,6 +39,7 @@ import {
 
 import { SelectScrollable } from "@/components/SelectScrollableCaseFields";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { PromptConfigSelect } from "@/components/PromptConfigSelect";
 import { Switch } from "@/components/ui/switch";
 import { Asterisk } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -52,6 +53,7 @@ interface AddTemplateProps {
 export function AddTemplate({ open, onClose }: AddTemplateProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const t = useTranslations("admin.templates.add");
+  const tTemplates = useTranslations("admin.templates");
   const tCommon = useTranslations("common");
 
   const FormSchema: any = z.object({
@@ -60,6 +62,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
     }),
     isDefault: z.boolean().prefault(false),
     isEnabled: z.boolean().prefault(false),
+    promptConfigId: z.string().nullable().optional(),
     projects: z.array(z.number()).optional(),
     caseFields: z.array(z.number()).optional(),
     resultFields: z.array(z.number()).optional(),
@@ -142,6 +145,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
     resolver: standardSchemaResolver(FormSchema),
     defaultValues: {
       name: "",
+      promptConfigId: null,
       projects: [],
       caseFields: [],
       resultFields: [],
@@ -265,6 +269,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
           templateName: data.name,
           isDefault: data.isDefault || mustBeDefault,
           isEnabled: data.isEnabled,
+          promptConfigId: data.promptConfigId ?? null,
         },
       });
 
@@ -355,7 +360,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="template.name" />
                   </FormLabel>
@@ -376,7 +381,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
                 defaultValue={true}
                 name="isEnabled"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormLabel className="flex items-center">
                       {tCommon("fields.enabled")}
                       <HelpPopover helpKey="template.isEnabled" />
@@ -397,8 +402,8 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
                 control={form.control}
                 name="isDefault"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                    <FormLabel className="flex items-center mt-0!">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
+                    <FormLabel className="mt-0! flex items-center">
                       {tCommon("fields.default")}
                       <HelpPopover helpKey="template.isDefault" />
                     </FormLabel>
@@ -411,7 +416,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
                       />
                     </FormControl>
                     {isDefault && (
-                      <div className="flex items-center ms-2">
+                      <div className="ms-2 flex items-center">
                         <FormMessage>{t("defaultTemplateHint")}</FormMessage>
                       </div>
                     )}
@@ -421,6 +426,30 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
               />
             </div>
             {mustBeDefault && <FirstDefaultNotice />}
+
+            <FormField
+              control={form.control}
+              name="promptConfigId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.promptConfig")}
+                    <HelpPopover helpKey="template.promptConfig" />
+                  </FormLabel>
+                  <FormControl>
+                    <PromptConfigSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      noneLabel={tTemplates("promptConfigNone")}
+                      ariaLabel={tCommon("fields.promptConfig")}
+                      className="w-full"
+                      data-testid="template-prompt-config-select"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
@@ -550,7 +579,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
             <DialogFooter>
               {errors.root && (
                 <div
-                  className=" bg-destructive text-destructive-foreground text-sm p-2"
+                  className=" bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                   data-testid="template-form-error"
                 >

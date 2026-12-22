@@ -31,6 +31,28 @@ export function extractEditorMediaSrcs(doc: unknown): string[] {
   return srcs;
 }
 
+/**
+ * The doc without its image and video nodes. A tracker cannot read a file in
+ * TestPlanIt storage, so a description goes out without them and the files
+ * are attached to the issue.
+ */
+export function withoutEditorMedia<T>(doc: T): T {
+  const strip = (node: any): any => {
+    if (!node || typeof node !== "object" || !Array.isArray(node.content)) {
+      return node;
+    }
+    return {
+      ...node,
+      content: node.content
+        .filter(
+          (child: any) => child?.type !== "image" && child?.type !== "video"
+        )
+        .map(strip),
+    };
+  };
+  return strip(doc);
+}
+
 function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value);

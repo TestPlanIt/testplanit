@@ -9,8 +9,9 @@ import {
   responseStatusForIntegrationError,
   toIntegrationError,
 } from "~/lib/integrations/errors";
+import { withPrimaryRequestRouting } from "~/lib/db/requestRouting";
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ type: string }> }
 ) {
@@ -51,6 +52,15 @@ export async function GET(
     if (integration.provider !== providerType) {
       return NextResponse.json(
         { error: "Provider type mismatch" },
+        { status: 400 }
+      );
+    }
+
+    // A provider's adapter answers for OAuth whichever way this integration
+    // authenticates, so the integration itself has to be an OAuth one.
+    if (integration.authType !== "OAUTH2") {
+      return NextResponse.json(
+        { error: "This integration does not use OAuth" },
         { status: 400 }
       );
     }
@@ -121,3 +131,5 @@ export async function GET(
     });
   }
 }
+
+export const GET = withPrimaryRequestRouting(handleGET);

@@ -1,6 +1,11 @@
 // Report constants refactored to use next-intl translation keys
 // All components now use metric IDs with getMetricHelpKey() helper function
 
+import {
+  parseResultFieldMetricId,
+  type ResultFieldAggregate,
+} from "~/utils/resultFieldMetrics";
+
 // Standardized metric naming map - single source of truth
 // Maps all possible metric keys (including duplicates) to their canonical metric ID
 export const METRIC_ID_MAP: Record<string, string> = {
@@ -250,6 +255,15 @@ export const DIMENSION_HELP_KEYS: Record<string, string> = {
   codeRepository: "reportDimensions.codeRepository",
 };
 
+const RESULT_FIELD_HELP_KEYS: Record<ResultFieldAggregate, string> = {
+  avg: "reportMetrics.resultFieldAvg",
+  median: "reportMetrics.resultFieldMedian",
+  p90: "reportMetrics.resultFieldP90",
+  min: "reportMetrics.resultFieldMin",
+  max: "reportMetrics.resultFieldMax",
+  count: "reportMetrics.resultFieldCount",
+};
+
 // Helper function to normalize metric ID to canonical form
 export const normalizeMetricId = (metricId: string): string => {
   return METRIC_ID_MAP[metricId] || metricId;
@@ -257,6 +271,10 @@ export const normalizeMetricId = (metricId: string): string => {
 
 // Helper function to get help key from metric ID
 export const getMetricHelpKey = (metricId: string): string => {
+  // A result field's metrics share one help text per figure.
+  const resultField = parseResultFieldMetricId(metricId);
+  if (resultField) return RESULT_FIELD_HELP_KEYS[resultField.aggregate];
+
   // Normalize the metric ID first
   const normalizedId = normalizeMetricId(metricId);
 

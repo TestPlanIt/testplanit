@@ -209,7 +209,7 @@ export function WebhookAutoExecuteFields({
             <Label className="flex items-center">
               {tExecute("target")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
             <Select

@@ -112,10 +112,10 @@ export default function ForceChangePasswordPage() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen p-4">
+    <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center mb-4">
+          <div className="mb-4 flex items-center justify-center">
             <TestPlanItMark className="w-10" />
           </div>
           <CardTitle className="flex items-center justify-center gap-2">
@@ -132,7 +132,7 @@ export default function ForceChangePasswordPage() {
         <CardContent>
           {errors.length > 0 && (
             <div
-              className="p-3 mb-4 bg-destructive/10 border border-destructive rounded-md"
+              className="mb-4 rounded-md border border-destructive bg-destructive/10 p-3"
               role="alert"
             >
               {errors.map((err, i) => (
@@ -148,7 +148,7 @@ export default function ForceChangePasswordPage() {
               <Label htmlFor="newPassword" className="flex items-center">
                 {t("auth.forceChangePassword.newPasswordLabel")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input
@@ -169,7 +169,7 @@ export default function ForceChangePasswordPage() {
               <Label htmlFor="confirmPassword" className="flex items-center">
                 {t("auth.forceChangePassword.confirmPasswordLabel")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input

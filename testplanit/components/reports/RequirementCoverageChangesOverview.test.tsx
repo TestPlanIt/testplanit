@@ -4,7 +4,6 @@
 // the four transition counters, and the kind bars only for present kinds.
 
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({

@@ -71,7 +71,8 @@ Every user has a system-wide access level that determines their baseline permiss
 - Manage assigned projects
 - Configure project settings
 - Full access to project data
-- Cannot access system-wide administration — creating projects and changing who can access a project are done by a system administrator under **Administration > Projects**
+- Cannot access system-wide administration, such as creating projects
+- Changes who can access a project only when their role there grants [**Project Access Control**](#managing-a-projects-access)
 - Cannot manage users
 
 #### USER (Standard User)
@@ -135,7 +136,7 @@ Projects can be configured with different access models to control who can view 
 :::warning By default, every project is open to every user
 New projects are created with the default access type **GLOBAL_ROLE** (shown as **Use Global Role**), so every user with access level `USER` or higher can access them with the permissions of their own global role. Adding users or groups to a project does not hide it from anyone else.
 
-To restrict a project to specific people, go to **Administration > Projects**, click **Edit** on the project, set **Default Project Access** to **No Access** on the **Details** tab, then add the people who need access on the **Users** and/or **Groups** tabs. See [Scenario 2: Confidential Project](#scenario-2-confidential-project).
+To restrict a project to specific people, go to **Administration > Projects**, click **Edit** on the project, set **Default Project Access** to **No Access** in the **Access** section, then add the people who need access under **Users** and/or **Groups**. See [Scenario 2: Confidential Project](#scenario-2-confidential-project).
 :::
 
 ### Project Access Types
@@ -188,7 +189,7 @@ Every user except those with access level `NONE` (or an explicit NO_ACCESS permi
 
 **Access Rules**:
 
-- A per-user NO_ACCESS permission denies that user regardless of every other grant — including being the project's creator, group access, and default access
+- A per-user NO_ACCESS permission denies that user regardless of every other grant — including being the project's creator, group access, and default access. It has no effect on a system administrator, who keeps access to every project
 - A NO_ACCESS project default grants nothing implicitly; access requires an explicit user grant, group grant, or project assignment
 - System Administrators (access level `ADMIN`) are **not** affected by NO_ACCESS — they always have full access
 
@@ -197,7 +198,7 @@ Every user except those with access level `NONE` (or an explicit NO_ACCESS permi
 **Setting Default Access Type**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. On the **Details** tab, select **Default Project Access**:
+2. In the **Access** section, select **Default Project Access**:
    - **Use Global Role** (`GLOBAL_ROLE`, the default — everyone uses their own global role)
    - A role name, such as _Tester_ (`SPECIFIC_ROLE` — everyone uses that role)
    - **No Access** (`NO_ACCESS` — private, explicit grants only)
@@ -206,9 +207,9 @@ Every user except those with access level `NONE` (or an explicit NO_ACCESS permi
 **Managing Project Members**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. On the **Users** tab, use **Add User** to add users, and set each user's **Project Access** (**Project Default**, **No Access**, **User's Global Role**, or a specific role)
-3. On the **Groups** tab, set each group's **Project Access**
-4. Remove users to revoke access they were given on this tab
+2. Open the **Access** section. Under **Users**, use **Add User** to add users, and set each user's **Project Access** (**Project Default**, **No Access**, **User's Global Role**, or a specific role)
+3. Under **Groups**, set each group's **Project Access**
+4. Remove users to revoke access they were given here
 5. Click **Save**
 
 Adding members only restricts the project when **Default Project Access** is **No Access**. With any other default, everyone else can still access the project.
@@ -230,24 +231,26 @@ Permissions are granted per application area. The complete list of areas is:
 - **TestRunResults** - Recording and managing results for test cases within a run (works even when the run's composition is locked)
 - **TestRunResultRestrictedFields** - Recording restricted field values on test run results, and viewing sensitive parameter values on iteration results, matrix cells, matrix exports, and the issue-prefill body when linking an external issue from a failed iteration (see [Parameterized Test Cases](./projects/parameterized-test-cases.md))
 - **AutomatedExecution** - Starting, retrying, and cancelling automated executions on a CI provider. Recording the results still requires `TestRunResults` Add/Edit; starting one from the repository also requires `TestRuns` Add/Edit because it creates or extends a run
-- **FailurePatterns** - Setting the root cause, resolving or ignoring, taking notes on, linking issues to, and quarantining the test cases of [failure patterns](./failure-patterns.md). Seeing patterns needs only project access; the project's Failure Patterns settings stay with project admins and the Root Causes catalogue with system admins
+- **FailurePatterns** - Setting the root cause, resolving or ignoring, taking notes on, linking issues to (with `Issues` Add/Edit), and quarantining the test cases of [failure patterns](./failure-patterns.md). Seeing patterns needs only project access; the project's Failure Patterns settings stay with project admins and the Root Causes catalogue with system admins
 - **Sessions** - Creating and managing active test sessions
 - **SessionsRestrictedFields** - Recording restricted field values on test sessions
 - **ClosedSessions** - Deleting completed or archived test sessions
 - **SessionResults** - Recording and managing results for test cases within a session
 - **Tags** - Creating new tags
 - **SharedSteps** - Managing shared test step groups
-- **Issues** - Issue tracking and management
+- **Datasets** - Creating and editing datasets and their rows: shared datasets, and the data rows of a parameterized test case
+- **Issues** - Creating issues, and linking them to or unlinking them from test cases, test runs, results, sessions, milestones and failure patterns. See [Issues](#issues)
 - **Reporting** - Reports and analytics
 - **Project Administration** (`Settings`) - Project administration. **Add/Edit** on this area makes the role a _project admin_ role — see [Project admins](#project-admins).
-- **Alerts** - Subscribing other project members to a [alert](./alerts.md) rule and removing them. Creating and editing the rules themselves is project-admin work; every user can follow or leave a rule on their own
+- **Alerts** - Creating [alerts](./alerts.md) in the project and editing, pausing and deleting the ones you created. Every user can follow or leave an alert on their own; managing other users' alerts and subscriptions is project-admin work
+- **Project Access Control** (`ProjectAccessControl`) - Changing who can access the project: adding and removing users, and setting the role of a user or a group, on the project's [Access](./projects/settings/access.md) page. See [Managing a project's access](#managing-a-projects-access)
 
 :::note Unlocking a run's composition requires the creator or project admin
 Any user with the `TestRuns` **Add/Edit** permission can **lock** a run's composition, but **unlocking** is restricted to the run's **creator** or a [project admin](#project-admins). See [Composition lock](./projects/run-details.md#composition-lock).
 :::
 
 :::note Milestone sync actions require project admin
-Most milestone actions follow the `Milestones` area's **Add/Edit** permission as described above — including linking or unlinking individual issues and editing milestone fields. A few actions that reach out to the external tracker instead require [project admin](#project-admins) status, regardless of the acting user's `Milestones` permission:
+Most milestone actions follow the `Milestones` area's **Add/Edit** permission as described above, including editing milestone fields. Linking or unlinking an individual issue also needs `Issues` **Add/Edit**, unless the issue is a requirement. A few actions that reach out to the external tracker instead require [project admin](#project-admins) status, regardless of the acting user's `Milestones` permission:
 
 - **Import from Jira**
 - **Sync now**
@@ -257,14 +260,25 @@ Most milestone actions follow the `Milestones` area's **Add/Edit** permission as
 See [Milestone Details](./projects/milestone-details.md) and [Milestones](./projects/milestones.md) for where these actions appear.
 :::
 
+### Issues
+
+**Add/Edit** on the `Issues` area is what lets a user create an issue and link or unlink one. It applies in the project where the user holds the role, and to every place an issue can be attached: test cases, test runs, test run results and their steps, sessions, session results, milestones and failure patterns.
+
+- **Both permissions are needed.** Linking an issue to a test run takes `Issues` Add/Edit and `TestRuns` Add/Edit; the same goes for each other item and its own area.
+- **Without it the issue list is read-only.** The linked issues are shown, with no control to add or remove one, and the **Create New Issue** button is hidden. Saving the item leaves its issue links as they are.
+- **Requirements are separate.** Linking a requirement to a test case follows `TestCaseRepository` Add/Edit, and a requirement linked to a milestone or a run follows that item's permission. `Issues` Add/Edit is not needed for them.
+- **Imports and generated cases.** A CSV import, the Generate Test Cases wizard and staged cases create the test cases and leave out the issue links, with a warning on the CSV rows that named an issue. The bulk create API fails the cases that name an issue. The Jira panel saves its cases linked to the Jira issue, so its **Generate Test Cases** button is hidden.
+- **Recording a failure in a project that requires a linked issue.** A user without `Issues` Add/Edit cannot link one, so they cannot record a failed result there. Give testers `Issues` Add/Edit in such projects.
+- **The API follows the same rule.** A request that creates, links or unlinks an issue without the permission is answered with 403.
+
 ### Permission Types
 
 For each application area, roles can have:
 
 - **canAddEdit** - Create and modify items
 - **canDelete** - Delete items
-- **canClose** - Mark items as complete/closed. On the **TestRuns** and **Sessions** areas this is enforced on the write itself, not only by hiding the button — see [Completing runs and sessions](#completing-runs-and-sessions).
-- **canReadSensitive** - View values otherwise masked as `••••••` or `[REDACTED]`. Honored by the **TestCaseRestrictedFields** and **TestRunResultRestrictedFields** areas; the other areas ignore it. Without this grant on the right area, a user sees `••••••` in dataset rows / iteration cells and `[REDACTED]` in the issue prefill body and matrix exports. The server applies the mask to everything such a user reads, the REST API included, so the values are not obtainable with their API token either.
+- **canClose** - Mark items as complete/closed. On the **TestRuns**, **Sessions** and **Milestones** areas this is enforced on the write itself, not only by hiding the button — see [Completing runs and sessions](#completing-runs-and-sessions).
+- **canReadSensitive** - View values otherwise masked as `••••••` or `[REDACTED]`. Honored by the **TestCaseRestrictedFields** and **TestRunResultRestrictedFields** areas; the other areas ignore it. Without this grant on the right area, a user sees `••••••` in dataset rows / iteration cells and `[REDACTED]` in the issue prefill body and matrix exports. The server applies the mask to everything such a user reads, the REST API included, so the values are not obtainable with their API token either. The grant follows the role that applies to the user in the project being viewed, so a user can see sensitive values in one project and not in another; being a project administrator does not grant it.
 - **canApprove** - Eligible to be assigned as a reviewer and to decide review requests in the Review & Approval feature. Honored on the **TestCaseRepository**, **TestRuns**, and **Sessions** areas; the other areas ignore it.
 
 ### Completing runs and sessions
@@ -276,6 +290,7 @@ This has three consequences worth knowing:
 - **Complete goes with Add/Edit.** Completing a run or a session is a change to it, so the role also needs **canAddEdit** on the same area. The [role editor](./roles.md) turns Add/Edit on when Complete is turned on.
 - **Every route is covered.** The check applies to the write itself, so it holds for the UI, the [public API](../api-reference.md), the SDKs, and the MCP server alike. Holding **canAddEdit** on Test Runs does not let an integration complete a run through the API.
 - **Users see a clear refusal.** If a user's permissions changed while they had a page open, the **Complete** dialog reports that they do not have permission rather than appearing to do nothing.
+- **Milestones have the same switch.** A role completes or reopens a milestone with **canClose** on **Milestones**, which the role editor shows as **Complete** and pairs with Add/Edit like the other two.
 - **Completing a milestone needs its own grants.** Milestone completion optionally cascades into the milestone's test runs and sessions. Each half of that cascade requires **canClose** on **that** area — **canClose** on Milestones alone is not a side door into closing runs. If a user can close the milestone but not its runs, the milestone still completes and a message tells them which half was left open, so the runs can be closed by someone who holds the permission. (When [review gates](./review-approvals.md#milestone-completion) block a cascade, the behavior is different: the whole cascade is rolled back.)
 
 ### Managing Roles
@@ -296,7 +311,32 @@ A user is a **project admin** of a project when any of these hold:
 
 The effective role is whatever the [precedence ladder](#resolution-order) resolves for that user on that project — a user-specific role, a group's role, the user's global role, or the project's default role. So a role with **Project Administration** Add/Edit grants project-admin authority however it reaches the user, including through a group.
 
-Project admins hold every permission on every application area of that project, see **Settings** and the project audit log in the project menu, and can perform the admin-gated actions: managing project members, milestone sync, unlocking a run's composition, managing share links and webhooks, and editing project settings.
+Project admins hold **Add/Edit**, **Delete** and **Complete** on every application area of that project except **Project Access Control**, see **Settings** and the project audit log in the project menu, and can perform the admin-gated actions: milestone sync, unlocking a run's composition, managing share links and webhooks, and editing project settings. Who can access the project is not among them: neither its users and groups (see below) nor its default access, which only a system administrator changes. **Approve** and **Read Sensitive** are not included either: a project admin reviews or sees sensitive values only when a role grants it.
+
+### Managing a project's access
+
+Changing who can access a project is a permission of its own. A user can add and remove a project's users, and set the role of a user or a group there, when either of these holds:
+
+- They have `ADMIN` system access.
+- Their effective role on the project has **Add/Edit** on the **Project Access Control** area.
+
+Being a project admin does not include it: a project's creator, an assigned `PROJECTADMIN`, and a role with **Project Administration** Add/Edit see who has access but cannot change it unless their role on that project also grants **Project Access Control**.
+
+The permission applies project by project. A user whose role grants it in one project and not in another changes access only in the first.
+
+No role has the permission until a system administrator turns it on in the role editor. That includes the built-in `admin` role, on a new installation and after an upgrade.
+
+It covers ordinary project access. These stay with system administrators (`ADMIN`):
+
+- **Handing out project administration or access control.** A user with the permission cannot give anyone, themselves included, a role that has **Add/Edit** on **Project Administration** or **Project Access Control**, and cannot change or remove a user's or group's access that carries such a role. Granting **User's Global Role** counts when the user's own global role is such a role; for a group, when any member's global role is.
+- **System project administrators.** Adding a user with `PROJECTADMIN` system access to a project, or removing one, takes a system administrator, because that membership makes them the project's administrator.
+- **The project's default access.** The default access type and default role are changed only by a system administrator, under **Administration > Projects**. Project admins cannot change them.
+- **Group access created by a SCIM mapping**, which the mapping owns.
+- Roles and their permissions, groups and their members, and users' system access and global role.
+
+Only active users whose system access is not `NONE` can be added to a project by someone who is not a system administrator.
+
+Changes are made on the project's [**Settings → Access**](./projects/settings/access.md) page.
 
 This is how a user with `USER` system access administers one project while holding an ordinary role on others: give them a role with **Project Administration** Add/Edit on the project they administer, and any other role elsewhere.
 
@@ -308,7 +348,7 @@ Roles you may want to create:
 
 - **Add/Edit** on **Project Administration**, which makes the role a [project admin](#project-admins) role
 - Full access to all application areas
-- Can manage project members
+- Add **Add/Edit** on **Project Access Control** if the role should also [manage the project's access](#managing-a-projects-access)
 - Recommended for project leads
 
 #### Manager
@@ -358,8 +398,8 @@ Roles you may want to create:
 Roles can be assigned at multiple levels:
 
 1. **Globally** - Every user has a system-wide default role (set in **Administration > Users**)
-2. **Per-Project (User)** - A user can be given a specific role for a project (set on the **Users** tab of **Administration > Projects > Edit**)
-3. **Per-Project (Group)** - A group can be given a specific role for a project (set on the **Groups** tab of **Administration > Projects > Edit**)
+2. **Per-Project (User)** - A user can be given a specific role for a project (set under **Users** in the **Access** section of **Administration > Projects > Edit**)
+3. **Per-Project (Group)** - A group can be given a specific role for a project (set under **Groups** in the **Access** section of **Administration > Projects > Edit**)
 
 **Effective Role Resolution** (highest to lowest priority):
 
@@ -394,8 +434,8 @@ Groups provide an efficient way to manage permissions for teams.
 **Assigning Groups to Projects**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. Open the **Groups** tab
-3. Set the group's **Project Access**: **Project Default**, **No Access**, **User's Global Role** (`GLOBAL_ROLE`), or a specific role (`SPECIFIC_ROLE`)
+2. Open the **Access** section and find the group under **Groups**
+3. Set the group's **Project Access**: **Project Default**, **User's Global Role** (`GLOBAL_ROLE`), or a specific role (`SPECIFIC_ROLE`). A group only grants access; to deny a person, set **No Access** on the user
 4. Click **Save**
 
 ### Group Permission Behavior
@@ -408,7 +448,7 @@ Groups provide an efficient way to manage permissions for teams.
 - **Groups with SPECIFIC_ROLE** - All group members share the same assigned role for that project; if a member also belongs to a GLOBAL_ROLE-granted group, the SPECIFIC_ROLE grant decides their role
 
 :::note
-The project permissions described here are assigned **per project** on the **Groups** tab of **Administration > Projects > Edit**. The **Admin > Groups** page can also grant a group access on specific projects — see [Per-project access](./groups.md#per-project-access) — which materializes into the same group permission rows described above and resolves through the same precedence ladder. Separately, a group's **Mapped Access Tier** drives members' _global_ access level (see [Role mapping](./scim.md#role-mapping)) rather than any per-project role.
+The project permissions described here are assigned **per project** under **Groups** in the **Access** section of **Administration > Projects > Edit**. The **Admin > Groups** page can also grant a group access on specific projects — see [Per-project access](./groups.md#per-project-access) — which materializes into the same group permission rows described above and resolves through the same precedence ladder. Separately, a group's **Mapped Access Tier** drives members' _global_ access level (see [Role mapping](./scim.md#role-mapping)) rather than any per-project role.
 :::
 
 ### Use Cases
@@ -538,27 +578,30 @@ To ensure predictable results, avoid assigning a user to multiple groups with di
 
 ### How Quickly Changes Take Effect
 
-To keep permission checks off the database on every request, TestPlanIt caches each user's resolved list of accessible projects for **60 seconds**. Most permission changes are therefore visible within a minute rather than instantly.
+To keep permission checks off the database on every request, TestPlanIt caches each user's resolved list of accessible projects for **60 seconds**. Saving a change that affects it in TestPlanIt clears that cache, so those changes apply on the next request. A change that reaches the database another way waits for the cache to expire.
 
-**Can take up to 60 seconds**
+**Takes effect on the user's next request**
 
 - Granting or revoking a project permission, for a user or for a group
 - Adding or removing a project assignment
 - Changing a project's default access type or default role
-- Adding or removing a user from a group
-- Changing a user's system access level
-
-**Takes effect on the user's next request**
-
+- Adding or removing a user from a group in **Administration > Groups**
+- Changing a role's permissions, or deleting a role
 - Deactivating a user account. The active check is read from the database on every request and is never cached.
 - Changing a user's password, which invalidates their existing sessions.
 
+**Can take up to 60 seconds**
+
+- Group membership and group project access that arrive from your identity provider through [SCIM](./scim.md)
+- Changing a user's system access level
+- Any change in the first list, if the cache could not be reached when it was saved
+
 :::caution
-When access needs to be gone **now** — a departing employee, a suspected compromise — deactivate the account. Deactivation applies on the user's next request, whereas revoking project permissions or removing group membership can take up to a minute. Tidy up the permissions afterwards.
+When access needs to be gone **now** — a departing employee, a suspected compromise — deactivate the account. Deactivation is read from the database on every request, so it does not depend on the cache at all. Tidy up the permissions afterwards.
 :::
 
 :::note
-Waiting is what clears the server-side cache. Logging out and back in refreshes browser state, but it does not shorten this cache — a user who signs back in within the window can still be served the previous project list until it expires.
+Logging out and back in refreshes browser state, but it does not clear this cache. For a change that can lag, a user who signs back in within the window can still be served the previous project list until it expires.
 :::
 
 ## Common Permission Scenarios
@@ -585,8 +628,8 @@ Waiting is what clears the server-side cache. Logging out and back in refreshes 
 
 1. Create the project (or open an existing one from **Administration > Projects** and click **Edit**)
 2. Set **Default Project Access** to **No Access** — without this step, every user can still access the project
-3. On the **Users** tab, add team members with the appropriate role
-4. Or, on the **Groups** tab, give a dedicated group access
+3. Under **Users**, add team members with the appropriate role
+4. Or, under **Groups**, give a dedicated group access
 
 **Result**: Only the project creator, assigned users and groups, and administrators can access
 
@@ -632,7 +675,7 @@ Waiting is what clears the server-side cache. Logging out and back in refreshes 
 
 **Result**: User has no access
 
-**If the removal is urgent, start with Option C.** Deactivating the account applies on the user's very next request, because the active check is never cached. Options A, B and step 5 all go through the 60-second project-access cache, so an already–signed-in user can retain access for up to a minute after you save. See [How Quickly Changes Take Effect](#how-quickly-changes-take-effect).
+**If the removal is urgent, start with Option C.** Deactivating the account applies on the user's very next request, because the active check is never cached. Options A, B and step 5 apply on the user's next request when saved in TestPlanIt, and can lag by up to a minute when they arrive through SCIM. See [How Quickly Changes Take Effect](#how-quickly-changes-take-effect).
 
 ## Troubleshooting Permissions
 
@@ -690,14 +733,14 @@ Waiting is what clears the server-side cache. Logging out and back in refreshes 
 
 **Check**:
 
-1. How long ago the change was saved — project access is cached for 60 seconds
+1. Where the change was made — one that came from your identity provider through SCIM can take up to 60 seconds
 2. Permission changes actually saved
 3. Browser cache
 4. Whether the change is one that applies immediately (see below)
 
 **Solutions**:
 
-- Wait up to 60 seconds and retry. This is the usual answer, and it resolves on its own — see [How Quickly Changes Take Effect](#how-quickly-changes-take-effect) for which changes are affected.
+- Wait up to 60 seconds and retry if the change is one of those that can lag — see [How Quickly Changes Take Effect](#how-quickly-changes-take-effect).
 - Verify the change was saved
 - Hard refresh browser (Ctrl+Shift+R / Cmd+Shift+R) to rule out stale page state
 
@@ -788,9 +831,13 @@ If the change still has not applied after a minute, it is not this cache. Confir
 
 - View every user who can open the project
 - See the role each user holds in the project
-- See where each user's access comes from (user permissions, group permissions, project default, or system access)
+- See where each user's access comes from (a user override, a group, the project default, or system access)
 
-The page is read-only. System administrators change access under **Administration > Projects**.
+System administrators, and users whose role in the project grants **Project Access Control**, also change access on this page:
+
+- Add an existing user to the project, or remove them
+- Set a user's access: the project default, their global role, a specific role, or no access
+- Set or remove a group's role in the project
 
 ## API and Programmatic Access
 

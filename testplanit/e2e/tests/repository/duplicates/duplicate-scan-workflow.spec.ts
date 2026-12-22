@@ -276,10 +276,7 @@ test.describe("Duplicate Scan Workflow", () => {
     });
 
     await test.step("The result is still recorded, and counted in the run", async () => {
-      const results = await page.request.get(
-        `/api/model/testRunResults/findMany?q=${encodeURIComponent(JSON.stringify({ where: { testRunId: runId, isDeleted: false } }))}`
-      );
-      expect((await results.json()).data).toHaveLength(1);
+      expect(await api.getTestRunResults(runId)).toHaveLength(1);
       const response = await page.request.get(
         `/api/test-runs/${runId}/summary`
       );

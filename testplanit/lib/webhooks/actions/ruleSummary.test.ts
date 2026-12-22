@@ -11,6 +11,7 @@ import {
   describeCreateRunRule,
   describeDraftCasesRule,
   draftFolderNote,
+  rulePromptConfig,
 } from "./ruleSummary";
 
 const db = {
@@ -187,5 +188,51 @@ describe("draftFolderNote", () => {
       "Test cases drafted automatically by the Tracker hook webhook."
     );
     expect(note.content).toHaveLength(4);
+  });
+});
+
+describe("a rule's own prompt configuration", () => {
+  it("is named on the drafts folder, after the template and state", async () => {
+    const note = await draftFolderNote({
+      webhook: { name: "Tracker", adapterType: "JIRA" },
+      ruleLine: "Issue created → Generate Test Cases with AI",
+      filter: {},
+      templateName: "Functional",
+      stateName: "Review",
+      promptConfigName: "Strict wording",
+    });
+
+    const lines = note.content?.map((p) =>
+      p.content?.map((n) => n.text).join("")
+    );
+    expect(lines?.at(-3)).toBe("Template: Functional · State: Review");
+    expect(lines?.at(-2)).toBe("Prompt Configuration: Strict wording");
+  });
+
+  it("is looked up as one that can be used", async () => {
+    const promptDb = {
+      promptConfig: {
+        findFirst: vi.fn().mockResolvedValue({ id: "cfg-1", name: "Strict" }),
+      },
+    };
+
+    expect(await rulePromptConfig(promptDb, "cfg-1")).toEqual({
+      id: "cfg-1",
+      name: "Strict",
+    });
+    expect(promptDb.promptConfig.findFirst).toHaveBeenCalledWith({
+      where: { id: "cfg-1", isActive: true, isDeleted: false },
+      select: { id: true, name: true },
+    });
+  });
+
+  it("is null when the rule names none, or names one that is gone", async () => {
+    const promptDb = {
+      promptConfig: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
+
+    expect(await rulePromptConfig(promptDb, undefined)).toBeNull();
+    expect(promptDb.promptConfig.findFirst).not.toHaveBeenCalled();
+    expect(await rulePromptConfig(promptDb, "cfg-gone")).toBeNull();
   });
 });

@@ -49,6 +49,7 @@ import {
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Switch } from "@/components/ui/switch";
 import { scopeDisplayData } from "~/app/constants";
+import { useHasActiveAiModel } from "~/hooks/useHasActiveAiModel";
 import { useReviewFeatureEnabled } from "~/hooks/useReviewFeatureEnabled";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { Asterisk } from "lucide-react";
@@ -164,6 +165,7 @@ export function EditWorkflows({
   const { systemEnabled: reviewFeatureSystemEnabled } =
     useReviewFeatureEnabled();
   const reviewFeatureDisabled = reviewFeatureSystemEnabled === false;
+  const hasActiveAiModel = useHasActiveAiModel();
 
   const FormSchema = z.object({
     scope: z.enum(scopeKeys, {
@@ -181,6 +183,7 @@ export function EditWorkflows({
     isDefault: z.boolean().prefault(false).optional(),
     isEnabled: z.boolean().prefault(true).optional(),
     requiresReview: z.boolean().prefault(false).optional(),
+    isAiDraft: z.boolean().prefault(false).optional(),
     projects: z.array(z.number()).optional(),
   });
 
@@ -191,6 +194,7 @@ export function EditWorkflows({
       isEnabled: workflows.isEnabled,
       isDefault: workflows.isDefault,
       requiresReview: workflows.requiresReview,
+      isAiDraft: workflows.isAiDraft,
       scope: workflows.scope,
       workflowType: workflows.workflowType,
       projects: [],
@@ -229,30 +233,44 @@ export function EditWorkflows({
           isEnabled: data.isEnabled,
           isDefault: data.isDefault,
           requiresReview: data.requiresReview,
+          // Only a case state can hold AI drafts, and never the default one.
+          isAiDraft:
+            workflows.scope === "CASES" &&
+            !data.isDefault &&
+            data.isAiDraft === true,
           workflowType: data.workflowType,
         },
       });
 
-      await deleteManyProjectWorkflowAssignment({
-        where: { workflowId: workflows.id, project: { isDeleted: false } },
-      });
-
+      // Only the difference is written, so a project never loses the
+      // workflow while the save is in flight.
       if (data.isDefault) {
-        if (Array.isArray(projects)) {
+        if (Array.isArray(projects) && projects.length > 0) {
           await createManyProjectWorkflowAssignment({
             data: projects.map((project: Projects) => ({
               projectId: project.id,
               workflowId: newWorkflow!.id,
             })),
+            skipDuplicates: true,
           });
         }
       } else if (Array.isArray(data.projects)) {
-        await createManyProjectWorkflowAssignment({
-          data: data.projects.map((projectId: number) => ({
-            projectId: projectId,
+        await deleteManyProjectWorkflowAssignment({
+          where: {
             workflowId: workflows.id,
-          })),
+            project: { isDeleted: false },
+            projectId: { notIn: data.projects },
+          },
         });
+        if (data.projects.length > 0) {
+          await createManyProjectWorkflowAssignment({
+            data: data.projects.map((projectId: number) => ({
+              projectId: projectId,
+              workflowId: workflows.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       onClose();
@@ -291,7 +309,7 @@ export function EditWorkflows({
               <FormLabel className="flex items-center">
                 {tCommon("fields.scope")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
                 <HelpPopover helpKey="workflow.scope" />
               </FormLabel>
@@ -312,7 +330,7 @@ export function EditWorkflows({
                             onValueChange={onChange}
                             value={value}
                           >
-                            <SelectTrigger>
+                            <SelectTrigger aria-label={tCommon("fields.scope")}>
                               <SelectValue
                                 placeholder={tCommon("fields.selectWorkflow")}
                               />
@@ -341,8 +359,8 @@ export function EditWorkflows({
               )}
             />
             <div>
-              <div className=" w-16 h-full">
-                <FormLabel className="whitespace-nowrap flex items-center">
+              <div className=" h-full w-16">
+                <FormLabel className="flex items-center whitespace-nowrap">
                   {tCommon("fields.iconColor")}
                   <HelpPopover helpKey="workflow.iconColor" />
                 </FormLabel>
@@ -364,7 +382,7 @@ export function EditWorkflows({
                       <FormLabel className="flex items-center">
                         {tCommon("name")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                         <HelpPopover helpKey="workflow.name" />
                       </FormLabel>
@@ -385,7 +403,7 @@ export function EditWorkflows({
                   <FormLabel className="flex items-center">
                     {tCommon("fields.type")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="workflow.type" />
                   </FormLabel>
@@ -394,7 +412,7 @@ export function EditWorkflows({
                     value={field.value}
                     disabled={isLastWorkflowOfType(workflows, allWorkflows)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={tCommon("fields.type")}>
                       <SelectValue
                         placeholder={tCommon("placeholders.selectWorkflowType")}
                       />
@@ -416,98 +434,138 @@ export function EditWorkflows({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="isDefault"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center space-x-2">
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        disabled={workflows.isDefault}
-                        onCheckedChange={(newValue) => {
-                          field.onChange(newValue);
-                          if (newValue) {
-                            form.setValue("isEnabled", true);
-                          }
-                        }}
-                      />
-                    </FormControl>
-                    <FormLabel className="flex items-center">
-                      {tCommon("fields.default")}
-                      <HelpPopover helpKey="workflow.isDefault" />
-                    </FormLabel>
-                    <FormMessage />
-                  </div>
-                  {form.watch("isDefault") && (
-                    <FormMessage>
-                      {tGlobal("admin.workflows.add.defaultHelp")}
-                    </FormMessage>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+              <div className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="isDefault"
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className="flex items-center space-x-2">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            disabled={workflows.isDefault}
+                            onCheckedChange={(newValue) => {
+                              field.onChange(newValue);
+                              if (newValue) {
+                                form.setValue("isEnabled", true);
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormLabel className="flex items-center">
+                          {tCommon("fields.default")}
+                          <HelpPopover helpKey="workflow.isDefault" />
+                        </FormLabel>
+                        <FormMessage />
+                      </div>
+                      {form.watch("isDefault") && (
+                        <FormMessage>
+                          {tGlobal("admin.workflows.add.defaultHelp")}
+                        </FormMessage>
+                      )}
+                    </FormItem>
                   )}
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="isEnabled"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center space-x-2">
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        disabled={form.watch("isDefault")}
-                      />
-                    </FormControl>
-                    <FormLabel className="flex items-center">
-                      {tCommon("fields.enabled")}
-                      <HelpPopover helpKey="workflow.isEnabled" />
-                    </FormLabel>
-                    <FormMessage />
-                  </div>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="requiresReview"
-              render={({ field }) => {
-                const isDefault = form.watch("isDefault");
-                const requiresReviewDisabled =
-                  reviewFeatureDisabled || isDefault;
-                return (
-                  <FormItem>
-                    <div className="flex items-center space-x-2">
-                      <FormControl>
-                        <Switch
-                          data-testid="requires-review-switch"
-                          checked={field.value && !isDefault}
-                          onCheckedChange={field.onChange}
-                          disabled={requiresReviewDisabled}
-                        />
-                      </FormControl>
-                      <FormLabel className="flex items-center">
-                        {tCommon("aria.requiresReview")}
-                        <HelpPopover helpKey="workflow.requiresReview" />
-                      </FormLabel>
-                      <FormMessage />
-                    </div>
-                    {reviewFeatureDisabled && (
-                      <FormDescription>
-                        {t("editWorkflow.requiresReviewFeatureDisabled")}
-                      </FormDescription>
-                    )}
-                    {!reviewFeatureDisabled && isDefault && (
-                      <FormDescription>
-                        {t("editWorkflow.requiresReviewDefaultDisabled")}
-                      </FormDescription>
-                    )}
-                  </FormItem>
-                );
-              }}
-            />
+                />
+                <FormField
+                  control={form.control}
+                  name="isEnabled"
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className="flex items-center space-x-2">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            disabled={form.watch("isDefault")}
+                          />
+                        </FormControl>
+                        <FormLabel className="flex items-center">
+                          {tCommon("fields.enabled")}
+                          <HelpPopover helpKey="workflow.isEnabled" />
+                        </FormLabel>
+                        <FormMessage />
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="requiresReview"
+                  render={({ field }) => {
+                    const isDefault = form.watch("isDefault");
+                    const requiresReviewDisabled =
+                      reviewFeatureDisabled || isDefault;
+                    return (
+                      <FormItem>
+                        <div className="flex items-center space-x-2">
+                          <FormControl>
+                            <Switch
+                              data-testid="requires-review-switch"
+                              checked={field.value && !isDefault}
+                              onCheckedChange={field.onChange}
+                              disabled={requiresReviewDisabled}
+                            />
+                          </FormControl>
+                          <FormLabel className="flex items-center">
+                            {tCommon("aria.requiresReview")}
+                            <HelpPopover helpKey="workflow.requiresReview" />
+                          </FormLabel>
+                          <FormMessage />
+                        </div>
+                        {reviewFeatureDisabled && (
+                          <FormDescription>
+                            {t("editWorkflow.requiresReviewFeatureDisabled")}
+                          </FormDescription>
+                        )}
+                        {!reviewFeatureDisabled && isDefault && (
+                          <FormDescription>
+                            {t("editWorkflow.requiresReviewDefaultDisabled")}
+                          </FormDescription>
+                        )}
+                      </FormItem>
+                    );
+                  }}
+                />
+                {workflows.scope === "CASES" &&
+                  (hasActiveAiModel || workflows.isAiDraft) && (
+                    <FormField
+                      control={form.control}
+                      name="isAiDraft"
+                      render={({ field }) => {
+                        const isDefault = form.watch("isDefault");
+                        return (
+                          <FormItem>
+                            <div className="flex items-center space-x-2">
+                              <FormControl>
+                                <Switch
+                                  data-testid="ai-draft-switch"
+                                  checked={field.value && !isDefault}
+                                  onCheckedChange={field.onChange}
+                                  disabled={isDefault}
+                                />
+                              </FormControl>
+                              <FormLabel className="flex items-center">
+                                {t("editWorkflow.aiDraftLabel")}
+                                <HelpPopover helpKey="workflow.isAiDraft" />
+                              </FormLabel>
+                              <FormMessage />
+                            </div>
+                            {isDefault && (
+                              <FormDescription>
+                                {t("editWorkflow.aiDraftDefaultDisabled")}
+                              </FormDescription>
+                            )}
+                          </FormItem>
+                        );
+                      }}
+                    />
+                  )}
+              </div>
+            </div>
 
             <FormField
               control={form.control}
@@ -567,7 +625,7 @@ export function EditWorkflows({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className=" bg-destructive text-destructive-foreground text-sm p-2"
+                  className=" bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.type === "nameExists"

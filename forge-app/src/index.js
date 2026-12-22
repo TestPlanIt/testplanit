@@ -1,12 +1,19 @@
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
+import { createApiKeyStore } from './apiKeyStore.js';
+import {
+  apiKeyToTest,
+  publicSettings,
+  typedApiKey,
+} from './connectionSettings.js';
 
 const resolver = new Resolver();
 
 // Storage keys
 const INSTANCE_URL_KEY = 'testplanit_instance_url';
-const API_KEY_KEY = 'testplanit_api_key';
+
+const apiKeyStore = createApiKeyStore(kvs);
 
 async function getInstanceUrl() {
   const url = await kvs.get(INSTANCE_URL_KEY);
@@ -14,8 +21,7 @@ async function getInstanceUrl() {
 }
 
 async function getApiKey() {
-  const key = await kvs.get(API_KEY_KEY);
-  return key || null;
+  return apiKeyStore.read();
 }
 
 // Instance URL + API key, read together rather than one after the other.
@@ -158,8 +164,7 @@ resolver.define('openUrl', async ({ payload }) => {
 // Settings management resolvers
 resolver.define('getSettings', async () => {
   try {
-    const { instanceUrl, apiKey } = await getConnection();
-    return { instanceUrl: instanceUrl || '', apiKey: apiKey || '' };
+    return publicSettings(await getConnection());
   } catch (error) {
     return { error: error.message };
   }
@@ -167,7 +172,10 @@ resolver.define('getSettings', async () => {
 
 resolver.define('saveSettings', async ({ payload }) => {
   try {
-    const { instanceUrl, apiKey } = payload;
+    const { instanceUrl } = payload;
+    // A blank key field means "keep the saved key"; the form no longer has
+    // the saved key to send back.
+    const apiKey = typedApiKey(payload.apiKey);
 
     if (!instanceUrl) {
       return { success: false, error: 'Instance URL is required' };
@@ -183,12 +191,8 @@ resolver.define('saveSettings', async ({ payload }) => {
 
     await kvs.set(INSTANCE_URL_KEY, cleanUrl);
 
-    if (apiKey !== undefined) {
-      if (apiKey) {
-        await kvs.set(API_KEY_KEY, apiKey);
-      } else {
-        await kvs.delete(API_KEY_KEY);
-      }
+    if (apiKey) {
+      await apiKeyStore.save(apiKey);
     }
 
     return { success: true };
@@ -199,7 +203,8 @@ resolver.define('saveSettings', async ({ payload }) => {
 
 resolver.define('testConnection', async ({ payload }) => {
   try {
-    const { instanceUrl, apiKey } = payload;
+    const { instanceUrl } = payload;
+    const apiKey = apiKeyToTest(payload.apiKey, await getApiKey());
 
     if (!instanceUrl) {
       return { success: false, message: 'Instance URL is required' };
@@ -267,7 +272,7 @@ resolver.define('testConnection', async ({ payload }) => {
 resolver.define('clearSettings', async () => {
   try {
     await kvs.delete(INSTANCE_URL_KEY);
-    await kvs.delete(API_KEY_KEY);
+    await apiKeyStore.clear();
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };

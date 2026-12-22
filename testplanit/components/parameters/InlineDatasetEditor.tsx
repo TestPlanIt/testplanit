@@ -2,7 +2,7 @@
 
 import { Plus, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -23,6 +24,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+import { lacksAllowedValues } from "~/lib/services/inlineParamsGate";
+import { allowedValuesFromText } from "./parameterDefinition";
+
+/** Radix takes no empty item value; this one stands for "no value". */
+const NO_VALUE = "__no_value__";
 
 /**
  * Inline parameter + dataset editor for the AddCase modal.
@@ -37,8 +44,7 @@ import {
  * Gaps vs the full sheet (intentional, can be added later):
  *   - No CSV import (use the live sheet on an existing case for bulk import).
  *   - No per-cell sensitive masking (sensitive is a parameter-level flag).
- *   - SELECT type is offered but `allowedValuesJson` authoring is deferred —
- *     pick the type, fill in allowed values via the live sheet after save.
+ *   - SELECT takes an inline list of values, not a lookup dataset.
  *   - No row drag-reorder; rows render in `rowIndex` order.
  *
  * Controlled component: parent owns the parameters + rows state, typically
@@ -55,6 +61,8 @@ export interface InlineParameter {
   required?: boolean;
   sensitive?: boolean;
   description?: string;
+  /** The values a SELECT offers, as typed: one per line. */
+  allowedValuesText?: string;
 }
 
 export interface InlineDatasetRow {
@@ -71,6 +79,8 @@ export interface InlineDatasetEditorProps {
     rows: InlineDatasetRow[];
   }) => void;
   testIdPrefix?: string;
+  /** False leaves out the data rows; parameters stay editable. */
+  canEditRows?: boolean;
 }
 
 const TYPES: InlineParameterType[] = ["STRING", "INTEGER", "BOOLEAN", "SELECT"];
@@ -80,9 +90,12 @@ export function InlineDatasetEditor({
   rows,
   onChange,
   testIdPrefix = "inline-dataset",
+  canEditRows = true,
 }: InlineDatasetEditorProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
+  const tFields = useTranslations("repository.fields");
+  const tSettings = useTranslations("automation.settings");
 
   const duplicateNames = useMemo(() => {
     const counts = new Map<string, number>();
@@ -104,6 +117,23 @@ export function InlineDatasetEditor({
         i === index ? { ...p, ...patch } : p
       );
       onChange({ parameters: next, rows });
+    },
+    [parameters, rows, onChange]
+  );
+
+  // Values of another type do not fit the new one.
+  const changeType = useCallback(
+    (index: number, type: InlineParameterType) => {
+      const { name } = parameters[index];
+      onChange({
+        parameters: parameters.map((p, i) =>
+          i === index ? { ...p, type } : p
+        ),
+        rows: rows.map((row) => ({
+          ...row,
+          values: { ...row.values, [name]: type === "BOOLEAN" ? false : "" },
+        })),
+      });
     },
     [parameters, rows, onChange]
   );
@@ -237,78 +267,105 @@ export function InlineDatasetEditor({
               {parameters.map((p, i) => {
                 const isDup = duplicateNames.has(p.name.trim());
                 return (
-                  <TableRow
-                    key={i}
-                    data-testid={`${testIdPrefix}-parameter-row-${i}`}
-                  >
-                    <TableCell>
-                      <Input
-                        value={p.name}
-                        onChange={(e) => renameParameter(i, e.target.value)}
-                        aria-invalid={isDup || !p.name.trim()}
-                        className={isDup ? "border-destructive" : undefined}
-                        data-testid={`${testIdPrefix}-parameter-name-${i}`}
-                      />
-                      {isDup && (
-                        <p className="mt-1 text-xs text-destructive">
-                          {t("datasetAddColumnDuplicate")}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        value={p.type}
-                        onValueChange={(v) =>
-                          updateParameter(i, {
-                            type: v as InlineParameterType,
-                          })
-                        }
-                      >
-                        <SelectTrigger
-                          data-testid={`${testIdPrefix}-parameter-type-${i}`}
+                  <Fragment key={i}>
+                    <TableRow
+                      data-testid={`${testIdPrefix}-parameter-row-${i}`}
+                    >
+                      <TableCell>
+                        <Input
+                          value={p.name}
+                          onChange={(e) => renameParameter(i, e.target.value)}
+                          aria-invalid={isDup || !p.name.trim()}
+                          className={isDup ? "border-destructive" : undefined}
+                          data-testid={`${testIdPrefix}-parameter-name-${i}`}
+                        />
+                        {isDup && (
+                          <p className="mt-1 text-xs text-destructive">
+                            {t("datasetAddColumnDuplicate")}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value={p.type}
+                          onValueChange={(v) =>
+                            changeType(i, v as InlineParameterType)
+                          }
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {TYPES.map((typ) => (
-                            <SelectItem key={typ} value={typ}>
-                              {typ}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!p.required}
-                        onCheckedChange={(checked) =>
-                          updateParameter(i, { required: checked })
-                        }
-                        aria-label={tCommon("fields.required")}
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!p.sensitive}
-                        onCheckedChange={(checked) =>
-                          updateParameter(i, { sensitive: checked })
-                        }
-                        aria-label={t("formSensitive")}
-                      />
-                    </TableCell>
-                    <TableCell className="text-end">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeParameter(i)}
-                        aria-label={t("deleteAria")}
-                        data-testid={`${testIdPrefix}-remove-parameter-${i}`}
-                      >
-                        <Trash className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                          <SelectTrigger
+                            data-testid={`${testIdPrefix}-parameter-type-${i}`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TYPES.map((typ) => (
+                              <SelectItem key={typ} value={typ}>
+                                {typ}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Switch
+                          checked={!!p.required}
+                          onCheckedChange={(checked) =>
+                            updateParameter(i, { required: checked })
+                          }
+                          aria-label={tCommon("fields.required")}
+                        />
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Switch
+                          checked={!!p.sensitive}
+                          onCheckedChange={(checked) =>
+                            updateParameter(i, { sensitive: checked })
+                          }
+                          aria-label={t("formSensitive")}
+                        />
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeParameter(i)}
+                          aria-label={t("deleteAria")}
+                          data-testid={`${testIdPrefix}-remove-parameter-${i}`}
+                        >
+                          <Trash className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                    {p.type === "SELECT" && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="pt-0">
+                          <Label
+                            htmlFor={`${testIdPrefix}-parameter-values-${i}`}
+                            className="text-xs"
+                          >
+                            {t("selectAllowedValuesLabel")}
+                          </Label>
+                          <Textarea
+                            id={`${testIdPrefix}-parameter-values-${i}`}
+                            rows={3}
+                            value={p.allowedValuesText ?? ""}
+                            onChange={(e) =>
+                              updateParameter(i, {
+                                allowedValuesText: e.target.value,
+                              })
+                            }
+                            data-testid={`${testIdPrefix}-parameter-values-${i}`}
+                          />
+                          {lacksAllowedValues(p) && (
+                            <p className="mt-1 text-xs text-destructive">
+                              {tSettings("errors.paramValuesRequired")}
+                            </p>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
                 );
               })}
             </TableBody>
@@ -316,127 +373,168 @@ export function InlineDatasetEditor({
         )}
       </section>
 
-      <section className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label className="text-sm font-medium">{t("tabDataset")}</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addRow}
-            disabled={parameters.length === 0}
-            data-testid={`${testIdPrefix}-add-row`}
-          >
-            <Plus className="me-1 h-3.5 w-3.5" />
-            {t("datasetAddRow")}
-          </Button>
-        </div>
-        {parameters.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("tabDatasetDisabledTooltip")}
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("datasetEmptyHeading")}
-          </p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[20%]">
-                  {tCommon("fields.options.label")}
-                </TableHead>
-                {parameters.map((p, i) => (
-                  <TableHead key={`${p.name}-${i}`}>{p.name || "—"}</TableHead>
-                ))}
-                <TableHead className="w-auto" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, rowIdx) => (
-                <TableRow
-                  key={rowIdx}
-                  data-testid={`${testIdPrefix}-dataset-row-${rowIdx}`}
-                >
-                  <TableCell>
-                    <Input
-                      value={row.label ?? ""}
-                      onChange={(e) => updateRowLabel(rowIdx, e.target.value)}
-                      data-testid={`${testIdPrefix}-row-label-${rowIdx}`}
-                    />
-                  </TableCell>
-                  {parameters.map((p, colIdx) => {
-                    const raw = row.values[p.name];
-                    const cellTestId = `${testIdPrefix}-row-${rowIdx}-col-${colIdx}`;
-                    if (p.type === "BOOLEAN") {
-                      return (
-                        <TableCell key={`${p.name}-${colIdx}`}>
-                          <Switch
-                            checked={raw === true}
-                            onCheckedChange={(checked) =>
-                              updateRowValue(rowIdx, p.name, checked)
-                            }
-                            aria-label={p.name}
-                            data-testid={cellTestId}
-                          />
-                        </TableCell>
-                      );
-                    }
-                    if (p.type === "INTEGER") {
-                      return (
-                        <TableCell key={`${p.name}-${colIdx}`}>
-                          <Input
-                            type="number"
-                            inputMode="numeric"
-                            value={raw == null ? "" : String(raw)}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === "") {
-                                updateRowValue(rowIdx, p.name, "");
-                              } else {
-                                const parsed = Number(val);
+      {canEditRows && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-medium">{t("tabDataset")}</Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={addRow}
+              disabled={parameters.length === 0}
+              data-testid={`${testIdPrefix}-add-row`}
+            >
+              <Plus className="me-1 h-3.5 w-3.5" />
+              {t("datasetAddRow")}
+            </Button>
+          </div>
+          {parameters.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("tabDatasetDisabledTooltip")}
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("datasetEmptyHeading")}
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[20%]">
+                    {tCommon("fields.options.label")}
+                  </TableHead>
+                  {parameters.map((p, i) => (
+                    <TableHead key={`${p.name}-${i}`}>
+                      {p.name || "—"}
+                    </TableHead>
+                  ))}
+                  <TableHead className="w-auto" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, rowIdx) => (
+                  <TableRow
+                    key={rowIdx}
+                    data-testid={`${testIdPrefix}-dataset-row-${rowIdx}`}
+                  >
+                    <TableCell>
+                      <Input
+                        value={row.label ?? ""}
+                        onChange={(e) => updateRowLabel(rowIdx, e.target.value)}
+                        data-testid={`${testIdPrefix}-row-label-${rowIdx}`}
+                      />
+                    </TableCell>
+                    {parameters.map((p, colIdx) => {
+                      const raw = row.values[p.name];
+                      const cellTestId = `${testIdPrefix}-row-${rowIdx}-col-${colIdx}`;
+                      if (p.type === "BOOLEAN") {
+                        return (
+                          <TableCell key={`${p.name}-${colIdx}`}>
+                            <Switch
+                              checked={raw === true}
+                              onCheckedChange={(checked) =>
+                                updateRowValue(rowIdx, p.name, checked)
+                              }
+                              aria-label={p.name}
+                              data-testid={cellTestId}
+                            />
+                          </TableCell>
+                        );
+                      }
+                      if (p.type === "INTEGER") {
+                        return (
+                          <TableCell key={`${p.name}-${colIdx}`}>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              value={raw == null ? "" : String(raw)}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "") {
+                                  updateRowValue(rowIdx, p.name, "");
+                                } else {
+                                  const parsed = Number(val);
+                                  updateRowValue(
+                                    rowIdx,
+                                    p.name,
+                                    Number.isFinite(parsed) ? parsed : val
+                                  );
+                                }
+                              }}
+                              data-testid={cellTestId}
+                            />
+                          </TableCell>
+                        );
+                      }
+                      if (p.type === "SELECT") {
+                        return (
+                          <TableCell key={`${p.name}-${colIdx}`}>
+                            <Select
+                              value={raw == null ? "" : String(raw)}
+                              onValueChange={(v) =>
                                 updateRowValue(
                                   rowIdx,
                                   p.name,
-                                  Number.isFinite(parsed) ? parsed : val
-                                );
+                                  v === NO_VALUE ? "" : v
+                                )
                               }
-                            }}
+                            >
+                              <SelectTrigger
+                                aria-label={p.name}
+                                data-testid={cellTestId}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={NO_VALUE}>
+                                  <span className="text-muted-foreground italic">
+                                    {tFields("noValue")}
+                                  </span>
+                                </SelectItem>
+                                {allowedValuesFromText(
+                                  p.allowedValuesText ?? ""
+                                ).map((option) => (
+                                  <SelectItem key={option} value={option}>
+                                    {option}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                        );
+                      }
+                      return (
+                        <TableCell key={`${p.name}-${colIdx}`}>
+                          <Input
+                            value={raw == null ? "" : String(raw)}
+                            onChange={(e) =>
+                              updateRowValue(rowIdx, p.name, e.target.value)
+                            }
                             data-testid={cellTestId}
                           />
                         </TableCell>
                       );
-                    }
-                    return (
-                      <TableCell key={`${p.name}-${colIdx}`}>
-                        <Input
-                          value={raw == null ? "" : String(raw)}
-                          onChange={(e) =>
-                            updateRowValue(rowIdx, p.name, e.target.value)
-                          }
-                          data-testid={cellTestId}
-                        />
-                      </TableCell>
-                    );
-                  })}
-                  <TableCell className="text-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeRow(rowIdx)}
-                      aria-label={t("deleteAria")}
-                      data-testid={`${testIdPrefix}-remove-row-${rowIdx}`}
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
+                    })}
+                    <TableCell className="text-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeRow(rowIdx)}
+                        aria-label={t("deleteAria")}
+                        data-testid={`${testIdPrefix}-remove-row-${rowIdx}`}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+      )}
     </div>
   );
 }

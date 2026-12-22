@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { SaveDraftDialog } from "@/components/caseDrafts/SaveDraftDialog";
 import { ProjectNameDisplay } from "@/components/search/ProjectNameDisplay";
 import {
@@ -48,8 +50,9 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
-import React, { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useRangeSelect } from "~/hooks/useRangeSelect";
 import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
 import {
   useSavedCaseDrafts,
@@ -107,6 +110,11 @@ export function StagedCasesSheet({
   const tGlobal = useTranslations();
   const locale = useLocale();
   const { data: session } = useSession();
+  const { permissions: datasetPermissions } = useProjectPermissions(
+    projectId,
+    ApplicationArea.Datasets
+  );
+  const canEditDatasets = datasetPermissions?.canAddEdit ?? false;
   const { drafts, isLoading, update, remove, refresh } = useSavedCaseDrafts(
     projectId,
     session?.user?.id
@@ -190,7 +198,12 @@ export function StagedCasesSheet({
   );
   const selectedCreatable = creatable.filter((d) => selected.has(d.id));
 
+  const rangeSelect = useRangeSelect(
+    useMemo(() => creatable.map((d) => d.id), [creatable]),
+    setSelected
+  );
   const toggleSelected = (id: string, next: boolean) => {
+    if (next) rangeSelect.anchor(id);
     setSelected((prev) => {
       const set = new Set(prev);
       if (next) set.add(id);
@@ -230,7 +243,8 @@ export function StagedCasesSheet({
               ...draftToBulkCreateCase(
                 { ...check, template: check.template },
                 { folderId: draft.folderId, payload: draft.payload },
-                workflows
+                workflows,
+                canEditDatasets
               ),
               stagedDraftId: draft.id,
             },
@@ -385,13 +399,16 @@ export function StagedCasesSheet({
                         onCheckedChange={(v) =>
                           toggleSelected(draft.id, v === true)
                         }
+                        onClick={(event) =>
+                          rangeSelect.onClick(draft.id, event)
+                        }
                         aria-label={draft.name}
                         data-testid={`staged-cases-select-${draft.id}`}
                       />
                       <Button
                         type="button"
                         variant="ghost"
-                        className="h-auto min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 whitespace-normal text-start font-normal"
+                        className="h-auto min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 text-start font-normal whitespace-normal"
                         onClick={() => openDraft(draft)}
                         data-testid={`staged-cases-open-${draft.id}`}
                       >

@@ -114,13 +114,7 @@ interface ZenStackResponse<T> {
 interface LookupRequest {
   projectId?: number;
   type:
-    | "project"
-    | "state"
-    | "config"
-    | "milestone"
-    | "tag"
-    | "folder"
-    | "testRun";
+    "project" | "state" | "config" | "milestone" | "tag" | "folder" | "testRun";
   name: string;
   createIfMissing?: boolean;
 }
@@ -1632,9 +1626,9 @@ export class TestPlanItClient {
         const updated = await this.updateTestCase(caseInActiveFolder.id, {
           automated: true,
         });
-        return { testCase: updated, action: 'found' };
+        return { testCase: updated, action: "found" };
       }
-      return { testCase: caseInActiveFolder, action: 'found' };
+      return { testCase: caseInActiveFolder, action: "found" };
     }
 
     // Check if there's a test case in a deleted folder that we should move
@@ -1644,13 +1638,17 @@ export class TestPlanItClient {
 
     if (caseInDeletedFolder) {
       // Move the test case to the new folder
-      const movedCase = await this.zenstack<RepositoryCase>("repositoryCases", "update", {
-        where: { id: caseInDeletedFolder.id },
-        data: {
-          folder: { connect: { id: options.folderId } },
-        },
-      });
-      return { testCase: movedCase, action: 'moved' };
+      const movedCase = await this.zenstack<RepositoryCase>(
+        "repositoryCases",
+        "update",
+        {
+          where: { id: caseInDeletedFolder.id },
+          data: {
+            folder: { connect: { id: options.folderId } },
+          },
+        }
+      );
+      return { testCase: movedCase, action: "moved" };
     }
 
     // No active test case found, create a new one
@@ -1734,25 +1732,29 @@ export class TestPlanItClient {
 
     // Use upsert to handle race conditions - if a deleted record exists with the same
     // composite key, restore it and move to the new folder; otherwise create new
-    const createdCase = await this.zenstack<RepositoryCase>("repositoryCases", "upsert", {
-      where: {
-        projectId_name_className_source: {
-          projectId: options.projectId,
-          name: options.name,
-          className: options.className || "",
-          source: options.source ?? "API",
+    const createdCase = await this.zenstack<RepositoryCase>(
+      "repositoryCases",
+      "upsert",
+      {
+        where: {
+          projectId_name_className_source: {
+            projectId: options.projectId,
+            name: options.name,
+            className: options.className || "",
+            source: options.source ?? "API",
+          },
         },
-      },
-      update: {
-        automated: options.automated ?? true,
-        isDeleted: false,
-        isArchived: false,
-        // Also move to the new folder when restoring (in case old folder was deleted)
-        folder: { connect: { id: options.folderId } },
-      },
-      create: createData,
-    });
-    return { testCase: createdCase, action: 'created' };
+        update: {
+          automated: options.automated ?? true,
+          isDeleted: false,
+          isArchived: false,
+          // Also move to the new folder when restoring (in case old folder was deleted)
+          folder: { connect: { id: options.folderId } },
+        },
+        create: createData,
+      }
+    );
+    return { testCase: createdCase, action: "created" };
   }
 
   /**
@@ -1800,10 +1802,14 @@ export class TestPlanItClient {
    * Returns the number of steps that were soft-deleted.
    */
   async softDeleteCaseSteps(testCaseId: number): Promise<number> {
-    const result = await this.zenstack<{ count: number }>("steps", "updateMany", {
-      where: { testCaseId, isDeleted: false },
-      data: { isDeleted: true },
-    });
+    const result = await this.zenstack<{ count: number }>(
+      "steps",
+      "updateMany",
+      {
+        where: { testCaseId, isDeleted: false },
+        data: { isDeleted: true },
+      }
+    );
     return result?.count ?? 0;
   }
 
@@ -1892,7 +1898,16 @@ export class TestPlanItClient {
     if (options.assignedToId) {
       data.assignedTo = { connect: { id: options.assignedToId } };
     }
-    return this.zenstack<TestRunCase>("testRunCases", "create", { data });
+    const runCase = await this.zenstack<TestRunCase>("testRunCases", "create", {
+      data,
+    });
+    // A data-driven case gets one iteration per dataset row. A server without
+    // that endpoint, or a refusal, leaves the case in the run as it is.
+    await this.request(
+      "POST",
+      `/api/test-runs/${options.testRunId}/generate-iterations`
+    ).catch(() => undefined);
+    return runCase;
   }
 
   /**
@@ -2360,9 +2375,7 @@ export class TestPlanItClient {
    * field (by {@link setTestRunMetadata} or hand-authored in the same
    * `**key:** value` shape). Values are always strings.
    */
-  async getTestRunMetadata(
-    testRunId: number
-  ): Promise<Record<string, string>> {
+  async getTestRunMetadata(testRunId: number): Promise<Record<string, string>> {
     const run = await this.getTestRun(testRunId);
     return parseRunMetadataFromDoc(run?.docs);
   }
@@ -2510,7 +2523,6 @@ export class TestPlanItClient {
   }
 }
 
-
 /**
  * Wrap plain text in the minimal Tiptap/ProseMirror document the TestPlanIt
  * UI renders for rich-text columns, one paragraph per line. A bare string in
@@ -2519,10 +2531,12 @@ export class TestPlanItClient {
 function plainTextToRichTextDoc(text: string): Record<string, unknown> {
   return {
     type: "doc",
-    content: text.split(/\r?\n/).map((line) =>
-      line === ""
-        ? { type: "paragraph" }
-        : { type: "paragraph", content: [{ type: "text", text: line }] }
-    ),
+    content: text
+      .split(/\r?\n/)
+      .map((line) =>
+        line === ""
+          ? { type: "paragraph" }
+          : { type: "paragraph", content: [{ type: "text", text: line }] }
+      ),
   };
 }

@@ -80,7 +80,7 @@ export function EditAppConfig({ config, open, onClose }: EditAppConfigProps) {
             <Label htmlFor="value" className="flex items-center">
               {tCommon("fields.value")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
               <HelpPopover helpKey="appConfig.value" />
             </Label>
@@ -94,7 +94,7 @@ export function EditAppConfig({ config, open, onClose }: EditAppConfigProps) {
               data-testid="app-config-value-input"
             />
           </div>
-          {error && <div className="text-destructive text-sm">{error}</div>}
+          {error && <div className="text-sm text-destructive">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button
               type="button"

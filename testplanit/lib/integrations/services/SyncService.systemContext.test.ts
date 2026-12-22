@@ -213,6 +213,21 @@ describe("performIssueRefreshSystem — auth + wiring", () => {
     expect(mockUserFindUnique).not.toHaveBeenCalled();
   });
 
+  it("GITHUB_APP integration with its stored key succeeds without a userId", async () => {
+    mockIntegrationFindUnique.mockResolvedValueOnce({
+      id: 1,
+      authType: "GITHUB_APP",
+      credentials: { privateKey: "pem-contents" },
+      provider: "JIRA",
+    });
+
+    const result = await syncService.performIssueRefreshSystem(1, "JIRA-1");
+
+    expect(result.success).toBe(true);
+    expect(mockSyncIssue).toHaveBeenCalledTimes(1);
+    expect(mockUserFindUnique).not.toHaveBeenCalled();
+  });
+
   it("API_KEY integration with credentials succeeds", async () => {
     mockIntegrationFindUnique.mockResolvedValueOnce({
       id: 1,
@@ -536,10 +551,16 @@ describe("performIssueRefreshSystem — GitHub repo context", () => {
     });
     // Found via direct lookup — no need to look up a stored Issue for
     // owner/repo since the externalIssueId is already compound.
+    mockSyncIssue.mockResolvedValueOnce({
+      ...FRESH_ISSUE_DATA,
+      id: "octocat/hello-world#42",
+      key: "#42",
+    });
     mockIssueFindFirst.mockResolvedValue({
       id: 50,
       integrationId: 1,
-      externalKey: "octocat/Hello-World#42",
+      externalId: "octocat/hello-world#42",
+      externalKey: "#42",
       lastSyncedAt: null,
     });
 
@@ -553,7 +574,7 @@ describe("performIssueRefreshSystem — GitHub repo context", () => {
     expect(mockSyncIssue).toHaveBeenCalledWith("octocat/Hello-World#42");
     // findFirst is called exactly twice: once by `_executeSyncWithAdapter`
     // for the existing-vs-create branch decision, then once inside
-    // `updateExistingIssue` for its own lookup. The legacy
+    // `updateExistingIssue` to load that row. The legacy
     // "stored-issue-to-derive-owner/repo" lookup is BYPASSED — that's
     // the contract this test guards.
     expect(mockIssueFindFirst).toHaveBeenCalledTimes(2);

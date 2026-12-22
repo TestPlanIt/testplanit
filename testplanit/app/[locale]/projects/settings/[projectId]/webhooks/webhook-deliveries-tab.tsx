@@ -3,6 +3,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -44,6 +49,7 @@ import {
 
 import { adapterLabelKey } from "./inbound-adapters";
 import { WebhookDeliveryDrawer } from "./webhook-delivery-drawer";
+import { eventLabelKey } from "./webhook-event-labels";
 
 type DeliveryListItem = {
   id: string;
@@ -72,46 +78,6 @@ interface WebhookDeliveriesTabProps {
 }
 
 type StatusFilter = "all" | "failed" | "success";
-
-const EVENT_LABEL_KEYS: Record<string, string> = {
-  // Outbound events
-  "test_run.created": "events.testRunCreated",
-  "test_run.state_changed": "events.testRunStateChanged",
-  "test_run.completed": "events.testRunCompleted",
-  "test_run.duplicated": "events.testRunDuplicated",
-  "test_run.result_added": "events.testRunResultAdded",
-  "session.created": "events.sessionCreated",
-  "session.state_changed": "events.sessionStateChanged",
-  "session.completed": "events.sessionCompleted",
-  "session.duplicated": "events.sessionDuplicated",
-  "session.result_added": "events.sessionResultAdded",
-  "issue.created": "events.issueCreated",
-  "issue.updated": "events.issueUpdated",
-  "issue.deleted": "events.issueDeleted",
-  "case.created": "events.caseCreated",
-  "case.updated": "events.caseUpdated",
-  "case.deleted": "events.caseDeleted",
-  // Inbound: Jira
-  "jira:issue_created": "events.jiraIssueCreated",
-  "jira:issue_updated": "events.jiraIssueUpdated",
-  "jira:issue_deleted": "events.jiraIssueDeleted",
-  // Inbound: GitHub
-  issues: "events.githubIssues",
-  pull_request: "events.githubPullRequest",
-  push: "events.githubPush",
-  issue_comment: "events.githubIssueComment",
-  // Inbound: Azure DevOps
-  "workitem.created": "events.adoWorkitemCreated",
-  "workitem.updated": "events.adoWorkitemUpdated",
-  "workitem.deleted": "events.adoWorkitemDeleted",
-  // Synthetic test event ("Send test webhook" / "Send test event")
-  "webhook.test": "events.webhookTest",
-};
-
-function eventLabelKey(eventType: string | null | undefined): string | null {
-  if (!eventType) return null;
-  return EVENT_LABEL_KEYS[eventType] ?? null;
-}
 
 interface FilterState {
   configIds: string[];
@@ -185,6 +151,9 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
   );
 
   // ─── DataTable sort + visibility state ──────────────────────────────
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [sortConfig, setSortConfig] = useState<{
     column: string;
     direction: "asc" | "desc";
@@ -248,6 +217,12 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
     orderBy: { eventType: "asc" },
   });
 
+  const filterAdapterType = configList.some(
+    (config) => config.adapterType === "GITHUB"
+  )
+    ? "GITHUB"
+    : (configList[0]?.adapterType ?? null);
+
   const eventOptions = useMemo(() => {
     const rows = (eventTypeRows ?? []) as Array<{ eventType: string | null }>;
     const seen = new Set<string>();
@@ -255,7 +230,7 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
     for (const row of rows) {
       if (!row.eventType || seen.has(row.eventType)) continue;
       seen.add(row.eventType);
-      const k = eventLabelKey(row.eventType);
+      const k = eventLabelKey(row.eventType, filterAdapterType);
       options.push({
         value: row.eventType,
         label: k ? (t as unknown as (key: string) => string)(k) : row.eventType,
@@ -263,7 +238,7 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
     }
     options.sort((a, b) => a.label.localeCompare(b.label));
     return options;
-  }, [eventTypeRows, t]);
+  }, [eventTypeRows, filterAdapterType, t]);
 
   // ─── Fetch deliveries with filter applied ───────────────────────────
   const where = useMemo(() => {
@@ -445,7 +420,14 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
   function renderFilterBar() {
     return (
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div
+          ref={filterRowRef}
+          className={
+            isFilterRowNarrow
+              ? "flex items-center gap-2 [&>:first-child]:min-w-0 [&>:first-child]:flex-1"
+              : "grid grid-cols-2 gap-3 sm:grid-cols-4"
+          }
+        >
           <DateRangePicker
             className="w-full"
             buttonTestId="webhook-deliveries-filter-date-range-trigger"
@@ -465,87 +447,99 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
             }
           />
 
-          <Select
-            value={filter.configIds[0] ?? ""}
-            onValueChange={(v: string) =>
-              updateFilter({
-                configIds: v === "__all__" || v === "" ? null : v,
-              })
-            }
+          <CollapsibleFilters
+            collapsed={isFilterRowNarrow}
+            active={[
+              filter.configIds.length > 0,
+              Boolean(filter.eventType),
+              filter.status !== "all",
+            ]}
+            testIdPrefix="webhook-deliveries"
           >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-config"
-              className="w-full"
+            <Select
+              value={filter.configIds[0] ?? ""}
+              onValueChange={(v: string) =>
+                updateFilter({
+                  configIds: v === "__all__" || v === "" ? null : v,
+                })
+              }
             >
-              <SelectValue placeholder={t("filterConfigPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">
-                {t("filterConfigPlaceholder")}
-              </SelectItem>
-              {configList.map((c) => {
-                const fallbackKey = adapterLabelKey(c.adapterType);
-                const fallback = fallbackKey ? t(fallbackKey) : c.adapterType;
-                return (
-                  <SelectItem key={c.id} value={c.id}>
-                    <span className="inline-flex items-center gap-2">
-                      {c.direction === "INBOUND" ? (
-                        <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>{c.name ?? fallback}</span>
-                    </span>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filter.eventType ?? ""}
-            onValueChange={(v: string) =>
-              updateFilter({ eventType: v === "__all__" ? null : v })
-            }
-          >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-event"
-              className="w-full"
-            >
-              <SelectValue placeholder={t("filterEventPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">
-                {t("filterEventPlaceholder")}
-              </SelectItem>
-              {eventOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-config"
+                className="w-full"
+              >
+                <SelectValue placeholder={t("filterConfigPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">
+                  {t("filterConfigPlaceholder")}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                {configList.map((c) => {
+                  const fallbackKey = adapterLabelKey(c.adapterType);
+                  const fallback = fallbackKey ? t(fallbackKey) : c.adapterType;
+                  return (
+                    <SelectItem key={c.id} value={c.id}>
+                      <span className="inline-flex items-center gap-2">
+                        {c.direction === "INBOUND" ? (
+                          <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{c.name ?? fallback}</span>
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={filter.status}
-            onValueChange={(v: string) =>
-              updateFilter({ status: v === "all" ? null : v })
-            }
-          >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-status"
-              className="w-full"
+            <Select
+              value={filter.eventType ?? ""}
+              onValueChange={(v: string) =>
+                updateFilter({ eventType: v === "__all__" ? null : v })
+              }
             >
-              <SelectValue placeholder={tCommon("filters.all")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{tCommon("filters.all")}</SelectItem>
-              <SelectItem value="failed">{t("filterStatusFailed")}</SelectItem>
-              <SelectItem value="success">
-                {tCommon("fields.success")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-event"
+                className="w-full"
+              >
+                <SelectValue placeholder={t("filterEventPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">
+                  {t("filterEventPlaceholder")}
+                </SelectItem>
+                {eventOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={filter.status}
+              onValueChange={(v: string) =>
+                updateFilter({ status: v === "all" ? null : v })
+              }
+            >
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-status"
+                className="w-full"
+              >
+                <SelectValue placeholder={tCommon("filters.all")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{tCommon("filters.all")}</SelectItem>
+                <SelectItem value="failed">
+                  {t("filterStatusFailed")}
+                </SelectItem>
+                <SelectItem value="success">
+                  {tCommon("fields.success")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </CollapsibleFilters>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -646,7 +640,10 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
         enableResizing: true,
         size: 250,
         cell: ({ row }) => {
-          const k = eventLabelKey(row.original.eventType);
+          const k = eventLabelKey(
+            row.original.eventType,
+            row.original.adapterType
+          );
           return k
             ? (t as unknown as (key: string) => string)(k)
             : (row.original.eventType ?? "—");
@@ -808,7 +805,7 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
       {renderFilterBar()}
 
       <div className="flex flex-row items-start justify-between gap-4">
-        <div className="flex flex-col grow w-full sm:w-1/3 min-w-[150px]">
+        <div className="flex w-full min-w-[150px] grow flex-col sm:w-1/3">
           <div className="m-2">
             <ColumnSelection
               key="webhook-deliveries-column-selection"
@@ -822,7 +819,7 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
           </div>
         </div>
         {deliveries.length > 0 && (
-          <p className="text-sm text-muted-foreground shrink-0">
+          <p className="shrink-0 text-sm text-muted-foreground">
             {tGlobal("admin.auditLogs.showing", {
               loaded: deliveries.length.toLocaleString(locale),
               total: (totalCount ?? deliveries.length).toLocaleString(locale),

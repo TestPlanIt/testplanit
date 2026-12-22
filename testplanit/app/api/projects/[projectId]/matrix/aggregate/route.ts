@@ -1,5 +1,3 @@
-import type { DbClient } from "~/lib/zenstack";
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -11,6 +9,8 @@ import {
 import { baseDb } from "~/lib/db";
 import { matrixFiltersBodySchema } from "~/lib/schemas/matrixFiltersSchema";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * POST /api/projects/[projectId]/matrix/aggregate
@@ -45,26 +45,17 @@ import { authOptions } from "~/server/auth";
  * pass.
  */
 async function resolveCanReadSensitive(
-  db: DbClient,
-  userId: string
+  userId: string,
+  projectId: number
 ): Promise<boolean> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!user) return false;
-  if (user.access === "ADMIN") return true;
-  const perms = user.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -107,8 +98,8 @@ export async function POST(
     }
 
     const viewerCanReadSensitive = await resolveCanReadSensitive(
-      db,
-      session.user.id
+      session.user.id,
+      projectId
     );
 
     try {
@@ -144,3 +135,5 @@ export async function POST(
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

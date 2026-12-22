@@ -184,6 +184,18 @@ describe("POST /api/llm/generate-test-cases", () => {
 
   // ── Test 1 (RETRY-02): SYNC_RETRY_PROFILE constant has correct shape ───────
 
+  it("resolves the prompt for the template the cases will use", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(200);
+    expect(mockPromptResolverResolve).toHaveBeenCalledWith(
+      "test_case_generation",
+      VALID_BODY.projectId,
+      { templateId: VALID_BODY.template.id, promptConfigId: undefined }
+    );
+  });
+
   it("RETRY-02: SYNC_RETRY_PROFILE constant has maxRetries=1, baseDelayMs=1000, maxDelayMs=10000", async () => {
     const { SYNC_RETRY_PROFILE } = await import("@/lib/llm/constants");
 

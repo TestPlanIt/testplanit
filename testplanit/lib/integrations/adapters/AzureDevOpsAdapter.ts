@@ -2,6 +2,7 @@ import { BaseAdapter } from "./BaseAdapter";
 import {
   AuthenticationData,
   CreateIssueData,
+  ExternalMilestone,
   IssueAdapterCapabilities,
   IssueAttachmentMeta,
   IssueComment,
@@ -10,6 +11,33 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { withoutEditorMedia } from "~/lib/tiptap/editorMediaSrcs";
+import { generateHTMLFallback } from "~/utils/tiptapToHtml";
+
+function isTiptapDoc(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    (value as { type?: unknown }).type === "doc"
+  );
+}
+
+/**
+ * A description, or the value of an HTML field, as the HTML a work item
+ * stores. A TipTap doc is converted, without its images and videos (the
+ * create-issue route attaches a description's to the work item); a string
+ * passes through unchanged.
+ */
+function renderAzureDescription(description: unknown): string {
+  if (description === undefined || description === null) return "";
+  if (isTiptapDoc(description)) {
+    return generateHTMLFallback(withoutEditorMedia(description)).replace(
+      /^<div><\/div>$/,
+      ""
+    );
+  }
+  return typeof description === "string" ? description : String(description);
+}
 
 /** Mirrors the app's 10MB attachment ceiling (same rationale as Jira). */
 const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -25,6 +53,60 @@ const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
  */
 const WIQL_MAX_IDS = 20000;
 
+/** How deep the project's iteration tree is read (release > sprint > ...). */
+const ITERATION_TREE_DEPTH = 10;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** An iteration found in a project's tree, with the path work items carry. */
+interface IterationNode {
+  id: number;
+  name: string;
+  iterationPath: string;
+  startDate?: Date;
+  finishDate?: Date;
+}
+
+/** `project#id`, the external id milestone sync stores for an iteration. */
+function iterationExternalId(project: string, id: number | string) {
+  return `${project}#${id}`;
+}
+
+function parseIterationRef(
+  id: string
+): { project: string; nodeId: number } | null {
+  const match = id.match(/^(.+)#(\d+)$/);
+  return match ? { project: match[1], nodeId: Number(match[2]) } : null;
+}
+
+function parseIterationDate(value: unknown): Date | undefined {
+  if (typeof value !== "string" || value === "") return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/**
+ * Azure DevOps gives an iteration dates, not a state. As on its own sprint
+ * pages, it is past once its last day is over, current between its dates
+ * and future otherwise, including while it has no dates.
+ */
+function iterationState(node: IterationNode): ExternalMilestone["state"] {
+  const now = Date.now();
+  if (node.finishDate && now >= node.finishDate.getTime() + DAY_MS) {
+    return "CLOSED";
+  }
+  if (node.startDate && now >= node.startDate.getTime()) {
+    return "ACTIVE";
+  }
+  return "FUTURE";
+}
+
+const ITERATION_RAW_STATE: Record<ExternalMilestone["state"], string> = {
+  CLOSED: "past",
+  ACTIVE: "current",
+  FUTURE: "future",
+};
+
 /**
  * Give a form value the JSON type its field takes: the create form sends
  * booleans and numeric choices as strings, and a date as a calendar day.
@@ -32,6 +114,8 @@ const WIQL_MAX_IDS = 20000;
  * timezone from UTC-12 to UTC+11.
  */
 function coerceFieldValue(type: string | undefined, value: unknown): unknown {
+  // What the rich text editor of an HTML field holds.
+  if (isTiptapDoc(value)) return renderAzureDescription(value);
   if (typeof value !== "string") return value;
   switch (type) {
     case "boolean":
@@ -51,6 +135,24 @@ function coerceFieldValue(type: string | undefined, value: unknown): unknown {
 /**
  * Azure DevOps integration adapter using Personal Access Token authentication
  */
+/** Azure DevOps priority runs from 1 (highest) to 4. */
+const PRIORITY_BY_NAME: Record<string, number> = {
+  urgent: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
+};
+
+/**
+ * The Azure DevOps priority for what a form sends: one of the names above or
+ * a number as text. Undefined for anything else, which is then not sent.
+ */
+export function azurePriority(priority: string): number | undefined {
+  const text = priority.trim().toLowerCase();
+  if (/^\d+$/.test(text)) return Number(text);
+  return PRIORITY_BY_NAME[text];
+}
+
 export class AzureDevOpsAdapter extends BaseAdapter {
   private organizationUrl?: string;
   private project?: string;
@@ -76,7 +178,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       attachments: true,
       linkedIssues: true,
       comments: true,
-      milestones: false,
+      milestones: { kinds: ["ITERATION"], webhooks: false },
     };
   }
 
@@ -143,22 +245,8 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       },
     ];
 
-    if (data.description) {
-      // Convert TipTap JSON to HTML if needed
-      let descriptionValue: string;
-      if (
-        typeof data.description === "object" &&
-        data.description &&
-        "type" in data.description &&
-        data.description.type === "doc"
-      ) {
-        // For now, extract plain text from TipTap JSON
-        // Azure DevOps expects HTML or plain text
-        descriptionValue = this.extractTextFromTiptap(data.description);
-      } else {
-        descriptionValue = data.description as string;
-      }
-
+    const descriptionValue = renderAzureDescription(data.description);
+    if (descriptionValue) {
       patchDocument.push({
         op: "add",
         path: "/fields/System.Description",
@@ -166,11 +254,12 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       });
     }
 
-    if (data.priority) {
+    const priority = data.priority ? azurePriority(data.priority) : undefined;
+    if (priority !== undefined) {
       patchDocument.push({
         op: "add",
         path: "/fields/Microsoft.VSTS.Common.Priority",
-        value: parseInt(data.priority),
+        value: priority,
       } as any);
     }
 
@@ -240,7 +329,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       patchDocument.push({
         op: "replace",
         path: "/fields/System.Description",
-        value: data.description,
+        value: renderAzureDescription(data.description),
       });
     }
 
@@ -252,11 +341,13 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       });
     }
 
-    if (data.priority !== undefined) {
+    const priority =
+      data.priority !== undefined ? azurePriority(data.priority) : undefined;
+    if (priority !== undefined) {
       patchDocument.push({
         op: "replace",
         path: "/fields/Microsoft.VSTS.Common.Priority",
-        value: parseInt(data.priority),
+        value: priority,
       } as any);
     }
 
@@ -282,7 +373,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
         patchDocument.push({
           op: "replace",
           path: `/fields/${field}`,
-          value: value,
+          value: isTiptapDoc(value) ? renderAzureDescription(value) : value,
         });
       }
     }
@@ -376,10 +467,11 @@ export class AzureDevOpsAdapter extends BaseAdapter {
     // Build WIQL query
     const conditions: string[] = [];
 
-    if (this.project) {
-      conditions.push(`[System.TeamProject] = '${this.project}'`);
-    } else if (options.projectId) {
-      conditions.push(`[System.TeamProject] = '${options.projectId}'`);
+    // The project goes in the request path, which takes its name or its id,
+    // and the query refers to it as @project.
+    const project = this.project || options.projectId;
+    if (project) {
+      conditions.push("[System.TeamProject] = @project");
     }
 
     if (options.query) {
@@ -439,9 +531,10 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     const wiql = `SELECT [System.Id] FROM WorkItems ${whereClause} ORDER BY [System.CreatedDate] DESC`;
 
+    const projectPath = project ? `/${encodeURIComponent(project)}` : "";
     const wiqlResponse = await this.makeRequest<any>(
       this.buildUrl(
-        `/_apis/wit/wiql?api-version=${this.apiVersion}&$top=${WIQL_MAX_IDS}`
+        `${projectPath}/_apis/wit/wiql?api-version=${this.apiVersion}&$top=${WIQL_MAX_IDS}`
       ),
       {
         method: "POST",
@@ -537,7 +630,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
 
     const response = await this.makeRequest<any>(
       this.buildUrl(
-        `/${project}/_apis/wit/workitemtypes?api-version=${this.apiVersion}`
+        `/${encodeURIComponent(project)}/_apis/wit/workitemtypes?api-version=${this.apiVersion}`
       )
     );
 
@@ -645,7 +738,8 @@ export class AzureDevOpsAdapter extends BaseAdapter {
           fields.push({
             ...base,
             schema: { type: "string" },
-            input: "textarea",
+            // An HTML field shows formatting; a plain text field does not.
+            input: type === "html" ? "richtext" : "textarea",
             ...(hasDefault ? { defaultValue: String(rawDefault) } : {}),
           });
         } else {
@@ -809,6 +903,146 @@ export class AzureDevOpsAdapter extends BaseAdapter {
     return { buffer, mimeType };
   }
 
+  private iterationNodes = new Map<string, IterationNode>();
+
+  /**
+   * Every iteration in the project's tree, flattened. A work item's
+   * iteration path is the project name followed by the node names below the
+   * tree's root.
+   */
+  private async loadIterations(project: string): Promise<IterationNode[]> {
+    const root = await this.makeRequest<any>(
+      `${this.organizationUrl}/${encodeURIComponent(project)}/_apis/wit/classificationnodes/Iterations?$depth=${ITERATION_TREE_DEPTH}&api-version=${this.apiVersion}`
+    );
+    const nodes: IterationNode[] = [];
+    const walk = (children: unknown, ancestors: string[]) => {
+      if (!Array.isArray(children)) return;
+      for (const child of children) {
+        if (typeof child?.id !== "number" || typeof child?.name !== "string") {
+          continue;
+        }
+        const names = [...ancestors, child.name];
+        nodes.push({
+          id: child.id,
+          name: names.join("\\"),
+          iterationPath: [project, ...names].join("\\"),
+          startDate: parseIterationDate(child.attributes?.startDate),
+          finishDate: parseIterationDate(child.attributes?.finishDate),
+        });
+        walk(child.children, names);
+      }
+    };
+    walk(root?.children, []);
+    for (const node of nodes) {
+      this.iterationNodes.set(iterationExternalId(project, node.id), node);
+    }
+    return nodes;
+  }
+
+  /**
+   * The project's iterations (sprints) in the shape milestone sync
+   * consumes. The external id is `project#<node id>`: enough for
+   * `getMilestoneIssues` to find the project again, and unique across the
+   * integration. Azure Boards has no release artifact.
+   */
+  async getExternalMilestones(options: {
+    projectKey: string;
+    kind?: "RELEASE" | "ITERATION";
+    includeClosed?: boolean;
+    pageToken?: string;
+  }): Promise<{
+    items: ExternalMilestone[];
+    hasMore: boolean;
+    nextPageToken?: string;
+  }> {
+    if (options.kind === "RELEASE") {
+      return { items: [], hasMore: false };
+    }
+    const project = options.projectKey || this.project;
+    if (!project) {
+      throw new Error("Azure DevOps project not configured");
+    }
+    const nodes = await this.loadIterations(project);
+    const items = nodes.map((node): ExternalMilestone => {
+      const state = iterationState(node);
+      return {
+        id: iterationExternalId(project, node.id),
+        kind: "ITERATION",
+        name: node.name,
+        startDate: node.startDate,
+        endDate: node.finishDate,
+        state,
+        rawState: ITERATION_RAW_STATE[state],
+      };
+    });
+    return {
+      items: options.includeClosed
+        ? items
+        : items.filter((item) => item.state !== "CLOSED"),
+      hasMore: false,
+    };
+  }
+
+  /**
+   * The work items assigned to an iteration itself, a page at a time; items
+   * in an iteration nested under it belong to that one. An iteration that
+   * no longer exists is an error, never an empty list, which would read as
+   * every member having left.
+   */
+  async getMilestoneIssues(
+    ref: { id: string; kind: "RELEASE" | "ITERATION" },
+    options?: { pageToken?: string; limit?: number }
+  ): Promise<{
+    issues: IssueData[];
+    total?: number;
+    hasMore: boolean;
+    nextPageToken?: string;
+  }> {
+    const parsed = parseIterationRef(ref.id);
+    if (!parsed || ref.kind !== "ITERATION") {
+      return { issues: [], hasMore: false };
+    }
+    const { project, nodeId } = parsed;
+    const key = iterationExternalId(project, nodeId);
+    if (!this.iterationNodes.has(key)) {
+      await this.loadIterations(project);
+    }
+    const node = this.iterationNodes.get(key);
+    if (!node) {
+      throw new Error(`Azure DevOps iteration ${ref.id} was not found`);
+    }
+
+    const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
+    const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = ${quote(project)} AND [System.IterationPath] = ${quote(node.iterationPath)} ORDER BY [System.Id]`;
+    const wiqlResponse = await this.makeRequest<any>(
+      `${this.organizationUrl}/_apis/wit/wiql?api-version=${this.apiVersion}&$top=${WIQL_MAX_IDS}`,
+      { method: "POST", body: JSON.stringify({ query: wiql }) }
+    );
+    const allIds: number[] = Array.isArray(wiqlResponse?.workItems)
+      ? wiqlResponse.workItems.map((item: any) => item.id)
+      : [];
+
+    const offset = Math.max(0, Number(options?.pageToken) || 0);
+    const limit = Math.min(200, Math.max(1, options?.limit ?? 100));
+    const ids = allIds.slice(offset, offset + limit);
+    if (ids.length === 0) {
+      return { issues: [], total: allIds.length, hasMore: false };
+    }
+
+    const response = await this.makeRequest<any>(
+      `${this.organizationUrl}/_apis/wit/workitems?ids=${ids.join(",")}&api-version=${this.apiVersion}&$expand=all`
+    );
+    const hasMore = offset + ids.length < allIds.length;
+    return {
+      issues: (Array.isArray(response?.value) ? response.value : []).map(
+        (item: any) => this.mapAzureDevOpsWorkItem(item)
+      ),
+      total: allIds.length,
+      hasMore,
+      nextPageToken: hasMore ? String(offset + ids.length) : undefined,
+    };
+  }
+
   private mapAzureDevOpsComments(response: any): IssueComment[] {
     const comments = Array.isArray(response?.comments) ? response.comments : [];
     const out: IssueComment[] = [];
@@ -904,6 +1138,10 @@ export class AzureDevOpsAdapter extends BaseAdapter {
         ? fields["System.Tags"].split(";").map((tag: string) => tag.trim())
         : [],
       customFields: this.extractCustomFields(fields),
+      project:
+        typeof fields["System.TeamProject"] === "string"
+          ? { key: fields["System.TeamProject"] }
+          : undefined,
       createdAt: new Date(fields["System.CreatedDate"]),
       updatedAt: new Date(fields["System.ChangedDate"]),
       url: workItem._links?.html?.href || workItem.url,
@@ -953,22 +1191,5 @@ export class AzureDevOpsAdapter extends BaseAdapter {
 
   async syncIssue(issueId: string): Promise<IssueData> {
     return this.getIssue(issueId);
-  }
-
-  private extractTextFromTiptap(tiptapJson: any): string {
-    // Simple text extraction from TipTap JSON
-    let text = "";
-
-    if (tiptapJson.content && Array.isArray(tiptapJson.content)) {
-      tiptapJson.content.forEach((node: any) => {
-        if (node.type === "text") {
-          text += node.text || "";
-        } else if (node.content && Array.isArray(node.content)) {
-          text += this.extractTextFromTiptap(node) + "\n";
-        }
-      });
-    }
-
-    return text.trim();
   }
 }

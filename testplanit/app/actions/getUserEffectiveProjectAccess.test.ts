@@ -10,10 +10,12 @@ const actionAccess = vi.hoisted(() => ({
     id: "user-1",
     access: "USER",
   })),
-  actionUserAdministering: vi.fn(async (): Promise<ActionUser | null> => ({
-    id: "user-1",
-    access: "ADMIN",
-  })),
+  actionUserViewingProjectAccess: vi.fn(
+    async (): Promise<ActionUser | null> => ({
+      id: "user-1",
+      access: "ADMIN",
+    })
+  ),
 }));
 vi.mock("~/lib/auth/actionAccess", () => actionAccess);
 
@@ -593,7 +595,7 @@ describe("getUserEffectiveProjectAccess", () => {
     });
   });
   it("answers nothing to a caller the action does not let in", async () => {
-    actionAccess.actionUserAdministering.mockResolvedValueOnce(null);
+    actionAccess.actionUserViewingProjectAccess.mockResolvedValueOnce(null);
     expect(await getUserEffectiveProjectAccess(1, "user-2")).toEqual(null);
   });
 });

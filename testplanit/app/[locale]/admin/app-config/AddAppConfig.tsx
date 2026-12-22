@@ -88,7 +88,7 @@ export function AddAppConfig({ open, onClose }: AddAppConfigProps) {
             <Label htmlFor="key" className="flex items-center">
               {tCommon("fields.key")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
               <HelpPopover helpKey="appConfig.key" />
             </Label>
@@ -99,7 +99,7 @@ export function AddAppConfig({ open, onClose }: AddAppConfigProps) {
               data-testid="app-config-key-input"
             />
             {form.formState.errors.key && (
-              <div className="text-destructive text-sm">
+              <div className="text-sm text-destructive">
                 {form.formState.errors.key.message}
               </div>
             )}
@@ -108,7 +108,7 @@ export function AddAppConfig({ open, onClose }: AddAppConfigProps) {
             <Label htmlFor="value" className="flex items-center">
               {tCommon("fields.value")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
               <HelpPopover helpKey="appConfig.value" />
             </Label>
@@ -121,7 +121,7 @@ export function AddAppConfig({ open, onClose }: AddAppConfigProps) {
               data-testid="app-config-value-input"
             />
             {form.formState.errors.value && (
-              <div className="text-destructive text-sm">
+              <div className="text-sm text-destructive">
                 {form.formState.errors.value.message}
               </div>
             )}

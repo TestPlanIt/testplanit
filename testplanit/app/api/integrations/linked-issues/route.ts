@@ -3,9 +3,12 @@ import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import type { LinkedIssueRef } from "@/lib/integrations/adapters/IssueAdapter";
 import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
+import { scopeReachesIssue } from "~/lib/integrations/externalProjectScope";
+import { trackerIssueReadScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -24,7 +27,9 @@ export async function GET(request: NextRequest) {
   if (!issueKey) {
     return Response.json({ error: "Missing issueKey" }, { status: 400 });
   }
-  if (issueKey.length > 200 || /[?#&\s]/.test(issueKey)) {
+  // A `#` is allowed only where it introduces the trailing number, as in
+  // `#38` or `owner/repo#12`.
+  if (issueKey.length > 200 || /[?&\s]|#(?!\d+$)/.test(issueKey)) {
     return Response.json({ error: "Invalid issueKey format" }, { status: 400 });
   }
   const projectId = parseInt(projectIdParam, 10);
@@ -50,6 +55,25 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Adapter not found" }, { status: 404 });
   }
 
+  // The links are read with the integration's own credentials. An issue
+  // TestPlanIt does not hold yet is asked about only when it belongs to an
+  // external project the caller's projects link, which takes reading the
+  // issue first.
+  const scope = await trackerIssueReadScope(
+    session.user,
+    projectIntegration.integrationId,
+    issueKey
+  );
+  if (!scope) {
+    return Response.json({ error: "Issue not found" }, { status: 404 });
+  }
+  if (!scope.unrestricted) {
+    const issue = await adapter.getIssue(issueKey).catch(() => null);
+    if (!issue || !scopeReachesIssue(scope, issue)) {
+      return Response.json({ error: "Issue not found" }, { status: 404 });
+    }
+  }
+
   let refs: LinkedIssueRef[] = [];
   if (typeof adapter.getLinkedIssues === "function") {
     try {
@@ -67,3 +91,5 @@ export async function GET(request: NextRequest) {
 
   return Response.json({ refs });
 }
+
+export const GET = withRequestRouting(handleGET);

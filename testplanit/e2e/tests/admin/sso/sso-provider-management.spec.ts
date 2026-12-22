@@ -488,10 +488,15 @@ test.describe("Admin SSO Provider Management", () => {
         await expect(magicLinkSection).toBeVisible({ timeout: 10000 });
       });
 
-      await test.step("Adding a SAML provider is offered", async () => {
+      await test.step("Adding a SAML provider or an LDAP directory is offered", async () => {
+        await page.getByTestId("add-provider-button").click();
         await expect(
           page.getByTestId("add-saml-provider-button")
         ).toBeVisible();
+        await expect(
+          page.getByTestId("add-ldap-provider-button")
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
       });
     } finally {
       await deleteSsoProvider(request, baseURL!, samlProviderId);

@@ -15,6 +15,8 @@ import {
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
 import {
+  checkModelApiIssueLinks,
+  checkModelApiValueDelete,
   checkModelApiWrite,
   updatedColumns,
   updateSetsId,
@@ -44,6 +46,23 @@ const data = {
   lockedRows: {} as Record<string, Row[]>,
   /** The columns of each table's unique indexes, as the catalog lists them. */
   keyColumns: {} as Record<string, string[]>,
+  /** The restricted fields of each field table. */
+  restrictedFields: {} as Record<
+    string,
+    Array<{
+      id: number;
+      displayName: string;
+      defaultValue: string | null;
+      type: string;
+    }>
+  >,
+  /** The project of each session, session result and test run result. */
+  owners: { Sessions: [], SessionResults: [], TestRunResults: [] } as Record<
+    string,
+    Array<{ id: number; projectId: number }>
+  >,
+  /** The issues that are kept as requirements. */
+  requirementIds: [] as number[],
 };
 const queries: string[] = [];
 
@@ -128,10 +147,33 @@ const queryRawUnsafe = vi.fn(async (sql: string, ids: number[]) => {
     /^SELECT \* FROM "(\w+)" WHERE id = ANY\(\$1::int\[\]\) ORDER BY id FOR (NO KEY )?UPDATE$/.exec(
       sql
     );
-  if (!locking) throw new Error(`unexpected query: ${sql}`);
-  return (data.lockedRows[locking[1]] ?? []).filter((row) =>
-    ids.includes(row.id as number)
-  );
+  if (locking) {
+    return (data.lockedRows[locking[1]] ?? []).filter((row) =>
+      ids.includes(row.id as number)
+    );
+  }
+  const text = sql.replace(/\s+/g, " ").trim();
+  const fields =
+    /^SELECT f\.id, .* FROM "(\w+)" f LEFT JOIN "CaseFieldTypes"/.exec(text);
+  if (fields) {
+    return (data.restrictedFields[fields[1]] ?? []).filter((field) =>
+      ids.includes(field.id)
+    );
+  }
+  if (text.startsWith('SELECT id FROM "Issue" WHERE "isRequirement"')) {
+    return data.requirementIds
+      .filter((id) => ids.includes(id))
+      .map((id) => ({ id }));
+  }
+  const owner =
+    /^SELECT id, "projectId" FROM "(\w+)"/.exec(text) ??
+    /^SELECT [rs]\.id, [st]\."projectId" FROM "(SessionResults|TestRunResults|TestRunStepResults)" [rs] JOIN/.exec(
+      text
+    );
+  if (owner) {
+    return (data.owners[owner[1]] ?? []).filter((row) => ids.includes(row.id));
+  }
+  throw new Error(`unexpected query: ${sql}`);
 });
 const tx = { $queryRaw: queryRaw, $queryRawUnsafe: queryRawUnsafe } as never;
 
@@ -169,11 +211,62 @@ const state = (
   ...options,
 });
 
+/** A frame whose user may fill in restricted fields in the listed projects. */
+const fieldGate = (
+  projects: Record<string, number[]> = {}
+): ModelApiWriteGate => ({
+  ...gateFor(),
+  restrictedFieldProjects: new Map(
+    Object.entries(projects).map(([area, ids]) => [area, new Set(ids)])
+  ),
+});
+const RESTRICTED = {
+  code: "RESTRICTED_FIELD",
+  message: expect.stringContaining("is restricted"),
+};
+const sessionValue = (overrides: Row = {}): Row => ({
+  id: 1,
+  fieldId: 7,
+  value: "high",
+  sessionResultsId: 40,
+  testRunResultsId: null,
+  ...overrides,
+});
+
 describe("writeGatePlugin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queries.length = 0;
     data.config = [{ key: "review_feature_enabled", value: true }];
+    data.restrictedFields = {
+      ResultFields: [
+        {
+          id: 7,
+          displayName: "Severity",
+          defaultValue: "low",
+          type: "Text String",
+        },
+      ],
+      CaseFields: [
+        {
+          id: 8,
+          displayName: "Charter owner",
+          defaultValue: null,
+          type: "Text String",
+        },
+      ],
+    };
+    data.owners = {
+      Sessions: [{ id: 30, projectId: 10 }],
+      SessionResults: [{ id: 40, projectId: 10 }],
+      TestRunResults: [{ id: 50, projectId: 11 }],
+      TestRunStepResults: [{ id: 60, projectId: 11 }],
+      TestRuns: [{ id: 70, projectId: 11 }],
+      RepositoryCases: [{ id: 80, projectId: 10 }],
+      Milestones: [{ id: 90, projectId: 10 }],
+      FailureSignature: [{ id: 95, projectId: 10 }],
+    };
+    data.requirementIds = [500];
     data.projects = [{ id: 10, reviewWorkflowEnabled: true }];
     data.states = [
       state(1, 1, { isDefault: true }),
@@ -212,6 +305,28 @@ describe("writeGatePlugin", () => {
         entityIds: [5, 6],
       });
       expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("holds a milestone's completed flag to Complete on Milestones, reopening included", async () => {
+      // No right to close milestones in project 10.
+      const refused = gateFor("USER", ["TestRuns:10", "Sessions:10"]);
+      await expect(
+        check(refused, "Milestones", "update", [open], [done])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(refused.rejection).toEqual({
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "MILESTONE",
+        entityIds: [5],
+      });
+
+      // With it, a milestone may be reopened, unlike a run.
+      const allowed = gateFor("USER", ["Milestones:10"]);
+      await expect(
+        check(allowed, "Milestones", "update", [open], [done])
+      ).resolves.toBeUndefined();
+      await expect(
+        check(allowed, "Milestones", "update", [done], [open])
+      ).resolves.toBeUndefined();
     });
 
     it("refuses when the route's answer for the project is no", async () => {
@@ -1397,6 +1512,280 @@ describe("writeGatePlugin", () => {
       ).toHaveBeenCalled();
       expect(await create(gateFor("ADMIN"), "TestRuns")).toHaveBeenCalled();
       expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a restricted field's value", () => {
+    it("is not set on a new row without the permission, whatever the request looked like", async () => {
+      const gate = fieldGate();
+      await expect(
+        check(gate, "ResultFieldValues", "create", [sessionValue()])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual(RESTRICTED);
+    });
+
+    it("is refused when the route answered nothing for the request", async () => {
+      const gate = gateFor();
+      await expect(
+        check(gate, "ResultFieldValues", "create", [sessionValue()])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual(RESTRICTED);
+    });
+
+    it("is set with Add/Edit on Sessions Restricted Fields in the result's project", async () => {
+      await expect(
+        check(
+          fieldGate({ SessionsRestrictedFields: [10] }),
+          "ResultFieldValues",
+          "create",
+          [sessionValue()]
+        )
+      ).resolves.toBeUndefined();
+      // The permission in another project is not this project's.
+      await expect(
+        check(
+          fieldGate({ SessionsRestrictedFields: [11] }),
+          "ResultFieldValues",
+          "create",
+          [sessionValue()]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("lets the forms send a restricted field blank or at its default", async () => {
+      for (const value of [null, "", "low"]) {
+        await expect(
+          check(fieldGate(), "ResultFieldValues", "create", [
+            sessionValue({ value }),
+          ])
+        ).resolves.toBeUndefined();
+      }
+    });
+
+    it("leaves other fields alone and looks nothing else up for them", async () => {
+      await expect(
+        check(fieldGate(), "ResultFieldValues", "create", [
+          sessionValue({ fieldId: 99 }),
+        ])
+      ).resolves.toBeUndefined();
+      expect(queries.filter((sql) => sql.includes('"projectId"'))).toEqual([]);
+    });
+
+    it("lets an edit keep the stored value and refuses a changed one", async () => {
+      const stored = sessionValue();
+      await expect(
+        check(fieldGate(), "ResultFieldValues", "update", [stored], [stored])
+      ).resolves.toBeUndefined();
+
+      const gate = fieldGate();
+      await expect(
+        check(
+          gate,
+          "ResultFieldValues",
+          "update",
+          [sessionValue({ value: "critical" })],
+          [stored]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual(RESTRICTED);
+    });
+
+    it("refuses a row moved onto a restricted field with its value", async () => {
+      await expect(
+        check(
+          fieldGate(),
+          "ResultFieldValues",
+          "update",
+          [sessionValue()],
+          [sessionValue({ fieldId: 99 })]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("asks for both areas when a value belongs to a session result and a test run result", async () => {
+      const both = sessionValue({ testRunResultsId: 50 });
+      await expect(
+        check(
+          fieldGate({ SessionsRestrictedFields: [10] }),
+          "ResultFieldValues",
+          "create",
+          [both]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      await expect(
+        check(
+          fieldGate({
+            SessionsRestrictedFields: [10],
+            TestRunResultRestrictedFields: [11],
+          }),
+          "ResultFieldValues",
+          "create",
+          [both]
+        )
+      ).resolves.toBeUndefined();
+    });
+
+    it("holds a session's own field values to the same permission", async () => {
+      const row = { id: 2, fieldId: 8, value: "Ada", sessionId: 30 };
+      await expect(
+        check(fieldGate(), "SessionFieldValues", "create", [row])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      await expect(
+        check(
+          fieldGate({ SessionsRestrictedFields: [10] }),
+          "SessionFieldValues",
+          "create",
+          [row]
+        )
+      ).resolves.toBeUndefined();
+    });
+
+    it("does not let a set value be deleted without the permission", async () => {
+      const gate = fieldGate();
+      await expect(
+        checkModelApiValueDelete({
+          gate,
+          model: "SessionFieldValues",
+          deleted: [{ id: 2, fieldId: 8, value: "Ada", sessionId: 30 }],
+          tx,
+        })
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual(RESTRICTED);
+
+      await expect(
+        checkModelApiValueDelete({
+          gate: fieldGate(),
+          model: "SessionFieldValues",
+          deleted: [{ id: 2, fieldId: 8, value: null, sessionId: 30 }],
+          tx,
+        })
+      ).resolves.toBeUndefined();
+    });
+
+    it("is open to a system administrator", async () => {
+      await expect(
+        check(gateFor("ADMIN"), "ResultFieldValues", "create", [sessionValue()])
+      ).resolves.toBeUndefined();
+      expect(queryRawUnsafe).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("an issue and what attaches it", () => {
+    /** A frame whose user has Add/Edit on Issues in the listed projects. */
+    const issueGate = (projects: number[] = []): ModelApiWriteGate => ({
+      ...gateFor(),
+      issueProjects: new Set(projects),
+    });
+    const REFUSED = { code: "ISSUES_NOT_PERMITTED" };
+    const links = (gate: ModelApiWriteGate, model: string, rows: Row[]) =>
+      checkModelApiIssueLinks({ gate, model, rows, tx });
+
+    // Issue 400 is an ordinary one, 500 a requirement. Each owner is in the
+    // project the fixture gives it: 10 or 11.
+    it.each([
+      ["_IssueToTestRuns", { A: 400, B: 70 }, 11],
+      ["_IssueToTestRunResults", { A: 400, B: 50 }, 11],
+      ["_IssueToTestRunStepResults", { A: 400, B: 60 }, 11],
+      ["_IssueToSessions", { A: 400, B: 30 }, 10],
+      ["_IssueToSessionResults", { A: 400, B: 40 }, 10],
+      ["RepositoryCaseIssue", { issueId: 400, caseId: 80 }, 10],
+      ["MilestoneIssue", { issueId: 400, milestoneId: 90 }, 10],
+      ["FailureSignatureIssue", { issueId: 400, signatureId: 95 }, 10],
+    ])(
+      "holds a %s row to Add/Edit on Issues in the owner's project",
+      async (model, row, projectId) => {
+        const other = projectId === 10 ? 11 : 10;
+        const refused = issueGate([other]);
+        await expect(links(refused, model, [row])).rejects.toBeInstanceOf(
+          ModelApiWriteRejectedError
+        );
+        expect(refused.rejection).toEqual(REFUSED);
+
+        await expect(
+          links(issueGate([projectId]), model, [row])
+        ).resolves.toBeUndefined();
+      }
+    );
+
+    it("takes an unanswered question as no", async () => {
+      const gate = gateFor();
+      await expect(
+        links(gate, "_IssueToTestRuns", [{ A: 400, B: 70 }])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual(REFUSED);
+    });
+
+    it("leaves a requirement's links to the rules of what they are attached to", async () => {
+      await expect(
+        links(issueGate(), "RepositoryCaseIssue", [
+          { issueId: 500, caseId: 80 },
+        ])
+      ).resolves.toBeUndefined();
+      await expect(
+        links(issueGate(), "_IssueToTestRuns", [{ A: 500, B: 70 }])
+      ).resolves.toBeUndefined();
+    });
+
+    it("refuses the write when one of its rows is not permitted", async () => {
+      await expect(
+        links(issueGate([10]), "RepositoryCaseIssue", [
+          { issueId: 500, caseId: 80 },
+          { issueId: 400, caseId: 80 },
+          { issueId: 400, caseId: 81 },
+        ])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("refuses a link to an owner that does not exist", async () => {
+      await expect(
+        links(issueGate([10, 11]), "_IssueToSessions", [{ A: 400, B: 999 }])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is open to a system administrator, and reads nothing for one", async () => {
+      await expect(
+        links(gateFor("ADMIN"), "_IssueToTestRuns", [{ A: 400, B: 70 }])
+      ).resolves.toBeUndefined();
+      expect(queryRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("holds a new issue to Add/Edit on Issues in its project", async () => {
+      const issue = { id: 1, projectId: 10, isRequirement: false };
+      const refused = issueGate([11]);
+      await expect(
+        check(refused, "Issue", "create", [issue])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(refused.rejection).toEqual(REFUSED);
+
+      await expect(
+        check(issueGate([10]), "Issue", "create", [issue])
+      ).resolves.toBeUndefined();
+      await expect(
+        check(issueGate(), "Issue", "create", [{ ...issue, projectId: null }])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("leaves a new requirement to the requirement rules", async () => {
+      await expect(
+        check(issueGate(), "Issue", "create", [
+          { id: 1, projectId: 10, isRequirement: true },
+        ])
+      ).resolves.toBeUndefined();
+    });
+
+    it("holds turning a requirement into an ordinary issue to the same permission", async () => {
+      const before = [{ id: 1, projectId: 10, isRequirement: true }];
+      const after = [{ id: 1, projectId: 10, isRequirement: false }];
+      await expect(
+        check(issueGate(), "Issue", "update", after, before)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      await expect(
+        check(issueGate([10]), "Issue", "update", after, before)
+      ).resolves.toBeUndefined();
+      // An issue that already was one is not being created.
+      await expect(
+        check(issueGate(), "Issue", "update", after, after)
+      ).resolves.toBeUndefined();
     });
   });
 });

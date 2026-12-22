@@ -21,12 +21,16 @@ An item is listed only while all of the following hold:
 
 - you deleted it yourself;
 - it was deleted inside the restore window;
-- it belongs to a project you can still access, and you still have add/edit permission for that kind of item there;
-- whatever contains it is live. A case inside a deleted folder is not listed on its own — restore the folder and the case comes back with it.
+- it belongs to a project you can still access, and you still have **Add/Edit** or **Delete** permission for that kind of item there;
+- whatever contains it is live. A case inside a deleted folder is not listed on its own — restore the folder and the case comes back with it. The same holds for a requirement under a deleted requirement.
 
-Use the search box and the type and project filters to narrow the list. Click **Restore** on a row, or tick several rows and use **Restore selected**, then confirm. Restoring brings back everything that was deleted together with the item: a folder returns with its sub-folders and their cases, a case with its steps and attachments, a run with its run cases and results (each run case's status is recomputed from the results that come back), a session with its results, a dataset with its rows.
+The list shows the 200 most recently deleted items of each kind, and says so when a kind has more; restore some to see older ones. Items that sit inside a deleted folder, milestone or requirement do not count toward that number.
+
+Use the search box and the type and project filters to narrow the list. Click **Restore** on a row, or tick several rows and use **Restore selected**, then confirm. **Shift+click** a row's checkbox to select every row between it and the last one you ticked. Restoring brings back what that delete took with the item: a folder returns with the sub-folders and cases that were deleted with it, a milestone with its child milestones, a requirement with the requirements deleted under it. Anything that was removed earlier, or by someone else, stays in the trash: a step removed in an earlier edit, a result deleted before its run was, a dataset row replaced by a save.
 
 If the restore cannot go ahead you are told why: the item's folder or parent is still deleted, an item with the same name now exists in that place, the window has passed, or you no longer have permission in that project.
+
+Your Trash and Administration → Trash are the ways to restore. Clearing the deleted flag of a test case, folder, shared step group, test run, session, result, milestone, dataset or attachment with an API update is refused unless you are a system administrator.
 
 When an item's window runs out it simply stops appearing in your Trash. **Nothing is purged** — an administrator can still restore it from Administration → Trash.
 

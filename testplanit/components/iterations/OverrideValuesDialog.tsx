@@ -137,9 +137,13 @@ export function OverrideValuesDialog({
     [parametersSchema]
   );
 
+  // A value shown masked is neither checked nor sent.
   const zodSchema = useMemo(
-    () => buildIterationOverrideSchema(orderedSchema),
-    [orderedSchema]
+    () =>
+      buildIterationOverrideSchema(
+        orderedSchema.filter((p) => !p.sensitive || viewerCanReadSensitive)
+      ),
+    [orderedSchema, viewerCanReadSensitive]
   );
 
   const defaultValues = useMemo(() => {
@@ -163,6 +167,9 @@ export function OverrideValuesDialog({
     mode: "onChange",
   });
 
+  // Read while rendering, or react-hook-form does not keep track of it.
+  const { dirtyFields } = form.formState;
+
   useEffect(() => {
     if (open) {
       form.reset(defaultValues);
@@ -181,7 +188,12 @@ export function OverrideValuesDialog({
   const onSubmit = async (raw: Record<string, unknown>) => {
     setSubmitting(true);
     try {
-      const coerced = coerceForSubmit(raw, orderedSchema);
+      // Only what was changed: the rest, a value that is masked or was never
+      // set included, stays as it is.
+      const changed = Object.fromEntries(
+        Object.entries(raw).filter(([name]) => dirtyFields[name])
+      );
+      const coerced = coerceForSubmit(changed, orderedSchema);
       const res = await apiFetch(
         `/api/repository/test-runs/${runId}/cases/${caseId}/iterations/${iterationId}/values`,
         {
@@ -241,7 +253,7 @@ export function OverrideValuesDialog({
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent
-          className="sm:max-w-lg p-6"
+          className="p-6 sm:max-w-lg"
           data-testid="override-values-dialog"
         >
           <DialogHeader>
@@ -279,16 +291,16 @@ export function OverrideValuesDialog({
                     <div className="flex items-baseline justify-between">
                       <label
                         htmlFor={fieldId}
-                        className="flex items-center text-xs font-medium font-mono"
+                        className="flex items-center font-mono text-xs font-medium"
                       >
                         {`@${p.name}`}
                         {isRequired && (
                           <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
+                            <Asterisk className="h-3 w-3 text-destructive" />
                           </sup>
                         )}
                         {sensitive && (
-                          <span className="text-muted-foreground ms-1 font-sans">
+                          <span className="ms-1 font-sans text-muted-foreground">
                             {`(${t("formSensitive").toLowerCase()})`}
                           </span>
                         )}
@@ -334,7 +346,7 @@ export function OverrideValuesDialog({
                           />
                         )}
                       />
-                    ) : p.type === "SELECT" ? (
+                    ) : p.type === "SELECT" && p.allowedValues?.length ? (
                       <Controller
                         control={form.control}
                         name={p.name}

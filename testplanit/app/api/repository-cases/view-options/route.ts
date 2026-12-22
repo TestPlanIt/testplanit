@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getUserAccessibleProjects } from "~/app/actions/getUserAccessibleProjects";
 import { baseDb } from "~/lib/db";
 import { resolveReportFolderFilter } from "~/utils/reportGrouping";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import {
   attachmentsWhereClause,
   shapeAttachmentsFacet,
@@ -16,6 +17,7 @@ import {
 import { sanitizeSearchCaseIds } from "~/lib/repositoryCaseSearchIds";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 interface ViewOptionsRequest {
   projectId: number;
@@ -43,7 +45,7 @@ interface ViewOptionsRequest {
   searchCaseIds?: number[];
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const startTime = Date.now();
   const session = await getServerSession(authOptions);
 
@@ -512,10 +514,12 @@ export async function POST(request: Request) {
               statusId: true,
               assignedToId: true,
               testRunId: true,
+              testRun: { select: { isCompleted: true } },
               status: {
                 select: {
                   id: true,
                   name: true,
+                  systemName: true,
                   color: {
                     select: {
                       value: true,
@@ -1380,7 +1384,13 @@ export async function POST(request: Request) {
     if (testRunData) {
       const statusMap = new Map<
         number,
-        { id: number; name: string; color?: { value: string }; count: number }
+        {
+          id: number;
+          name: string;
+          isUntested?: boolean;
+          color?: { value: string };
+          count: number;
+        }
       >();
       const assignedToMap = new Map<
         string,
@@ -1390,7 +1400,15 @@ export async function POST(request: Request) {
       let unassignedCount = 0;
 
       testRunData.forEach((trc) => {
-        if (trc.statusId && trc.status) {
+        // The seeded Untested status joins the no-status cases only on a
+        // completed run; on an open run it is listed as its own status.
+        const holdsUntested =
+          !!trc.status && isUntestedStatus(trc.status) && !!trc.statusId;
+        if (
+          trc.statusId &&
+          trc.status &&
+          !(holdsUntested && trc.testRun?.isCompleted)
+        ) {
           const existing = statusMap.get(trc.statusId);
           if (existing) {
             existing.count++;
@@ -1398,6 +1416,7 @@ export async function POST(request: Request) {
             statusMap.set(trc.statusId, {
               id: trc.statusId,
               name: trc.status.name,
+              ...(holdsUntested ? { isUntested: true } : {}),
               color: trc.status.color,
               count: 1,
             });
@@ -1426,6 +1445,9 @@ export async function POST(request: Request) {
         statuses: Array.from(statusMap.values()),
         assignedTo: Array.from(assignedToMap.values()),
         untestedCount,
+        allRunsCompleted:
+          testRunData.length > 0 &&
+          testRunData.every((trc) => trc.testRun?.isCompleted === true),
         unassignedCount,
         totalCount: testRunData.length,
       };
@@ -1512,3 +1534,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

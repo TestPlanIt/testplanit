@@ -1,5 +1,25 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({
+  mayEdit: true,
+  projects: new Set<number>(),
+}));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => issueAccess.projects,
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+  issueAccess.projects = new Set<number>();
+});
 import {
   AUDITED_CONFIG_MODELS,
   AUDITED_RPC_ENTITY_ACCESSORS,
@@ -98,6 +118,19 @@ vi.mock("~/lib/services/completionAccess", () => ({
   // Answers "nothing resolved" unless a test says otherwise.
   resolveCanCloseForWrite: vi.fn(async () => new Map<string, boolean>()),
 }));
+
+vi.mock("~/lib/services/restrictedFieldAccess", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("~/lib/services/restrictedFieldAccess")
+    >();
+  return {
+    ...actual,
+    // Which requests are asked about is the real rule; the answer is "in no
+    // project" unless a test says otherwise.
+    resolveRestrictedFieldProjects: vi.fn(async () => new Map()),
+  };
+});
 
 vi.mock("~/lib/services/dependencyGate", async (importOriginal) => {
   const actual =
@@ -1594,6 +1627,33 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
         action: "SSO_CONFIG_CHANGED",
         entityType: "SsoProvider",
         entityName: "saml-okta",
+      })
+    );
+  });
+
+  it("emits PASSKEY_REMOVED naming the passkey and its owner when one is deleted", async () => {
+    const { baseDb } = await import("~/lib/db");
+    const removed = { id: "passkey-1", name: "MacBook", userId: "user-2" };
+    (baseDb as any).passkey = {
+      findUnique: vi.fn().mockResolvedValue(removed),
+    };
+
+    const res = await run(
+      "passkey",
+      "delete",
+      { where: { id: "passkey-1" } },
+      removed
+    );
+
+    expect(res.status).toBe(200);
+    expect(captureAuditEvent).toHaveBeenCalledTimes(1);
+    expect(captureAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "PASSKEY_REMOVED",
+        entityType: "Passkey",
+        entityId: "passkey-1",
+        entityName: "MacBook",
+        metadata: expect.objectContaining({ passkeyOwnerId: "user-2" }),
       })
     );
   });
@@ -3186,6 +3246,19 @@ describe("model API write gate frame", () => {
       body: { where: { id: { in: [5] } }, data: { id: { decrement: 1 } } },
       answer: { error: { code: "ID_CHANGE_NOT_PERMITTED" } },
     },
+    {
+      rejection: { code: "ISSUES_NOT_PERMITTED" },
+      method: "PATCH",
+      pathSegments: ["testRuns", "update"],
+      body: { where: { id: 5 }, data: { issues: { connect: [{ id: 1 }] } } },
+      answer: {
+        error: {
+          code: "ISSUES_NOT_PERMITTED",
+          message:
+            "You do not have permission to add or edit issues in this project.",
+        },
+      },
+    },
   ];
 
   it.each(refusals)(
@@ -3216,6 +3289,22 @@ describe("model API write gate frame", () => {
       expect((baseDb as any).$transaction).not.toHaveBeenCalled();
     }
   );
+
+  it("asks where the user may edit issues only for a write that can reach one", async () => {
+    await send("PATCH", ["testRuns", "update"], {
+      body: { where: { id: 5 }, data: { issues: { connect: [{ id: 1 }] } } },
+    });
+    await send("POST", ["repositoryCaseIssue", "create"], {
+      body: { data: { caseId: 1, issueId: 2 } },
+    });
+    await send("PATCH", ["testRuns", "update"], {
+      body: { where: { id: 5 }, data: { name: "Renamed" } },
+    });
+
+    expect(framesSeen[0]?.issueProjects).toEqual(new Set());
+    expect(framesSeen[1]?.issueProjects).toEqual(new Set());
+    expect(framesSeen[2]?.issueProjects).toBeUndefined();
+  });
 
   // These two are refused by plugins that act on every write of a signed-in
   // user. They throw their own error, which the handler alone would answer
@@ -3602,5 +3691,152 @@ describe("ZenStack chokepoint reads the args the handler runs", () => {
     expect(decodeModelApiQuery(params.get("q")!, null)).toEqual({
       where: { id: undefined },
     });
+  });
+});
+
+describe("ZenStack chokepoint reconnects an unlinked issue before an upsert", () => {
+  const URL_12 = "https://gitlab.example.com/group/app/-/issues/12";
+  const upsertBody = {
+    where: { externalId_integrationId: { externalId: "12", integrationId: 9 } },
+    create: {
+      name: "group/app#12",
+      title: "Issue 12",
+      externalId: "12",
+      externalKey: "group/app#12",
+      externalUrl: URL_12,
+      integration: { connect: { id: 9 } },
+      project: { connect: { id: 3 } },
+    },
+    update: { externalUrl: URL_12 },
+  };
+  let issue: { findFirst: any; updateMany: any; findUnique: any };
+  let order: string[];
+
+  function makeRequest(pathSegments: string[], body: unknown): NextRequest {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    return {
+      method: "POST",
+      headers,
+      url: `http://localhost:3000/api/model/${pathSegments.join("/")}`,
+      clone() {
+        return this;
+      },
+      async text() {
+        return JSON.stringify(body);
+      },
+    } as unknown as NextRequest;
+  }
+
+  async function send(pathSegments: string[], body: unknown) {
+    const route = await import("./route");
+    return route.POST(makeRequest(pathSegments, body), {
+      params: Promise.resolve({ path: pathSegments }),
+    });
+  }
+
+  async function signIn(access: "USER" | "ADMIN") {
+    const user = { id: "user-1", email: "u@e.com", name: "U", access };
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({ user });
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockResolvedValue(user);
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { extractBearerToken } = await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue(null);
+    await stubPostWriteWork();
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue({});
+    const { resolveCanCloseForWrite } =
+      await import("~/lib/services/completionAccess");
+    (resolveCanCloseForWrite as any).mockReset();
+    (resolveCanCloseForWrite as any).mockImplementation(
+      async () => new Map<string, boolean>()
+    );
+
+    const { syncIssueToElasticsearch } = await import("~/services/issueSearch");
+    (syncIssueToElasticsearch as any).mockResolvedValue(undefined);
+
+    order = [];
+    issue = {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue({ id: 40 }),
+      updateMany: vi.fn(async () => {
+        order.push("reconnect");
+        return { count: 1 };
+      }),
+    };
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).issue = issue;
+    baseHandlerMock.mockReset();
+    baseHandlerMock.mockImplementation(async () => {
+      order.push("upsert");
+      return new Response(JSON.stringify({ data: { id: 40 } }), {
+        status: 200,
+      });
+    });
+  });
+
+  it("reconnects the project's record first, for a user who may write issues there", async () => {
+    await signIn("USER");
+    issueAccess.projects = new Set([3]);
+
+    const res = await send(["issue", "upsert"], upsertBody);
+
+    expect(res.status).toBe(200);
+    const where = issue.findFirst.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      integrationId: null,
+      externalUrl: {
+        in: [URL_12, "https://gitlab.example.com/group/app/-/work_items/12"],
+      },
+      projectVisibility: { some: { projectId: 3 } },
+    });
+    expect(issue.updateMany).toHaveBeenCalledWith({
+      where: { id: 40, integrationId: null },
+      data: { integrationId: 9, externalId: "12" },
+    });
+    expect(order).toEqual(["reconnect", "upsert"]);
+  });
+
+  it("leaves the records alone for a user who may not write issues in the project", async () => {
+    await signIn("USER");
+    issueAccess.projects = new Set([4]);
+
+    await send(["issue", "upsert"], upsertBody);
+
+    expect(issue.findFirst).not.toHaveBeenCalled();
+    expect(issue.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reconnects for a system administrator, still inside the project", async () => {
+    await signIn("ADMIN");
+
+    await send(["issue", "upsert"], upsertBody);
+
+    expect(issue.findFirst.mock.calls[0][0].where.projectVisibility).toEqual({
+      some: { projectId: 3 },
+    });
+    expect(issue.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing for an upsert that carries no tracker URL", async () => {
+    await signIn("ADMIN");
+    const { externalUrl: _externalUrl, ...create } = upsertBody.create;
+
+    await send(["issue", "upsert"], { ...upsertBody, create });
+
+    expect(issue.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a write to another model", async () => {
+    await signIn("ADMIN");
+
+    await send(["milestones", "upsert"], upsertBody);
+
+    expect(issue.findFirst).not.toHaveBeenCalled();
   });
 });

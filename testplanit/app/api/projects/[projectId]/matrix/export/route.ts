@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
@@ -14,6 +13,8 @@ import { readRecordKeyConfig } from "~/lib/services/recordKeyConfig";
 import { formatRecordKey, RECORD_TYPES } from "~/lib/recordKey";
 import { matrixFiltersSchema } from "~/lib/schemas/matrixFiltersSchema";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * GET /api/projects/[projectId]/matrix/export
@@ -65,24 +66,18 @@ import { authOptions } from "~/server/auth";
  * ApplicationArea's `canReadSensitive` grant — not a new permission.
  * System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -133,7 +128,8 @@ export async function GET(
     }
 
     const viewerCanReadSensitive = await resolveCanReadSensitive(
-      session.user.id
+      session.user.id,
+      projectId
     );
 
     let axes;
@@ -192,12 +188,14 @@ export async function GET(
           }
           row.Status = status?.name ?? "Not run";
           row["Recorded at"] = cell?.mostRecentCompletedAt ?? "";
-          // One run per cell column means the first iteration's run metadata
-          // is the canonical run identity for the row. When the cell is
-          // empty (no iterations yet), leave run name + id blank.
-          const firstIter = cell?.iterations[0];
-          row["Run name"] = firstIter?.runName ?? "";
-          row["Run id"] = firstIter?.runId ?? "";
+          // The run that "Recorded at" belongs to.
+          const latest = cell?.iterations.reduce((newest, iteration) =>
+            (iteration.completedAt ?? "") >= (newest.completedAt ?? "")
+              ? iteration
+              : newest
+          );
+          row["Run name"] = latest?.runName ?? "";
+          row["Run id"] = latest?.runId ?? "";
           rows.push(row);
         }
       }
@@ -251,3 +249,5 @@ export async function GET(
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export const GET = withRequestRouting(handleGET);

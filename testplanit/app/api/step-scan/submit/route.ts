@@ -9,6 +9,7 @@ import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
 import { ApplicationArea } from "~/zenstack/models";
 import { type StepScanJobData } from "~/workers/stepSequenceScanWorker";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const submitSchema = z.object({
   projectId: z.number().int().positive(),
@@ -16,7 +17,7 @@ const submitSchema = z.object({
   minSteps: z.number().int().min(2).max(20).default(3),
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   // 1. Auth
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const parsed = submitSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request", details: parsed.error.flatten() },
+        { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
       );
     }
@@ -116,3 +117,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

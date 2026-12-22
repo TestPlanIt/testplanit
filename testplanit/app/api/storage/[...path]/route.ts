@@ -5,6 +5,7 @@ import { isInlineContentType } from "~/lib/storageUploads";
 import { getServerAuthSession } from "~/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { Readable } from "stream";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 function isValidObjectPath(path: string[]): boolean {
   return (
@@ -29,7 +30,7 @@ function isValidObjectPath(path: string[]): boolean {
  * Example: GET /api/storage/uploads/project-icons/icon_123.png
  * Fetches: s3://bucket-name/uploads/project-icons/icon_123.png
  */
-export async function GET(
+async function handleGET(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
@@ -114,3 +115,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

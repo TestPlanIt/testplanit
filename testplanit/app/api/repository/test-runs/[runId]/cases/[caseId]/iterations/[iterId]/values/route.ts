@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -10,16 +9,23 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
+import {
   buildIterationOverrideSchema,
   type OverrideParameterSchemaEntry,
 } from "~/lib/schemas/iterationOverrideSchema";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { userCanMutateResults } from "~/lib/services/resultGuards";
 import {
   redactValues,
   withoutMaskedValues,
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * Phase 3 Wave 5 (Task 12) — Iteration values override endpoint.
@@ -47,21 +53,15 @@ const bodySchema = z.object({
  * for example, `TestCaseRestrictedFields` does not also unlock iteration
  * values. System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 function parseSnapshotParameters(
@@ -115,7 +115,7 @@ function toAuditSchema(
   }));
 }
 
-export const PATCH = withAuditContext(
+const handlePATCH = withAuditContext(
   async (
     req: NextRequest,
     {
@@ -176,11 +176,17 @@ export const PATCH = withAuditContext(
           id: true,
           rowIndex: true,
           valuesJson: true,
+          statusId: true,
           dataSetSnapshotId: true,
           testRunCase: {
             select: {
+              assignedToId: true,
               testRun: {
-                select: { projectId: true, isCompleted: true },
+                select: {
+                  projectId: true,
+                  createdById: true,
+                  isCompleted: true,
+                },
               },
             },
           },
@@ -188,6 +194,21 @@ export const PATCH = withAuditContext(
       });
       if (!iteration) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // The values decide what a result stands for, so changing them takes
+      // what recording one takes.
+      const { testRun, assignedToId } = iteration.testRunCase;
+      if (
+        !(await userCanMutateResults(session.user.id, testRun.projectId, {
+          testRunCreatedById: testRun.createdById,
+          assignedToId,
+        }))
+      ) {
+        return NextResponse.json(
+          { error: "Permission denied", code: "PERMISSION_DENIED" },
+          { status: 403 }
+        );
       }
 
       // A completed run is frozen: the values a row was executed with are
@@ -198,6 +219,19 @@ export const PATCH = withAuditContext(
           {
             error: "This test run is completed and can no longer be modified",
             code: "RUN_COMPLETED",
+          },
+          { status: 409 }
+        );
+      }
+
+      // The same goes for a row that has a result: its history shows these
+      // values as the ones the result was recorded with.
+      if (iteration.statusId !== null) {
+        return NextResponse.json(
+          {
+            error:
+              "This iteration has a result. Reset the result before overriding its values.",
+            code: "ITERATION_HAS_RESULT",
           },
           { status: 409 }
         );
@@ -240,7 +274,8 @@ export const PATCH = withAuditContext(
       const beforeValues =
         (stored?.valuesJson as Record<string, unknown> | null) ?? {};
       const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id
+        session.user.id,
+        iteration.testRunCase.testRun.projectId
       );
       const snapshotRows = Array.isArray(snapshot.rowsJson)
         ? (snapshot.rowsJson as Array<Record<string, unknown>>)
@@ -270,7 +305,15 @@ export const PATCH = withAuditContext(
       });
 
       // Post-commit audit emission. Best-effort — never block the response.
-      const auditSchema = toAuditSchema(paramSchema);
+      // Sensitive values are masked in the audit entry whoever made the
+      // change: the entry is read later by people without the grant.
+      const sensitive = (
+        await sensitiveNamesByRunCase(baseDb as never, [caseId])
+      ).get(caseId);
+      const auditSchema = withSensitiveNames(
+        toAuditSchema(paramSchema),
+        sensitive ?? new Set()
+      );
       captureAuditEvent({
         action: "ITERATION_VALUES_OVERRIDDEN",
         entityType: "TestRunCaseIteration",
@@ -279,12 +322,8 @@ export const PATCH = withAuditContext(
         userId: session.user.id,
         metadata: {
           rowIndex: iteration.rowIndex,
-          before: redactValues(
-            snapshotRow,
-            auditSchema,
-            viewerCanReadSensitive
-          ),
-          after: redactValues(afterValues, auditSchema, viewerCanReadSensitive),
+          before: redactValues(snapshotRow, auditSchema, false),
+          after: redactValues(afterValues, auditSchema, false),
           testRunCaseId: caseId,
           testRunId: runId,
         },
@@ -309,3 +348,5 @@ export const PATCH = withAuditContext(
     }
   }
 );
+
+export const PATCH = withRequestRouting(handlePATCH);

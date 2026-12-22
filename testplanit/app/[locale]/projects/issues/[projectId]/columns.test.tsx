@@ -49,6 +49,7 @@ const translations = {
   description: "Description",
   status: "Status",
   priority: "Priority",
+  labels: "Labels",
   lastSyncedAt: "Last synced",
   testCases: "Test cases",
   sessions: "Sessions",
@@ -85,6 +86,31 @@ function Cell({
 }
 
 describe("useIssueColumns", () => {
+  it("has a Labels column that shows the issue's tracker labels", () => {
+    const { result } = renderHook(() => useIssueColumns({ translations }));
+    const column = result.current.find((c) => c.id === "labels");
+    if (!column?.cell) throw new Error("no labels column");
+
+    render(
+      createElement(column.cell as ComponentType<{ row: unknown }>, {
+        row: { original: { ...issue, data: { labels: ["bug", "backend"] } } },
+      })
+    );
+
+    expect(column.header).toBe("Labels");
+    expect(screen.getByText("bug")).toBeInTheDocument();
+    expect(screen.getByText("backend")).toBeInTheDocument();
+  });
+
+  it("keeps the Labels column when the other synced columns are dropped", () => {
+    const { result } = renderHook(() =>
+      useIssueColumns({ translations, hideSyncedFields: true })
+    );
+
+    expect(result.current.some((c) => c.id === "priority")).toBe(false);
+    expect(result.current.some((c) => c.id === "labels")).toBe(true);
+  });
+
   it("keeps the same column definitions while counts load and finish loading", () => {
     let countsLoading = true;
     const wrapper = ({ children }: { children: ReactNode }) => (

@@ -157,12 +157,24 @@ export const NOTIFICATION_CATALOGUE: readonly NotificationCatalogueEntry[] = [
     audience: "everyone",
     optional: true,
   },
+  {
+    type: NotificationType.CASES_UPDATED,
+    group: "aiAndJobs",
+    audience: "everyone",
+    optional: true,
+  },
   // Integrations — an expired credential blocks the user's own syncs.
   {
     type: NotificationType.INTEGRATION_AUTH_EXPIRED,
     group: "integrations",
     audience: "everyone",
     optional: false,
+  },
+  {
+    type: NotificationType.WEBHOOK_ENDPOINT_DISABLED,
+    group: "integrations",
+    audience: "everyone",
+    optional: true,
   },
   // System — an admin broadcast is the one channel that reaches everyone.
   {
@@ -180,6 +192,12 @@ export const NOTIFICATION_CATALOGUE: readonly NotificationCatalogueEntry[] = [
   // Administration
   {
     type: NotificationType.USER_REGISTERED,
+    group: "administration",
+    audience: "admin",
+    optional: true,
+  },
+  {
+    type: NotificationType.NEW_RELEASE_AVAILABLE,
     group: "administration",
     audience: "admin",
     optional: true,

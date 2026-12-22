@@ -133,29 +133,35 @@ export function EditMilestoneType({
         },
       });
 
-      await deleteManyMilestoneTypesAssignment({
-        where: {
-          milestoneTypeId: milestoneType.id,
-          project: { isDeleted: false },
-        },
-      });
-
-      if (Array.isArray(data.projects) && data.isDefault === false) {
-        await createManyMilestoneTypesAssignment({
-          data: data.projects.map((projectId) => ({
+      // Only the difference is written, so a project never loses the
+      // milestone type while the save is in flight.
+      if (data.isDefault) {
+        if (Array.isArray(data.projects) && projects && projects.length > 0) {
+          await createManyMilestoneTypesAssignment({
+            data: projects.map((project) => ({
+              milestoneTypeId: milestoneType.id,
+              projectId: project.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      } else if (Array.isArray(data.projects)) {
+        await deleteManyMilestoneTypesAssignment({
+          where: {
             milestoneTypeId: milestoneType.id,
-            projectId: projectId,
-          })),
+            project: { isDeleted: false },
+            projectId: { notIn: data.projects },
+          },
         });
-      }
-
-      if (Array.isArray(data.projects) && data.isDefault) {
-        await createManyMilestoneTypesAssignment({
-          data: (projects || []).map((project) => ({
-            milestoneTypeId: milestoneType.id,
-            projectId: project.id,
-          })),
-        });
+        if (data.projects.length > 0) {
+          await createManyMilestoneTypesAssignment({
+            data: data.projects.map((projectId) => ({
+              milestoneTypeId: milestoneType.id,
+              projectId: projectId,
+            })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       onClose();
@@ -189,8 +195,8 @@ export function EditMilestoneType({
               </DialogDescription>
             </DialogHeader>
             <div>
-              <div className="w-16 h-full">
-                <FormLabel className="whitespace-nowrap flex items-center">
+              <div className="h-full w-16">
+                <FormLabel className="flex items-center whitespace-nowrap">
                   {tCommon("fields.icon")}
                   <HelpPopover helpKey="milestoneType.icon" />
                 </FormLabel>
@@ -208,7 +214,7 @@ export function EditMilestoneType({
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="milestoneType.name" />
                   </FormLabel>
@@ -224,7 +230,7 @@ export function EditMilestoneType({
               name="isDefault"
               render={({ field }) => (
                 <FormItem>
-                  <div className="flex flex-row items-center space-x-3 space-y-0">
+                  <div className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -235,7 +241,7 @@ export function EditMilestoneType({
                         disabled={milestoneType.isDefault}
                       />
                     </FormControl>
-                    <FormLabel className="flex items-center mt-0!">
+                    <FormLabel className="mt-0! flex items-center">
                       {tCommon("fields.default")}
                       <HelpPopover helpKey="milestoneType.isDefault" />
                     </FormLabel>
@@ -326,7 +332,7 @@ export function EditMilestoneType({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

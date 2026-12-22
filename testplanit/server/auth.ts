@@ -23,6 +23,7 @@ import EmailProvider from "next-auth/providers/email";
 import GoogleProvider from "next-auth/providers/google";
 
 import { updateAuditContext } from "~/lib/auditContext";
+import { authorizePasskey } from "~/lib/passkey";
 import { checkRateLimit } from "~/lib/auth-security";
 import {
   authorizePasswordlessComplete,
@@ -34,11 +35,19 @@ import { auditAuthEvent } from "~/lib/services/auditLog";
 import { isEmailDomainAllowed } from "~/lib/utils/email-domain-validation";
 import { isForceSsoEnabled } from "~/lib/utils/force-sso";
 import { needsEmailVerification } from "~/lib/auth/emailVerification";
+import { withPrimary } from "~/lib/db/routingContext";
+import {
+  isLocalCredentialProvider,
+  PASSKEY_PROVIDER_ID,
+} from "~/lib/auth/providers";
 import { signSignInToken, verifySignInToken } from "~/lib/auth/signInTokens";
 import { passwordChangedSinceIssue } from "~/lib/auth/sessionInvalidation";
 import { resolveSsoConfig } from "~/lib/auth/ssoConfig";
 import { db } from "~/server/db";
 import { createCustomDbAdapter } from "./auth-adapter";
+import { registerMagicLinkUser } from "~/lib/auth/magicLinkRegistration";
+import { registerLdapUser } from "~/lib/auth/ldapRegistration";
+import { LDAP_PROVIDER_ID, authorizeLdap } from "~/lib/auth/ldapSignIn";
 import { authCookies, secureAuthCookiesEnabled } from "~/lib/auth/cookieScope";
 
 /**
@@ -321,6 +330,31 @@ async function getDynamicProviders() {
 /**
  * Get auth options dynamically
  */
+/**
+ * The account row a session check decides on. A read that would end the
+ * session is repeated on the primary: on a browser GET the first one can come
+ * from a read replica that has not yet seen a new or just-changed account.
+ */
+async function readSessionAccount<
+  T extends {
+    isActive: boolean;
+    isDeleted: boolean;
+    emailVerified: Date | string | null;
+    authMethod: string | null;
+  },
+>(read: () => Promise<T | null>): Promise<T | null> {
+  const account = await read();
+  if (
+    account &&
+    account.isActive !== false &&
+    !account.isDeleted &&
+    !needsEmailVerification(account)
+  ) {
+    return account;
+  }
+  return withPrimary(read);
+}
+
 export async function getAuthOptions(): Promise<NextAuthOptions> {
   const dynamicProviders = await getDynamicProviders();
 
@@ -370,16 +404,18 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
           // weakening either guard. passwordChangedAt is now fetched even for
           // auth methods that ignore it, which costs one extra column on a
           // primary-key lookup and saves a whole round trip.
-          const freshUser = await db.user.findUnique({
-            where: { id: session.user.id },
-            select: {
-              passwordChangedAt: true,
-              isActive: true,
-              isDeleted: true,
-              emailVerified: true,
-              authMethod: true,
-            },
-          });
+          const freshUser = await readSessionAccount(() =>
+            db.user.findUnique({
+              where: { id: session.user.id },
+              select: {
+                passwordChangedAt: true,
+                isActive: true,
+                isDeleted: true,
+                emailVerified: true,
+                authMethod: true,
+              },
+            })
+          );
 
           // SECURITY-03: password changed after this JWT was issued. Only
           // meaningful for credential-based users (SECURITY-04). Evaluated
@@ -441,7 +477,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
       },
       async signIn({ user, account }) {
         // For OAuth/SSO sign-ins
-        if (account?.provider !== "credentials") {
+        if (!isLocalCredentialProvider(account?.provider)) {
           // First check if user exists by email (not by ID, since ID might not
           // exist yet). Emails match case-insensitively; an exact-cased row
           // wins when case-variant duplicates exist.
@@ -623,7 +659,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
           }
 
           // Check if 2FA verification is required for SSO logins
-          if (account && account.provider !== "credentials") {
+          if (account && !isLocalCredentialProvider(account.provider)) {
             const registrationSettings =
               await db.registrationSettings.findFirst();
             if (registrationSettings?.force2FAAllLogins) {
@@ -672,11 +708,37 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               // including for sign-ins requested before it was.
               authorize: async (credentials: any, req: any) =>
                 (await isMagicLinkSignInEnabled(db))
-                  ? authorizePasswordlessComplete(db)(credentials, req)
+                  ? authorizePasswordlessComplete(db, {
+                      registerUnknownEmail: registerMagicLinkUser(db),
+                    })(credentials, req)
                   : null,
             }),
           ]
         : []),
+      // Passkey (WebAuthn) sign-in. The authorizer refuses while passkeys
+      // are switched off or Force SSO is on, so the provider is always listed.
+      CredentialsProvider({
+        id: PASSKEY_PROVIDER_ID,
+        name: "Passkey",
+        credentials: {
+          response: { type: "text" },
+          challengeToken: { type: "text" },
+        },
+        authorize: authorizePasskey(db),
+      }),
+      // Directory (LDAP) sign-in. The authorizer refuses unless the named
+      // directory is configured and switched on, so the provider is always
+      // listed. The session callbacks treat it as an identity provider.
+      CredentialsProvider({
+        id: LDAP_PROVIDER_ID,
+        name: "LDAP",
+        credentials: {
+          providerId: { type: "text" },
+          username: { type: "text" },
+          password: { type: "password" },
+        },
+        authorize: authorizeLdap(db, { registerUser: registerLdapUser(db) }),
+      }),
       // Dynamic providers from database
       ...dynamicProviders,
       // Fallback Google OAuth Provider from environment variables (for backward compatibility)
@@ -788,16 +850,18 @@ export const authOptions: NextAuthOptions = {
         // either guard. passwordChangedAt is now fetched even for auth methods
         // that ignore it, which costs one extra column on a primary-key lookup
         // and saves a whole round trip.
-        const freshUser = await db.user.findUnique({
-          where: { id: session.user.id },
-          select: {
-            passwordChangedAt: true,
-            isActive: true,
-            isDeleted: true,
-            emailVerified: true,
-            authMethod: true,
-          },
-        });
+        const freshUser = await readSessionAccount(() =>
+          db.user.findUnique({
+            where: { id: session.user.id },
+            select: {
+              passwordChangedAt: true,
+              isActive: true,
+              isDeleted: true,
+              emailVerified: true,
+              authMethod: true,
+            },
+          })
+        );
 
         // SECURITY-03: password changed after this JWT was issued. Only
         // meaningful for credential-based users (SECURITY-04). Evaluated FIRST
@@ -855,7 +919,7 @@ export const authOptions: NextAuthOptions = {
     },
     async signIn({ user, account }) {
       // For OAuth/SSO sign-ins
-      if (account?.provider !== "credentials") {
+      if (!isLocalCredentialProvider(account?.provider)) {
         // First check if user exists by email (not by ID, since ID might not
         // exist yet). Emails match case-insensitively; an exact-cased row
         // wins when case-variant duplicates exist.
@@ -1016,7 +1080,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Check if 2FA verification is required for SSO logins
-        if (account && account.provider !== "credentials") {
+        if (account && !isLocalCredentialProvider(account.provider)) {
           const registrationSettings =
             await db.registrationSettings.findFirst();
           if (registrationSettings?.force2FAAllLogins) {

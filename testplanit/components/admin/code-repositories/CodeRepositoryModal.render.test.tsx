@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -38,6 +37,23 @@ vi.mock("@/components/ui/help-popover", () => ({ HelpPopover: () => null }));
 const upsertRepository = vi.fn();
 const updateRepository = vi.fn();
 let liveRepositories: Array<{ id: number; name: string }> = [];
+const { mockAccessSave } = vi.hoisted(() => ({
+  mockAccessSave: vi.fn().mockResolvedValue(true),
+}));
+// The list of projects has its own tests; here it only has to be saved.
+vi.mock("../ConnectionProjectAccess", () => ({
+  useConnectionProjectAccess: () => ({
+    value: { limitToProjects: false, grants: [] },
+    setValue: vi.fn(),
+    impact: null,
+    save: mockAccessSave,
+    isLoading: false,
+  }),
+  ConnectionProjectAccessField: ({ kind }: { kind: string }) => (
+    <div data-testid="connection-project-access" data-kind={kind} />
+  ),
+}));
+
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     codeRepository: {
@@ -66,8 +82,9 @@ function submit() {
 describe("CodeRepositoryModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    upsertRepository.mockResolvedValue({});
+    upsertRepository.mockResolvedValue({ id: 21 });
     updateRepository.mockResolvedValue({});
+    mockAccessSave.mockResolvedValue(true);
     liveRepositories = [
       { id: 9, name: "iOS Repository" },
       { id: 3, name: "Payments API" },
@@ -108,6 +125,11 @@ describe("CodeRepositoryModal", () => {
     expect(data).not.toHaveProperty("credentials");
     expect(data).toMatchObject({ name: "iOS Repository", status: "ACTIVE" });
     expect(onSaved).toHaveBeenCalled();
+    // Its list of projects is saved for the same connection.
+    expect(screen.getByTestId("connection-project-access").dataset.kind).toBe(
+      "codeRepository"
+    );
+    expect(mockAccessSave).toHaveBeenCalledWith(9);
   });
 
   it("sends only the retyped secret on edit", async () => {
@@ -172,6 +194,27 @@ describe("CodeRepositoryModal", () => {
     });
     expect(toast.success).toHaveBeenCalledWith(
       "admin.codeRepositories.repositoryCreated"
+    );
+    // The new connection's id comes back from the save.
+    expect(mockAccessSave).toHaveBeenCalledWith(21);
+  });
+
+  it("says so when the list of projects could not be saved", async () => {
+    mockAccessSave.mockResolvedValue(false);
+    render(
+      <CodeRepositoryModal
+        repository={existing}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+
+    submit();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "admin.connectionAccess.saveFailed"
+      )
     );
   });
 });

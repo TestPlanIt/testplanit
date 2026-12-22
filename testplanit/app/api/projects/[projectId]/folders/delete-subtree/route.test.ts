@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   userHasAreaPermission: vi.fn(),
   queryRaw: vi.fn(),
-  casesUpdateMany: vi.fn(),
+  softDeleteCases: vi.fn(),
+  announce: vi.fn(),
+  syncCases: vi.fn(),
   executeRaw: vi.fn(),
 }));
 
@@ -33,12 +35,18 @@ vi.mock("~/lib/services/areaPermission", () => ({
 vi.mock("~/lib/db", () => ({
   baseDb: { $queryRaw: mocks.queryRaw },
 }));
+const TX = { $executeRaw: mocks.executeRaw };
 vi.mock("~/lib/audit/auditedTransaction", () => ({
-  auditedTransaction: (fn: (tx: unknown) => unknown) =>
-    fn({
-      repositoryCases: { updateMany: mocks.casesUpdateMany },
-      $executeRaw: mocks.executeRaw,
-    }),
+  auditedTransaction: (fn: (tx: unknown) => unknown) => fn(TX),
+}));
+vi.mock("~/lib/services/bulkCaseDelete", () => ({
+  softDeleteCases: mocks.softDeleteCases,
+}));
+vi.mock("~/lib/multiTenantDb", () => ({
+  getCurrentTenantId: () => "tenant-a",
+}));
+vi.mock("~/services/repositoryCaseSync", () => ({
+  syncRepositoryCasesInChunks: mocks.syncCases,
 }));
 
 import { POST } from "./route";
@@ -60,7 +68,11 @@ beforeEach(() => {
     isDeleted: false,
   });
   mocks.queryRaw.mockResolvedValue([{ id: 5 }, { id: 6 }]);
-  mocks.casesUpdateMany.mockResolvedValue({ count: 3 });
+  mocks.softDeleteCases.mockResolvedValue({
+    caseIds: [11, 12, 13],
+    announceCancelledReviews: mocks.announce,
+  });
+  mocks.syncCases.mockResolvedValue(true);
   mocks.executeRaw.mockResolvedValue(2);
 });
 
@@ -78,10 +90,32 @@ describe("POST /api/projects/[projectId]/folders/delete-subtree", () => {
       "TestCaseRepository",
       "canDelete"
     );
-    expect(mocks.casesUpdateMany).toHaveBeenCalledWith({
-      where: { projectId: 42, folderId: { in: [5, 6] }, isDeleted: false },
-      data: { isDeleted: true },
+    expect(mocks.softDeleteCases).toHaveBeenCalledWith(TX, {
+      projectId: 42,
+      folderIds: [5, 6],
     });
+  });
+
+  it("announces cancelled reviews and updates the search index once the delete is in", async () => {
+    mocks.userHasAreaPermission.mockResolvedValue(true);
+
+    await call();
+
+    expect(mocks.announce).toHaveBeenCalledTimes(1);
+    expect(mocks.syncCases).toHaveBeenCalledWith([11, 12, 13], "tenant-a");
+  });
+
+  it("leaves the search index alone for a subtree with no cases", async () => {
+    mocks.userHasAreaPermission.mockResolvedValue(true);
+    mocks.softDeleteCases.mockResolvedValue({
+      caseIds: [],
+      announceCancelledReviews: mocks.announce,
+    });
+
+    const res = await call();
+
+    expect(await res.json()).toEqual({ deletedCases: 0, deletedFolders: 2 });
+    expect(mocks.syncCases).not.toHaveBeenCalled();
   });
 
   it("refuses a role without Delete and writes nothing", async () => {
@@ -91,7 +125,7 @@ describe("POST /api/projects/[projectId]/folders/delete-subtree", () => {
 
     expect(res.status).toBe(403);
     expect(mocks.queryRaw).not.toHaveBeenCalled();
-    expect(mocks.casesUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.softDeleteCases).not.toHaveBeenCalled();
     expect(mocks.executeRaw).not.toHaveBeenCalled();
   });
 
@@ -106,6 +140,6 @@ describe("POST /api/projects/[projectId]/folders/delete-subtree", () => {
       isDeleted: false,
     });
     expect((await call()).status).toBe(404);
-    expect(mocks.casesUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.softDeleteCases).not.toHaveBeenCalled();
   });
 });

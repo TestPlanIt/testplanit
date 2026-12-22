@@ -34,8 +34,17 @@
 // by the Phase 7 E2E pass: GUC attribution lands in the mutation's tx via the
 // before-hook client; onEntityMutation fires once per affected entity, so we
 // iterate (v2 only hooked single-row operations).
+import {
+  linkStepReferencesOnWrite,
+  type StepReferenceReader,
+} from "~/lib/services/stepReferenceWrites";
 import { definePlugin } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
+import {
+  deferredRunCasesStore,
+  insertDeferredRunCases,
+  takeNestedRunCases,
+} from "~/lib/runCaseBulkCreate";
 
 import {
   normalizeRichTextWrite,
@@ -80,9 +89,12 @@ import {
   assertValidCaseLink,
   type CaseLinkReader,
 } from "~/lib/caseLinkCycleGuard";
+import { getModelApiWriteGate } from "~/lib/modelApiWriteGate";
 import {
   assertRestrictedFieldWrite,
+  assertRestrictedSessionResultFieldWrite,
   type RestrictedFieldReader,
+  type SessionResultFieldReader,
 } from "~/lib/restrictedFieldGuard";
 import {
   assertRunNotReopened,
@@ -158,6 +170,10 @@ import {
   projectHasActiveAlertRules,
 } from "~/lib/services/alertEnqueue";
 import { snapshotAutomatedFlip } from "~/lib/services/caseAutomatedVersioning";
+import {
+  enqueueRunResultComments,
+  resultCommentIntegrationId,
+} from "~/lib/integrations/resultCommentEnqueue";
 
 // Models whose standalone hooked-client writes set the app.audit_context GUC so
 // the CDC trigger records the acting user. When the write is already inside an
@@ -251,6 +267,8 @@ export const GUC_MODELS = new Set<string>([
   "GroupProjectPermission",
   "GroupAssignment",
   "RolePermission",
+  "IntegrationGrant",
+  "CodeRepositoryGrant",
 ]);
 
 // Every soft-deletable model also gets the GUC, regardless of GUC_MODELS: the
@@ -620,6 +638,12 @@ export const sideEffectsPlugin = definePlugin(schema, {
     // every writer that goes through the ORM instead of trusting each call
     // site. See lib/richTextColumns.ts.
     if (RICH_TEXT_WRITE_OPERATIONS.has(operation)) {
+      if (model === "Steps") {
+        await linkStepReferencesOnWrite(
+          args,
+          client.$unuseAll() as unknown as StepReferenceReader
+        );
+      }
       normalizeRichTextWrite(model, args);
       if (model === "CaseFieldValues") {
         await assertRestrictedFieldWrite(
@@ -635,6 +659,22 @@ export const sideEffectsPlugin = definePlugin(schema, {
           operation,
           args,
           client.$unuseAll() as unknown as FieldTypeReader
+        );
+      }
+      // Inside the model API's frame writeGatePlugin makes this decision on
+      // the rows the write changes, whatever the request looked like; this
+      // reading of the request is for a user's write made outside it.
+      if (
+        (model === "ResultFieldValues" || model === "SessionResults") &&
+        !getModelApiWriteGate()
+      ) {
+        await assertRestrictedSessionResultFieldWrite(
+          model,
+          operation,
+          args,
+          (client as unknown as { $auth?: { id?: string; access?: string } })
+            .$auth,
+          client.$unuseAll() as unknown as SessionResultFieldReader
         );
       }
     }
@@ -725,7 +765,18 @@ export const sideEffectsPlugin = definePlugin(schema, {
       );
     }
 
-    const result = await proceed(args as never);
+    // A run created with a nested `createMany` of its cases: the rows are
+    // taken out here and inserted in chunks by the after-create hook below,
+    // inside the same transaction (see lib/runCaseBulkCreate.ts).
+    const deferredRunCases =
+      model === "TestRuns" && operation === "create"
+        ? takeNestedRunCases(args)
+        : null;
+    const result = deferredRunCases
+      ? await deferredRunCasesStore.run(deferredRunCases, () =>
+          proceed(args as never)
+        )
+      : await proceed(args as never);
 
     if (afterRestore) {
       // Bookkeeping on rows the write just restored; never fails the write.
@@ -871,25 +922,50 @@ export const sideEffectsPlugin = definePlugin(schema, {
               const row = after[i];
               const old = before[i] ?? null;
               if (!row?.id) continue;
+              // The cases a create carried as a nested `createMany` go in
+              // first, so the events below describe the finished run.
+              if (!old && action === "create") {
+                await insertDeferredRunCases(client, row.id);
+              }
               if (row.projectId != null) {
                 if (old) {
                   await emitTestRunUpdateEvents(old, row, tx);
-                  // Alerts (#651): run metrics that wait for
-                  // completion are evaluated when the run first completes.
-                  if (
-                    row.isCompleted === true &&
-                    old.isCompleted !== true &&
-                    typeof tx.alertRule?.count === "function" &&
-                    (await projectHasActiveAlertRules(tx, row.projectId))
-                  ) {
-                    const { getCurrentTenantId } =
-                      await import("~/lib/multiTenantDb");
-                    void enqueueAlertRunEvaluation({
-                      runId: row.id,
-                      projectId: row.projectId,
-                      trigger: "completion",
-                      tenantId: getCurrentTenantId(),
-                    });
+                  if (row.isCompleted === true && old.isCompleted !== true) {
+                    // A run that completes posts its results on the tracker
+                    // issues it covers, where the project switched that on.
+                    if (
+                      typeof tx.projectIntegration?.findFirst === "function"
+                    ) {
+                      const integrationId = await resultCommentIntegrationId(
+                        tx,
+                        row.projectId
+                      );
+                      if (integrationId != null) {
+                        const { getCurrentTenantId } =
+                          await import("~/lib/multiTenantDb");
+                        void enqueueRunResultComments({
+                          runId: row.id,
+                          projectId: row.projectId,
+                          integrationId,
+                          tenantId: getCurrentTenantId(),
+                        });
+                      }
+                    }
+                    // Alerts (#651): run metrics that wait for
+                    // completion are evaluated when the run first completes.
+                    if (
+                      typeof tx.alertRule?.count === "function" &&
+                      (await projectHasActiveAlertRules(tx, row.projectId))
+                    ) {
+                      const { getCurrentTenantId } =
+                        await import("~/lib/multiTenantDb");
+                      void enqueueAlertRunEvaluation({
+                        runId: row.id,
+                        projectId: row.projectId,
+                        trigger: "completion",
+                        tenantId: getCurrentTenantId(),
+                      });
+                    }
                   }
                 }
                 // A new run. A duplicate carries the source run id — emit

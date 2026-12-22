@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -79,9 +80,28 @@ import {
   parseMarkdownTestCases,
   type ParsedMarkdownCase,
 } from "~/utils/markdownTestCaseParser";
+import {
+  convertTestRailSuiteToImportData,
+  parseTestRailXml,
+  TESTRAIL_DEFAULT_SUITE_NAME,
+  TestRailXmlError,
+  type TestRailSuite,
+} from "~/utils/testRailXmlParser";
+import {
+  convertTestLinkSpecToImportData,
+  isTestLinkXml,
+  parseTestLinkXml,
+  testLinkAttachmentToFile,
+  TestLinkXmlError,
+  TESTLINK_COLUMNS,
+  type TestLinkAttachment,
+  type TestLinkSpec,
+} from "~/utils/testLinkXmlParser";
+import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { generateHTMLFallback } from "~/utils/tiptapToHtml";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 interface ImportCasesWizardProps {
   onImportComplete?: () => void;
@@ -90,12 +110,16 @@ interface ImportCasesWizardProps {
   initialFile?: File | null;
 }
 
-type FileType = "csv" | "markdown";
+type FileType = "csv" | "markdown" | "testrail" | "testlink";
 
+// An XML file starts out as TestRail; reading it tells the two exports apart.
 const detectFileType = (file: File): FileType => {
   const ext = file.name.split(".").pop()?.toLowerCase();
+  if (ext === "xml") return "testrail";
   return ext === "md" || ext === "markdown" ? "markdown" : "csv";
 };
+
+const ALL_TESTRAIL_TEMPLATES = "__all__";
 
 type ImportLocation = "single_folder" | "root_folder" | "top_level";
 type Delimiter = "," | ";" | ":" | "|" | "\t";
@@ -190,6 +214,30 @@ export function ImportCasesWizard({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [rowMode, setRowMode] = useState<RowMode>("single");
   const [useAiParsing, setUseAiParsing] = useState(false);
+  const [testRailSuite, setTestRailSuite] = useState<TestRailSuite | null>(
+    null
+  );
+  const [testRailTemplate, setTestRailTemplate] = useState(
+    ALL_TESTRAIL_TEMPLATES
+  );
+  const [testRailSuiteFolder, setTestRailSuiteFolder] = useState(false);
+  const [testRailSuiteFolderName, setTestRailSuiteFolderName] = useState("");
+  const [testRailError, setTestRailError] = useState<
+    "invalid_xml" | "not_a_suite" | "no_cases" | null
+  >(null);
+  const [testLinkSpec, setTestLinkSpec] = useState<TestLinkSpec | null>(null);
+  const [testLinkNotes, setTestLinkNotes] = useState<{
+    attachments: TestLinkAttachment[][];
+    unreadEstimates: number;
+    folderDescriptions: { path: string[]; description: string }[];
+  } | null>(null);
+  // What the last conversion of the TestRail file left out or changed.
+  const [testRailNotes, setTestRailNotes] = useState<{
+    imageCount: number;
+    unreadEstimates: number;
+    casesWithVariables: number;
+    folderDescriptions: { path: string[]; description: string }[];
+  } | null>(null);
 
   // Page 2 state
   // const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
@@ -252,6 +300,75 @@ export function ImportCasesWizard({
       setFileType(detectFileType(initialFile));
     }
   }, [open, initialFile]);
+
+  // Read a TestRail export as soon as it is chosen, so the first page can
+  // show what it holds and offer the TestRail template filter.
+  useEffect(() => {
+    setTestRailSuite(null);
+    setTestRailTemplate(ALL_TESTRAIL_TEMPLATES);
+    setTestRailNotes(null);
+    setTestRailError(null);
+    setTestLinkSpec(null);
+    setTestLinkNotes(null);
+    if (!selectedFile || (fileType !== "testrail" && fileType !== "testlink")) {
+      return;
+    }
+
+    let cancelled = false;
+    selectedFile
+      .text()
+      .then((text) => {
+        if (cancelled) return;
+        if (fileType === "testrail" && isTestLinkXml(text)) {
+          setFileType("testlink");
+          return;
+        }
+        if (fileType === "testlink") {
+          const spec = parseTestLinkXml(text);
+          if (spec.cases.length === 0) {
+            setTestRailError("no_cases");
+            return;
+          }
+          setTestLinkSpec(spec);
+          // The suite tree is the point of this export; a single target
+          // folder would flatten it.
+          if (spec.suites.length > 0) {
+            setImportLocation((current) =>
+              current === "single_folder" ? "top_level" : current
+            );
+          }
+          return;
+        }
+        const suite = parseTestRailXml(text);
+        if (suite.cases.length === 0) {
+          setTestRailError("no_cases");
+          return;
+        }
+        setTestRailSuite(suite);
+        setTestRailSuiteFolderName(
+          suite.name && suite.name !== TESTRAIL_DEFAULT_SUITE_NAME
+            ? suite.name
+            : "TestRail"
+        );
+        // The section tree is the point of this export; a single target
+        // folder would flatten it.
+        setImportLocation((current) =>
+          current === "single_folder" ? "top_level" : current
+        );
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setTestRailError(
+          (error instanceof TestRailXmlError && error.code === "not_a_suite") ||
+            (error instanceof TestLinkXmlError && error.code === "not_testlink")
+            ? "not_a_suite"
+            : "invalid_xml"
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFile, fileType]);
 
   // Fetch data
   const { data: templates } = useClientQueries(schema).templates.useFindMany({
@@ -429,13 +546,7 @@ export function ImportCasesWizard({
   }, [currentPage, effectiveImportRows, fieldMappings, projectId]);
 
   // Check if project has an active LLM integration (for markdown parsing)
-  const { data: projectLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany({
-    where: { projectId, isActive: true },
-  });
-  const hasLlmIntegration =
-    projectLlmIntegrations && projectLlmIntegrations.length > 0;
+  const hasLlmIntegration = useProjectAi(projectId).model !== null;
 
   // Get template fields for mapping
   const selectedTemplate = templates?.find(
@@ -794,7 +905,42 @@ export function ImportCasesWizard({
     }
   };
 
+  // Convert the TestRail suite read on file selection into mappable rows.
+  const convertTestRailFile = () => {
+    if (!testRailSuite) return;
+    const data = convertTestRailSuiteToImportData(testRailSuite, {
+      template:
+        testRailTemplate === ALL_TESTRAIL_TEMPLATES ? null : testRailTemplate,
+      suiteFolderName:
+        testRailSuiteFolder && importLocation !== "single_folder"
+          ? testRailSuiteFolderName
+          : null,
+      imageMarker: t("importWizard.testRail.imageMarker"),
+    });
+    setParsedData(data.rows as ParsedCase[]);
+    setFieldMappings(createFieldMappings(data.columns));
+    setTestRailNotes({
+      imageCount: data.imageCount,
+      unreadEstimates: data.unreadEstimates.length,
+      casesWithVariables: data.casesWithVariables,
+      folderDescriptions: data.folderDescriptions,
+    });
+  };
+
   // Helper to detect columns from LLM-parsed cases
+  // Convert the TestLink export read on file selection into mappable rows.
+  const convertTestLinkFile = () => {
+    if (!testLinkSpec) return;
+    const data = convertTestLinkSpecToImportData(testLinkSpec);
+    setParsedData(data.rows as ParsedCase[]);
+    setFieldMappings(createFieldMappings(data.columns));
+    setTestLinkNotes({
+      attachments: data.attachments,
+      unreadEstimates: data.unreadEstimates,
+      folderDescriptions: data.folderDescriptions,
+    });
+  };
+
   const detectColumnsFromLlmCases = (cases: ParsedMarkdownCase[]): string[] => {
     const columns = new Set<string>();
     columns.add("name");
@@ -910,6 +1056,16 @@ export function ImportCasesWizard({
       return false;
     }
 
+    // A TestRail file is read on selection; without a suite there is
+    // nothing to map, and the file field already says why.
+    if (
+      (fileType === "testrail" && !testRailSuite) ||
+      (fileType === "testlink" && !testLinkSpec)
+    ) {
+      setValidationErrors({});
+      return false;
+    }
+
     setValidationErrors({});
     return true;
   };
@@ -930,6 +1086,57 @@ export function ImportCasesWizard({
           message: rowError.error,
         });
 
+  // The files embedded in a TestLink export are uploaded before the import,
+  // which links them to their test cases by address. Nothing is uploaded when
+  // the Attachments column is not mapped to the Attachments field.
+  const withUploadedTestLinkAttachments = async (rows: ParsedCase[]) => {
+    const files = testLinkNotes?.attachments;
+    const mapped = getMappedFields().some(
+      (mapping) =>
+        mapping.csvColumn === TESTLINK_COLUMNS.attachments &&
+        mapping.templateField === "attachments"
+    );
+    if (fileType !== "testlink" || !files || !mapped) return rows;
+
+    const uploaded: ParsedCase[] = [];
+    for (const [index, row] of rows.entries()) {
+      const rowFiles = files[index] ?? [];
+      if (rowFiles.length === 0) {
+        uploaded.push(row);
+        continue;
+      }
+      const attachments = [];
+      for (const attachment of rowFiles) {
+        try {
+          const file = testLinkAttachmentToFile(attachment);
+          const url = await fetchSignedUrl(
+            file,
+            `/api/get-attachment-url/`,
+            `${projectId}/testlink-import`
+          );
+          attachments.push({
+            url,
+            name: file.name,
+            note: attachment.title,
+            size: file.size,
+            mimeType: file.type,
+          });
+        } catch {
+          throw new Error(
+            t("importWizard.testLink.errors.attachmentUpload", {
+              name: attachment.name,
+            })
+          );
+        }
+      }
+      uploaded.push({
+        ...row,
+        [TESTLINK_COLUMNS.attachments]: JSON.stringify(attachments),
+      });
+    }
+    return uploaded;
+  };
+
   const handleImport = async () => {
     setIsImporting(true);
     setImportProgress(0);
@@ -937,6 +1144,10 @@ export function ImportCasesWizard({
     setImportWarnings([]);
 
     try {
+      const rowsToImport =
+        fileType !== "csv"
+          ? await withUploadedTestLinkAttachments(parsedData)
+          : undefined;
       const response = await apiFetch(`/api/repository/import`, {
         method: "POST",
         headers: {
@@ -956,7 +1167,15 @@ export function ImportCasesWizard({
           folderSplitMode:
             importLocation !== "single_folder" ? folderSplitMode : null,
           rowMode: fileType === "csv" ? rowMode : "single",
-          parsedData: fileType === "markdown" ? parsedData : undefined,
+          parsedData: rowsToImport,
+          folderDescriptions:
+            importLocation === "single_folder"
+              ? undefined
+              : fileType === "testrail"
+                ? testRailNotes?.folderDescriptions
+                : fileType === "testlink"
+                  ? testLinkNotes?.folderDescriptions
+                  : undefined,
         }),
       });
 
@@ -1087,36 +1306,49 @@ export function ImportCasesWizard({
         {children}
         {required && (
           <sup>
-            <Asterisk className="w-3 h-3 text-destructive" />
+            <Asterisk className="h-3 w-3 text-destructive" />
           </sup>
         )}
       </Label>
-      {error && <p className="text-destructive text-sm mt-1">{error}</p>}
+      {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
     </div>
   );
+
+  const fileError =
+    validationErrors.selectedFile ??
+    (testRailError === "not_a_suite"
+      ? t("importWizard.testRail.errors.notASuite")
+      : testRailError === "no_cases"
+        ? fileType === "testlink"
+          ? t("importWizard.testLink.errors.noCases")
+          : t("importWizard.testRail.errors.noCases")
+        : testRailError === "invalid_xml"
+          ? t("importWizard.testRail.errors.invalidXml")
+          : undefined);
 
   const renderPage1 = () => (
     <div className="space-y-6">
       <div>
-        <RequiredLabel required error={validationErrors.selectedFile}>
+        <RequiredLabel required error={fileError}>
           {tGlobal("common.editor.uploadFile")}
         </RequiredLabel>
         <div className="mt-2">
           <div
             className={
-              validationErrors.selectedFile
-                ? "border border-destructive rounded-lg p-2"
-                : ""
+              fileError ? "rounded-lg border border-destructive p-2" : ""
             }
           >
             <UploadAttachments
               onFileSelect={handleFileSelect}
               compact
               previews={false}
-              accept=".csv,.md,.markdown,.txt"
+              accept=".csv,.md,.markdown,.txt,.xml"
               allowedTypes={[
                 ".csv",
                 "text/csv",
+                ".xml",
+                "text/xml",
+                "application/xml",
                 ".md",
                 ".markdown",
                 ".txt",
@@ -1130,6 +1362,72 @@ export function ImportCasesWizard({
         </div>
       </div>
 
+      {fileType === "testlink" && testLinkSpec && (
+        <Alert data-testid="testlink-import-summary">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <p>
+              {t("importWizard.testLink.summary", {
+                cases: testLinkSpec.cases.length,
+                suites: testLinkSpec.suites.length,
+              })}
+            </p>
+            <p className="mt-1">{t("importWizard.testLink.notIncluded")}</p>
+            {testLinkSpec.caseAttachmentCount > 0 && (
+              <p className="mt-1">
+                {t("importWizard.testLink.attachments", {
+                  count: testLinkSpec.caseAttachmentCount,
+                })}
+              </p>
+            )}
+            {testLinkSpec.suiteAttachmentCount > 0 && (
+              <p className="mt-1">
+                {t("importWizard.testLink.suiteAttachments", {
+                  count: testLinkSpec.suiteAttachmentCount,
+                })}
+              </p>
+            )}
+            {testLinkSpec.relationCount > 0 && (
+              <p className="mt-1">
+                {t("importWizard.testLink.relations", {
+                  count: testLinkSpec.relationCount,
+                })}
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {fileType === "testrail" && testRailSuite && (
+        <Alert data-testid="testrail-import-summary">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <p>
+              {testRailSuite.name &&
+              testRailSuite.name !== TESTRAIL_DEFAULT_SUITE_NAME
+                ? t("importWizard.testRail.summary", {
+                    suite: testRailSuite.name,
+                    cases: testRailSuite.cases.length,
+                    sections: testRailSuite.sections.length,
+                  })
+                : t("importWizard.testRail.summaryUnnamed", {
+                    cases: testRailSuite.cases.length,
+                    sections: testRailSuite.sections.length,
+                  })}
+            </p>
+            <p className="mt-1">{t("importWizard.testRail.notIncluded")}</p>
+            {testRailSuite.unrecognizedFields.length > 0 && (
+              <p className="mt-1">
+                {t("importWizard.testRail.unrecognizedFields", {
+                  count: testRailSuite.unrecognizedFields.length,
+                  fields: testRailSuite.unrecognizedFields.join(", "),
+                })}
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div>
         <Label>{t("importWizard.page1.importLocation.label")}</Label>
         <RadioGroup
@@ -1141,20 +1439,20 @@ export function ImportCasesWizard({
             <RadioGroupItem value="single_folder" id="single_folder" />
             <Label
               htmlFor="single_folder"
-              className="font-normal cursor-pointer"
+              className="cursor-pointer font-normal"
             >
               {t("importWizard.page1.importLocation.singleFolder")}
             </Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="root_folder" id="root_folder" />
-            <Label htmlFor="root_folder" className="font-normal cursor-pointer">
+            <Label htmlFor="root_folder" className="cursor-pointer font-normal">
               {t("importWizard.page1.importLocation.rootFolder")}
             </Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="top_level" id="top_level" />
-            <Label htmlFor="top_level" className="font-normal cursor-pointer">
+            <Label htmlFor="top_level" className="cursor-pointer font-normal">
               {t("importWizard.page1.importLocation.topLevel")}
             </Label>
           </div>
@@ -1171,7 +1469,7 @@ export function ImportCasesWizard({
             <div
               className={
                 validationErrors.selectedFolderId
-                  ? "border border-destructive rounded-lg"
+                  ? "rounded-lg border border-destructive"
                   : ""
               }
             >
@@ -1233,7 +1531,7 @@ export function ImportCasesWizard({
               checked={hasHeaders}
               onCheckedChange={(c) => setHasHeaders(!!c)}
             />
-            <Label htmlFor="hasHeaders" className="font-normal cursor-pointer">
+            <Label htmlFor="hasHeaders" className="cursor-pointer font-normal">
               {t("importWizard.page1.hasHeaders")}
             </Label>
           </div>
@@ -1260,6 +1558,74 @@ export function ImportCasesWizard({
         </>
       )}
 
+      {fileType === "testrail" &&
+        testRailSuite &&
+        importLocation !== "single_folder" && (
+          <div className="space-y-2">
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="testRailSuiteFolder"
+                checked={testRailSuiteFolder}
+                onCheckedChange={(c) => setTestRailSuiteFolder(!!c)}
+              />
+              <Label
+                htmlFor="testRailSuiteFolder"
+                className="cursor-pointer font-normal"
+              >
+                {t("importWizard.testRail.suiteFolder")}
+              </Label>
+            </div>
+            {testRailSuiteFolder && (
+              <Input
+                className="ms-6 w-auto min-w-64"
+                value={testRailSuiteFolderName}
+                onChange={(e) => setTestRailSuiteFolderName(e.target.value)}
+                aria-label={t("importWizard.testRail.suiteFolderName")}
+                placeholder={t("importWizard.testRail.suiteFolderName")}
+                maxLength={255}
+                data-testid="testrail-suite-folder-name"
+              />
+            )}
+          </div>
+        )}
+
+      {fileType === "testrail" &&
+        testRailSuite &&
+        testRailSuite.templates.length > 1 && (
+          <div>
+            <Label>{t("importWizard.testRail.templateFilter.label")}</Label>
+            <Select
+              value={testRailTemplate}
+              onValueChange={setTestRailTemplate}
+            >
+              <SelectTrigger
+                className="mt-2"
+                data-testid="testrail-template-filter"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_TESTRAIL_TEMPLATES}>
+                  {t("importWizard.testRail.templateFilter.all", {
+                    count: testRailSuite.cases.length,
+                  })}
+                </SelectItem>
+                {testRailSuite.templates.map((template) => (
+                  <SelectItem key={template.name} value={template.name}>
+                    {t("importWizard.testRail.templateFilter.option", {
+                      name: template.name,
+                      count: template.count,
+                    })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("importWizard.testRail.templateFilter.help")}
+            </p>
+          </div>
+        )}
+
       {selectedFile && fileType === "markdown" && hasLlmIntegration && (
         <div className="flex items-center space-x-2">
           <Checkbox
@@ -1267,7 +1633,7 @@ export function ImportCasesWizard({
             checked={useAiParsing}
             onCheckedChange={(c) => setUseAiParsing(!!c)}
           />
-          <Label htmlFor="useAiParsing" className="font-normal cursor-pointer">
+          <Label htmlFor="useAiParsing" className="cursor-pointer font-normal">
             {t("importWizard.page1.useAiParsing")}
           </Label>
         </div>
@@ -1326,14 +1692,14 @@ export function ImportCasesWizard({
               <RadioGroupItem value="single" id="row_single" />
               <Label
                 htmlFor="row_single"
-                className="font-normal cursor-pointer"
+                className="cursor-pointer font-normal"
               >
                 {t("importWizard.page1.rowMode.single")}
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="multi" id="row_multi" />
-              <Label htmlFor="row_multi" className="font-normal cursor-pointer">
+              <Label htmlFor="row_multi" className="cursor-pointer font-normal">
                 {t("importWizard.page1.rowMode.multi")}
               </Label>
             </div>
@@ -1354,7 +1720,13 @@ export function ImportCasesWizard({
   const renderPage2 = () => (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        {t("importWizard.page2.description")}
+        {fileType === "testrail"
+          ? t("importWizard.page2.descriptionTestRail")
+          : fileType === "testlink"
+            ? t("importWizard.page2.descriptionTestLink")
+            : fileType === "markdown"
+              ? t("importWizard.page2.descriptionMarkdown")
+              : t("importWizard.page2.description")}
       </p>
 
       {fileType === "csv" && fieldMappings.length > 0 && (
@@ -1385,7 +1757,7 @@ export function ImportCasesWizard({
                   <span className="flex items-center">
                     {field.displayName}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   </span>
                 </li>
@@ -1395,12 +1767,12 @@ export function ImportCasesWizard({
         </Alert>
       )}
 
-      <ScrollArea className="h-[400px] border rounded-lg">
-        <div className="p-4 space-y-4">
+      <ScrollArea className="h-[400px] rounded-lg border">
+        <div className="space-y-4 p-4">
           {fieldMappings.map((mapping) => (
             <div
               key={mapping.csvColumn}
-              className="grid grid-cols-2 gap-4 items-center"
+              className="grid grid-cols-2 items-center gap-4"
             >
               <div className="font-medium">{mapping.csvColumn}</div>
               <div className="space-y-1">
@@ -1433,7 +1805,7 @@ export function ImportCasesWizard({
                             {field.displayName}
                             {field.isRequired && (
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             )}
                           </span>
@@ -1480,7 +1852,7 @@ export function ImportCasesWizard({
                 return (
                   <div
                     key={mapping.csvColumn}
-                    className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center"
+                    className="grid grid-cols-[1fr_auto_1fr] items-center gap-4"
                   >
                     <span className="font-medium">{mapping.csvColumn}</span>
                     <span className="text-muted-foreground">{"→"}</span>
@@ -1492,76 +1864,78 @@ export function ImportCasesWizard({
           </CardContent>
         </Card>
 
-        {hasFolderMapping && (
-          <div>
-            <Label>{t("importWizard.page3.folderSplitMode.label")}</Label>
-            <RadioGroup
-              value={folderSplitMode}
-              onValueChange={(v) => setFolderSplitMode(v as FolderSplitMode)}
-              className="mt-2 space-y-4"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="plain" id="split_plain" />
-                  <Label
-                    htmlFor="split_plain"
-                    className="font-normal cursor-pointer"
-                  >
-                    {t("importWizard.page3.folderSplitMode.plain")}
-                  </Label>
+        {hasFolderMapping &&
+          fileType !== "testrail" &&
+          fileType !== "testlink" && (
+            <div>
+              <Label>{t("importWizard.page3.folderSplitMode.label")}</Label>
+              <RadioGroup
+                value={folderSplitMode}
+                onValueChange={(v) => setFolderSplitMode(v as FolderSplitMode)}
+                className="mt-2 space-y-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="plain" id="split_plain" />
+                    <Label
+                      htmlFor="split_plain"
+                      className="cursor-pointer font-normal"
+                    >
+                      {t("importWizard.page3.folderSplitMode.plain")}
+                    </Label>
+                  </div>
+                  <p className="ms-6 text-sm text-muted-foreground">
+                    {t("importWizard.page3.folderSplitMode.plainExample")}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground ms-6">
-                  {t("importWizard.page3.folderSplitMode.plainExample")}
-                </p>
-              </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="slash" id="split_slash" />
-                  <Label
-                    htmlFor="split_slash"
-                    className="font-normal cursor-pointer"
-                  >
-                    {t("importWizard.page3.folderSplitMode.slash")}
-                  </Label>
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="slash" id="split_slash" />
+                    <Label
+                      htmlFor="split_slash"
+                      className="cursor-pointer font-normal"
+                    >
+                      {t("importWizard.page3.folderSplitMode.slash")}
+                    </Label>
+                  </div>
+                  <p className="ms-6 text-sm text-muted-foreground">
+                    {t("importWizard.page3.folderSplitMode.slashExample")}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground ms-6">
-                  {t("importWizard.page3.folderSplitMode.slashExample")}
-                </p>
-              </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="dot" id="split_dot" />
-                  <Label
-                    htmlFor="split_dot"
-                    className="font-normal cursor-pointer"
-                  >
-                    {t("importWizard.page3.folderSplitMode.dot")}
-                  </Label>
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="dot" id="split_dot" />
+                    <Label
+                      htmlFor="split_dot"
+                      className="cursor-pointer font-normal"
+                    >
+                      {t("importWizard.page3.folderSplitMode.dot")}
+                    </Label>
+                  </div>
+                  <p className="ms-6 text-sm text-muted-foreground">
+                    {t("importWizard.page3.folderSplitMode.dotExample")}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground ms-6">
-                  {t("importWizard.page3.folderSplitMode.dotExample")}
-                </p>
-              </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="greater_than" id="split_greater" />
-                  <Label
-                    htmlFor="split_greater"
-                    className="font-normal cursor-pointer"
-                  >
-                    {t("importWizard.page3.folderSplitMode.greaterThan")}
-                  </Label>
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="greater_than" id="split_greater" />
+                    <Label
+                      htmlFor="split_greater"
+                      className="cursor-pointer font-normal"
+                    >
+                      {t("importWizard.page3.folderSplitMode.greaterThan")}
+                    </Label>
+                  </div>
+                  <p className="ms-6 text-sm text-muted-foreground">
+                    {t("importWizard.page3.folderSplitMode.greaterThanExample")}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground ms-6">
-                  {t("importWizard.page3.folderSplitMode.greaterThanExample")}
-                </p>
-              </div>
-            </RadioGroup>
-          </div>
-        )}
+              </RadioGroup>
+            </div>
+          )}
       </div>
     );
   };
@@ -1573,6 +1947,17 @@ export function ImportCasesWizard({
    * parses the cell with `parseStepsCell`, the same parser the import route
    * runs, so the preview count matches what gets created.
    */
+  // Rich text as the import will store it: plain text, Markdown and HTML all
+  // go through the same conversion the import route runs.
+  const renderRichTextPreview = (value: string) => (
+    <div
+      className="prose prose-sm max-w-none text-sm dark:prose-invert"
+      dangerouslySetInnerHTML={{
+        __html: generateHTMLFallback(ensureTipTapJSON(value)),
+      }}
+    />
+  );
+
   const renderStepsPreview = (
     stepsValue: string,
     aggregatedSteps?: AggregatedStep[],
@@ -1592,19 +1977,19 @@ export function ImportCasesWizard({
     return (
       <div className="space-y-2" data-testid="import-steps-preview">
         {steps.map((step, idx) => (
-          <div key={idx} className="border rounded p-2 bg-muted/30">
+          <div key={idx} className="rounded border bg-muted/30 p-2">
             <div className="flex gap-2">
               <Badge variant="outline" className="shrink-0">
                 {idx + 1}
               </Badge>
               <div className="flex-1 space-y-1">
-                <div className="text-sm">{step.step}</div>
+                {renderRichTextPreview(step.step)}
                 {step.expectedResult && (
                   <div className="text-sm text-muted-foreground">
                     <span className="font-medium">
-                      {tCommon("fields.expectedResult")}:{" "}
+                      {tCommon("fields.expectedResult")}:
                     </span>
-                    {step.expectedResult}
+                    {renderRichTextPreview(step.expectedResult)}
                   </div>
                 )}
               </div>
@@ -1685,14 +2070,7 @@ export function ImportCasesWizard({
     }
 
     if (field?.type === "Text Long") {
-      const json = ensureTipTapJSON(value);
-      const htmlOutput = generateHTMLFallback(json);
-      return (
-        <div
-          className="prose prose-sm dark:prose-invert max-w-none text-sm"
-          dangerouslySetInnerHTML={{ __html: htmlOutput }}
-        />
-      );
+      return renderRichTextPreview(value);
     }
 
     if (isStepsField) {
@@ -1732,6 +2110,51 @@ export function ImportCasesWizard({
             current={currentMapping}
           />
         )}
+        {fileType === "testlink" &&
+          testLinkNotes &&
+          testLinkNotes.unreadEstimates > 0 && (
+            <Alert data-testid="testlink-import-notes">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                {t("importWizard.testRail.unreadEstimates", {
+                  count: testLinkNotes.unreadEstimates,
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
+        {fileType === "testrail" &&
+          testRailNotes &&
+          (testRailNotes.imageCount > 0 ||
+            testRailNotes.unreadEstimates > 0 ||
+            testRailNotes.casesWithVariables > 0) && (
+            <Alert data-testid="testrail-import-notes">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                {testRailNotes.imageCount > 0 && (
+                  <p>
+                    {t("importWizard.testRail.imagesReplaced", {
+                      count: testRailNotes.imageCount,
+                      marker: t("importWizard.testRail.imageMarker"),
+                    })}
+                  </p>
+                )}
+                {testRailNotes.casesWithVariables > 0 && (
+                  <p>
+                    {t("importWizard.testRail.variables", {
+                      count: testRailNotes.casesWithVariables,
+                    })}
+                  </p>
+                )}
+                {testRailNotes.unreadEstimates > 0 && (
+                  <p>
+                    {t("importWizard.testRail.unreadEstimates", {
+                      count: testRailNotes.unreadEstimates,
+                    })}
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
         {multiRowDiagnostics && multiRowAggregated && (
           <Alert>
             <AlertCircle className="h-4 w-4" />
@@ -1789,13 +2212,13 @@ export function ImportCasesWizard({
         </div>
 
         {isCheckingDuplicates && (
-          <p className="text-sm text-muted-foreground animate-pulse">
+          <p className="animate-pulse text-sm text-muted-foreground">
             {tGlobal("repository.duplicates.checkingDuplicates")}
           </p>
         )}
 
-        <ScrollArea className="h-[400px] border rounded-lg">
-          <div className="p-4 space-y-4">
+        <ScrollArea className="h-[400px] rounded-lg border">
+          <div className="space-y-4 p-4">
             {previewData.map((caseData, index) => (
               <Card key={index}>
                 <CardHeader>
@@ -1812,7 +2235,7 @@ export function ImportCasesWizard({
                       return (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
                           </TooltipTrigger>
                           <TooltipContent
                             side="right"
@@ -1855,7 +2278,11 @@ export function ImportCasesWizard({
                       const field = templateFields.find(
                         (f) => f.id === mapping.templateField
                       );
-                      const value = caseData[mapping.csvColumn];
+                      const cell = caseData[mapping.csvColumn];
+                      // A TestRail section arrives as a list of folder names.
+                      const value = Array.isArray(cell)
+                        ? cell.join(" / ")
+                        : cell;
                       const isExpandedField =
                         field?.id === "steps" ||
                         field?.id === "tags" ||
@@ -1870,7 +2297,7 @@ export function ImportCasesWizard({
                               : "grid grid-cols-[120px_1fr] gap-2 text-sm"
                           }
                         >
-                          <span className="font-medium text-sm shrink-0">
+                          <span className="shrink-0 text-sm font-medium">
                             {field?.displayName}:
                           </span>
                           <div className={isExpandedField ? "mt-1" : ""}>
@@ -1980,6 +2407,12 @@ export function ImportCasesWizard({
         if (fileType === "csv") {
           parseCSVFile();
           setCurrentPage(currentPage + 1);
+        } else if (fileType === "testrail") {
+          convertTestRailFile();
+          setCurrentPage(currentPage + 1);
+        } else if (fileType === "testlink") {
+          convertTestLinkFile();
+          setCurrentPage(currentPage + 1);
         } else {
           await parseMarkdownFile();
           setCurrentPage(currentPage + 1);
@@ -1996,14 +2429,20 @@ export function ImportCasesWizard({
 
   const pageTitle = [
     tGlobal("sharedSteps.importWizard.page1.title"),
-    t("importWizard.page2.title"),
+    fileType === "testrail"
+      ? t("importWizard.page2.titleTestRail")
+      : fileType === "testlink"
+        ? t("importWizard.page2.titleTestLink")
+        : fileType === "markdown"
+          ? t("importWizard.page2.titleMarkdown")
+          : t("importWizard.page2.title"),
     t("importWizard.page3.title"),
     t("importWizard.page4.title"),
   ][currentPage - 1];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-3xl h-[90vh] flex flex-col overflow-hidden">
+      <DialogContent className="flex h-[90vh] max-w-3xl flex-col overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("importWizard.title")}</DialogTitle>
           <DialogDescription>{pageTitle}</DialogDescription>
@@ -2011,7 +2450,7 @@ export function ImportCasesWizard({
 
         <WizardStepIndicator currentStep={currentPage} totalSteps={4} />
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-0.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-0.5">
           {isParsingMarkdown && (
             <LoadingSpinnerAlert
               message={t("importWizard.page1.parsingMarkdown")}

@@ -31,6 +31,11 @@ interface CasesListProps {
   triggerPrefix?: string;
   /** Badge variant for the trigger; the solid default reads as this-project. */
   triggerVariant?: "default" | "secondary" | "destructive" | "outline";
+  /**
+   * Underlined text for the trigger in place of the count badge, for a count
+   * that sits inside a sentence.
+   */
+  triggerText?: React.ReactNode;
 }
 
 interface CaseOption {
@@ -55,6 +60,7 @@ export const CasesListDisplay: React.FC<CasesListProps> = ({
   openInNewTab = false,
   triggerPrefix,
   triggerVariant = "default",
+  triggerText,
 }) => {
   const locale = useLocale();
   const t = useTranslations("common");
@@ -235,16 +241,27 @@ export const CasesListDisplay: React.FC<CasesListProps> = ({
             : typeof triggerLabel === "string"
               ? triggerLabel
               : "";
+        if (triggerText) {
+          return (
+            <button
+              type="button"
+              aria-label={searchPlaceholder}
+              className="cursor-pointer underline underline-offset-2"
+            >
+              {triggerText}
+            </button>
+          );
+        }
         return (
           <button
             type="button"
             aria-label={searchPlaceholder}
             className={cn(
               badgeVariants({ variant: triggerVariant }),
-              "gap-1 whitespace-nowrap text-xs"
+              "gap-1 text-xs whitespace-nowrap"
             )}
           >
-            <ListChecks className="w-4 h-4" />
+            <ListChecks className="h-4 w-4" />
             {displayLabel && (
               <span>
                 {triggerPrefix

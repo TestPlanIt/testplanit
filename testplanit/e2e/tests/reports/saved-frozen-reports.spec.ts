@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures";
+import { openShareDialog } from "../../utils/run-report";
 
 /**
  * Saved Reports and frozen (captured) report data.
@@ -35,9 +36,13 @@ test.describe("Saved and frozen reports", () => {
     mode: "live" | "frozen",
     description = ""
   ) {
-    await page.getByTestId("save-report-button").click();
     const dialog = page.getByTestId("save-report-dialog");
-    await expect(dialog).toBeVisible();
+    await expect(async () => {
+      if (!(await dialog.isVisible())) {
+        await page.getByTestId("save-report-button").click({ timeout: 3000 });
+      }
+      await expect(dialog).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30_000 });
     await page.getByTestId("save-report-name-input").fill(name);
     if (description) {
       await page.getByTestId("save-report-description-input").fill(description);
@@ -192,7 +197,7 @@ test.describe("Saved and frozen reports", () => {
 
     await runRepositoryStatsReport(page, projectId);
 
-    await page.getByTestId("share-report-button").click();
+    await openShareDialog(page);
     await page.getByTestId("report-data-mode-frozen").click();
     await page.getByTestId("share-mode-public").click();
     await page.getByTestId("share-title-input").fill(`Frozen public ${ts}`);
@@ -247,7 +252,7 @@ test.describe("Saved and frozen reports", () => {
 
     await runRepositoryStatsReport(page, projectId);
 
-    await page.getByTestId("share-report-button").click();
+    await openShareDialog(page);
     await page.getByTestId("report-data-mode-frozen").click();
     await page.getByTestId("share-mode-password").click();
     await page.getByTestId("share-password-input").fill(password);
@@ -289,11 +294,15 @@ test.describe("Saved and frozen reports", () => {
       const viewer = await anonymous.newPage();
       try {
         await viewer.goto(shareUrl);
-        await viewer.getByPlaceholder(/password/i).fill(password);
-        await viewer.getByRole("button", { name: /submit/i }).click();
-        await expect(viewer.getByTestId("frozen-report-banner")).toBeVisible({
-          timeout: 15000,
-        });
+        // Text typed before the form is interactive is thrown away.
+        const banner = viewer.getByTestId("frozen-report-banner");
+        await expect(async () => {
+          if (!(await banner.isVisible())) {
+            await viewer.getByPlaceholder(/password/i).fill(password);
+            await viewer.getByRole("button", { name: /submit/i }).click();
+          }
+          await expect(banner).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 30_000 });
         await expect(viewer.getByTestId("shared-report-viewer")).toContainText(
           `Case A ${ts}`
         );

@@ -53,6 +53,24 @@ describe("resolveCanCloseForWrite", () => {
     expect(callerRows).not.toHaveBeenCalled();
   });
 
+  it("answers for a milestone whose completed flag is written directly", async () => {
+    mocks.userHasAreaPermission.mockResolvedValue(false);
+    const answers = await resolve(
+      "milestones",
+      "update",
+      { where: { id: 3 }, data: { isCompleted: false, completedAt: null } },
+      { projectId: 10, isCompleted: true }
+    );
+
+    expect([...answers]).toEqual([["Milestones:10", false]]);
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      10,
+      "Milestones",
+      "canClose"
+    );
+  });
+
   it("carries a no as well", async () => {
     mocks.userHasAreaPermission.mockResolvedValue(false);
     const answers = await resolve(

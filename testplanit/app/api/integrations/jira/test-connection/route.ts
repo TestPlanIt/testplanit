@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { authenticateForgeIntegration } from "~/lib/services/forge-jira-auth";
 
 const headers = {
@@ -8,7 +9,7 @@ const headers = {
     "Content-Type, Authorization, X-Forge-Api-Key",
 };
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const forgeApiKey = request.headers.get("X-Forge-Api-Key");
 
@@ -39,9 +40,13 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function OPTIONS() {
+export const GET = withRequestRouting(handleGET);
+
+async function handleOPTIONS() {
   return new Response(null, {
     status: 200,
     headers,
   });
 }
+
+export const OPTIONS = withRequestRouting(handleOPTIONS);

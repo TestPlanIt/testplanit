@@ -82,7 +82,16 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     // Risk columns are machine-recomputed nightly for every project; auditing
     // them would turn each sweep into a DataChangeLog flood (riskReasons is
     // ~1-2KB JSON per row). Same treatment as Steps.step/expectedResult.
-    denylist: ["createdAt", "riskScore", "riskReasons", "riskComputedAt"],
+    // aiWrittenVersion and reviewedAt are bookkeeping written alongside the
+    // change that is audited (the AI's save, the state change).
+    denylist: [
+      "createdAt",
+      "riskScore",
+      "riskReasons",
+      "riskComputedAt",
+      "aiWrittenVersion",
+      "reviewedAt",
+    ],
     nameCol: "name",
     projectCol: "projectId",
   }, // NOTE: no updatedAt column on this table (Finding C)
@@ -91,7 +100,12 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     table: "Steps",
     denylist: ["createdAt", "updatedAt", "step", "expectedResult"],
   }, // step/expectedResult are TipTap
-  { table: "TestCaseParameter", denylist: ["createdAt", "updatedAt"] },
+  // A sensitive parameter's default value is a value like any other in its
+  // dataset, and a trigger cannot tell which parameters are sensitive.
+  {
+    table: "TestCaseParameter",
+    denylist: ["createdAt", "updatedAt", "defaultValue"],
+  },
 
   // Cases <-> Tags/Issue explicit join tables (composite (caseId,X) PK → pkCol 'caseId')
   { table: "RepositoryCaseTag", pkCol: "caseId", denylist: [] },
@@ -154,7 +168,13 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   },
   { table: "TestRunResults", denylist: ["createdAt", "updatedAt"] },
   { table: "TestRunStepResults", denylist: ["createdAt", "updatedAt"] },
-  { table: "TestRunCaseIteration", denylist: ["createdAt", "updatedAt"] },
+  // The values an iteration ran with can be sensitive, and a trigger cannot
+  // tell which are: none are copied. A change of values is audited by the
+  // route that makes it, with the sensitive ones masked.
+  {
+    table: "TestRunCaseIteration",
+    denylist: ["createdAt", "updatedAt", "valuesJson"],
+  },
   // Shared 3-way value table: a result field value belongs to a test-run result, a session result,
   // OR a case. Capture all three owner FKs (+ fieldId) so correlation can roll it up to the right
   // owner even on a value-only update. (The rollup FK testRunResultsId is added from ROLLUP_MAP.)
@@ -167,8 +187,9 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   // Imported results (file imports and reporters). A later change or delete of
   // one is evidence being altered, so it is captured; the import itself is one
   // semantic event (auditBulkCreate in the import route). The denylists hold
-  // the columns machines write after the row exists: a reporter's suite totals
-  // and the triage worker's signature link.
+  // the columns machines write after the row exists: a reporter's suite totals,
+  // the triage worker's signature link and the iteration an import routes a
+  // result to.
   {
     table: "JUnitTestSuite",
     denylist: [
@@ -186,7 +207,7 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   },
   {
     table: "JUnitTestResult",
-    denylist: ["createdAt", "failureSignatureId"],
+    denylist: ["createdAt", "failureSignatureId", "iterationId"],
     events: ["UPDATE", "DELETE"],
     directOnly: true,
   },
@@ -453,6 +474,18 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     denylist: [],
   },
   { table: "MilestoneTypesAssignment", pkCol: "projectId", denylist: [] },
+  // Which projects an administrator lets use a connection that is limited to
+  // selected projects: an access change, so the row is its audit record.
+  {
+    table: "IntegrationGrant",
+    pkCol: "integrationId",
+    denylist: ["createdAt"],
+  },
+  {
+    table: "CodeRepositoryGrant",
+    pkCol: "repositoryId",
+    denylist: ["createdAt"],
+  },
 ];
 
 /**
@@ -470,7 +503,7 @@ export const REGISTRY_PROHIBITED = [
 /*
  * SAF-04 — credential/token tables deliberately EXCLUDED from the registry (absence is the
  * control; they are covered by semantic captureAuditEvent calls, never by row triggers):
- *   ApiToken, ScimToken, VerificationToken, PasswordHistory, Account,
+ *   ApiToken, ScimToken, VerificationToken, PasswordHistory, Account, Passkey,
  *   UserIntegrationAuth, WebhookConfigSecret, SsoProvider.
  * Do not add any of these to TRIGGER_REGISTRY.
  */

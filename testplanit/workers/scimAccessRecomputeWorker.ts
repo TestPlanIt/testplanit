@@ -1,13 +1,16 @@
 import { Job, Worker } from "bullmq";
 
+import { buildGucPayload, withAuditGuc } from "../lib/audit/gucContext";
 import { runWithAuditContext } from "../lib/auditContext";
 import {
   disconnectAllTenantClients,
+  getDbClientForJob,
   isMultiTenantMode,
   type MultiTenantJobData,
   validateMultiTenantJobData,
 } from "../lib/multiTenantDb";
 import { baseDb } from "../lib/db";
+import type { TxClient } from "../lib/zenstack";
 import { SCIM_ACCESS_RECOMPUTE_QUEUE_NAME } from "../lib/queueNames";
 import {
   readScimFallbackDefault,
@@ -64,6 +67,24 @@ export const processor = async (
 
   const BATCH_SIZE = 100;
 
+  // A shared worker serves many tenants, so the users to recompute are in the
+  // database of the tenant the job names, not in this process's own. That
+  // client has no hooks, so each transaction sets the audit attribution the
+  // hooked client would set by itself. A single-tenant worker keeps the
+  // hooked client.
+  const tenantClient = isMultiTenantMode() ? getDbClientForJob(job.data) : null;
+  const reader = (tenantClient ?? baseDb) as typeof baseDb;
+  const inTransaction = (
+    work: (tx: TxClient) => Promise<void>
+  ): Promise<void> =>
+    tenantClient
+      ? withAuditGuc(
+          tenantClient,
+          { ...buildGucPayload(), tenantId: job.data.tenantId ?? null },
+          work
+        )
+      : baseDb.$transaction(work);
+
   await runWithAuditContext(
     {
       userId: adminUserId,
@@ -72,14 +93,14 @@ export const processor = async (
     },
     async () => {
       if (groupId != null) {
-        const members = await baseDb.groupAssignment.findMany({
+        const members = await reader.groupAssignment.findMany({
           where: { groupId },
           select: { userId: true },
         });
 
         for (let i = 0; i < members.length; i += BATCH_SIZE) {
           const batch = members.slice(i, i + BATCH_SIZE);
-          await baseDb.$transaction(async (tx) => {
+          await inTransaction(async (tx) => {
             const fallbackDefault = await readScimFallbackDefault(tx);
             for (const { userId } of batch) {
               await recomputeUserAccess(tx, userId, fallbackDefault);
@@ -90,14 +111,14 @@ export const processor = async (
         // Role-mapping change: every user the IdP asserted this role for.
         // Batched the same way as the group path so a directory-wide role
         // ("employee") can't run as one unbounded transaction.
-        const holders = await baseDb.user.findMany({
+        const holders = await reader.user.findMany({
           where: { scimRoles: { has: roleValue }, isDeleted: false },
           select: { id: true },
         });
 
         for (let i = 0; i < holders.length; i += BATCH_SIZE) {
           const batch = holders.slice(i, i + BATCH_SIZE);
-          await baseDb.$transaction(async (tx) => {
+          await inTransaction(async (tx) => {
             const fallbackDefault = await readScimFallbackDefault(tx);
             for (const { id } of batch) {
               await recomputeUserAccess(tx, id, fallbackDefault);
@@ -110,14 +131,14 @@ export const processor = async (
         // does (BATCH_SIZE/tx) so a large directory can't run as one unbounded
         // transaction holding locks for the whole sweep. Per-user recompute is
         // idempotent, so a mid-sweep failure is safe to retry from the top.
-        const users = await baseDb.user.findMany({
+        const users = await reader.user.findMany({
           where: { accessSource: "GROUP_MAPPING", isDeleted: false },
           select: { id: true },
         });
 
         for (let i = 0; i < users.length; i += BATCH_SIZE) {
           const batch = users.slice(i, i + BATCH_SIZE);
-          await baseDb.$transaction(async (tx) => {
+          await inTransaction(async (tx) => {
             const fallbackDefault = await readScimFallbackDefault(tx);
             for (const { id } of batch) {
               await recomputeUserAccess(tx, id, fallbackDefault);

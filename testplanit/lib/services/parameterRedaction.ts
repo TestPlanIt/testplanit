@@ -20,6 +20,15 @@ export interface ParameterSchemaEntry {
 export const REDACTION_SENTINEL = "[REDACTED]";
 
 /**
+ * The refusal given to a query that filters, sorts or groups on stored values
+ * by a caller who may not read sensitive values everywhere it reaches. The
+ * model API route recognises the message and answers with the code.
+ */
+export const SENSITIVE_VALUE_FILTER_CODE = "SENSITIVE_VALUE_FILTER";
+export const SENSITIVE_VALUE_FILTER_MESSAGE =
+  "Filtering, sorting or grouping on stored values needs the Read Sensitive permission in every project the query can reach.";
+
+/**
  * Returns a copy of `values` with sensitive parameter values replaced by
  * "[REDACTED]" when the viewer lacks the read-sensitive permission.
  *

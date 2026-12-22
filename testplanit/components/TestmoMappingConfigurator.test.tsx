@@ -15,6 +15,9 @@ vi.mock("next-intl", () => ({
   ),
 }));
 
+const toastInfo = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { info: toastInfo } }));
+
 vi.mock("~/utils/randomPassword", () => ({
   generateRandomPassword: vi.fn(() => "RANDOM_PASS"),
 }));
@@ -232,5 +235,92 @@ describe("TestmoMappingConfigurator", () => {
       "userPasswordPlaceholder"
     );
     expect(passwordInput).toHaveValue("RANDOM_PASS");
+  });
+
+  it("keeps Complete and Add/Edit together on a role the import creates", async () => {
+    const empty = {
+      workflows: [],
+      statuses: [],
+      configurations: [],
+      milestoneTypes: [],
+      groups: [],
+      tags: [],
+      issueTargets: [],
+      users: [],
+      templates: [],
+    };
+    const analysis = {
+      summary: {},
+      requiresConfiguration: true,
+      ambiguousEntities: {
+        ...empty,
+        templateFields: [],
+        roles: [{ id: 5, name: "Tester", permissions: {} }],
+      },
+      existingEntities: {
+        ...empty,
+        roles: [],
+        configurationCategories: [],
+        configurationVariants: [],
+        caseFields: [],
+        resultFields: [],
+        caseFieldTypes: [],
+      },
+      preservedDatasets: { users: [] },
+    } as unknown as TestmoMappingAnalysis;
+
+    const onConfigChange = vi.fn();
+    const Wrapper = () => {
+      const [config, setConfig] = useState(createEmptyMappingConfiguration());
+      return (
+        <TestmoMappingConfigurator
+          analysis={analysis}
+          configuration={config}
+          onConfigurationChange={(nextConfig) => {
+            setConfig(nextConfig);
+            onConfigChange(nextConfig);
+          }}
+          datasetKey="roles"
+          visibleSections={{
+            users: false,
+            workflows: false,
+            statuses: false,
+            roles: true,
+            groups: false,
+            milestoneTypes: false,
+            configurations: false,
+          }}
+        />
+      );
+    };
+
+    render(<Wrapper />);
+    const user = userEvent.setup();
+    const runsPermissions = () =>
+      onConfigChange.mock.calls.at(-1)?.[0]?.roles[5]?.permissions?.TestRuns;
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Test Runs actions.close" })
+    );
+    await waitFor(() => {
+      expect(runsPermissions()).toMatchObject({
+        canClose: true,
+        canAddEdit: true,
+      });
+    });
+    expect(toastInfo).toHaveBeenCalledWith("addEditTurnedOn");
+
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "Test Runs rolePermissionAddEdit",
+      })
+    );
+    await waitFor(() => {
+      expect(runsPermissions()).toMatchObject({
+        canClose: false,
+        canAddEdit: false,
+      });
+    });
+    expect(toastInfo).toHaveBeenCalledWith("completeTurnedOff");
   });
 });

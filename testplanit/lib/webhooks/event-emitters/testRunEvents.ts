@@ -1,4 +1,7 @@
-import type { JsonValue } from "@zenstackhq/orm";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import type { TxClient } from "~/lib/zenstack";
 
 import { formatRecordKey, RECORD_TYPES } from "~/lib/recordKey";
@@ -7,14 +10,13 @@ import {
   getPerCaseIterationCounts,
   getTestRunSummary,
 } from "~/lib/services/testRunSummary";
-import {
-  redactValues,
-  type ParameterSchemaEntry,
-} from "~/lib/services/parameterRedaction";
+import { redactValues } from "~/lib/services/parameterRedaction";
 import { publishTestRunWakeUp } from "~/lib/live/publish";
 import { webhookEvents } from "~/lib/webhooks/events";
 import { completeExecutionsForRun } from "~/lib/execution/service";
 import { getAppUrl } from "~/lib/appUrl";
+import { auditTxStore } from "~/lib/audit/auditTxStore";
+import { extractTextWithLineBreaks } from "~/utils/extractTextFromJson";
 
 /**
  * Derive the cosmetic `TEST_RUN` display key (e.g. `WEB-TR-1234`) for a run
@@ -84,32 +86,6 @@ function capValueBytes(
       }
     }
     out[k] = v;
-  }
-  return out;
-}
-
-/**
- * Coerce a Prisma `Json` parametersJson column into the narrow
- * ParameterSchemaEntry[] redaction shape.
- */
-function parseParameterSchema(
-  value: JsonValue | null | undefined
-): ParameterSchemaEntry[] {
-  if (!Array.isArray(value)) return [];
-  const out: ParameterSchemaEntry[] = [];
-  for (const entry of value) {
-    if (
-      entry &&
-      typeof entry === "object" &&
-      !Array.isArray(entry) &&
-      typeof (entry as Record<string, unknown>).name === "string"
-    ) {
-      const e = entry as Record<string, unknown>;
-      out.push({
-        name: String(e.name),
-        sensitive: e.sensitive === true,
-      });
-    }
   }
   return out;
 }
@@ -367,8 +343,17 @@ async function assemblePerCaseRedactedIterations(
       },
     },
   });
+  // What is sensitive for each run case now, not only when the run was
+  // created: a parameter flagged later is masked too.
+  const sensitive = await sensitiveNamesByRunCase(
+    tx as never,
+    snapshots.map((snap) => snap.testRunCaseId)
+  );
   return snapshots.map((snap) => {
-    const schema = parseParameterSchema(snap.parametersJson);
+    const schema = withSensitiveNames(
+      snap.parametersJson,
+      sensitive.get(snap.testRunCaseId) ?? new Set()
+    );
     return {
       testRunCaseId: snap.testRunCaseId,
       iterations: snap.iterations.map((iter) => {
@@ -397,15 +382,118 @@ export interface TestRunResultRow {
   executedAt?: Date | null;
 }
 
+/** What a subscriber is told about an issue linked to a result or its case. */
+const RESULT_EVENT_ISSUE_SELECT = {
+  id: true,
+  name: true,
+  title: true,
+  externalId: true,
+  externalKey: true,
+  externalUrl: true,
+  externalStatus: true,
+  issueTypeName: true,
+  isRequirement: true,
+  isDeleted: true,
+  integration: { select: { id: true, name: true, provider: true } },
+} as const;
+
+interface ResultEventIssueRow {
+  id: number;
+  isDeleted: boolean;
+  [key: string]: unknown;
+}
+
+/** One entry per issue, lowest id first, without the ones deleted here. */
+function resultEventIssues(rows: Array<ResultEventIssueRow | null>) {
+  const byId = new Map<number, Record<string, unknown>>();
+  for (const row of rows) {
+    if (!row || row.isDeleted || byId.has(row.id)) continue;
+    const { isDeleted: _isDeleted, ...issue } = row;
+    byId.set(row.id, issue);
+  }
+  return [...byId.values()].sort((a, b) => (a.id as number) - (b.id as number));
+}
+
+/**
+ * The notes entered with a result as plain text, cut at the size one payload
+ * value may have. Notes are stored as an editor document, or as that document
+ * in a string on older rows.
+ */
+function resultEventNotes(notes: unknown): {
+  notes: string | null;
+  notesTruncated: boolean;
+} {
+  let doc = notes;
+  if (typeof doc === "string") {
+    try {
+      doc = JSON.parse(doc);
+    } catch {
+      doc = { type: "doc", content: [{ type: "text", text: doc }] };
+    }
+  }
+  const text = doc ? extractTextWithLineBreaks(doc).trim() : "";
+  if (!text) return { notes: null, notesTruncated: false };
+  if (Buffer.byteLength(text, "utf8") <= WEBHOOK_VALUE_MAX_BYTES) {
+    return { notes: text, notesTruncated: false };
+  }
+  // A character cut in half decodes to U+FFFD; drop it.
+  const cut = Buffer.from(text, "utf8")
+    .subarray(0, WEBHOOK_VALUE_MAX_BYTES)
+    .toString("utf8")
+    .replace(/\uFFFD+$/, "");
+  return { notes: cut, notesTruncated: true };
+}
+
+/**
+ * Results whose event waits for the end of the transaction that creates
+ * them, by that transaction. A result's issue links and step results are
+ * written after its row, so an event built when the row appears misses them.
+ */
+const heldResults = new WeakMap<object, TestRunResultRow[]>();
+
+/**
+ * Holds back `test_run.result_added` for every result created in this
+ * `auditedTransaction` until `emitHeldTestRunResultAdded` is called in it.
+ */
+export function holdTestRunResultAdded(tx: TxClient): void {
+  heldResults.set(tx, []);
+}
+
+/** Emits the events `holdTestRunResultAdded` held back, in creation order. */
+export async function emitHeldTestRunResultAdded(
+  tx: TxClient,
+  opts: EmitOptions = {}
+): Promise<void> {
+  const rows = heldResults.get(tx) ?? [];
+  heldResults.delete(tx);
+  for (const row of rows) {
+    await emitResultAdded(row, tx, opts);
+  }
+}
+
 export async function emitTestRunResultAdded(
   row: TestRunResultRow,
   tx: TxClient,
   opts: EmitOptions = {}
 ): Promise<void> {
+  const scope = auditTxStore.getStore();
+  const held = scope ? heldResults.get(scope) : undefined;
+  if (held) {
+    held.push(row);
+    return;
+  }
+  await emitResultAdded(row, tx, opts);
+}
+
+async function emitResultAdded(
+  row: TestRunResultRow,
+  tx: TxClient,
+  opts: EmitOptions
+): Promise<void> {
   // Fetch the producing testRun + status + linked repository case (via
   // testRunCases) to enrich the payload. Status is required on
   // TestRunResults so we can always look it up.
-  const [run, status, testRunCase] = await Promise.all([
+  const [run, status, testRunCase, result] = await Promise.all([
     tx.testRuns.findUnique({
       where: { id: row.testRunId },
       select: {
@@ -431,7 +519,26 @@ export async function emitTestRunResultAdded(
     tx.testRunCases.findUnique({
       where: { id: row.testRunCaseId },
       select: {
-        repositoryCase: { select: { id: true, name: true } },
+        repositoryCase: {
+          select: {
+            id: true,
+            name: true,
+            caseIssues: {
+              select: { issue: { select: RESULT_EVENT_ISSUE_SELECT } },
+            },
+          },
+        },
+      },
+    }),
+    tx.testRunResults.findUnique({
+      where: { id: row.id },
+      select: {
+        notes: true,
+        issues: { select: RESULT_EVENT_ISSUE_SELECT },
+        stepResults: {
+          where: { isDeleted: false },
+          select: { issues: { select: RESULT_EVENT_ISSUE_SELECT } },
+        },
       },
     }),
   ]);
@@ -464,6 +571,20 @@ export async function emitTestRunResultAdded(
       executedById: row.executedById ?? null,
       executedAt: row.executedAt?.toISOString() ?? null,
       attempt: row.attempt ?? 1,
+      // Locale-less path; next-intl resolves the recipient's preferred locale at request time.
+      runUrl: `${getAppUrl()}/projects/runs/${run.projectId}/${run.id}`,
+      ...resultEventNotes(result?.notes),
+      // Linked to the result itself or to one of its steps.
+      resultIssues: resultEventIssues([
+        ...(result?.issues ?? []),
+        ...(result?.stepResults ?? []).flatMap((step) => step.issues),
+      ]),
+      // Linked to the test case, requirements included.
+      caseIssues: resultEventIssues(
+        (testRunCase?.repositoryCase?.caseIssues ?? []).map(
+          (link) => link.issue
+        )
+      ),
     },
     {
       projectId: opts.projectId ?? run.projectId,

@@ -27,7 +27,7 @@ describe("trigger registry: which writes each table's trigger fires on", () => {
 
   it("keeps machine-written columns of imported results out of the diff", () => {
     expect(entry("JUnitTestResult")?.denylist).toEqual(
-      expect.arrayContaining(["failureSignatureId"])
+      expect.arrayContaining(["failureSignatureId", "iterationId"])
     );
     expect(entry("JUnitTestSuite")?.denylist).toEqual(
       expect.arrayContaining(["time", "tests", "failures", "errors", "skipped"])

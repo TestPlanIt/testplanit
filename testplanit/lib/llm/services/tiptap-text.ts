@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 /**
  * Flattens a rich-text value to the plain text a prompt can carry.
  *
@@ -17,6 +18,8 @@ export function extractTextFromTipTap(content: unknown): string {
   if (typeof content !== "object") return "";
   const node = content as Record<string, unknown>;
   if (node.type === "text" && typeof node.text === "string") return node.text;
+  const reference = parameterReferenceText(node);
+  if (reference !== null) return reference;
   if (Array.isArray(node.content)) {
     return node.content.map(extractTextFromTipTap).join(" ");
   }

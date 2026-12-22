@@ -11,19 +11,41 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
+      count: vi.fn(async () => 0),
     },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
   storedRow: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+// The route asks one shared check whether the viewer may read sensitive
+// values in the dataset's project; here it answers from the test's viewer.
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: vi.fn(async ({ area }: { area: string }) => {
+    const viewer = mocks.enhanced.$auth as
+      | {
+          access?: string;
+          role?: {
+            rolePermissions?: Array<{
+              area: string;
+              canReadSensitive: boolean;
+            }>;
+          };
+        }
+      | undefined;
+    return (
+      viewer?.access === "ADMIN" ||
+      (viewer?.role?.rolePermissions ?? []).some(
+        (p) => p.area === area && p.canReadSensitive
+      )
+    );
+  }),
+}));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => mocks.enhanced),
-}));
-vi.mock("~/lib/db", () => ({
-  baseDb: { dataSetRow: { findUnique: mocks.storedRow } },
 }));
 
 import { ORMError, ORMErrorReason } from "@zenstackhq/orm";
@@ -68,6 +90,13 @@ describe("dataset rows: a viewer shown masked values", () => {
     mocks.storedRow.mockResolvedValue({
       valuesJson: { username: "alice", password: "s3cret" },
     });
+    mocks.enhanced.$transaction.mockImplementation(async (run) =>
+      run(mocks.enhanced)
+    );
+    // The row as stored, read with a lock and without the mask.
+    mocks.enhanced.$queryRaw.mockImplementation(async () => [
+      await mocks.storedRow(),
+    ]);
     mocks.enhanced.dataSetRow.update.mockImplementation(async (args) => args);
     mocks.enhanced.dataSetRow.create.mockImplementation(async (args) => args);
   });
@@ -134,8 +163,11 @@ describe("dataset rows: a user who may not edit the dataset", () => {
     });
     mocks.storedRow.mockResolvedValue({ valuesJson: { username: "alice" } });
     mocks.enhanced.$transaction.mockImplementation(async (cb) =>
-      cb({ dataSetRow: mocks.enhanced.dataSetRow })
+      cb(mocks.enhanced)
     );
+    mocks.enhanced.$queryRaw.mockImplementation(async () => [
+      await mocks.storedRow(),
+    ]);
   });
 
   it("is told so when the change to a row is refused", async () => {

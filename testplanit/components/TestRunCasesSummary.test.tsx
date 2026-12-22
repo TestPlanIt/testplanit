@@ -229,6 +229,35 @@ describe("TestRunCasesSummary never-executed cases", () => {
     expect(tooltip.textContent).not.toContain("labels.untested");
   });
 
+  it("draws Pending segments as outlines while the run is open", () => {
+    const { container } = renderWithQueryClient(
+      <TestRunCasesSummary
+        testRunId={5}
+        projectId={10}
+        summaryData={unexecutedSummary(false)}
+      />
+    );
+
+    const segments = container.querySelectorAll("[data-pending-segment]");
+    expect(segments).toHaveLength(2);
+    segments.forEach((segment) => {
+      expect(segment).toHaveClass("border-dashed");
+      expect((segment as HTMLElement).style.backgroundColor).toBe("");
+    });
+  });
+
+  it("fills the same segments once the run is completed", () => {
+    const { container } = renderWithQueryClient(
+      <TestRunCasesSummary
+        testRunId={5}
+        projectId={10}
+        summaryData={unexecutedSummary(true)}
+      />
+    );
+
+    expect(container.querySelector("[data-pending-segment]")).toBeNull();
+  });
+
   it("keeps real status names on an automated run", () => {
     renderWithQueryClient(
       <TestRunCasesSummary

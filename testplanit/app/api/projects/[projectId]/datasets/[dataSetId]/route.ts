@@ -8,6 +8,7 @@ import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 /**
@@ -30,7 +31,7 @@ import { ApplicationArea } from "~/zenstack/models";
  *          runs is preserved by the snapshot capture).
  */
 
-export async function GET(
+async function handleGET(
   _request: NextRequest,
   {
     params,
@@ -99,7 +100,9 @@ export async function GET(
   }
 }
 
-export const DELETE = withAuditContext(
+export const GET = withRequestRouting(handleGET);
+
+const handleDELETE = withAuditContext(
   async (
     request: NextRequest,
     {
@@ -146,13 +149,13 @@ export const DELETE = withAuditContext(
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
 
-      // The writes below bypass the access rules, so check Delete on Shared
-      // Steps here (the DataSet rule's area).
+      // The writes below bypass the access rules, so check Delete on Datasets
+      // here (the DataSet rule's area).
       if (
         !(await userHasAreaPermission(
           session.user.id,
           projectId,
-          ApplicationArea.SharedSteps,
+          ApplicationArea.Datasets,
           "canDelete"
         ))
       ) {
@@ -230,3 +233,5 @@ export const DELETE = withAuditContext(
     }
   }
 );
+
+export const DELETE = withRequestRouting(handleDELETE);

@@ -3,11 +3,37 @@ import { enhanceWithAudit } from "~/lib/audit/enhanceWithAudit";
 import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import { replaceImportedCaseIssueLinks } from "~/lib/services/importCaseIssueLinks";
 import { resolveImportIssueKeys } from "~/lib/services/importIssueKeyResolution";
+import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { POST } from "./route";
 
 // Mock dependencies
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
+}));
+
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
 }));
@@ -39,11 +65,30 @@ vi.mock("~/lib/db", () => ({
       findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn(),
     },
+    repositoryCases: {
+      update: vi.fn().mockResolvedValue({}),
+    },
+    caseFields: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    caseFieldValues: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
   },
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("~/services/repositoryCaseSync", () => ({
   syncRepositoryCaseToElasticsearch: vi.fn().mockResolvedValue(undefined),
+}));
+
+const generateRunIterations = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/generateRunIterations", () => ({
+  generateRunIterations: async (...args: unknown[]) =>
+    generateRunIterations(...args),
 }));
 
 vi.mock("~/lib/services/auditLog", () => ({
@@ -308,6 +353,9 @@ describe("CSV Import API Route", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Every permission is held unless a test says otherwise.
+    vi.mocked(userHasAreaPermission).mockReset().mockResolvedValue(true);
+    vi.mocked(baseDb.caseFields.findMany).mockResolvedValue([]);
     (getServerSession as any).mockResolvedValue(mockSession);
     (enhanceWithAudit as any).mockReturnValue(mockEnhancedDb);
     mockDb.user.findUnique.mockResolvedValue(mockSession.user);
@@ -622,6 +670,217 @@ describe("CSV Import API Route", () => {
 
       expect(result.complete).toBeDefined();
       expect(mockEnhancedDb.repositoryFolders.create).toHaveBeenCalledTimes(3); // UI, Login, Tests
+    });
+
+    it("creates folders from a TestRail section list without splitting names", async () => {
+      const request = createRequest({
+        projectId: 1,
+        fileType: "testrail",
+        delimiter: ",",
+        hasHeaders: true,
+        encoding: "UTF-8",
+        templateId: 1,
+        importLocation: "top_level",
+        fieldMappings: [
+          { csvColumn: "Title", templateField: "name" },
+          { csvColumn: "Description", templateField: "description" },
+          { csvColumn: "Section", templateField: "folder" },
+        ],
+        folderSplitMode: "slash",
+        rowMode: "single",
+        parsedData: [
+          {
+            Title: "Pay by card",
+            Description: "Test Description",
+            Section: ["Checkout / Cards", "v2.0 > drafts"],
+          },
+        ],
+        folderDescriptions: [
+          { path: ["Checkout / Cards"], description: "Card payments" },
+        ],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete).toBeDefined();
+      const created = mockEnhancedDb.repositoryFolders.create.mock.calls.map(
+        ([args]: any) => args.data
+      );
+      expect(created.map((data: any) => data.name)).toEqual([
+        "Checkout / Cards",
+        "v2.0 > drafts",
+      ]);
+      expect(JSON.parse(created[0].docs)).toMatchObject({ type: "doc" });
+      expect(created[0].docs).toContain("Card payments");
+      expect(created[1].docs).toBeUndefined();
+    });
+
+    it("splits a TestLink multi-value custom field on its vertical bars", async () => {
+      mockEnhancedDb.templates.findUnique.mockResolvedValue({
+        ...mockTemplate,
+        caseFields: [
+          ...mockTemplate.caseFields,
+          {
+            caseField: {
+              id: 77,
+              systemName: "browsers",
+              displayName: "Browsers",
+              isRequired: false,
+              type: { type: "Multi-select" },
+              minValue: null,
+              maxValue: null,
+              fieldOptions: [
+                { fieldOption: { id: 11, name: "Chrome" } },
+                { fieldOption: { id: 12, name: "Firefox" } },
+              ],
+            },
+          },
+        ],
+      });
+      const request = createRequest({
+        projectId: 1,
+        fileType: "testlink",
+        delimiter: ",",
+        hasHeaders: true,
+        encoding: "UTF-8",
+        templateId: 1,
+        importLocation: "top_level",
+        fieldMappings: [
+          { csvColumn: "Name", templateField: "name" },
+          { csvColumn: "Summary", templateField: "description" },
+          { csvColumn: "Test Suite", templateField: "folder" },
+          { csvColumn: "Browsers", templateField: "browsers" },
+        ],
+        rowMode: "single",
+        parsedData: [
+          {
+            Name: "Pay with a saved card",
+            Summary: "<p>Pays with the card on file.</p>",
+            "Test Suite": ["Checkout", "Refunds / returns"],
+            Browsers: "Chrome|Firefox",
+          },
+        ],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete).toBeDefined();
+      expect(
+        mockEnhancedDb.repositoryFolders.create.mock.calls.map(
+          ([args]: any) => args.data.name
+        )
+      ).toEqual(["Checkout", "Refunds / returns"]);
+      expect(
+        mockEnhancedDb.caseFieldValues.create.mock.calls
+          .map(([args]: any) => args.data)
+          .find((data: any) => data.fieldId === 77)?.value
+      ).toEqual([11, 12]);
+    });
+
+    it("turns TestRail variables in steps into parameters", async () => {
+      mockEnhancedDb.templates.findUnique.mockResolvedValue({
+        ...mockTemplate,
+        caseFields: [
+          ...mockTemplate.caseFields,
+          {
+            caseField: {
+              id: 99,
+              systemName: "steps",
+              displayName: "Steps",
+              isRequired: false,
+              type: { type: "Steps" },
+            },
+          },
+        ],
+      });
+      mockEnhancedDb.testCaseParameter = { upsert: vi.fn() };
+      const request = createRequest({
+        projectId: 1,
+        fileType: "testrail",
+        delimiter: ",",
+        hasHeaders: true,
+        encoding: "UTF-8",
+        templateId: 1,
+        importLocation: "single_folder",
+        folderId: 1,
+        fieldMappings: [
+          { csvColumn: "Title", templateField: "name" },
+          { csvColumn: "Description", templateField: "description" },
+          { csvColumn: "Steps", templateField: "steps" },
+        ],
+        rowMode: "single",
+        parsedData: [
+          {
+            Title: "Log in",
+            Description: "Test Description",
+            Steps: JSON.stringify([
+              { step: "Log in as %user%", expectedResult: "Hello %user%" },
+              { step: "Pay 50% with %card%", expectedResult: "" },
+            ]),
+          },
+        ],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete).toBeDefined();
+      const firstStep = mockEnhancedDb.steps.create.mock.calls[0][0].data;
+      expect(JSON.stringify(firstStep.step)).toContain(
+        '{"type":"parameterMention","attrs":{"id":"user","label":"user","paramType":"STRING"}}'
+      );
+      expect(JSON.stringify(firstStep.expectedResult)).toContain(
+        '"parameterMention"'
+      );
+      expect(
+        mockEnhancedDb.testCaseParameter.upsert.mock.calls.map(
+          ([args]: any) => [args.create.name, args.create.order]
+        )
+      ).toEqual([
+        ["user", 0],
+        ["card", 1],
+      ]);
+      expect(mockEnhancedDb.repositoryCases.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { hasParameters: true } })
+      );
+    });
+
+    it("leaves the documentation of a folder that already exists", async () => {
+      mockEnhancedDb.repositoryFolders.findFirst.mockResolvedValue({
+        id: 7,
+        name: "Checkout",
+      });
+      const request = createRequest({
+        projectId: 1,
+        fileType: "testrail",
+        delimiter: ",",
+        hasHeaders: true,
+        encoding: "UTF-8",
+        templateId: 1,
+        importLocation: "top_level",
+        fieldMappings: [
+          { csvColumn: "Title", templateField: "name" },
+          { csvColumn: "Description", templateField: "description" },
+          { csvColumn: "Section", templateField: "folder" },
+        ],
+        rowMode: "single",
+        parsedData: [
+          {
+            Title: "Pay by card",
+            Description: "Test Description",
+            Section: ["Checkout"],
+          },
+        ],
+        folderDescriptions: [{ path: ["Checkout"], description: "New text" }],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete).toBeDefined();
+      expect(mockEnhancedDb.repositoryFolders.create).not.toHaveBeenCalled();
     });
 
     it("imports test cases with tags", async () => {
@@ -1344,6 +1603,46 @@ describe("CSV Import API Route", () => {
       });
     });
 
+    it("keeps restricted field values in place for a user who may not change them", async () => {
+      vi.mocked(userHasAreaPermission).mockImplementation(
+        async (_user, _project, area) => area !== "TestCaseRestrictedFields"
+      );
+      vi.mocked(baseDb.caseFields.findMany).mockResolvedValue([
+        { id: 9 },
+      ] as any);
+      const existingCase = { id: 1001, name: "Old Name" };
+      mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue(existingCase);
+      mockEnhancedDb.repositoryCases.update.mockResolvedValue(existingCase);
+
+      const response = await POST(
+        createRequest({
+          projectId: 1,
+          file: "ID,Name,Description\n1001,Updated Name,Test Description",
+          delimiter: ",",
+          hasHeaders: true,
+          encoding: "UTF-8",
+          templateId: 1,
+          importLocation: "single_folder",
+          folderId: 1,
+          fieldMappings: [
+            { csvColumn: "ID", templateField: "id" },
+            { csvColumn: "Name", templateField: "name" },
+            { csvColumn: "Description", templateField: "description" },
+          ],
+        })
+      );
+      await parseSSEResponse(response);
+
+      expect(baseDb.caseFields.findMany).toHaveBeenCalledWith({
+        where: { isRestricted: true },
+        select: { id: true },
+      });
+      // Everything but the restricted field's value is replaced.
+      expect(mockEnhancedDb.caseFieldValues.deleteMany).toHaveBeenCalledWith({
+        where: { testCaseId: 1001, fieldId: { notIn: [9] } },
+      });
+    });
+
     it("clears and recreates relationships on update", async () => {
       const existingCase = { id: 1001, name: "Test Case" };
       mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue(existingCase);
@@ -1456,6 +1755,7 @@ describe("CSV Import API Route", () => {
         expect(mockEnhancedDb.testRunCases.deleteMany).not.toHaveBeenCalled();
         expect(mockEnhancedDb.testRunCases.update).not.toHaveBeenCalled();
         expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+        expect(generateRunIterations).not.toHaveBeenCalled();
       });
 
       it("puts a case that was removed from the run back in its own row", async () => {
@@ -1470,6 +1770,11 @@ describe("CSV Import API Route", () => {
           data: { isDeleted: false },
         });
         expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+        expect(generateRunIterations).toHaveBeenCalledTimes(1);
+        expect(generateRunIterations.mock.calls[0][0]).toEqual({
+          id: 1,
+          projectId: 1,
+        });
       });
     });
 
@@ -1606,7 +1911,9 @@ describe("CSV Import API Route", () => {
       // And the snapshot mirrors the case's custom field values onto the
       // version, which the wizard never did.
       expect(mockEnhancedDb.caseFieldValues.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { testCaseId: expect.any(Number) } })
+        expect.objectContaining({
+          where: { testCaseId: { in: [expect.any(Number)] } },
+        })
       );
     });
 
@@ -1893,10 +2200,23 @@ describe("CSV Import API Route", () => {
       expect(result.complete?.errors).toEqual([]);
       expect(result.complete?.importedCount).toBe(1);
       expect(mockEnhancedDb.repositoryCases.create).not.toHaveBeenCalled();
-      expect(mockEnhancedDb.repositoryCases.update).toHaveBeenCalledWith({
+      // The case leaves the trash outside the access rules, which refuse an
+      // un-delete; the imported fields then go through them.
+      expect(userHasAreaPermission).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        "TestCaseRepository",
+        "canAddEdit"
+      );
+      expect(baseDb.repositoryCases.update).toHaveBeenCalledWith({
         where: { id: 77 },
-        data: expect.objectContaining({ isDeleted: false }),
+        data: { isDeleted: false },
       });
+      const fieldsUpdate = mockEnhancedDb.repositoryCases.update.mock.calls
+        .map(([args]: any[]) => args)
+        .find((args: any) => "name" in args.data);
+      expect(fieldsUpdate.where).toEqual({ id: 77 });
+      expect(fieldsUpdate.data).not.toHaveProperty("isDeleted");
       expect(mockEnhancedDb.repositoryCases.update).toHaveBeenCalledWith({
         where: { id: 77 },
         data: { currentVersion: 2 },
@@ -1904,6 +2224,41 @@ describe("CSV Import API Route", () => {
       expect(mockEnhancedDb.repositoryCaseVersions.create).toHaveBeenCalledWith(
         { data: expect.objectContaining({ version: 2 }) }
       );
+    });
+  });
+
+  describe("Restoring a soft-deleted case without the permission to add cases", () => {
+    it("leaves the case in the trash for the access rules to refuse", async () => {
+      vi.mocked(userHasAreaPermission).mockResolvedValueOnce(false);
+      mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue({ id: 77 });
+      mockEnhancedDb.repositoryCases.update.mockImplementation(
+        ({ where, data }: any) => ({ id: where.id, ...data })
+      );
+
+      const response = await POST(
+        createRequest({
+          projectId: 1,
+          file: "Name,Description\nRestored case,Desc",
+          delimiter: ",",
+          hasHeaders: true,
+          encoding: "UTF-8",
+          templateId: 1,
+          importLocation: "single_folder",
+          folderId: 1,
+          fieldMappings: [
+            { csvColumn: "Name", templateField: "name" },
+            { csvColumn: "Description", templateField: "description" },
+          ],
+        })
+      );
+      await parseSSEResponse(response);
+
+      expect(baseDb.repositoryCases.update).not.toHaveBeenCalled();
+      // The un-delete is still asked of the policy client, which refuses it.
+      const fieldsUpdate = mockEnhancedDb.repositoryCases.update.mock.calls
+        .map(([args]: any[]) => args)
+        .find((args: any) => "name" in args.data);
+      expect(fieldsUpdate.data).toMatchObject({ isDeleted: false });
     });
   });
 
@@ -1935,6 +2290,33 @@ describe("CSV Import API Route", () => {
       // No local Issue row answers to these names, so the resolver's answer is
       // the only thing that can place them.
       mockEnhancedDb.issue.findFirst.mockResolvedValue(null);
+    });
+
+    it("without Add/Edit on Issues, imports the case, links nothing and says so", async () => {
+      issueAccess.mayEdit = false;
+
+      const request = createRequest(
+        issuesRequest(
+          "Name,Description,Issues\nCase A,Desc,BUG-1\nCase B,Desc,"
+        )
+      );
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete?.importedCount).toBe(2);
+      expect(result.complete?.errors).toEqual([]);
+      expect(resolveImportIssueKeys).not.toHaveBeenCalled();
+      expect(replaceImportedCaseIssueLinks).not.toHaveBeenCalled();
+      expect(result.complete?.warnings).toEqual([
+        expect.objectContaining({
+          row: 1,
+          field: "Issues",
+          caseName: "Case A",
+          error:
+            "You do not have permission to add or edit issues in this project.",
+        }),
+      ]);
     });
 
     it("imports the case and reports an unknown key as a warning, not an error", async () => {

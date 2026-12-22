@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The run-case lookup reads tables these fake clients do not have; the
+// snapshot's own flags are what these tests exercise.
+vi.mock("~/lib/services/sensitiveColumns", async (original) => ({
+  ...(await original<typeof import("~/lib/services/sensitiveColumns")>()),
+  sensitiveNamesByRunCase: vi.fn(async () => new Map()),
+}));
+
 const mocks = vi.hoisted(() => ({
   session: vi.fn(),
   findIteration: vi.fn(),
@@ -9,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   storedIteration: vi.fn(),
   viewer: vi.fn(),
   update: vi.fn(),
+  mayRecord: vi.fn(async () => true),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
@@ -29,6 +37,9 @@ vi.mock("~/lib/db", () => ({
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedTransaction: mocks.auditedTransaction,
 }));
+vi.mock("~/lib/services/resultGuards", () => ({
+  userCanMutateResults: mocks.mayRecord,
+}));
 vi.mock("~/lib/auditContext", () => ({ updateAuditContext: vi.fn() }));
 vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (handler: unknown) => handler,
@@ -48,6 +59,7 @@ const patch = (values: Record<string, unknown>) =>
 describe("PATCH iteration values", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.mayRecord.mockResolvedValue(true);
     mocks.session.mockResolvedValue({ user: { id: "user-1" } });
   });
 
@@ -57,6 +69,7 @@ describe("PATCH iteration values", () => {
     mocks.findIteration.mockResolvedValue({
       id: 13,
       rowIndex: 0,
+      statusId: null,
       valuesJson: { username: "alice" },
       dataSetSnapshotId: 5,
       testRunCase: { testRun: { projectId: 3, isCompleted: true } },
@@ -75,6 +88,7 @@ describe("PATCH iteration values", () => {
     mocks.findIteration.mockResolvedValue({
       id: 13,
       rowIndex: 0,
+      statusId: null,
       valuesJson: { username: "alice" },
       dataSetSnapshotId: 5,
       testRunCase: { testRun: { projectId: 3, isCompleted: false } },
@@ -87,6 +101,24 @@ describe("PATCH iteration values", () => {
     expect(response.status).toBe(422);
   });
 
+  it.each([
+    ["who may not record results", { statusId: null }, false, 403],
+    ["of an iteration that has a result", { statusId: 4 }, true, 409],
+  ])("refuses a user %s", async (_who, stored, mayRecord, status) => {
+    mocks.mayRecord.mockResolvedValue(mayRecord);
+    mocks.findIteration.mockResolvedValue({
+      id: 13,
+      rowIndex: 0,
+      ...stored,
+      valuesJson: { username: "alice" },
+      dataSetSnapshotId: 5,
+      testRunCase: { testRun: { projectId: 3, isCompleted: false } },
+    });
+    const response = await patch({ username: "bob" });
+    expect(response.status).toBe(status);
+    expect(mocks.auditedTransaction).not.toHaveBeenCalled();
+  });
+
   describe("for a viewer shown masked values", () => {
     const MASK = "[REDACTED]";
 
@@ -95,6 +127,7 @@ describe("PATCH iteration values", () => {
       mocks.findIteration.mockResolvedValue({
         id: 13,
         rowIndex: 0,
+        statusId: null,
         valuesJson: { username: "alice", password: MASK },
         dataSetSnapshotId: 5,
         testRunCase: { testRun: { projectId: 3, isCompleted: false } },

@@ -89,6 +89,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: true,
         canClose: true,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: true,
+        canDelete: true,
+        canClose: true,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: true,
         canDelete: true,
@@ -105,6 +110,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: true,
       },
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -193,6 +203,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: true,
+        canDelete: false,
+        canClose: false,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: true,
         canDelete: false,
@@ -209,6 +224,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       }, // No settings access
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -297,6 +317,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: true,
+        canDelete: false,
+        canClose: false,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: true,
         canDelete: false,
@@ -313,6 +338,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -401,6 +431,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: false,
         canDelete: false,
@@ -417,6 +452,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -506,6 +546,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: false,
         canDelete: false,
@@ -522,6 +567,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -567,6 +617,11 @@ export const getSpecialAreaRules = () => {
       description: "Project settings management",
     },
     [ApplicationArea.Alerts]: {
+      canAddEdit: false,
+      canDelete: false,
+      canClose: false,
+    },
+    [ApplicationArea.ProjectAccessControl]: {
       canAddEdit: false,
       canDelete: false,
       canClose: false,

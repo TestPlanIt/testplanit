@@ -7,9 +7,26 @@ import {
   responseStatusForIntegrationError,
   toIntegrationError,
 } from "~/lib/integrations/errors";
+import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
+import {
+  externalProjectAllowed,
+  integrationGrantScope,
+  type ExternalProjectRef,
+} from "~/lib/services/connectionGrants";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export async function GET(
+/**
+ * GET /api/integrations/[id]/projects?projectId=
+ *
+ * The external projects the integration's connection reaches, for choosing
+ * which ones a TestPlanIt project links. For system admins, and for the
+ * users who manage the integration settings of `projectId`, a project that
+ * uses this integration. With `projectId`, the list holds only what the
+ * administrator's grant lets that project link; a system admin who leaves
+ * `projectId` out gets everything.
+ */
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -27,6 +44,32 @@ export async function GET(
     const db = await getEnhancedDb(session);
     const { id } = await params;
     const integrationId = parseInt(id);
+
+    const projectIdParam = request.nextUrl.searchParams.get("projectId");
+    const scopedProjectId =
+      projectIdParam && /^[1-9]\d*$/.test(projectIdParam)
+        ? parseInt(projectIdParam, 10)
+        : null;
+
+    if (session.user.access !== "ADMIN") {
+      if (scopedProjectId === null) {
+        return NextResponse.json(
+          { error: "projectId is required" },
+          { status: 400 }
+        );
+      }
+      const projectId = scopedProjectId;
+      const auth = await authorizeProjectAdminForProject(session, projectId);
+      const projectIntegration = auth.ok
+        ? await db.projectIntegration.findFirst({
+            where: { projectId, integrationId, isActive: true },
+            select: { id: true },
+          })
+        : null;
+      if (!projectIntegration) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
 
     // Get the integration
     const integration = await db.integration.findFirst({
@@ -71,7 +114,22 @@ export async function GET(
     const client = await getIntegrationClient(integration, userAuth);
 
     // Fetch projects from the integration
-    const projects = await client.getProjects();
+    const reachable = await client.getProjects();
+
+    if (scopedProjectId === null) {
+      return NextResponse.json({ projects: reachable });
+    }
+    const scope = await integrationGrantScope(
+      db,
+      integrationId,
+      scopedProjectId
+    );
+    if (!scope.granted) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const projects = reachable.filter((project: ExternalProjectRef) =>
+      externalProjectAllowed(scope.externalProjects, project)
+    );
 
     return NextResponse.json({ projects });
   } catch (error) {
@@ -96,3 +154,5 @@ export async function GET(
     });
   }
 }
+
+export const GET = withRequestRouting(handleGET);

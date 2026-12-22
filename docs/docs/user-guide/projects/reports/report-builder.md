@@ -35,9 +35,11 @@ The date range picker's **Last N days, weeks or months…** choice also offers *
 
 Results render as a single, continuously-scrolling list (no page controls) and the columns are sortable. Use **Export CSV** above the table to download the full result set — see [Exporting Results](./index.md#exporting-results).
 
-With more than one dimension, rows group by the first dimension and each group row totals its children: counts and elapsed times are summed, and rates are averaged. An averaged metric such as Avg. Elapsed Time is summed too — the group row is one run of everything beneath it, the same figure as the chart's total line — and carries a **Σ** marker whose tooltip gives the number of rows totalled.
+With more than one dimension, rows group by the first dimension and each group row totals its children: counts and elapsed times are summed, and rates and **Average Steps per Case** are worked out again from all the records in the group, so a row with many records weighs more than a row with few. A record that appears in several rows counts once in the group's total, such as a test run with both passed and failed results, or a case with two tags, so the total can be lower than the sum of the rows. Date metrics show the earliest **First Case Created** and the latest **Last Case Created** of the group, and **Case Creation Span** covers the whole group. An averaged metric such as Avg. Elapsed Time is summed too — the group row is one run of everything beneath it, the same figure as the chart's total line — and carries a **Σ** marker whose tooltip gives the number of rows totalled.
 
-When the **Date** dimension (or **Milestone**, which plots chronologically by each milestone's date) is combined with another dimension — for example Date and Test Case with Avg. Elapsed Time — the chart draws one line per value of the other dimension. Turn on **Show total line** to add a dashed line that sums the plotted series at each point on the time axis; with Avg. Elapsed Time by Test Case, that is the time one run of all the selected cases would take. The option is not offered for percentage metrics such as Pass Rate, since rates do not add up.
+With a single metric, the figure at the center of a donut or sunburst chart covers the whole report and counts a shared record once as well. For a rate or **Average Steps per Case**, it is the value for all the records in the report; for a duration, or a figure of a result field, it is the average of the rows. These are labeled **Average**.
+
+When the **Date** dimension (or **Milestone**, which plots chronologically by each milestone's date) is combined with another dimension — for example Date and Test Case with Avg. Elapsed Time — the chart draws one line per value of the other dimension. Turn on **Show total line** to add a dashed line that sums the plotted series at each point on the time axis, counting a record shared by several series once; with Avg. Elapsed Time by Test Case, that is the time one run of all the selected cases would take. The option is not offered for percentage metrics such as Pass Rate, since rates do not add up.
 
 When the **Date** dimension is selected, a **Group By** option appears below the date range. It buckets each row by day (the default), week, month, quarter or year, the same choice the [Automated Test Cases Trend](./automation-trends.md) report offers. The table labels each row with the period it covers (a week shows its first and last days), the chart plots one point per period, and drilling into a row lists every record in that period. The choice is kept with the report's URL, saved reports and share links.
 
@@ -67,6 +69,7 @@ The Report Builder supports interactive drill-down on every metric cell. Click a
 - Pass Rate — see pass / fail breakdown with status distribution
 - Average Elapsed Time — view test executions with their durations
 - Total Elapsed Time — see all executions contributing to the total
+- A [result field's figures](#result-field-metrics) — view the results that have a value, each with its value
 - Impact Analysis Count — view the analyses in the group, with their trigger and the run each composed
 - Affected Cases Selected — the same analyses, whose pinned and affected counts make up the total
 - Selection Precision — the analyses whose composed runs were executed
@@ -104,6 +107,27 @@ With [Impact Analysis](../../impact.md) enabled, the Test Execution source offer
 ### Result Source Dimension
 
 Test Execution counts both results entered in the app and imported automated results (JUnit and the other formats [automated execution](../../automated-execution.md) collects). The **Result Source** dimension splits them: each execution groups under **Manual** or **Automated**, and the dimension's filter restricts a report to one source — for example, a manual-executions-per-month trend that leaves imported automated results out. Rows that are not executions, such as runs counted without results, fall into **None**.
+
+### Result Field Metrics
+
+The Test Execution source offers metrics for every **Number** and **Integer** [result field](../../templates-fields.md#result-fields), so a recorded number such as a score can be averaged, charted and trended. Each field adds six metrics, named after the field. For a field called Judge score:
+
+| Metric             | What it shows                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Avg. Judge score   | The mean of the field's values in the group                                                                        |
+| Median Judge score | The middle value: half of the values are lower and half are higher                                                 |
+| P90 Judge score    | The 90th percentile: the value that 90% of the values are at or below, interpolated between the two nearest values |
+| Min. Judge score   | The lowest value                                                                                                   |
+| Max. Judge score   | The highest value                                                                                                  |
+| Judge score count  | The number of results that have a number in the field; the other five are calculated from these results            |
+
+- A project's report lists the enabled fields of the templates assigned to the project. A cross-project report lists every enabled field that a template uses.
+- Every result in the date range that has a number in the field is counted, including each retest of a case. A value that is not a number is skipped.
+- Imported automated results have no result fields and are not counted.
+- A group in which no result has a value shows **—**, not 0. The chart draws nothing for that metric in the group and leaves it out of any average it shows; the group's other metrics are still drawn.
+- On a group row, the minimum, maximum and count are those of the rows beneath it. The average, median and percentile show **—**, because they cannot be derived from the rows beneath.
+- **Show total line** is not offered for a result field's average, median, percentile, minimum or maximum.
+- A field that is later disabled or deleted leaves the metric list. Saved and shared reports that use it keep showing its figures.
 
 ### Root Cause Dimension
 

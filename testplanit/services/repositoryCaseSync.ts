@@ -2,6 +2,7 @@ import { rawDb as defaultDb } from "../lib/rawDb";
 import { extractTextFromNode } from "../utils/extractTextFromJson";
 import {
   bulkIndexRepositoryCases,
+  bulkUpdateRepositoryCaseFolder,
   deleteRepositoryCase,
   indexRepositoryCase,
 } from "./elasticsearchIndexing";
@@ -274,6 +275,78 @@ export async function syncRepositoryCasesToElasticsearch(
   }
   if (documents.length > 0) {
     ok = await bulkIndexRepositoryCases(documents, tenantId);
+  }
+  return ok;
+}
+
+/** The most cases one index request carries when a long list is synced. */
+const SYNC_CHUNK = 200;
+
+/**
+ * `syncRepositoryCaseToElasticsearch` for a long list of cases, such as the
+ * copies a bulk copy made. The documents are built one after another and
+ * sent a request per SYNC_CHUNK cases, so the list holds one database
+ * connection and one request at a time however long it is. An archived
+ * case, or one whose row is gone, has its document removed, as the single
+ * sync does.
+ */
+export async function syncRepositoryCasesInChunks(
+  caseIds: readonly number[],
+  tenantId?: string,
+  dbClient?: DbClientType
+): Promise<boolean> {
+  let ok = true;
+  for (let start = 0; start < caseIds.length; start += SYNC_CHUNK) {
+    const documents: RepositoryCaseDocument[] = [];
+    for (const caseId of caseIds.slice(start, start + SYNC_CHUNK)) {
+      const doc = await buildRepositoryCaseDocument(caseId, dbClient);
+      if (doc && !doc.isArchived) {
+        documents.push(doc);
+      } else {
+        ok = (await deleteRepositoryCase(caseId, tenantId)) && ok;
+      }
+    }
+    if (documents.length > 0) {
+      ok = (await bulkIndexRepositoryCases(documents, tenantId)) && ok;
+    }
+  }
+  return ok;
+}
+
+/** The most cases one folder update request names. */
+const FOLDER_SYNC_CHUNK = 1000;
+
+/**
+ * Bring the index up to date after cases moved to `folderId`. A move changes
+ * the folder and nothing else, so the documents get the new folder written
+ * into them and are not rebuilt; a case with no document yet is indexed in
+ * full, as any other update would have done, a request per chunk.
+ */
+export async function syncMovedRepositoryCasesToElasticsearch(
+  caseIds: readonly number[],
+  folderId: number,
+  tenantId?: string,
+  dbClient?: DbClientType
+): Promise<boolean> {
+  if (caseIds.length === 0) return true;
+  const folderPath = await buildFolderPath(folderId, resolveSearchDb(dbClient));
+  let ok = true;
+  for (let start = 0; start < caseIds.length; start += FOLDER_SYNC_CHUNK) {
+    const missing = await bulkUpdateRepositoryCaseFolder(
+      caseIds.slice(start, start + FOLDER_SYNC_CHUNK),
+      { folderId, folderPath },
+      tenantId
+    );
+    if (missing === null) return false;
+    // An archived case has no document on purpose, and stays without one.
+    const documents: RepositoryCaseDocument[] = [];
+    for (const caseId of missing) {
+      const doc = await buildRepositoryCaseDocument(caseId, dbClient);
+      if (doc && !doc.isArchived) documents.push(doc);
+    }
+    if (documents.length > 0) {
+      ok = (await bulkIndexRepositoryCases(documents, tenantId)) && ok;
+    }
   }
   return ok;
 }

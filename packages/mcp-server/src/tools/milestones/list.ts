@@ -16,6 +16,8 @@ import {
   fetchDescendantCounts,
   mapMilestoneRow,
   mergeMilestoneStatusGroups,
+  toStatusNames,
+  STATUS_NAME_SELECT,
   type BatchedRunGroup,
   type BatchedSessionGroup,
   type RawMilestoneRow,
@@ -56,7 +58,7 @@ export function registerMilestonesList(
     {
       annotations: READS,
       description:
-        "List milestones scoped to a project, with POOLED statusCounts rollup inline on every row (merged across linked test runs AND linked sessions). Filters: isCompleted, isStarted, milestoneTypeId, createdById (single string), from/to (createdAt range; YYYY-MM-DD or an ISO 8601 timestamp — a date-only `to` covers that whole UTC day), parentId (null = root-only, number = direct children of, omitted = all). Cursor pagination via the `cursor` returned in `nextCursor`. Each row carries denormalized milestoneType {id,name}, creator, parentId, directChildrenCount, totalDescendants (recursive CTE), commentCount inline, plus statusCounts:[{id,name,count}] + untested + total (counts SUM to total). Two batched groupBy calls per page (testRunCases + sessionResults), never per-row. No icon field — schema only carries an icon class identifier, deliberately dropped for v1.",
+        "List milestones scoped to a project, with POOLED statusCounts rollup inline on every row (merged across linked test runs AND linked sessions). Filters: isCompleted, isStarted, milestoneTypeId, createdById (single string), from/to (createdAt range; YYYY-MM-DD or an ISO 8601 timestamp — a date-only `to` covers that whole UTC day), parentId (null = root-only, number = direct children of, omitted = all). Cursor pagination via the `cursor` returned in `nextCursor`. Each row carries denormalized milestoneType {id,name}, creator, parentId, directChildrenCount, totalDescendants (recursive CTE), commentCount inline, plus statusCounts:[{id,name,count}] + untested + total (counts SUM to total; `untested` = cases with no result, including the cases recorded with the Untested status, which is never a statusCounts entry). Two batched groupBy calls per page (testRunCases + sessionResults), never per-row. No icon field — schema only carries an icon class identifier, deliberately dropped for v1.",
       inputSchema: {
         projectId: z.number().int().positive(),
         isCompleted: z.boolean().optional(),
@@ -197,18 +199,18 @@ export function registerMilestonesList(
         const statuses =
           nonNullStatusIds.length === 0
             ? []
-            : ((await zenstack<Array<{ id: number; name: string }>>(
+            : ((await zenstack<
+                Array<{ id: number; name: string; systemName: string }>
+              >(
                 "status",
                 "findMany",
                 {
                   where: { id: { in: nonNullStatusIds } },
-                  select: { id: true, name: true },
+                  select: STATUS_NAME_SELECT,
                 } satisfies StatusFindManyArgs,
                 deps.env,
               )) ?? []);
-        const nameById = new Map<number, string>(
-          statuses.map((s) => [s.id, s.name]),
-        );
+        const names = toStatusNames(statuses);
 
         // Merge run + session groups back to milestoneId.
         const groupsByMilestone: Map<number, StatusGroup[]> =
@@ -225,7 +227,7 @@ export function registerMilestonesList(
         const items = trimmed.map((r) => {
           const rollup = computeStatusRollup(
             groupsByMilestone.get(r.id) ?? [],
-            nameById,
+            names,
           );
           return mapMilestoneRow(r, {
             totalDescendants: descendantCounts.get(r.id) ?? 0,

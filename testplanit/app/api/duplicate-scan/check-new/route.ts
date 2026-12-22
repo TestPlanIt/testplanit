@@ -9,6 +9,7 @@ import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { DuplicateScanService } from "~/lib/services/duplicateScanService";
 import { authOptions } from "~/server/auth";
 import { getElasticsearchClient } from "~/services/elasticsearchService";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 const checkNewSchema = z.object({
@@ -18,7 +19,7 @@ const checkNewSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
-export const POST = withAuditContext(async (request: NextRequest) => {
+const handlePOST = withAuditContext(async (request: NextRequest) => {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
@@ -32,7 +33,7 @@ export const POST = withAuditContext(async (request: NextRequest) => {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid request", details: parsed.error.flatten() },
+      { error: "Invalid request", details: z.flattenError(parsed.error) },
       { status: 400 }
     );
   }
@@ -156,3 +157,5 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     return NextResponse.json({ cases: [] });
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

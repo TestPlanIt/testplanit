@@ -49,28 +49,29 @@ export function applyMapping(
 }
 
 /**
- * Build an initial column → parameter mapping by case-insensitive name match.
- *
- * Mirrors the auto-map heuristic in `components/parameters/wizard/MapColumnsStep.tsx`
- * so the CSV-import wizard and the shared-dataset assignment dialog stay in
- * vocabulary-sync. Columns with no matching parameter are mapped to
- * `SKIP_SENTINEL` so the result is a complete projection (every column is
- * accounted for).
- *
- * Pure function. Safe to bundle into client code.
+ * Maps each column to the parameter of the same name, ignoring case, and the
+ * rest to `SKIP_SENTINEL`. A parameter takes one column; an exact match comes
+ * first, as names may differ in case only.
  */
 export function autoMapColumns(
   columns: string[],
   parameters: { name: string }[]
 ): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const column of columns) {
-    const match = parameters.find(
-      (p) => p.name.toLowerCase() === column.toLowerCase()
-    );
-    out[column] = match ? match.name : SKIP_SENTINEL;
-  }
-  return out;
+  const free = new Set(parameters.map((p) => p.name));
+  const mapping = new Map<string, string>();
+  const claim = (column: string, matches: (name: string) => boolean) => {
+    if (mapping.has(column)) return;
+    const name = Array.from(free).find(matches);
+    if (name === undefined) return;
+    mapping.set(column, name);
+    free.delete(name);
+  };
+  for (const column of columns) claim(column, (name) => name === column);
+  for (const column of columns)
+    claim(column, (name) => name.toLowerCase() === column.toLowerCase());
+  return Object.fromEntries(
+    columns.map((column) => [column, mapping.get(column) ?? SKIP_SENTINEL])
+  );
 }
 
 /**

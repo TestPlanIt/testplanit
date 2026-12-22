@@ -7,6 +7,7 @@ import {
 function makeClient(overrides: {
   run?: { id: number; testRunType: string; isDeleted?: boolean } | null;
   runCase?: { id: number; totalIterations: number } | null;
+  statusSystemName?: string;
 }) {
   return {
     testRuns: {
@@ -33,6 +34,11 @@ function makeClient(overrides: {
             : overrides.runCase
         ),
       update: vi.fn().mockResolvedValue({}),
+    },
+    status: {
+      findUnique: vi.fn().mockResolvedValue({
+        systemName: overrides.statusSystemName ?? "passed",
+      }),
     },
   };
 }
@@ -72,6 +78,20 @@ describe("projectJUnitResultOntoRunCase", () => {
         isCompleted: true,
         completedAt: expect.any(Date),
       },
+    });
+  });
+
+  it("leaves the run-case not completed when the result is recorded as Untested", async () => {
+    const client = makeClient({ statusSystemName: "untested" });
+    await projectJUnitResultOntoRunCase(client, RESULT);
+
+    expect(client.status.findUnique).toHaveBeenCalledWith({
+      where: { id: 5 },
+      select: { systemName: true },
+    });
+    expect(client.testRunCases.update).toHaveBeenCalledWith({
+      where: { id: 99 },
+      data: { statusId: 5, isCompleted: false, completedAt: null },
     });
   });
 

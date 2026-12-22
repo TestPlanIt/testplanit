@@ -39,6 +39,7 @@ import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";
+import { useSelectedCaseFolders } from "~/hooks/useSelectedCaseFolders";
 import { Link } from "~/lib/navigation";
 import { cn } from "~/utils";
 import type { FolderTreeNode } from "~/workers/copyMoveWorker";
@@ -194,17 +195,13 @@ export function CopyMoveDialog({
   }, [sourceFolderId, folderCases, selectedCaseIds]);
 
   // Case-mode: look up the source folders of the selected cases so we can
-  // detect same-folder moves when sourceFolderId is not provided.
-  const { data: selectedCases = [] } = useClientQueries(
-    schema
-  ).repositoryCases.useFindMany(
-    sourceFolderId === undefined && selectedCaseIds.length > 0
-      ? {
-          where: { id: { in: selectedCaseIds }, isDeleted: false },
-          select: { id: true, folderId: true },
-        }
-      : undefined,
-    { enabled: sourceFolderId === undefined && selectedCaseIds.length > 0 }
+  // detect same-folder moves when sourceFolderId is not provided. Asked only
+  // while the dialog is open: it stays mounted next to the case table, and a
+  // selection of thousands would otherwise be looked up on every selection.
+  const selectedCases = useSelectedCaseFolders(
+    sourceProjectId,
+    selectedCaseIds,
+    open && sourceFolderId === undefined
   );
 
   // Build BFS-ordered folder tree for submit
@@ -477,7 +474,7 @@ export function CopyMoveDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         data-testid="copy-move-dialog"
-        className="max-w-3xl h-[90vh] flex flex-col overflow-hidden"
+        className="flex h-[90vh] max-w-3xl flex-col overflow-hidden"
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("title")}</DialogTitle>
@@ -493,23 +490,23 @@ export function CopyMoveDialog({
         </DialogHeader>
 
         {/* Progress indicator — matches ImportCasesWizard pattern */}
-        <div className="flex items-center gap-2 mb-4 shrink-0">
+        <div className="mb-4 flex shrink-0 items-center gap-2">
           {[1, 2, 3].map((s) => (
             <div key={s} className="flex items-center">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
                   s < stepNumber
                     ? "bg-primary text-primary-foreground"
                     : s === stepNumber
-                      ? "bg-primary/10 text-primary border-2 border-primary"
+                      ? "border-2 border-primary bg-primary/10 text-primary"
                       : "bg-muted text-muted-foreground"
                 }`}
               >
-                {s < stepNumber ? <CheckCircle2 className="w-4 h-4" /> : s}
+                {s < stepNumber ? <CheckCircle2 className="h-4 w-4" /> : s}
               </div>
               {s < 3 && (
                 <div
-                  className={`w-12 h-0.5 mx-2 ${
+                  className={`mx-2 h-0.5 w-12 ${
                     s < stepNumber ? "bg-primary" : "bg-muted"
                   }`}
                 />
@@ -518,10 +515,10 @@ export function CopyMoveDialog({
           ))}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-0.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-0.5">
           {/* ── Step 1: Target Selection ─────────────────────────────────── */}
           {step === "target" && (
-            <div className="flex flex-col gap-4 mb-2">
+            <div className="mb-2 flex flex-col gap-4">
               <div
                 className="flex flex-col gap-1.5"
                 data-testid="copy-move-target-project-trigger"
@@ -529,7 +526,7 @@ export function CopyMoveDialog({
                 <Label className="flex items-center">
                   {t("targetProject")}
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 </Label>
                 <AsyncCombobox<ProjectOption>
@@ -591,7 +588,7 @@ export function CopyMoveDialog({
                   <Label className="flex items-center">
                     {t("targetFolder")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   </Label>
                   <div className="flex gap-1.5">
@@ -623,12 +620,12 @@ export function CopyMoveDialog({
                       disabled={foldersLoading}
                       className="w-full"
                     />
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="mb-2 flex items-center gap-2">
                       <Input
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
                         placeholder={t("newFolderPlaceholder")}
-                        className="flex-1 min-w-48"
+                        className="min-w-48 flex-1"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -661,7 +658,7 @@ export function CopyMoveDialog({
           {step === "configure" && (
             <div className="flex flex-col gap-4">
               {/* Destination summary */}
-              <div className="flex items-center gap-2 text-sm text-muted-foreground rounded-md bg-muted px-3 py-2">
+              <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
                 <FolderOpen className="h-4 w-4 shrink-0" />
                 <span>
                   {selectedProject?.name ?? ""} /{" "}
@@ -694,7 +691,7 @@ export function CopyMoveDialog({
                     <div className="flex flex-col gap-0.5">
                       <Label
                         htmlFor="op-copy"
-                        className="font-medium cursor-pointer"
+                        className="cursor-pointer font-medium"
                       >
                         {tCommon("actions.copy")}
                       </Label>
@@ -735,8 +732,8 @@ export function CopyMoveDialog({
                       <Label
                         htmlFor="op-move"
                         className={cn(
-                          "font-medium cursor-pointer",
-                          isSameFolderMove && "opacity-50 cursor-not-allowed"
+                          "cursor-pointer font-medium",
+                          isSameFolderMove && "cursor-not-allowed opacity-50"
                         )}
                       >
                         {t("operationMove")}
@@ -784,7 +781,7 @@ export function CopyMoveDialog({
                 <Alert className="border-yellow-400 bg-yellow-50 dark:bg-yellow-950/20">
                   <AlertTitle>{t("templateMismatch")}</AlertTitle>
                   <AlertDescription>
-                    <ul className="list-disc ps-4 mt-1 space-y-0.5">
+                    <ul className="mt-1 list-disc space-y-0.5 ps-4">
                       {preflight.missingTemplates.map((tpl) => (
                         <li key={tpl.id} className="text-xs">
                           {tpl.name}
@@ -792,7 +789,7 @@ export function CopyMoveDialog({
                       ))}
                     </ul>
                     {preflight.canAutoAssignTemplates ? (
-                      <div className="flex items-center gap-2 mt-2">
+                      <div className="mt-2 flex items-center gap-2">
                         <Checkbox
                           id="auto-assign"
                           checked={autoAssignTemplates}
@@ -802,17 +799,30 @@ export function CopyMoveDialog({
                         />
                         <Label
                           htmlFor="auto-assign"
-                          className="text-xs cursor-pointer"
+                          className="cursor-pointer text-xs"
                         >
                           {t("autoAssignTemplates")}
                         </Label>
                       </div>
                     ) : (
-                      <p className="text-xs mt-2">
+                      <p className="mt-2 text-xs">
                         {t("templatesMayNotDisplay")}
                       </p>
                     )}
                   </AlertDescription>
+                </Alert>
+              )}
+
+              {!!preflight?.parameterizedCaseCount && (
+                <Alert
+                  className="border-yellow-400 bg-yellow-50 dark:bg-yellow-950/20"
+                  data-testid="copy-move-parameters-warning"
+                >
+                  <AlertTitle>
+                    {t("parametersNotCopied", {
+                      count: preflight.parameterizedCaseCount,
+                    })}
+                  </AlertTitle>
                 </Alert>
               )}
 
@@ -821,7 +831,7 @@ export function CopyMoveDialog({
                 <Alert className="border-yellow-400 bg-yellow-50 dark:bg-yellow-950/20">
                   <AlertTitle>{t("workflowFallback")}</AlertTitle>
                   <AlertDescription>
-                    <ul className="list-disc ps-4 mt-1 space-y-0.5">
+                    <ul className="mt-1 list-disc space-y-0.5 ps-4">
                       {workflowFallbacks.map((m) => (
                         <li key={m.sourceStateId} className="text-xs">
                           {m.sourceStateName} {"->"} {m.targetStateName}{" "}
@@ -857,11 +867,11 @@ export function CopyMoveDialog({
                       </Label>
                     </div>
                   </RadioGroup>
-                  <div className="max-h-48 overflow-y-auto border rounded-md divide-y text-sm">
+                  <div className="max-h-48 divide-y overflow-y-auto rounded-md border text-sm">
                     {preflight.collisions.map((col) => (
                       <div
                         key={col.caseId}
-                        className="px-3 py-1.5 flex flex-col gap-0.5"
+                        className="flex flex-col gap-0.5 px-3 py-1.5"
                       >
                         <span className="font-medium">{col.caseName}</span>
                         {col.className && (
@@ -988,7 +998,7 @@ export function CopyMoveDialog({
                         {t("errorCount", { count: job.result.errors.length })}
                       </button>
                       {errorsExpanded && (
-                        <ul className="text-xs space-y-1 ps-5 list-disc">
+                        <ul className="list-disc space-y-1 ps-5 text-xs">
                           {job.result.errors.map((err) => (
                             <li key={err.caseId}>
                               <span className="font-medium">
@@ -1054,7 +1064,7 @@ export function CopyMoveDialog({
                 disabled={!canGo}
               >
                 {job.isPrefighting ? (
-                  <Loader2 className="h-4 w-4 animate-spin me-2" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
                 ) : null}
                 {t("go")}
               </Button>

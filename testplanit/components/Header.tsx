@@ -6,6 +6,7 @@ import {
   BookOpen,
   Clock,
   HelpCircle,
+  ListChecks,
   LucideWaypoints,
   MessageSquareHeart,
   MoreVertical,
@@ -47,6 +48,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { UserDropdownMenu } from "@/components/UserDropdownMenu";
 import { useHeaderAlertCounts } from "~/hooks/useHeaderAlertCounts";
+import { useShowSetupChecklist } from "~/hooks/useSetupChecklist";
 import { getVersionString } from "~/lib/version";
 import { cn } from "~/utils";
 import { apiFetch } from "~/lib/basePath";
@@ -87,6 +89,7 @@ export const Header = () => {
   // kebab; surface their combined unread total on the kebab so it isn't missed.
   // Gated on `isHeaderCompact` so it only fetches while those icons are hidden.
   const { total: alertCount } = useHeaderAlertCounts(isHeaderCompact);
+  const showSetupChecklist = useShowSetupChecklist();
   const params = useParams();
   const projectId = params?.projectId as string | undefined;
   const isOnProjectPage = path.includes("/projects/") && !!projectId;
@@ -100,8 +103,8 @@ export const Header = () => {
       "relative inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium no-underline transition-colors",
       "after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1 after:h-[3px] after:rounded-full after:transition-colors",
       active
-        ? "text-foreground font-semibold after:bg-primary"
-        : "text-muted-foreground hover:text-foreground after:bg-transparent hover:after:bg-primary/40"
+        ? "font-semibold text-foreground after:bg-primary"
+        : "text-muted-foreground after:bg-transparent hover:text-foreground hover:after:bg-primary/40"
     );
 
   // Minimal query to check if current project is the Demo Project
@@ -110,11 +113,11 @@ export const Header = () => {
   ).projects.useFindUnique(
     {
       where: { id: Number(projectId) },
-      select: { name: true },
+      select: { isDemo: true },
     },
     { enabled: isOnProjectPage && !!projectId }
   );
-  const isDemoProject = currentProject?.name === "Demo Project";
+  const isDemoProject = currentProject?.isDemo === true;
 
   // Reuse the same query as ProjectQuickSelector — React Query deduplicates it
   const { data: allProjects = [] } = useClientQueries(
@@ -128,9 +131,10 @@ export const Header = () => {
       iconUrl: true,
       isCompleted: true,
       isDeleted: true,
+      isDemo: true,
     },
   });
-  const demoProject = allProjects.find((p) => p.name === "Demo Project");
+  const demoProject = allProjects.find((p) => p.isDemo);
 
   // Fetch trial configuration from API (env vars are baked in at build time, so we need runtime fetch)
   useEffect(() => {
@@ -281,6 +285,16 @@ export const Header = () => {
           {t("help.menu.startAdminTour")}
         </DropdownMenuItem>
       )}
+      {session.user.access === "ADMIN" && (
+        <DropdownMenuItem
+          onClick={() => void showSetupChecklist()}
+          className="cursor-pointer"
+          data-testid="help-menu-setup-checklist"
+        >
+          <ListChecks className="me-2 h-4 w-4" />
+          {t("help.menu.setupChecklist")}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onClick={() => window.open("https://docs.testplanit.com", "_blank")}
         className="cursor-pointer"
@@ -309,19 +323,19 @@ export const Header = () => {
 
   return (
     <div className="flex flex-col">
-      <div className="shadow-md top-0 z-50">
+      <div className="top-0 z-50 shadow-md">
         <div
           ref={headerRef}
           id="header-container"
           data-testid="header-container"
-          className={`items-center p-2 rounded-sm ${path.includes("admin") ? "bg-linear-to-b from-transparent from-60% to-red-500" : ""}`}
+          className={`items-center rounded-sm p-2 ${path.includes("admin") ? "bg-linear-to-b from-transparent from-60% to-red-500" : ""}`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <span id="header-logo" className="px-1 inline-block">
+              <span id="header-logo" className="inline-block px-1">
                 <Link
                   href="/"
-                  className="flex mx-2 cursor-pointer no-underline"
+                  className="mx-2 flex cursor-pointer no-underline"
                 >
                   {isHeaderCompact ? (
                     <TestPlanItMark className="w-11" />
@@ -334,12 +348,12 @@ export const Header = () => {
 
               {session?.user?.access !== "NONE" && (
                 <div className="whitespace-nowrap">
-                  <span id="projects-link" className="py-2 px-1 inline-block">
+                  <span id="projects-link" className="inline-block px-1 py-2">
                     <ProjectQuickSelector />
                   </span>
                   <span
                     id="global-features"
-                    className="py-2 px-1 inline-flex items-center gap-1"
+                    className="inline-flex items-center gap-1 px-1 py-2"
                   >
                     <Link
                       id="tags-link"
@@ -367,7 +381,7 @@ export const Header = () => {
               )}
 
               {session?.user?.access === "ADMIN" && (
-                <span className="py-2 px-1 inline-flex items-center">
+                <span className="inline-flex items-center px-1 py-2">
                   <Link
                     className={navLinkClass(isNavActive("/admin"))}
                     href="/admin"
@@ -378,7 +392,7 @@ export const Header = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex shrink-0 items-center gap-4">
               {path.includes("admin") && (
                 <Badge
                   variant="destructive"
@@ -436,13 +450,13 @@ export const Header = () => {
                     variant="ghost"
                     size="icon"
                     onClick={() => setIsSearchOpen(true)}
-                    className="relative group"
+                    className="group relative"
                     aria-label={tCommon("aria.search")}
                     title={`Search (${isMac ? "⌘" : "Ctrl"}+K)`}
                     data-testid="global-search-trigger"
                   >
                     <Search className="h-5 w-5" />
-                    <span className="absolute start-12 transform -translate-x-1/2 rtl:translate-x-1/2 text-xs text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                    <span className="pointer-events-none absolute inset-s-12 -translate-x-1/2 transform text-xs whitespace-nowrap text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 rtl:translate-x-1/2">
                       {isMac ? "⌘K" : "Ctrl+K"}
                     </span>
                   </Button>
@@ -486,7 +500,7 @@ export const Header = () => {
                       {alertCount > 0 && (
                         <Badge
                           variant="destructive"
-                          className="absolute -top-1 -end-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+                          className="absolute -inset-e-1 -top-1 flex h-5 w-5 items-center justify-center p-0 text-xs"
                           data-testid="header-actions-count-badge"
                         >
                           {alertCount > 9 ? "9+" : alertCount}

@@ -78,6 +78,10 @@ function IntegrationList() {
           where: { isActive: true, project: { isDeleted: false } },
           select: { projectId: true },
         },
+        grants: {
+          where: { project: { isDeleted: false } },
+          select: { projectId: true },
+        },
       },
       where: {
         AND: [
@@ -169,7 +173,13 @@ function IntegrationList() {
 
         const data = await response.json();
 
-        if (data.success) {
+        if (data.success && data.requiresUserAuth) {
+          // OAuth 2.0: the route contacted nothing; see IntegrationModal.
+          toast.info(t("testCredentialsSaved"), {
+            id: toastId,
+            description: t("testCredentialsSavedDescription"),
+          });
+        } else if (data.success) {
           toast.success(t("testSuccess"), {
             id: toastId,
             description: t("testSuccessDescription"),
@@ -271,15 +281,15 @@ function IntegrationList() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full sm:w-1/2 min-w-[250px]">
-              <div className="text-muted-foreground w-full text-nowrap">
+            <div className="flex w-full min-w-[250px] grow flex-col sm:w-1/2">
+              <div className="w-full text-nowrap text-muted-foreground">
                 <Filter
                   key="integration-filter"
                   placeholder={t("filterPlaceholder")}
                   initialSearchString={searchString}
                   onSearchChange={setSearchString}
                 />
-                <div className="flex flex-row items-center gap-2 mt-2">
+                <div className="mt-2 flex flex-row items-center gap-2">
                   <div className="m-2">
                     <ColumnSelection
                       key="integration-column-selection"
@@ -294,7 +304,7 @@ function IntegrationList() {
             </div>
 
             {integrationRows.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {tGlobal("admin.auditLogs.showing", {
                   loaded: integrationRows.length.toLocaleString(locale),
                   total: integrationRows.length.toLocaleString(locale),
@@ -347,22 +357,25 @@ function IntegrationList() {
               <Trash className="h-5 w-5 text-destructive" />
               {t("deleteIntegration")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <p>
-                {t("delete.confirmMessage", {
-                  name: integrationToDelete?.name || tCommon("labels.unknown"),
-                })}
-              </p>
-              <div className="mt-3 space-y-2 text-sm">
-                <p className="font-medium text-foreground">
-                  {t("delete.warningTitle")}
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  {t("delete.confirmMessage", {
+                    name:
+                      integrationToDelete?.name || tCommon("labels.unknown"),
+                  })}
                 </p>
-                <ul className="list-disc ps-5 space-y-1 text-destructive">
-                  <li>{t("delete.warning1")}</li>
-                  <li>{t("delete.warning2")}</li>
-                  <li>{t("delete.warning3")}</li>
-                  <li>{t("delete.warning4")}</li>
-                </ul>
+                <div className="mt-3 space-y-2 text-sm">
+                  <p className="font-medium text-foreground">
+                    {t("delete.warningTitle")}
+                  </p>
+                  <ul className="list-disc space-y-1 ps-5 text-destructive">
+                    <li>{t("delete.warning1")}</li>
+                    <li>{t("delete.warning2")}</li>
+                    <li>{t("delete.warning3")}</li>
+                    <li>{t("delete.warning4")}</li>
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

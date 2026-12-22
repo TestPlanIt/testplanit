@@ -57,6 +57,14 @@ vi.mock("@/components/ui/help-popover", () => ({
   HelpPopover: () => null,
 }));
 
+// Mock the browser side of WebAuthn (jsdom has none)
+const mockBrowserSupportsWebAuthn = vi.fn();
+const mockStartAuthentication = vi.fn();
+vi.mock("@simplewebauthn/browser", () => ({
+  browserSupportsWebAuthn: () => mockBrowserSupportsWebAuthn(),
+  startAuthentication: (...args: any[]) => mockStartAuthentication(...args),
+}));
+
 // Import after mocks
 import Signin from "./page";
 
@@ -76,6 +84,7 @@ describe("Signin Page", () => {
       null
     );
     mockRouterPush.mockClear();
+    mockBrowserSupportsWebAuthn.mockReturnValue(false);
 
     // Default: no SSO providers, finished loading
     mockUseFindManySsoProvider.mockReturnValue({
@@ -349,6 +358,212 @@ describe("Signin Page", () => {
     });
   });
 
+  describe("passkey sign-in", () => {
+    const OPTIONS_URL = "/api/auth/passkey/authenticate/options";
+
+    function stubOptions(response: Record<string, unknown>) {
+      const base = global.fetch as ReturnType<typeof vi.fn>;
+      const fallback = base.getMockImplementation() as (
+        url: string,
+        init?: RequestInit
+      ) => unknown;
+      base.mockImplementation((url: string, init?: RequestInit) =>
+        url === OPTIONS_URL ? Promise.resolve(response) : fallback(url, init)
+      );
+    }
+
+    beforeEach(() => {
+      mockBrowserSupportsWebAuthn.mockReturnValue(true);
+      mockUseFindFirstRegistrationSettings.mockReturnValue({
+        data: { allowOpenRegistration: true, allowPasskeys: true },
+        isSuccess: true,
+      });
+      stubOptions({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            enabled: true,
+            options: { challenge: "challenge-1" },
+            challengeToken: "token-1",
+          }),
+      });
+      mockStartAuthentication.mockResolvedValue({ id: "credential-1" });
+    });
+
+    it("offers the button even when no SSO provider is configured", async () => {
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(screen.getByTestId("passkey-signin-button")).toBeInTheDocument();
+    });
+
+    it("does not show the button until the settings have loaded", async () => {
+      mockUseFindFirstRegistrationSettings.mockReturnValue({
+        data: undefined,
+        isSuccess: false,
+      });
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        screen.queryByTestId("passkey-signin-button")
+      ).not.toBeInTheDocument();
+    });
+
+    it("hides the button when an administrator switched passkeys off", async () => {
+      mockUseFindFirstRegistrationSettings.mockReturnValue({
+        data: { allowOpenRegistration: true, allowPasskeys: false },
+        isSuccess: true,
+      });
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        screen.queryByTestId("passkey-signin-button")
+      ).not.toBeInTheDocument();
+    });
+
+    it("hides the button in a browser without passkey support", async () => {
+      mockBrowserSupportsWebAuthn.mockReturnValue(false);
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        screen.queryByTestId("passkey-signin-button")
+      ).not.toBeInTheDocument();
+    });
+
+    it("hides the button while Force SSO is on", async () => {
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [
+          {
+            id: "google-1",
+            name: "google",
+            type: "GOOGLE",
+            enabled: true,
+            forceSso: true,
+          },
+        ],
+        isLoading: false,
+      });
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        screen.queryByTestId("passkey-signin-button")
+      ).not.toBeInTheDocument();
+    });
+
+    it("signs in with the browser's answer and the echoed challenge token", async () => {
+      const user = userEvent.setup();
+      mockSignIn.mockResolvedValue({ ok: true, error: null });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      await waitFor(() => {
+        expect(mockSignIn).toHaveBeenCalledWith("passkey", {
+          redirect: false,
+          response: JSON.stringify({ id: "credential-1" }),
+          challengeToken: "token-1",
+        });
+      });
+      expect(mockStartAuthentication).toHaveBeenCalledWith({
+        optionsJSON: { challenge: "challenge-1" },
+      });
+      await waitFor(() => {
+        expect(mockRouterPush).toHaveBeenCalledWith("/");
+      });
+    });
+
+    it("stays quiet when the browser's prompt is dismissed", async () => {
+      const user = userEvent.setup();
+      const dismissed = new Error("The operation was cancelled");
+      dismissed.name = "NotAllowedError";
+      mockStartAuthentication.mockRejectedValue(dismissed);
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      await waitFor(() => {
+        expect(mockStartAuthentication).toHaveBeenCalled();
+      });
+      expect(mockSignIn).not.toHaveBeenCalled();
+      expect(
+        screen.queryByText("auth.signin.passkey.failed")
+      ).not.toBeInTheDocument();
+    });
+
+    it("reports a passkey the server refuses", async () => {
+      const user = userEvent.setup();
+      mockSignIn.mockResolvedValue({ ok: false, error: "PASSKEY_FAILED" });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      // The shared test messages hold no passkey strings, so the key shows.
+      expect(
+        await screen.findByText("auth.signin.passkey.failed")
+      ).toBeInTheDocument();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    });
+
+    it("reports when the server says passkeys are unavailable", async () => {
+      const user = userEvent.setup();
+      stubOptions({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ enabled: false }),
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      expect(
+        await screen.findByText("auth.signin.passkey.unavailable")
+      ).toBeInTheDocument();
+      expect(mockStartAuthentication).not.toHaveBeenCalled();
+    });
+
+    it("says so when the page is open on another address than the configured one", async () => {
+      const user = userEvent.setup();
+      stubOptions({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({ enabled: false, reason: "address_mismatch" }),
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      expect(
+        await screen.findByText("auth.signin.passkey.addressMismatch")
+      ).toBeInTheDocument();
+      expect(mockStartAuthentication).not.toHaveBeenCalled();
+    });
+
+    it("reports a rate limit on the challenge request", async () => {
+      const user = userEvent.setup();
+      stubOptions({ ok: false, status: 429, json: () => Promise.resolve({}) });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.click(screen.getByTestId("passkey-signin-button"));
+
+      expect(
+        await screen.findByText("auth.signin.passkey.tooManyRequests")
+      ).toBeInTheDocument();
+      expect(mockStartAuthentication).not.toHaveBeenCalled();
+    });
+  });
+
   describe("requesting a magic link", () => {
     const REQUEST_URL = "/api/auth/passwordless/request";
 
@@ -479,6 +694,235 @@ describe("Signin Page", () => {
         await within(dialog).findByText("auth.signin.magicLink.checkEmail")
       ).toBeInTheDocument();
       expect(sentAPlainLink()).toBe(false);
+    });
+  });
+
+  describe("with an LDAP directory under Force SSO", () => {
+    const directory = {
+      id: "ldap-1",
+      name: "Corp Directory",
+      type: "LDAP",
+      enabled: true,
+      forceSso: true,
+    };
+    const buttonFor = (name: string) =>
+      screen.queryByRole("button", {
+        name: new RegExp(`auth.signin.sso.samlProvider|${name}`),
+      });
+
+    async function renderWith(providers: Record<string, unknown>[]) {
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: providers,
+        isLoading: false,
+      });
+      render(<Signin />);
+      await waitForFormToRender();
+    }
+
+    it("puts the only directory's form on the page, ready to type in", async () => {
+      await renderWith([directory]);
+
+      expect(screen.getByTestId("ldap-signin-directory")).toBeInTheDocument();
+      expect(screen.getByTestId("ldap-username-input")).toHaveFocus();
+      expect(screen.getByTestId("ldap-password-input")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(buttonFor("Corp Directory")).not.toBeInTheDocument();
+      expect(screen.queryByText("common.cancel")).not.toBeInTheDocument();
+    });
+
+    it("ignores providers that are switched off", async () => {
+      await renderWith([
+        directory,
+        { id: "g", name: "Google", type: "GOOGLE", enabled: false },
+        { ...directory, id: "ldap-2", name: "Old", enabled: false },
+      ]);
+
+      expect(screen.getByTestId("ldap-username-input")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("signs in through the directory and goes to the app", async () => {
+      mockSignIn.mockResolvedValue({ ok: true, error: null });
+      const user = userEvent.setup();
+      await renderWith([directory]);
+
+      await user.keyboard("alice");
+      await user.type(screen.getByTestId("ldap-password-input"), "secret");
+      await user.click(screen.getByTestId("ldap-signin-submit"));
+
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith("/"));
+      expect(mockSignIn).toHaveBeenCalledWith("ldap", {
+        redirect: false,
+        providerId: "ldap-1",
+        username: "alice",
+        password: "secret",
+      });
+    });
+
+    it.each([
+      [
+        "a second directory",
+        [directory, { ...directory, id: "ldap-2", name: "Other Directory" }],
+      ],
+      [
+        "another sign-in method",
+        [directory, { id: "g", name: "Google", type: "GOOGLE", enabled: true }],
+      ],
+      [
+        "Magic Link",
+        [
+          directory,
+          { id: "m", name: "Magic Link", type: "MAGIC_LINK", enabled: true },
+        ],
+      ],
+    ])("keeps the buttons when there is %s", async (_label, providers) => {
+      await renderWith(providers);
+
+      expect(
+        screen.queryByTestId("ldap-username-input")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: /samlProvider|Directory/ }).length
+      ).toBeGreaterThan(0);
+    });
+
+    it("keeps the directory's button beside the email form without Force SSO", async () => {
+      await renderWith([{ ...directory, forceSso: false }]);
+
+      expect(screen.getByTestId("email-input")).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("ldap-username-input")
+      ).not.toBeInTheDocument();
+      expect(buttonFor("Corp Directory")).toBeInTheDocument();
+    });
+  });
+
+  describe("with Magic Link registration on", () => {
+    const CONFIG_URL = "/api/auth/passwordless/config";
+    const REQUEST_URL = "/api/auth/passwordless/request";
+    const magicLinkProvider = {
+      id: "magic",
+      name: "Magic Link",
+      type: "MAGIC_LINK",
+      enabled: true,
+      forceSso: false,
+    };
+    let requestBodies: any[];
+
+    function serveConfig(config: { selfRegistration: boolean }) {
+      requestBodies = [];
+      (global.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+        (url: string, init?: RequestInit) => {
+          if (url === CONFIG_URL) {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(config),
+            });
+          }
+          if (url === REQUEST_URL) {
+            requestBodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () =>
+                Promise.resolve({
+                  enabled: true,
+                  pendingId: "pa_1",
+                  expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        }
+      );
+    }
+
+    it("labels the Magic Link button Continue with email", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [magicLinkProvider],
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      await user.click(
+        await screen.findByRole("button", {
+          name: "auth.signin.magicLink.continueWithEmail",
+        })
+      );
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "auth.signin.magicLink.descriptionSelfRegistration"
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("keeps the usual label while registration is off", async () => {
+      serveConfig({ selfRegistration: false });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [magicLinkProvider],
+        isLoading: false,
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        await screen.findByRole("button", { name: "auth.signin.sso.magicLink" })
+      ).toBeInTheDocument();
+    });
+
+    it("puts the email form on the page under Force SSO", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [{ ...magicLinkProvider, forceSso: true }],
+        isLoading: false,
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        await screen.findByTestId("passwordless-email-input")
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      // The only email button is the form's own submit, not a dialog opener.
+      expect(
+        screen.getByRole("button", {
+          name: "auth.signin.magicLink.continueWithEmail",
+        })
+      ).toBe(screen.getByTestId("passwordless-submit-button"));
+    });
+
+    it("sends the page locale with the request", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [{ ...magicLinkProvider, forceSso: true }],
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      await user.type(
+        await screen.findByTestId("passwordless-email-input"),
+        "new@example.com"
+      );
+      await user.click(screen.getByTestId("passwordless-submit-button"));
+
+      expect(
+        await screen.findByTestId("passwordless-sent")
+      ).toBeInTheDocument();
+      expect(requestBodies).toHaveLength(1);
+      expect(requestBodies[0]).toMatchObject({
+        email: "new@example.com",
+        locale: "en",
+      });
     });
   });
 });

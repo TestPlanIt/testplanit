@@ -21,6 +21,7 @@ import { REQUIREMENT_COVERAGE_STATE_ORDER } from "@/components/reports/Requireme
 import { RequirementSnapshotPicker } from "@/components/reports/RequirementSnapshotPicker";
 import { Switch } from "@/components/ui/switch";
 import { metricUnit } from "~/utils/metricUnits";
+import { localizeResultFieldMetricOption } from "~/utils/resultFieldMetrics";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -165,6 +166,7 @@ import {
 } from "~/utils/reportUtils";
 import { sortPreBuiltReportRows } from "~/utils/preBuiltReportSort";
 import {
+  EXECUTION_LOG_MAX_PAGE_SIZE,
   isServerPagedReport,
   serverPageSize,
 } from "~/utils/serverPagedReports";
@@ -196,6 +198,7 @@ import {
   parsePerTypeReportParams,
 } from "./reportShareParams";
 import { apiFetch, withBasePath } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 interface ReportBuilderProps {
   mode: "project" | "cross-project";
@@ -702,7 +705,8 @@ function ReportBuilderContent({
   );
   // The multi-line chart the total line belongs to: a time axis (the date
   // dimension, or milestones plotted by their dates), at least one series
-  // dimension, and one summable metric (rates do not add up).
+  // dimension, and one summable metric (rates and a result field's
+  // averages do not add up).
   const totalLineApplies = (
     selectedDimensions: Array<{ value: string }>,
     selectedMetrics: Array<{ value: string }>
@@ -712,7 +716,8 @@ function ReportBuilderContent({
       (d) => d.value === "date" || d.value === "milestone"
     ) &&
     selectedMetrics.length === 1 &&
-    metricUnit(selectedMetrics[0].value) !== "percent";
+    metricUnit(selectedMetrics[0].value) !== "percent" &&
+    metricUnit(selectedMetrics[0].value) !== "number";
   // The pre-built reports' Folders filter: whether a picked folder brings
   // its subfolders' cases too. On by default — "cases under this folder".
   const [filterFolderIncludeSubfolders, setFilterFolderIncludeSubfolders] =
@@ -1670,9 +1675,14 @@ function ReportBuilderContent({
       const dateRange = form.getValues("dateRange");
 
       // Create drill-down context
+      const resultFieldName = metricOptions.find(
+        (option) => option.value === metricId
+      )?.resultField?.name;
+
       const context: DrillDownContext = {
         metricId,
         metricLabel,
+        ...(resultFieldName ? { resultFieldName } : {}),
         metricValue,
         reportType,
         mode,
@@ -1698,6 +1708,7 @@ function ReportBuilderContent({
       form,
       drillDown,
       folderIncludeDescendants,
+      metricOptions,
     ]
   );
 
@@ -1786,16 +1797,13 @@ function ReportBuilderContent({
     projectId ?? 0,
     ApplicationArea.TestCaseRepository
   );
-  const { data: gapLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    { where: { projectId: Number(projectId), isActive: true } },
-    { enabled: gapGenerationEligible }
-  );
+  const { model: gapAiModel } = useProjectAi(Number(projectId), {
+    enabled: gapGenerationEligible,
+  });
   const canGenerateFromGap =
     gapGenerationEligible &&
     (tcRepoPermissions?.canAddEdit ?? false) &&
-    (gapLlmIntegrations?.length ?? 0) > 0;
+    gapAiModel !== null;
   const [gapGenerateRow, setGapGenerateRow] =
     useState<RequirementCoverageGapReportRow | null>(null);
   // Stable identity — this feeds the column hook's useMemo; an inline arrow
@@ -2459,13 +2467,28 @@ function ReportBuilderContent({
           }))
           .sort((a: any, b: any) => a.label.localeCompare(b.label));
         const metOpts = data.metrics
-          .map((m: any) => ({
-            value: m.id,
-            label: hasMessage(tGlobal, metricLabelKey(m.id))
-              ? tGlobal(metricLabelKey(m.id) as any)
-              : m.label,
-            apiLabel: m.label, // Keep English label for API data access
-          }))
+          .map((m: any) =>
+            // A result field's metric is named after the field: its label
+            // is built from the field's name and the figure.
+            m.resultField
+              ? localizeResultFieldMetricOption(
+                  {
+                    value: m.id,
+                    label: m.label,
+                    apiLabel: m.label,
+                    resultField: m.resultField,
+                    figure: m.figure,
+                  },
+                  tGlobal
+                )
+              : {
+                  value: m.id,
+                  label: hasMessage(tGlobal, metricLabelKey(m.id))
+                    ? tGlobal(metricLabelKey(m.id) as any)
+                    : m.label,
+                  apiLabel: m.label, // Keep English label for API data access
+                }
+          )
           .sort((a: any, b: any) => a.label.localeCompare(b.label));
 
         setDimensionOptions(dimOpts);
@@ -3547,8 +3570,8 @@ function ReportBuilderContent({
 
   // CSV export. Full-set reports serialize the in-memory `allResults`.
   // The server-paged reports hold one page, so the export asks the server
-  // for the complete set: execution-log page by page (its "All" is
-  // unbounded and carries step sub-rows), test-case-health in one
+  // for the complete set: execution-log page by page (its "All" stops at
+  // the snapshot row cap), test-case-health in one
   // `pageSize: "All"` request, the same body the full-set reports used.
   const { isExporting: isExportingCsv, exportCsv } = useReportCsvExport();
   const handleExportCsv = useCallback(() => {
@@ -3575,7 +3598,7 @@ function ReportBuilderContent({
         const data = await response.json();
         return data.data || data.results || [];
       }
-      const pagedSize = serverPageSize(reportType) ?? 100;
+      const pagedSize = EXECUTION_LOG_MAX_PAGE_SIZE;
       const all: any[] = [];
       const seen = new Set<number | string>();
       let page = 1;
@@ -4017,21 +4040,21 @@ function ReportBuilderContent({
           collapsible
           onCollapse={() => setIsCollapsed(true)}
           onExpand={() => setIsCollapsed(false)}
-          className={`p-0 m-0 ${
+          className={`m-0 p-0 ${
             isTransitioning ? "transition-all duration-300 ease-in-out" : ""
           }`}
         >
           <Card
             shadow="none"
-            className="rounded-none border-y-0 border-s-0 flex flex-col"
+            className="flex flex-col rounded-none border-y-0 border-s-0"
           >
             <CardContent className="grow overflow-y-auto pb-6">
               <Tabs
                 value={activeTab}
                 onValueChange={handleTabChange}
-                className="h-full flex flex-col"
+                className="flex h-full flex-col"
               >
-                <TabsList className="grid w-full grid-cols-2 mb-4 min-w-60">
+                <TabsList className="mb-4 grid w-full min-w-60 grid-cols-2">
                   <TabsTrigger
                     value="reports"
                     data-testid="reports-tab"
@@ -4050,7 +4073,7 @@ function ReportBuilderContent({
 
                 <TabsContent
                   value="reports"
-                  className="flex-1 overflow-y-auto mt-0"
+                  className="mt-0 flex-1 overflow-y-auto"
                 >
                   <div className="mb-4">
                     <h2 className="text-lg font-semibold">
@@ -4061,7 +4084,7 @@ function ReportBuilderContent({
                     </p>
                   </div>
                   <Form {...form}>
-                    <form className="grid gap-4 relative px-0.5">
+                    <form className="relative grid gap-4 px-0.5">
                       {/* Pre-built Report Selection */}
                       <div className="grid gap-2">
                         <label className="text-sm font-medium">
@@ -4209,9 +4232,9 @@ function ReportBuilderContent({
                                     setFlipThreshold(value - 1);
                                   }
                                 }}
-                                className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
                               />
-                              <span className="w-8 text-sm font-mono text-center">
+                              <span className="w-8 text-center font-mono text-sm">
                                 {consecutiveRuns}
                               </span>
                             </div>
@@ -4237,9 +4260,9 @@ function ReportBuilderContent({
                                 onChange={(e) =>
                                   setFlipThreshold(Number(e.target.value))
                                 }
-                                className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
                               />
-                              <span className="w-8 text-sm font-mono text-center">
+                              <span className="w-8 text-center font-mono text-sm">
                                 {flipThreshold}
                               </span>
                             </div>
@@ -4409,9 +4432,9 @@ function ReportBuilderContent({
                                 onChange={(e) =>
                                   setStaleDaysThreshold(Number(e.target.value))
                                 }
-                                className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
                               />
-                              <span className="w-8 text-sm font-mono text-center">
+                              <span className="w-8 text-center font-mono text-sm">
                                 {staleDaysThreshold}
                               </span>
                             </div>
@@ -4439,9 +4462,9 @@ function ReportBuilderContent({
                                     Number(e.target.value)
                                   )
                                 }
-                                className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
                               />
-                              <span className="w-8 text-sm font-mono text-center">
+                              <span className="w-8 text-center font-mono text-sm">
                                 {minExecutionsForRate}
                               </span>
                             </div>
@@ -4789,9 +4812,9 @@ function ReportBuilderContent({
                                     Number(e.target.value)
                                   )
                                 }
-                                className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
                               />
-                              <span className="w-10 text-sm font-mono text-center">
+                              <span className="w-10 text-center font-mono text-sm">
                                 {automationCandidatesCount}
                               </span>
                             </div>
@@ -4889,7 +4912,7 @@ function ReportBuilderContent({
                       </Button>
 
                       {error && (
-                        <div className="rounded-md p-4 text-sm text-destructive bg-destructive/10 border border-destructive/40">
+                        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
                           {error}
                         </div>
                       )}
@@ -4899,7 +4922,7 @@ function ReportBuilderContent({
 
                 <TabsContent
                   value="builder"
-                  className="flex-1 overflow-y-auto mt-0 m-1"
+                  className="m-1 flex-1 overflow-y-auto"
                 >
                   <div className="mb-4">
                     <h2 className="text-lg font-semibold">
@@ -4912,7 +4935,7 @@ function ReportBuilderContent({
                     </p>
                   </div>
                   <Form {...form}>
-                    <form className="grid gap-4 relative px-0.5">
+                    <form className="relative grid gap-4 px-0.5">
                       {/* Custom Report Type Selection */}
                       <div className="grid gap-2">
                         <label className="text-sm font-medium">
@@ -4967,7 +4990,7 @@ function ReportBuilderContent({
                           <label className="flex items-center text-sm font-medium">
                             {tReports("dimensions")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </label>
                           <HelpPopover helpKey="reportBuilder.dimensions" />
@@ -4976,7 +4999,7 @@ function ReportBuilderContent({
                         {/* Dimension Order - shown when multiple dimensions selected */}
                         {dimensions.length > 1 && (
                           <div className="mb-2">
-                            <label className="text-xs text-muted-foreground mb-1 block">
+                            <label className="mb-1 block text-xs text-muted-foreground">
                               {tReports("dimensionOrder")}
                             </label>
                             <DraggableList
@@ -5250,7 +5273,7 @@ function ReportBuilderContent({
                               <label className="flex items-center text-sm font-medium">
                                 {tReports("metrics")}
                                 <sup>
-                                  <Asterisk className="w-3 h-3 text-destructive" />
+                                  <Asterisk className="h-3 w-3 text-destructive" />
                                 </sup>
                               </label>
                               <HelpPopover helpKey="reportBuilder.metrics" />
@@ -5259,7 +5282,7 @@ function ReportBuilderContent({
                             {/* Metric Order - shown when multiple metrics selected */}
                             {metrics.length > 1 && (
                               <div className="mb-2">
-                                <label className="text-xs text-muted-foreground mb-1 block">
+                                <label className="mb-1 block text-xs text-muted-foreground">
                                   {tReports("metricOrder")}
                                 </label>
                                 <DraggableList
@@ -5328,7 +5351,7 @@ function ReportBuilderContent({
                       </Button>
 
                       {error && (
-                        <div className="rounded-md p-4 text-sm text-destructive bg-destructive/10 border border-destructive/40">
+                        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
                           {error}
                         </div>
                       )}
@@ -5346,7 +5369,7 @@ function ReportBuilderContent({
             type="button"
             onClick={toggleCollapse}
             variant="secondary"
-            className="p-0 -ms-1 rounded-s-none"
+            className="-ms-1 rounded-s-none p-0"
             aria-label={
               isCollapsed
                 ? tCommon("actions.expand")

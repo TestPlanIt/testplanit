@@ -1,4 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+
+// The run-case lookup reads tables these fake clients do not have; the
+// snapshot's own flags are what these tests exercise.
+vi.mock("~/lib/services/sensitiveColumns", async (original) => ({
+  ...(await original<typeof import("~/lib/services/sensitiveColumns")>()),
+  sensitiveNamesByRunCase: vi.fn(async () => new Map()),
+}));
 import {
   buildIterationIssueBody,
   type DbLike,

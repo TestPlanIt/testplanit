@@ -12,6 +12,7 @@ import {
   AUTOMATED_TEST_RUN_TYPES,
   MANUAL_TEST_RUN_TYPES,
 } from "~/utils/testResultTypes";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 export type CompletedTestRunsResponse = {
   runs: Array<{
@@ -95,7 +96,7 @@ export type CompletedTestRunsResponse = {
   pageCount: number;
 };
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     // A browser session, or an API token: the API client lists runs through
     // this route.
@@ -316,3 +317,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

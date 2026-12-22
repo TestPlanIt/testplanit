@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { Asterisk } from "lucide-react";
-import micromatch from "micromatch";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -40,8 +39,9 @@ import {
   type CodePinUpdateInput,
 } from "~/hooks/useCodePins";
 import { useImpactFiles, type ImpactFileEntry } from "~/hooks/useImpactFiles";
-import { symbolCandidates } from "~/lib/services/impact/pinMatcher";
+import { symbolCandidates } from "~/lib/services/impact/symbolScan";
 import { codeLanguageFromPath } from "~/lib/utils/codeLanguageFromPath";
+import { countGlobMatches } from "~/lib/utils/globMatch";
 import { cn } from "~/utils";
 import { getDateFnsLocale } from "~/utils/locales";
 import { mapDateTimeFormatString } from "~/utils/mapDateTimeFormat";
@@ -318,10 +318,10 @@ export function AddCodePinDialog({
   const globMatchCount = useMemo(() => {
     if (kind !== "GLOB" || !globPattern || files.length === 0) return null;
     try {
-      return micromatch(
+      return countGlobMatches(
         files.map((entry) => entry.path),
         globPattern
-      ).length;
+      );
     } catch {
       return 0;
     }
@@ -524,13 +524,13 @@ export function AddCodePinDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto px-1">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
           {caseId === undefined && (
             <div className="space-y-1">
               <Label className="flex items-center">
                 {t("caseLabel")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <AsyncCombobox<CaseOption>
@@ -550,7 +550,7 @@ export function AddCodePinDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    className="justify-start text-start w-full"
+                    className="w-full justify-start text-start"
                     data-testid="code-pin-case-combobox"
                   >
                     {value ? (
@@ -572,7 +572,7 @@ export function AddCodePinDialog({
               >
                 {tCommon("pageTitles.repository")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Select
@@ -609,7 +609,7 @@ export function AddCodePinDialog({
               }}
               variant="outline"
               size="sm"
-              className="justify-start flex-wrap"
+              className="flex-wrap justify-start"
               aria-label={t("kindLabel")}
               disabled={editing !== undefined}
             >
@@ -630,7 +630,7 @@ export function AddCodePinDialog({
               <Label className="flex items-center">
                 {tCommon("file")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <AsyncCombobox<ImpactFileEntry>
@@ -642,7 +642,7 @@ export function AddCodePinDialog({
                 }}
                 fetchOptions={fetchFileOptions}
                 renderOption={(option) => (
-                  <span className="font-mono text-xs truncate">
+                  <span className="truncate font-mono text-xs">
                     {option.path}
                   </span>
                 )}
@@ -657,12 +657,12 @@ export function AddCodePinDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    className="justify-start text-start w-full"
+                    className="w-full justify-start text-start"
                     disabled={editing !== undefined}
                     data-testid="code-pin-file-combobox"
                   >
                     {value ? (
-                      <span className="font-mono text-xs truncate">
+                      <span className="truncate font-mono text-xs">
                         {value.path}
                       </span>
                     ) : (
@@ -683,7 +683,7 @@ export function AddCodePinDialog({
           )}
 
           {kind === "RANGE" && file && (
-            <div className="flex flex-1 min-h-0 flex-col gap-2">
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label
@@ -692,7 +692,7 @@ export function AddCodePinDialog({
                   >
                     {t("startLine")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   </Label>
                   <Input
@@ -731,7 +731,7 @@ export function AddCodePinDialog({
                   {viewerStatus}
                 </p>
               ) : fileQuery.data ? (
-                <div className="flex-1 min-h-40 overflow-hidden rounded-md border">
+                <div className="min-h-40 flex-1 overflow-hidden rounded-md border">
                   <CodeViewer
                     code={fileQuery.data.content}
                     language={codeLanguageFromPath(file.path)}
@@ -749,7 +749,7 @@ export function AddCodePinDialog({
               <Label className="flex items-center">
                 {t("kindSymbol")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <AsyncCombobox<SymbolOption>
@@ -757,7 +757,7 @@ export function AddCodePinDialog({
                 onValueChange={(option) => setSymbol(option?.name ?? "")}
                 fetchOptions={fetchSymbolOptions}
                 renderOption={(option) => (
-                  <span className="font-mono text-xs truncate">
+                  <span className="truncate font-mono text-xs">
                     {option.typed
                       ? t("symbolUseTyped", { symbol: option.name })
                       : option.name}
@@ -776,11 +776,11 @@ export function AddCodePinDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    className="justify-start text-start w-full"
+                    className="w-full justify-start text-start"
                     data-testid="code-pin-symbol"
                   >
                     {value ? (
-                      <span className="font-mono text-xs truncate">
+                      <span className="truncate font-mono text-xs">
                         {value.name}
                       </span>
                     ) : (
@@ -803,7 +803,7 @@ export function AddCodePinDialog({
               <Label htmlFor="code-pin-glob" className="flex items-center">
                 {tRepo("pathPatterns.patternLabel")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input

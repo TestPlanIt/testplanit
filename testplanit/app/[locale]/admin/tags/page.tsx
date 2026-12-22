@@ -21,6 +21,7 @@ import { ExtendedTags, useColumns } from "./columns";
 import { DeleteTag } from "./DeleteTag";
 import { EditTag } from "./EditTag";
 import { apiFetch } from "~/lib/basePath";
+import { CountsLoadingProvider } from "@/components/tables/CountsLoading";
 
 const PAGE_SIZE = 50;
 
@@ -235,12 +236,7 @@ function TagList() {
     }
   }, [status, session, router]);
 
-  const columns = useColumns(
-    tCommon,
-    isLoadingCounts,
-    setEditingTag,
-    setDeletingTag
-  );
+  const columns = useColumns(tCommon, setEditingTag, setDeletingTag);
   const [columnVisibility, setColumnVisibility] = useState<
     Record<string, boolean>
   >({});
@@ -306,8 +302,8 @@ function TagList() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full sm:w-1/2 min-w-[250px]">
-              <div className="text-muted-foreground w-full text-nowrap">
+            <div className="flex w-full min-w-[250px] grow flex-col sm:w-1/2">
+              <div className="w-full text-nowrap text-muted-foreground">
                 <Filter
                   key="tag-filter"
                   placeholder={tGlobal("tags.filterPlaceholder")}
@@ -318,7 +314,7 @@ function TagList() {
             </div>
 
             {mappedTags.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {tGlobal("admin.auditLogs.showing", {
                   loaded: mappedTags.length.toLocaleString(locale),
                   total: (tagsCount ?? mappedTags.length).toLocaleString(
@@ -338,24 +334,26 @@ function TagList() {
             />
           </div>
           <div className="mt-4 w-full">
-            <DataTable
-              virtualized
-              fillViewport
-              columns={columns as any}
-              data={mappedTags}
-              onSortChange={handleSortChange}
-              onSortColumn={handleSortColumn}
-              onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
-              sortConfig={sortConfig}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-              isLoading={isLoadingTags || isFetchingNextPage}
-              hasMore={!!hasNextPage}
-              onLoadMore={fetchNextPage}
-              resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
-              testIdPrefix="admin-tags-table"
-              rowTestIdPrefix="admin-tag-row"
-            />
+            <CountsLoadingProvider value={isLoadingCounts}>
+              <DataTable
+                virtualized
+                fillViewport
+                columns={columns as any}
+                data={mappedTags}
+                onSortChange={handleSortChange}
+                onSortColumn={handleSortColumn}
+                onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
+                sortConfig={sortConfig}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+                isLoading={isLoadingTags || isFetchingNextPage}
+                hasMore={!!hasNextPage}
+                onLoadMore={fetchNextPage}
+                resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
+                testIdPrefix="admin-tags-table"
+                rowTestIdPrefix="admin-tag-row"
+              />
+            </CountsLoadingProvider>
           </div>
         </CardContent>
       </Card>

@@ -3,7 +3,12 @@ import { useLocale, useTranslations } from "next-intl";
 import React from "react";
 import { useIssueColors } from "~/hooks/useIssueColors";
 import { toHumanReadable } from "~/utils/duration";
-import { metricUnit } from "~/utils/metricUnits";
+import {
+  AVERAGE_METRICS,
+  isRatioMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
 import { stringToColorCode } from "~/utils/stringToColorCode";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
 import type { DateGrouping } from "~/lib/reports/dateGrouping";
@@ -305,19 +310,49 @@ const getDimensionLabel = (
   return undefined;
 };
 
-const getMetricValue = (
+const getRawMetricValue = (
   row: any,
   metric: { value: string; label: string; apiLabel?: string }
-): number => {
+): unknown =>
   // Report API rows are keyed by the registry's English label; `label` may be
   // localized for display (ReportBuilder), so data access goes through
   // `apiLabel` when the caller provides one.
-  const raw =
-    (metric.apiLabel !== undefined ? row[metric.apiLabel] : undefined) ??
-    row[metric.label] ??
-    row[metric.value];
-  return Number(raw ?? 0);
-};
+  (metric.apiLabel !== undefined ? row[metric.apiLabel] : undefined) ??
+  row[metric.label] ??
+  row[metric.value];
+
+const getMetricValue = (
+  row: any,
+  metric: { value: string; label: string; apiLabel?: string }
+): number => Number(getRawMetricValue(row, metric) ?? 0);
+
+/**
+ * Whether the row has something to plot for the metric. Only a "number"
+ * metric can have nothing: a group where no result has a value for the field.
+ * Drawn as 0 it would read as a value of 0, so it is left out of the chart and
+ * of any average the chart shows. The table still lists it, with "—".
+ */
+export function hasPlottableValue(
+  row: any,
+  metric: { value: string; label: string; apiLabel?: string }
+): boolean {
+  if (metricUnit(metric.value) !== "number") return true;
+  const raw = getRawMetricValue(row, metric);
+  return raw !== null && raw !== undefined;
+}
+
+/** Rows that have something to plot for at least one of the metrics. */
+export function plottableReportRows(
+  rows: any[],
+  metrics: { value: string; label: string; apiLabel?: string }[]
+): any[] {
+  if (metrics.every((metric) => metricUnit(metric.value) !== "number")) {
+    return rows;
+  }
+  return rows.filter((row) =>
+    metrics.some((metric) => hasPlottableValue(row, metric))
+  );
+}
 
 // Helper type for issue color functions
 type IssueColorFunctions = {
@@ -382,7 +417,7 @@ const getColor = (
 };
 
 export const ReportChart: React.FC<ReportChartProps> = ({
-  results,
+  results: reportRows,
   chartSummary,
   showTotals = false,
   dimensions,
@@ -404,7 +439,7 @@ export const ReportChart: React.FC<ReportChartProps> = ({
   const { getPriorityDotColor, getStatusDotColor } = useIssueColors();
 
   // Early return if results is not a valid array
-  if (!results || !Array.isArray(results)) {
+  if (!reportRows || !Array.isArray(reportRows)) {
     return null;
   }
 
@@ -424,6 +459,7 @@ export const ReportChart: React.FC<ReportChartProps> = ({
       metric.label === "Last Active Date"
     );
   });
+  const results = plottableReportRows(reportRows, chartMetrics);
 
   // Special handling for automation trends report
   if (
@@ -632,6 +668,11 @@ export const ReportChart: React.FC<ReportChartProps> = ({
   const isCurrencyMetric = (metric: { value: string }): boolean =>
     metricUnit(metric.value) === "currency";
 
+  // A result field's average, median, percentile, minimum or maximum. Like a
+  // rate, these do not add up across rows.
+  const isNumberMetric = (metric: { value: string }): boolean =>
+    metricUnit(metric.value) === "number";
+
   const formatMetricValue = (
     value: number,
     metric: { value: string; label: string; apiLabel?: string }
@@ -661,24 +702,73 @@ export const ReportChart: React.FC<ReportChartProps> = ({
     return value.toLocaleString(locale);
   };
 
+  // The figure at the centre of a donut or sunburst. A rate, or an average
+  // per case, is the one the server sent for the whole report; without it,
+  // and for durations and result field figures, it is the average of the rows
+  // that have one. A total is the sum of the rows unless the server sent
+  // another: rows can share records (a test run in two statuses), and a span
+  // never adds up.
+  const centerOf = (
+    rows: any[],
+    metric: { value: string; label: string; apiLabel?: string }
+  ): { label: string; formattedTotal: string } => {
+    const values = rows
+      .filter((row) => getRawMetricValue(row, metric) != null)
+      .map((row) => getMetricValue(row, metric));
+    const sum = values.reduce((acc, value) => acc + value, 0);
+    const exact = rows[0]?.reportTotals?.[metric.apiLabel ?? metric.label];
+    if (
+      isPercentageMetric(metric) ||
+      isElapsedTimeMetric(metric) ||
+      isNumberMetric(metric) ||
+      AVERAGE_METRICS.has(metric.value)
+    ) {
+      return {
+        label: t("charts.average"),
+        formattedTotal:
+          values.length === 0
+            ? "\u2014"
+            : formatMetricValue(
+                isRatioMetric(metric.value) && typeof exact === "number"
+                  ? exact
+                  : sum / values.length,
+                metric
+              ),
+      };
+    }
+    const total =
+      typeof exact === "number"
+        ? exact
+        : SPAN_METRICS.has(metric.value) && values.length > 1
+          ? null
+          : sum;
+    return {
+      label: t("common.labels.total"),
+      formattedTotal:
+        total === null ? "\u2014" : formatMetricValue(total, metric),
+    };
+  };
+
   switch (chartType) {
     case ChartType.Donut:
     case ChartType.Bar:
     case ChartType.Line: {
       const dimension = dimensions[0];
       const metric = chartMetrics[0];
-      const transformedData: SimpleChartDataPoint[] = results.map((row) => {
-        const name = getDimensionValue(row, dimension);
-        // Elapsed metrics are already in seconds — plot as-is.
-        const value = getMetricValue(row, metric);
-        const rawValue = value;
-        const color = getColor(row, dimension, issueColorFns);
-        const formattedValue = formatMetricValue(rawValue, metric);
-        // Keep the milestone name for the tooltip when its date is on the X axis.
-        const label = getDimensionLabel(row, dimension);
+      const transformedData: SimpleChartDataPoint[] = results
+        .filter((row) => hasPlottableValue(row, metric))
+        .map((row) => {
+          const name = getDimensionValue(row, dimension);
+          // Elapsed metrics are already in seconds — plot as-is.
+          const value = getMetricValue(row, metric);
+          const rawValue = value;
+          const color = getColor(row, dimension, issueColorFns);
+          const formattedValue = formatMetricValue(rawValue, metric);
+          // Keep the milestone name for the tooltip when its date is on the X axis.
+          const label = getDimensionLabel(row, dimension);
 
-        return { id: name, name, value, color, formattedValue, label };
-      });
+          return { id: name, name, value, color, formattedValue, label };
+        });
       // A time-series line connects points in array order, so sort chronologically.
       // Line only happens for time dimensions (date, or milestone with dates), so
       // the chart-type check alone tells us the X axis is a date.
@@ -689,38 +779,21 @@ export const ReportChart: React.FC<ReportChartProps> = ({
       }
 
       if (chartType === ChartType.Donut) {
-        let formattedTotal: string;
-
-        if (isPercentageMetric(metric) || isElapsedTimeMetric(metric)) {
-          // For percentages and elapsed time metrics, calculate the average instead of sum
-          const averageValue =
-            transformedData.reduce((sum, item) => sum + item.value, 0) /
-            transformedData.length;
-          formattedTotal = formatMetricValue(averageValue, metric);
-        } else {
-          // For non-percentages and non-elapsed time, sum as usual
-          const totalValue = transformedData.reduce(
-            (sum, item) => sum + item.value,
-            0
-          );
-          formattedTotal = formatMetricValue(totalValue, metric);
-        }
-
         const dataWithColors = transformedData.map((item) => ({
           ...item,
           color: item.color || stringToColorCode(item.name).colorCode,
         }));
 
-        const centerLabel =
-          isPercentageMetric(metric) || isElapsedTimeMetric(metric)
-            ? t("charts.average")
-            : undefined;
+        const center = centerOf(
+          results.filter((row) => hasPlottableValue(row, metric)),
+          metric
+        );
 
         return (
           <RecentResultsDonut
             data={dataWithColors}
-            formattedTotal={formattedTotal}
-            centerLabel={centerLabel}
+            formattedTotal={center.formattedTotal}
+            centerLabel={center.label}
           />
         );
       }
@@ -755,7 +828,10 @@ export const ReportChart: React.FC<ReportChartProps> = ({
       };
       const hierarchyMap = new Map<string, SunburstHierarchyNode>();
 
-      results.forEach((row) => {
+      const sunburstRows = results.filter((row) =>
+        hasPlottableValue(row, metric)
+      );
+      sunburstRows.forEach((row) => {
         let currentLevelChildren = root.children!;
         let path = "";
 
@@ -789,28 +865,14 @@ export const ReportChart: React.FC<ReportChartProps> = ({
         });
       });
 
-      // Calculate center total - use average for elapsed time metrics
-      let centerTotal: number;
-      let centerLabel: string;
-      if (isElapsedTimeMetric(metric)) {
-        centerTotal =
-          results.reduce((sum, row) => sum + getMetricValue(row, metric), 0) /
-          results.length;
-        centerLabel = t("charts.average");
-      } else {
-        centerTotal = results.reduce(
-          (sum, row) => sum + getMetricValue(row, metric),
-          0
-        );
-        centerLabel = t("common.labels.total");
-      }
+      const center = centerOf(sunburstRows, metric);
 
       return (
         <ReportSunburstChart
           data={root}
           isTimeBased={isElapsedTimeMetric(metric)}
-          totalValue={centerTotal}
-          totalLabel={centerLabel}
+          formattedTotal={center.formattedTotal}
+          totalLabel={center.label}
         />
       );
     }
@@ -819,20 +881,22 @@ export const ReportChart: React.FC<ReportChartProps> = ({
       const subDimension = dimensions[1];
       const metric = chartMetrics[0];
 
-      const groupedData: GroupedChartDataPoint[] = results.map((row) => {
-        const mainGroup = getDimensionValue(row, mainDimension);
-        const subGroup = getDimensionValue(row, subDimension);
-        // Elapsed metrics are already in seconds — plot as-is.
-        const value = getMetricValue(row, metric);
-        const color = getColor(row, subDimension, issueColorFns);
-        return {
-          mainGroup,
-          subGroup,
-          value,
-          color,
-          formattedValue: formatMetricValue(value, metric),
-        };
-      });
+      const groupedData: GroupedChartDataPoint[] = results
+        .filter((row) => hasPlottableValue(row, metric))
+        .map((row) => {
+          const mainGroup = getDimensionValue(row, mainDimension);
+          const subGroup = getDimensionValue(row, subDimension);
+          // Elapsed metrics are already in seconds — plot as-is.
+          const value = getMetricValue(row, metric);
+          const color = getColor(row, subDimension, issueColorFns);
+          return {
+            mainGroup,
+            subGroup,
+            value,
+            color,
+            formattedValue: formatMetricValue(value, metric),
+          };
+        });
       return (
         <ReportGroupedBarChart
           data={groupedData}
@@ -870,6 +934,7 @@ export const ReportChart: React.FC<ReportChartProps> = ({
 
           const entry = innerGroupMap.get(innerGroupName);
           selectedMetrics.forEach((metric) => {
+            if (!hasPlottableValue(row, metric)) return;
             entry[metric.label] = getMetricValue(row, metric);
           });
         });
@@ -894,8 +959,8 @@ export const ReportChart: React.FC<ReportChartProps> = ({
 
       results.forEach((row) => {
         const group = getDimensionValue(row, dimension);
-        const color = getColor(row, dimension, issueColorFns);
         chartMetrics.forEach((metric) => {
+          if (!hasPlottableValue(row, metric)) return;
           // Elapsed metrics are already in seconds — plot as-is.
           const value = getMetricValue(row, metric);
           const formattedValue = formatMetricValue(value, metric);
@@ -905,7 +970,6 @@ export const ReportChart: React.FC<ReportChartProps> = ({
             metricName: metric.label,
             value,
             formattedValue,
-            color,
           });
         });
       });
@@ -930,6 +994,7 @@ export const ReportChart: React.FC<ReportChartProps> = ({
 
         if (isSingleMetric) {
           const metric = chartMetrics[0];
+          if (!hasPlottableValue(row, metric)) return;
           // Group by other dimensions
           const seriesName = otherDimensions
             .map((dim) => getDimensionValue(row, dim))
@@ -948,6 +1013,7 @@ export const ReportChart: React.FC<ReportChartProps> = ({
         } else {
           // Group by metric name
           chartMetrics.forEach((metric) => {
+            if (!hasPlottableValue(row, metric)) return;
             const seriesName = metric.label;
             // Elapsed metrics are already in seconds — plot as-is.
             const value = getMetricValue(row, metric);
@@ -974,7 +1040,8 @@ export const ReportChart: React.FC<ReportChartProps> = ({
         isSingleMetric &&
         otherDimensions.length > 0 &&
         transformedData.length > 1 &&
-        !isPercentageMetric(chartMetrics[0])
+        !isPercentageMetric(chartMetrics[0]) &&
+        !isNumberMetric(chartMetrics[0])
       ) {
         const metric = chartMetrics[0];
         const sums = new Map<number, number>();
@@ -984,6 +1051,18 @@ export const ReportChart: React.FC<ReportChartProps> = ({
             sums.set(time, (sums.get(time) ?? 0) + value);
           })
         );
+        // Where series share records (a test run in two statuses), the
+        // server sends the date's own total.
+        const totalsProperty =
+          dimensions[0] === dateDimension ? "groupTotals" : "dateTotals";
+        results.forEach((row) => {
+          const total = row[totalsProperty]?.[metric.apiLabel ?? metric.label];
+          if (typeof total !== "number") return;
+          const time = new Date(
+            getDimensionValue(row, dateDimension)
+          ).getTime();
+          if (sums.has(time)) sums.set(time, total);
+        });
         transformedData.push({
           name: t("common.labels.total"),
           color: TOTAL_SERIES_COLOR,

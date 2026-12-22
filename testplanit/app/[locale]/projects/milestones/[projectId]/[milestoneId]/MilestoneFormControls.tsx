@@ -34,7 +34,7 @@ import { Asterisk, ExternalLink } from "lucide-react";
 import { TrackerGlyph } from "@/components/MilestoneSourceBadge";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { safeExternalUrl } from "~/utils/externalUrl";
@@ -44,6 +44,7 @@ import {
   createColorMap,
   getStatus,
   hasCalendarDates,
+  isTrackerManaged,
   getStatusStyle,
 } from "~/utils/milestoneUtils";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
@@ -60,6 +61,8 @@ interface MilestoneFormControlsProps {
   milestoneId: string;
   /** Provider enum of the tracker a synced milestone came from. */
   provider?: string;
+  /** Whether the user may complete or reopen the milestone. */
+  canComplete: boolean;
 }
 
 export default function MilestoneFormControls({
@@ -69,6 +72,7 @@ export default function MilestoneFormControls({
   projectId,
   milestoneId,
   provider = "JIRA",
+  canComplete,
 }: MilestoneFormControlsProps) {
   const providerName = providerDisplayName(provider);
   const { control, watch, setValue } = useFormContext();
@@ -158,7 +162,7 @@ export default function MilestoneFormControls({
         <div className="flex items-center">
           <DynamicIcon
             name={(type.icon?.name as IconName) || "milestone"}
-            className="w-4 h-4 me-2 shrink-0"
+            className="me-2 h-4 w-4 shrink-0"
           />
           <span>{type.name}</span>
         </div>
@@ -175,7 +179,7 @@ export default function MilestoneFormControls({
   // locked once a milestone is synced from Jira; automaticCompletion is
   // force-disabled since the tracker — not the local auto-complete worker —
   // owns isCompleted for a synced milestone (see forecastWorker LOCK-04).
-  const isSynced = milestone?.integrationId != null;
+  const isSynced = isTrackerManaged(milestone);
 
   // Tracker-provided deep link to the source version/sprint.
   const jiraUrl = safeExternalUrl(milestone?.externalUrl);
@@ -185,7 +189,7 @@ export default function MilestoneFormControls({
       {isSynced && (
         <Alert
           data-testid="milestone-sync-locked-alert"
-          className="bg-inherit border-muted-foreground w-fit"
+          className="w-fit border-muted-foreground bg-inherit"
         >
           {/* Title only, with the explanatory copy tucked behind a help popover
               so the locked-sync notice stays a single compact line. The icon +
@@ -196,7 +200,7 @@ export default function MilestoneFormControls({
             <span className="flex shrink-0 items-center">
               <TrackerGlyph provider={provider} className="h-4 w-4" />
             </span>
-            <AlertTitle className="mb-0 ms-2 flex items-center">
+            <AlertTitle className="ms-2 mb-0 flex items-center">
               {jiraUrl ? (
                 <a
                   href={jiraUrl}
@@ -225,7 +229,7 @@ export default function MilestoneFormControls({
               control={control}
               name="isStarted"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -253,12 +257,12 @@ export default function MilestoneFormControls({
               control={control}
               name="isCompleted"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}
                       onCheckedChange={field.onChange}
-                      disabled={!isEditMode || isSynced}
+                      disabled={!isEditMode || isSynced || !canComplete}
                     />
                   </FormControl>
                   <FormLabel>{tCommon("fields.completed")}</FormLabel>
@@ -279,7 +283,7 @@ export default function MilestoneFormControls({
                 control={control}
                 name="automaticCompletion"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -300,7 +304,7 @@ export default function MilestoneFormControls({
               control={control}
               name="enableNotifications"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -382,6 +386,7 @@ export default function MilestoneFormControls({
                   <Switch
                     checked={milestone.automaticCompletion}
                     disabled
+                    aria-label={t("fields.automaticCompletion")}
                     className="scale-75"
                   />
                   <span className="text-muted-foreground">
@@ -392,6 +397,7 @@ export default function MilestoneFormControls({
                   <Switch
                     checked={milestone.notifyDaysBefore > 0}
                     disabled
+                    aria-label={t("fields.dueDateNotifications")}
                     className="scale-75"
                   />
                   <span className="text-muted-foreground">
@@ -431,7 +437,7 @@ export default function MilestoneFormControls({
                 />
               </FormControl>
             ) : (
-              <div className="text-muted-foreground text-sm">
+              <div className="text-sm text-muted-foreground">
                 {t("empty.description")}
               </div>
             )}
@@ -449,7 +455,7 @@ export default function MilestoneFormControls({
               {tCommon("fields.type")}
               {isEditMode && (
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               )}
             </FormLabel>

@@ -266,4 +266,21 @@ describe("InlineDatasetEditor", () => {
     expect(screen.getByTestId("alt-root")).toBeInTheDocument();
     expect(screen.getByTestId("alt-add-parameter")).toBeInTheDocument();
   });
+
+  it("leaves out the data rows, not the parameters, when rows may not be edited", () => {
+    render(
+      <InlineDatasetEditor
+        parameters={[{ name: "username", type: "STRING" }]}
+        rows={[{ rowIndex: 0, values: { username: "alice" } }]}
+        onChange={() => {}}
+        canEditRows={false}
+      />
+    );
+    expect(screen.getByTestId("inline-dataset-add-parameter")).toBeEnabled();
+    expect(
+      screen.getByTestId("inline-dataset-parameter-row-0")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("inline-dataset-add-row")).toBeNull();
+    expect(screen.queryByTestId("inline-dataset-dataset-row-0")).toBeNull();
+  });
 });

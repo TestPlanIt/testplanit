@@ -31,6 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
 import { WorkflowStateDisplay } from "@/components/WorkflowStateDisplay";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,8 @@ import { dateFnsLocaleFor } from "~/lib/utils/dateFnsLocale";
 import {
   readCreateRunOptions,
   readDraftCasesOptions,
+  readUpdateCasesOptions,
+  type DraftCasesOptions,
   readWebhookActionFilter,
   type WebhookActionSource,
 } from "~/lib/webhooks/actions/schemas";
@@ -80,6 +83,7 @@ import {
   QUANTITY_LABEL_KEYS,
   useWebhookActionLabels,
 } from "./webhook-action-labels";
+import { formatIssueStatus } from "~/utils/issueDisplayText";
 
 interface Props {
   projectId: number;
@@ -218,6 +222,11 @@ export function WebhookActionsSection({
     },
   });
 
+  const { data: draftPromptConfigs } = queries.promptConfig.useFindMany({
+    where: { isActive: true, isDeleted: false },
+    select: { id: true, name: true, isDefault: true },
+  });
+
   const savedRules = (rulesData ?? []) as WebhookActionRow[];
   // Named on a Create test run rule's filter badges; only fetched when one
   // carries filters.
@@ -306,7 +315,7 @@ export function WebhookActionsSection({
     const filter = readWebhookActionFilter(rule.filter);
     if (filter.statuses?.length) {
       out.push({
-        label: `${tCommon("labels.statuses")}: ${filter.statuses.join(", ")}`,
+        label: `${tCommon("labels.statuses")}: ${filter.statuses.map(formatIssueStatus).join(", ")}`,
       });
     }
     if (filter.issueTypeIds?.length) {
@@ -325,8 +334,16 @@ export function WebhookActionsSection({
       });
     }
     if (filter.requirementsOnly) out.push({ label: t("requirementsOnly") });
-    if (rule.action === "DRAFT_CASES") {
-      const draft = readDraftCasesOptions(rule.options);
+    if (rule.action === "DRAFT_CASES" || rule.action === "UPDATE_CASES") {
+      const update =
+        rule.action === "UPDATE_CASES"
+          ? readUpdateCasesOptions(rule.options)
+          : null;
+      const draft: DraftCasesOptions =
+        update ?? readDraftCasesOptions(rule.options);
+      if (update?.scope === "ai_drafted") {
+        out.push({ label: t("updateScopeOptions.ai_drafted") });
+      }
       if (draft.templateId !== undefined) {
         const template = draftTemplates?.find((x) => x.id === draft.templateId);
         out.push({
@@ -371,6 +388,31 @@ export function WebhookActionsSection({
           label: `${tGenerate("addNotes.quantity")}: ${tGenerate(
             `addNotes.quantityOptions.${QUANTITY_LABEL_KEYS[draft.quantity]}`
           )}`,
+        });
+      }
+      if (draft.promptConfigId !== undefined) {
+        const config = draftPromptConfigs?.find(
+          (x) => x.id === draft.promptConfigId
+        );
+        out.push({
+          label: `${tFields("promptConfig")}: ${
+            config?.name ?? tFields("promptConfigUnavailable")
+          }`,
+          node: config ? (
+            <>
+              {tFields("promptConfig")}:{" "}
+              <PromptConfigNameDisplay
+                name={config.name}
+                isDefault={config.isDefault}
+                iconClassName="h-3 w-3"
+              />
+            </>
+          ) : undefined,
+          // Only once the configurations have loaded, so a slow list never flags one.
+          problem:
+            draftPromptConfigs && !config
+              ? t("promptConfigUnavailableHelp")
+              : undefined,
         });
       }
       if (draft.notifyUserIds?.length) {
@@ -434,6 +476,11 @@ export function WebhookActionsSection({
       case "no_template":
       case "no_target":
       case "draft_failed":
+      case "update_queued":
+      case "cases_updated":
+      case "no_changes":
+      case "up_to_date":
+      case "update_failed":
         return t(`outcome.${outcome}`);
       default:
         return outcome;

@@ -53,7 +53,7 @@ describe("drillDownQueryBuilders", () => {
       expect(result.where?.isDeleted).toBe(false);
       expect(result.skip).toBe(0);
       expect(result.take).toBe(10);
-      expect(result.orderBy).toEqual({ executedAt: "desc" });
+      expect(result.orderBy).toEqual([{ executedAt: "desc" }, { id: "desc" }]);
     });
 
     it("should apply user dimension filter", () => {
@@ -254,6 +254,22 @@ describe("drillDownQueryBuilders", () => {
   });
 
   describe("buildJunitResultQuery", () => {
+    it("reads only the columns the drill-down returns, never the run output", () => {
+      const result = buildJunitResultQuery(createBaseContext({ projectId: 5 }));
+
+      expect(result?.include).toBeUndefined();
+      expect(result?.select).toMatchObject({
+        id: true,
+        time: true,
+        executedAt: true,
+        createdById: true,
+        statusId: true,
+      });
+      for (const column of ["systemOut", "systemErr", "message", "content"]) {
+        expect(result?.select).not.toHaveProperty(column);
+      }
+    });
+
     it("should build basic query with project filter through the suite's run", () => {
       const context = createBaseContext({ projectId: 5 });
       const result = buildJunitResultQuery(context);
@@ -264,7 +280,7 @@ describe("drillDownQueryBuilders", () => {
         testSuite: { testRun: { projectId: 5 } },
       });
       expect(result?.where.time).toBeUndefined();
-      expect(result?.orderBy).toEqual({ executedAt: "desc" });
+      expect(result?.orderBy).toEqual([{ executedAt: "desc" }, { id: "desc" }]);
     });
 
     it("requires a duration only for elapsed metrics", () => {
@@ -388,7 +404,7 @@ describe("drillDownQueryBuilders", () => {
       expect(result.where?.projectId).toBe(5);
       expect(result.skip).toBe(0);
       expect(result.take).toBe(10);
-      expect(result.orderBy).toEqual({ createdAt: "desc" });
+      expect(result.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     });
 
     it("maps the user dimension to the run creator", () => {
@@ -846,7 +862,7 @@ describe("drillDownQueryBuilders", () => {
       const result = buildSessionsQuery(context, 0, 10);
 
       expect(result.where?.projectId).toBe(12);
-      expect(result.orderBy).toEqual({ createdAt: "desc" });
+      expect(result.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     });
 
     it("should apply user dimension filter to createdById", () => {
@@ -1086,7 +1102,7 @@ describe("drillDownQueryBuilders", () => {
       const context = createBaseContext();
       const result = buildMilestoneCompletionQuery(context, 0, 10);
 
-      expect(result.orderBy).toEqual({ order: "asc" });
+      expect(result.orderBy).toEqual([{ order: "asc" }, { id: "asc" }]);
     });
   });
 

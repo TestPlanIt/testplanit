@@ -27,6 +27,10 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod/v4";
+import {
+  ConnectionProjectAccessField,
+  useConnectionProjectAccess,
+} from "../ConnectionProjectAccess";
 import { IntegrationConfigForm } from "./IntegrationConfigForm";
 import { IntegrationErrorAlert } from "./IntegrationErrorAlert";
 import { IntegrationTypeSelector } from "./IntegrationTypeSelector";
@@ -41,8 +45,8 @@ interface IntegrationModalProps {
 
 const formSchema = z.object({
   name: z.string().min(1, "Integration name is required"),
-  provider: z.nativeEnum(IntegrationProvider),
-  authType: z.nativeEnum(IntegrationAuthType),
+  provider: z.enum(IntegrationProvider),
+  authType: z.enum(IntegrationAuthType),
   credentials: z.record(z.string(), z.string()).optional(),
   settings: z.record(z.string(), z.string()).optional(),
   forgeApiKey: z.string().optional(),
@@ -90,6 +94,7 @@ const providerAuthTypes: Record<IntegrationProvider, IntegrationAuthType[]> = {
   [IntegrationProvider.GITHUB]: [
     IntegrationAuthType.PERSONAL_ACCESS_TOKEN,
     IntegrationAuthType.OAUTH2,
+    IntegrationAuthType.GITHUB_APP,
   ],
   [IntegrationProvider.AZURE_DEVOPS]: [
     IntegrationAuthType.PERSONAL_ACCESS_TOKEN,
@@ -106,6 +111,10 @@ const providerAuthTypes: Record<IntegrationProvider, IntegrationAuthType[]> = {
   [IntegrationProvider.REDMINE]: [IntegrationAuthType.API_KEY],
   [IntegrationProvider.MANTISBT]: [IntegrationAuthType.API_KEY],
   [IntegrationProvider.CLICKUP]: [IntegrationAuthType.OAUTH2],
+  [IntegrationProvider.OPENPROJECT]: [
+    IntegrationAuthType.API_KEY,
+    IntegrationAuthType.OAUTH2,
+  ],
 };
 
 export function IntegrationModal({
@@ -135,6 +144,15 @@ export function IntegrationModal({
   // belongs to a soft-deleted row resurrects it instead of failing the unique
   // constraint; a collision against an ACTIVE row is rejected there.
   const [isSaving, setIsSaving] = useState(false);
+
+  // Which projects may use the integration. Stored through its own route,
+  // after the integration itself is saved.
+  const tAccess = useTranslations("admin.connectionAccess");
+  const projectAccess = useConnectionProjectAccess(
+    "integration",
+    integration?.id,
+    isOpen
+  );
 
   const form = useForm<FormData>({
     resolver: standardSchemaResolver(formSchema),
@@ -224,12 +242,11 @@ export function IntegrationModal({
       const data = await response.json();
 
       if (data.success) {
-        // OAuth 2.0 (3LO): a passing test only confirms the client
-        // credentials are well-formed — the integration isn't connected
-        // until a user completes the authorization flow. Tell the admin
-        // that's the expected next step rather than implying it's live.
+        // OAuth 2.0 (3LO): the test only confirms the client ID and secret
+        // were entered. Nothing checks them until a user completes the
+        // authorization flow, so this says so instead of reporting success.
         if (data.requiresUserAuth) {
-          toast.success(t("testCredentialsSaved"), {
+          toast.info(t("testCredentialsSaved"), {
             description: t("testCredentialsSavedDescription"),
           });
         } else {
@@ -353,6 +370,15 @@ export function IntegrationModal({
         throw new Error(data.error || response.statusText);
       }
 
+      const saved = await response.json().catch(() => null);
+      const savedId: unknown = integration?.id ?? saved?.id;
+      if (
+        typeof savedId === "number" &&
+        !(await projectAccess.save(savedId).catch(() => false))
+      ) {
+        toast.error(tAccess("saveFailed"));
+      }
+
       toast.success(
         integration ? t("edit.successMessage") : t("add.successMessage"),
         {
@@ -382,7 +408,7 @@ export function IntegrationModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl min-h-[34rem] content-start">
+      <DialogContent className="min-h-[34rem] max-w-2xl content-start lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
             {integration
@@ -412,84 +438,108 @@ export function IntegrationModal({
 
             {selectedType && (
               <>
-                <FormField
-                  control={form.control as any}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        {t("config.name")}
-                        <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
-                        </sup>
-                        <HelpPopover helpKey="integration.name" />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={t("config.namePlaceholder")}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* The connection on the left, who can use it on the right. */}
+                <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+                  <div className="min-w-0 space-y-6">
+                    <FormField
+                      control={form.control as any}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center">
+                            {t("config.name")}
+                            <sup>
+                              <Asterisk className="h-3 w-3 text-destructive" />
+                            </sup>
+                            <HelpPopover helpKey="integration.name" />
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder={t("config.namePlaceholder")}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                {providerAuthTypes[selectedType].length > 1 && (
-                  <FormField
-                    control={form.control as any}
-                    name="authType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center">
-                          {t("config.authType")}
-                          <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
-                          </sup>
-                          <HelpPopover helpKey="integration.authType" />
-                        </FormLabel>
-                        <FormControl>
-                          <select
-                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            {...field}
-                          >
-                            {providerAuthTypes[selectedType].map((authType) => (
-                              <option key={authType} value={authType}>
-                                {t(`authType.${authType.toLowerCase()}` as any)}
-                              </option>
-                            ))}
-                          </select>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                    {providerAuthTypes[selectedType].length > 1 && (
+                      <FormField
+                        control={form.control as any}
+                        name="authType"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center">
+                              {t("config.authType")}
+                              <sup>
+                                <Asterisk className="h-3 w-3 text-destructive" />
+                              </sup>
+                              <HelpPopover helpKey="integration.authType" />
+                            </FormLabel>
+                            <FormControl>
+                              <select
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                {...field}
+                              >
+                                {providerAuthTypes[selectedType].map(
+                                  (authType) => (
+                                    <option key={authType} value={authType}>
+                                      {t(
+                                        `authType.${authType.toLowerCase()}` as any
+                                      )}
+                                    </option>
+                                  )
+                                )}
+                              </select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     )}
-                  />
-                )}
 
-                <IntegrationConfigForm
-                  provider={selectedType}
-                  authType={watchedAuthType}
-                  credentials={watchedCredentials || {}}
-                  settings={watchedSettings || {}}
-                  onCredentialsChange={(credentials: Record<string, string>) =>
-                    form.setValue("credentials", credentials)
-                  }
-                  onSettingsChange={(settings: Record<string, string>) =>
-                    form.setValue("settings", settings)
-                  }
-                  forgeApiKey={watchedForgeApiKey}
-                  onForgeApiKeyChange={(key: string) =>
-                    form.setValue("forgeApiKey", key)
-                  }
-                  isEdit={!!integration}
-                />
+                    <IntegrationConfigForm
+                      provider={selectedType}
+                      authType={watchedAuthType}
+                      credentials={watchedCredentials || {}}
+                      settings={watchedSettings || {}}
+                      onCredentialsChange={(
+                        credentials: Record<string, string>
+                      ) => form.setValue("credentials", credentials)}
+                      onSettingsChange={(settings: Record<string, string>) =>
+                        form.setValue("settings", settings)
+                      }
+                      forgeApiKey={watchedForgeApiKey}
+                      onForgeApiKeyChange={(key: string) =>
+                        form.setValue("forgeApiKey", key)
+                      }
+                      isEdit={!!integration}
+                    />
 
-                {testError && (
-                  <IntegrationErrorAlert
-                    title={t("testFailed")}
-                    message={testError}
-                  />
-                )}
+                    {testError && (
+                      <IntegrationErrorAlert
+                        title={t("testFailed")}
+                        message={testError}
+                      />
+                    )}
+                  </div>
+                  <div
+                    className="min-w-0 lg:border-s lg:ps-8"
+                    data-testid="integration-project-access-column"
+                  >
+                    <ConnectionProjectAccessField
+                      kind="integration"
+                      value={projectAccess.value}
+                      onChange={projectAccess.setValue}
+                      impact={projectAccess.impact}
+                      disabled={isLoading || projectAccess.isLoading}
+                      externalProjects={
+                        selectedType !== IntegrationProvider.SIMPLE_URL
+                      }
+                    />
+                  </div>
+                </div>
 
                 <div className="flex justify-between">
                   <div className="flex gap-2">

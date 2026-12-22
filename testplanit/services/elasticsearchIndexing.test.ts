@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bulkIndexRepositoryCases,
+  bulkUpdateRepositoryCaseFolder,
   deleteRepositoryCase,
   indexRepositoryCase,
 } from "./elasticsearchIndexing";
@@ -323,6 +324,69 @@ describe("elasticsearchIndexing", () => {
       const result = await bulkIndexRepositoryCases(mockCases);
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe("bulkUpdateRepositoryCaseFolder", () => {
+    const folder = { folderId: 50, folderPath: "/Archive" };
+
+    it("writes the folder into each document without replacing it", async () => {
+      mockClient.bulk.mockResolvedValue({ errors: false, items: [] });
+
+      const missing = await bulkUpdateRepositoryCaseFolder([1, 2], folder);
+
+      expect(missing).toEqual([]);
+      expect(mockClient.bulk).toHaveBeenCalledWith({
+        operations: [
+          { update: { _index: "test-repository-cases", _id: "1" } },
+          { doc: folder },
+          { update: { _index: "test-repository-cases", _id: "2" } },
+          { doc: folder },
+        ],
+        refresh: true,
+      });
+    });
+
+    it("returns the cases that have no document yet", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockClient.bulk.mockResolvedValue({
+        errors: true,
+        items: [
+          { update: { _id: "1", status: 200 } },
+          {
+            update: {
+              _id: "2",
+              status: 404,
+              error: { type: "document_missing_exception" },
+            },
+          },
+          {
+            update: {
+              _id: "3",
+              status: 409,
+              error: { type: "version_conflict_engine_exception" },
+            },
+          },
+        ],
+      });
+
+      expect(await bulkUpdateRepositoryCaseFolder([1, 2, 3], folder)).toEqual([
+        2,
+      ]);
+    });
+
+    it("sends nothing for an empty list", async () => {
+      expect(await bulkUpdateRepositoryCaseFolder([], folder)).toEqual([]);
+      expect(mockClient.bulk).not.toHaveBeenCalled();
+    });
+
+    it("answers null when search is off or the request fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockClient.bulk.mockRejectedValue(new Error("search down"));
+      expect(await bulkUpdateRepositoryCaseFolder([1], folder)).toBeNull();
+
+      vi.mocked(getElasticsearchClient).mockReturnValue(null);
+      expect(await bulkUpdateRepositoryCaseFolder([1], folder)).toBeNull();
     });
   });
 

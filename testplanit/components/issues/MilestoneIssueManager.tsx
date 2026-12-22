@@ -21,9 +21,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MoreVertical, Plus, Sparkles, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { SearchIssuesDialog } from "./search-issues-dialog";
+import type { TrackerMilestoneRef } from "./tracker-milestone";
 
 /**
  * Manual link/unlink manager for `MilestoneIssue` rows (MLINK-03, D-09/D-10).
@@ -32,7 +33,7 @@ import { SearchIssuesDialog } from "./search-issues-dialog";
  * `/api/integrations/jira/link-issue`, designed for the implicit m2m
  * relations on TestCase/TestRun/Session), `MilestoneIssue` is an explicit
  * join table with a `source` discriminator. This component writes directly
- * through `useClientQueries(schema).milestoneIssue.useCreate()`/`.useDelete()`
+ * through `useClientQueries(schema).milestoneIssue.useUpsert()`/`.useDelete()`
  * — the same explicit-join-table idiom `EditGroup.tsx` uses for
  * `groupAssignment` (see `app/[locale]/admin/groups/EditGroup.tsx:107-214`).
  *
@@ -90,8 +91,8 @@ export function MilestoneIssueManager({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLinking, setIsLinking] = useState(false);
 
-  const { mutateAsync: createMilestoneIssue } =
-    useClientQueries(schema).milestoneIssue.useCreate();
+  const { mutateAsync: upsertMilestoneIssue } =
+    useClientQueries(schema).milestoneIssue.useUpsert();
   const { mutateAsync: upsertIssue } =
     useClientQueries(schema).issue.useUpsert();
 
@@ -113,13 +114,47 @@ export function MilestoneIssueManager({
   const resolvedIntegrationId =
     integrationId ?? activeProjectIntegration?.integrationId;
 
+  const { data: milestoneSource } = useClientQueries(
+    schema
+  ).milestones.useFindFirst({
+    where: { id: milestoneId },
+    select: {
+      name: true,
+      integrationId: true,
+      externalId: true,
+      externalKind: true,
+      detachedAt: true,
+      isCompleted: true,
+    },
+  });
+  const trackerMilestone = useMemo<TrackerMilestoneRef | undefined>(
+    () =>
+      milestoneSource?.integrationId != null &&
+      milestoneSource.externalId &&
+      !milestoneSource.detachedAt &&
+      !milestoneSource.isCompleted
+        ? {
+            integrationId: milestoneSource.integrationId,
+            externalId: milestoneSource.externalId,
+            kind: milestoneSource.externalKind ?? null,
+            name: milestoneSource.name,
+          }
+        : undefined,
+    [milestoneSource]
+  );
+
+  // An upsert, because sync or a webhook may have linked the issue since the
+  // dialog opened (an issue just created in the tracker milestone arrives that
+  // way): that link is left as it is and the selection still succeeds.
   const linkExistingIssue = async (issueId: number) => {
-    await createMilestoneIssue({
-      data: {
+    await upsertMilestoneIssue({
+      where: { milestoneId_issueId: { milestoneId, issueId } },
+      create: {
         milestoneId,
         issueId,
         source: "MANUAL",
       },
+      update: {},
     });
   };
 
@@ -205,6 +240,7 @@ export function MilestoneIssueManager({
           // milestone, which is a functional regression, not a hygiene
           // fix — do not "fix" this into matching the other callers.
           includeRequirements
+          trackerMilestone={trackerMilestone}
           onIssueSelected={(issue) =>
             void handleIssueSelected(issue as unknown as IssueSelection)
           }
@@ -305,7 +341,7 @@ export function MemberIssueRowActions({
                 onClick={onGenerate}
                 data-testid="member-issue-generate-cases"
               >
-                <Sparkles className="h-4 w-4 me-2" />
+                <Sparkles className="me-2 h-4 w-4" />
                 {tRepo("generateTestCases.buttonText")}
               </DropdownMenuItem>
             )}
@@ -316,7 +352,7 @@ export function MemberIssueRowActions({
                 onClick={() => setConfirmOpen(true)}
                 data-testid="member-issue-unlink"
               >
-                <X className="h-4 w-4 me-2" />
+                <X className="me-2 h-4 w-4" />
                 {tCommon("configurationGroup.unlink")}
               </DropdownMenuItem>
             )}

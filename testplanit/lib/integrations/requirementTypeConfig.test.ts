@@ -194,6 +194,62 @@ describe("matchesRequirementDesignation", () => {
   });
 });
 
+describe("label mode", () => {
+  it("reads the mode only when it is label", () => {
+    expect(
+      readRequirementTypeConfig({
+        requirements: { enabled: true, mode: "label", issueTypeIds: ["a"] },
+      }).mode
+    ).toBe("label");
+    expect(
+      readRequirementTypeConfig({
+        requirements: { enabled: true, mode: "type", issueTypeIds: ["a"] },
+      }).mode
+    ).toBeUndefined();
+    expect(
+      readRequirementTypeConfig({
+        requirements: { enabled: true, mode: "other", issueTypeIds: ["a"] },
+      }).mode
+    ).toBeUndefined();
+  });
+
+  it("matches a typed issue on its labels, whatever its type", () => {
+    expect(
+      matchesRequirementDesignation(
+        ["requirement"],
+        { issueTypeId: "issue", labels: ["bug", "requirement"] },
+        "label"
+      )
+    ).toBe(true);
+    expect(
+      matchesRequirementDesignation(
+        ["requirement"],
+        { issueTypeId: "issue", labels: ["bug"] },
+        "label"
+      )
+    ).toBe(false);
+  });
+
+  it("does not match on a type id that equals a selected label", () => {
+    expect(
+      matchesRequirementDesignation(
+        ["issue"],
+        { issueTypeId: "issue", labels: [] },
+        "label"
+      )
+    ).toBe(false);
+  });
+
+  it("leaves a typed issue matching on its type without the mode", () => {
+    expect(
+      matchesRequirementDesignation(["requirement"], {
+        issueTypeId: "issue",
+        labels: ["requirement"],
+      })
+    ).toBe(false);
+  });
+});
+
 describe("resolveEffectiveRequirementFlag", () => {
   it("pins the flag in both directions regardless of the config match", () => {
     expect(resolveEffectiveRequirementFlag("FORCE_ON", false)).toBe(true);

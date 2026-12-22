@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { githubIssueStatus } from "~/lib/integrations/githubIssueStatus";
+import { repositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import type { AdapterType } from "~/zenstack/models";
 import type {
   ParsedWebhookPayload,
@@ -134,7 +135,7 @@ export const githubAdapter: WebhookAdapter = {
     return {
       externalKey: `${repo}#${num}`,
       externalSystem: "GITHUB" satisfies AdapterType,
-      externalId: String(num),
+      externalId: repositoryIssueId(repo, num),
     };
   },
 

@@ -79,7 +79,7 @@ export function DatePickerField<T extends FieldValues = FieldValues>({
               {label}
               {required && (
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               )}
               {helpKey && <HelpPopover helpKey={helpKey} />}
@@ -122,7 +122,7 @@ export function DatePickerField<T extends FieldValues = FieldValues>({
                 disabled={(date) => date > maxDate || date < minDate}
                 autoFocus
               />
-              <div className="p-2 border-t border-border">
+              <div className="border-t border-border p-2">
                 <Button
                   variant="ghost"
                   className="w-full justify-center text-sm"

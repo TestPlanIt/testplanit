@@ -25,6 +25,7 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
 import {
   isIssueTypeCapable,
   issueTypesFromSaved,
+  savedIssueTypeColors,
   savedIssueTypes,
   useTrackerIssueTypes,
   useTrackerStatuses,
@@ -319,5 +320,24 @@ describe("saved issue types", () => {
       issueTypeIds: ["10035", "10007", "42"],
       issueTypeNames: { "10035": "Bug", "10007": "Bug", "42": "42" },
     });
+  });
+
+  it("keeps a saved label's colour and saves it back", () => {
+    const types = issueTypesFromSaved(
+      ["requirement", "bug"],
+      { requirement: "requirement", bug: "bug" },
+      { requirement: "#00b140" }
+    );
+    expect(types).toEqual([
+      {
+        id: "requirement",
+        name: "requirement",
+        ids: ["requirement"],
+        color: "#00b140",
+      },
+      { id: "bug", name: "bug", ids: ["bug"] },
+    ]);
+    expect(savedIssueTypeColors(types)).toEqual({ requirement: "#00b140" });
+    expect(savedIssueTypes(types)).not.toHaveProperty("issueTypeColors");
   });
 });

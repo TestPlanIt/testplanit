@@ -39,10 +39,7 @@ permissions:
     fetch:
       backend:
         - address: '*.testplanit.com'
-        - address: testplanit.com
       client:
         - address: '*.testplanit.com'
-        - address: testplanit.com
     images:
       - address: '*.testplanit.com'
-      - address: testplanit.com

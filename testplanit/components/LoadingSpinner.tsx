@@ -22,14 +22,16 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
     return () => clearTimeout(timer);
   }, [delay]);
 
+  // An empty element, not null: when the spinner is all a new page renders,
+  // Next needs something to measure before it scrolls the page to the top.
   if (!show) {
-    return null;
+    return <div />;
   }
 
   return (
     <div
       className={cn(
-        "flex justify-center items-center w-full h-full",
+        "flex h-full w-full items-center justify-center",
         className
       )}
       data-testid="loading-spinner"

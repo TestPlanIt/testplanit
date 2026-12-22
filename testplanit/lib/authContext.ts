@@ -10,10 +10,17 @@ const PROJECT_IDS_CACHE_TTL_SECONDS = 60;
 const PROJECT_IDS_CACHE_PREFIX = "acl:projectscopes:";
 const COLLAB_SCOPE_CACHE_PREFIX = "acl:collab:";
 
-/** The two project id lists the policies read off `auth()`. */
+/** The project id lists the policies read off `auth()`. */
 export interface ProjectScopes {
   accessibleProjectIds: number[];
   adminProjectIds: number[];
+  accessControlProjectIds: number[];
+  /**
+   * Whether the user may create tags: they have Add/Edit on Tags, by their
+   * role or as a project administrator, in at least one project they can
+   * open. Tags are shared by every project, so one is enough.
+   */
+  createsTags: boolean;
 }
 
 /**
@@ -102,9 +109,9 @@ export async function resolveAdminProjectIds(
 }
 
 /**
- * Both id lists in one cache-aside lookup. They derive from the same rows and
+ * Every id list in one cache-aside lookup. They derive from the same rows and
  * are always needed together (buildAuthContext), so caching them as one value
- * keeps a cache miss at one round of queries rather than two.
+ * keeps a cache miss at one round of queries.
  */
 export async function resolveProjectScopes(
   user: UserForAuth
@@ -145,7 +152,9 @@ function parseCachedScopes(raw: string): ProjectScopes | null {
     parsed &&
     typeof parsed === "object" &&
     Array.isArray((parsed as ProjectScopes).accessibleProjectIds) &&
-    Array.isArray((parsed as ProjectScopes).adminProjectIds)
+    Array.isArray((parsed as ProjectScopes).adminProjectIds) &&
+    Array.isArray((parsed as ProjectScopes).accessControlProjectIds) &&
+    typeof (parsed as ProjectScopes).createsTags === "boolean"
   ) {
     return parsed as ProjectScopes;
   }
@@ -215,15 +224,46 @@ export async function invalidateAllAccessibleProjectIds(): Promise<void> {
  *      role), then group grants (a SPECIFIC_ROLE grant's role, else the
  *      global role under a GLOBAL_ROLE grant), then the project default.
  *
- * System ADMINs pass every policy through their own clause, so the list is
+ * `accessControlProjectIds` is narrower: only branch 3's walk, asked about
+ * the ProjectAccessControl area's canAddEdit bit. Creating a project, being
+ * its assigned system PROJECTADMIN, or holding Settings canAddEdit there does
+ * not put it on the list. Two more things keep a project off it: the project
+ * is soft-deleted (the sentinel `__system__` project always is), or the role
+ * that would grant the bit is soft-deleted.
+ *
+ * System ADMINs pass every policy through their own clause, so the lists are
  * not special-cased for them.
  */
 async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
+  return (await computeScopes(user, [])).scopes;
+}
+
+/**
+ * The live projects where the user has Add/Edit on each of `areas`, by their
+ * effective role or as a project administrator: the answer
+ * `userHasAreaPermission` gives per project, for every project at once. For
+ * callers that must know before a write starts and cannot ask per project
+ * while it runs. A system ADMIN has every area everywhere and is not listed.
+ */
+export async function resolveAreaAddEditProjectIds(
+  user: UserForAuth,
+  areas: ApplicationArea[]
+): Promise<Map<ApplicationArea, Set<number>>> {
+  return (await computeScopes(user, areas)).areaProjectIds;
+}
+
+async function computeScopes(
+  user: UserForAuth,
+  addEditAreas: ApplicationArea[]
+): Promise<{
+  scopes: ProjectScopes;
+  areaProjectIds: Map<ApplicationArea, Set<number>>;
+}> {
   const hasGlobalRole = user.roleId != null;
   const notNoAccess = user.access !== "NONE";
   const isSystemProjectAdmin = user.access === "PROJECTADMIN";
 
-  const [projects, userPerms, groupPerms, assignments, adminRoles] =
+  const [projects, userPerms, groupPerms, assignments, areaRoles] =
     await Promise.all([
       baseDb.projects.findMany({
         select: {
@@ -231,6 +271,7 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
           createdBy: true,
           defaultAccessType: true,
           defaultRoleId: true,
+          isDeleted: true,
         },
       }),
       baseDb.userProjectPermission.findMany({
@@ -246,22 +287,66 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
         select: { projectId: true },
       }),
       baseDb.rolePermission.findMany({
-        where: { area: ApplicationArea.Settings, canAddEdit: true },
-        select: { roleId: true },
+        where: {
+          area: {
+            in: [
+              ApplicationArea.Settings,
+              ApplicationArea.ProjectAccessControl,
+              ApplicationArea.Tags,
+              ...addEditAreas,
+            ],
+          },
+          canAddEdit: true,
+        },
+        select: {
+          roleId: true,
+          area: true,
+          role: { select: { isDeleted: true } },
+        },
       }),
     ]);
 
-  const adminRoleIds = new Set(adminRoles.map((r) => r.roleId));
-  const globalRoleIsAdmin =
-    hasGlobalRole && adminRoleIds.has(user.roleId as number);
+  const adminRoleIds = new Set(
+    areaRoles
+      .filter((r) => r.area === ApplicationArea.Settings)
+      .map((r) => r.roleId)
+  );
+  const accessControlRoleIds = new Set(
+    areaRoles
+      .filter(
+        (r) =>
+          r.area === ApplicationArea.ProjectAccessControl && !r.role.isDeleted
+      )
+      .map((r) => r.roleId)
+  );
+
+  const tagRoleIds = new Set(
+    areaRoles
+      .filter((r) => r.area === ApplicationArea.Tags && !r.role.isDeleted)
+      .map((r) => r.roleId)
+  );
+
+  const areaRoleIds = new Map(
+    addEditAreas.map((area) => [
+      area,
+      new Set(
+        areaRoles
+          .filter((r) => r.area === area && !r.role.isDeleted)
+          .map((r) => r.roleId)
+      ),
+    ])
+  );
+  const areaProjectIds = new Map(
+    addEditAreas.map((area) => [area, new Set<number>()])
+  );
 
   const userPermByProject = new Map(userPerms.map((p) => [p.projectId, p]));
   const assignedProjectIds = new Set(assignments.map((a) => a.projectId));
 
   const groupGrantedProjectIds = new Set<number>();
-  // Per project: does any group SPECIFIC_ROLE grant exist, and does one of
-  // them carry an admin role; does any GLOBAL_ROLE grant exist.
-  const groupSpecific = new Map<number, { any: boolean; admin: boolean }>();
+  // Per project: the roles of the group SPECIFIC_ROLE grants; does any
+  // GLOBAL_ROLE grant exist.
+  const groupSpecific = new Map<number, number[]>();
   const groupGlobal = new Set<number>();
   for (const perm of groupPerms) {
     if (
@@ -269,13 +354,9 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
       perm.roleId != null
     ) {
       groupGrantedProjectIds.add(perm.projectId);
-      const entry = groupSpecific.get(perm.projectId) ?? {
-        any: false,
-        admin: false,
-      };
-      entry.any = true;
-      if (adminRoleIds.has(perm.roleId)) entry.admin = true;
-      groupSpecific.set(perm.projectId, entry);
+      const roleIds = groupSpecific.get(perm.projectId) ?? [];
+      roleIds.push(perm.roleId);
+      groupSpecific.set(perm.projectId, roleIds);
     } else if (perm.accessType === ProjectAccessType.GLOBAL_ROLE) {
       if (hasGlobalRole) groupGrantedProjectIds.add(perm.projectId);
       groupGlobal.add(perm.projectId);
@@ -284,6 +365,8 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
 
   const accessibleProjectIds: number[] = [];
   const adminProjectIds: number[] = [];
+  const accessControlProjectIds: number[] = [];
+  let createsTags = false;
   for (const project of projects) {
     // The sentinel `__system__` project holds the instance-level webhooks and
     // the tenant-wide SCIM events. Only a system ADMIN reaches it, through
@@ -320,43 +403,79 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
 
     if (granted) accessibleProjectIds.push(project.id);
 
-    if (
+    const administers =
       project.createdBy === user.id ||
       (isSystemProjectAdmin && assignedProjectIds.has(project.id)) ||
-      effectiveRoleIsAdmin(project, userPerm)
+      effectiveRoleIsIn(adminRoleIds, project, userPerm);
+    if (administers) adminProjectIds.push(project.id);
+
+    // A project administrator has every area's Add/Edit, Tags included.
+    if (
+      !createsTags &&
+      granted &&
+      !project.isDeleted &&
+      (administers || effectiveRoleIsIn(tagRoleIds, project, userPerm))
     ) {
-      adminProjectIds.push(project.id);
+      createsTags = true;
+    }
+
+    if (
+      !project.isDeleted &&
+      effectiveRoleIsIn(accessControlRoleIds, project, userPerm)
+    ) {
+      accessControlProjectIds.push(project.id);
+    }
+
+    if (granted && !project.isDeleted) {
+      for (const [area, roleIds] of areaRoleIds) {
+        if (administers || effectiveRoleIsIn(roleIds, project, userPerm)) {
+          areaProjectIds.get(area)?.add(project.id);
+        }
+      }
     }
   }
 
-  return { accessibleProjectIds, adminProjectIds };
+  return {
+    scopes: {
+      accessibleProjectIds,
+      adminProjectIds,
+      accessControlProjectIds,
+      createsTags,
+    },
+    areaProjectIds,
+  };
 
-  /** Whether the ladder's effective role on `project` carries Settings canAddEdit. */
-  function effectiveRoleIsAdmin(
+  /** Whether the ladder's effective role on `project` is one of `roleIds`. */
+  function effectiveRoleIsIn(
+    roleIds: Set<number>,
     project: (typeof projects)[number],
     userPerm: (typeof userPerms)[number] | undefined
   ): boolean {
     if (!notNoAccess) return false;
+    const globalRoleQualifies =
+      hasGlobalRole && roleIds.has(user.roleId as number);
     // The user's own row decides first.
     if (userPerm?.accessType === ProjectAccessType.SPECIFIC_ROLE) {
-      return userPerm.roleId != null && adminRoleIds.has(userPerm.roleId);
+      return userPerm.roleId != null && roleIds.has(userPerm.roleId);
     }
     if (userPerm?.accessType === ProjectAccessType.GLOBAL_ROLE) {
-      return globalRoleIsAdmin;
+      return globalRoleQualifies;
     }
     // Then group grants: a SPECIFIC_ROLE grant wins over a GLOBAL_ROLE one.
     const specific = groupSpecific.get(project.id);
-    if (specific?.any) return specific.admin;
+    if (specific && specific.length > 0) {
+      return specific.some((roleId) => roleIds.has(roleId));
+    }
     if (groupGlobal.has(project.id) && hasGlobalRole) {
-      return globalRoleIsAdmin;
+      return globalRoleQualifies;
     }
     // Then the project default.
     if (project.defaultAccessType === ProjectAccessType.GLOBAL_ROLE) {
-      return globalRoleIsAdmin;
+      return globalRoleQualifies;
     }
     if (project.defaultAccessType === ProjectAccessType.SPECIFIC_ROLE) {
       return (
-        project.defaultRoleId != null && adminRoleIds.has(project.defaultRoleId)
+        project.defaultRoleId != null && roleIds.has(project.defaultRoleId)
       );
     }
     return false;
@@ -685,7 +804,8 @@ export async function buildAuthContext(user: UserForAuth) {
     }
   }
   scopes ??= await resolveProjectScopes(user);
-  const { accessibleProjectIds, adminProjectIds } = scopes;
+  const { accessibleProjectIds, adminProjectIds, accessControlProjectIds } =
+    scopes;
   collab ??= await resolveCollaboratorScope(user, accessibleProjectIds);
 
   return {
@@ -708,6 +828,9 @@ export async function buildAuthContext(user: UserForAuth) {
       : null,
     accessibleProjectIds,
     adminProjectIds,
+    accessControlProjectIds,
+    managesProjectAccess: accessControlProjectIds.length > 0,
+    mayCreateTags: scopes.createsTags,
     collabUserIds: collab.userIds,
     collabViaOpenDefault: collab.viaOpenDefault,
     collabViaGlobalRoleDefault: collab.viaGlobalRoleDefault,

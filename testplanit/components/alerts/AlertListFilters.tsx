@@ -29,11 +29,14 @@ export function AlertListFilters({
   filters,
   onChange,
   creators,
+  stacked = false,
 }: {
   filters: AlertFilters;
   onChange: (next: AlertFilters) => void;
   /** The users who have created at least one listed alert. */
   creators: AlertCreator[];
+  /** One control per line with the labels in a column, for a popover. */
+  stacked?: boolean;
 }) {
   const t = useTranslations("alerts");
   const tCommon = useTranslations("common");
@@ -72,12 +75,16 @@ export function AlertListFilters({
         ? t("filters.on")
         : t("filters.off");
 
+  const itemClassName = stacked
+    ? "grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2"
+    : "flex items-center gap-2";
+
   const renderSelect = (
     key: "enabled" | "notifyMe",
     label: string,
     testId: string
   ) => (
-    <div className="flex items-center gap-2">
+    <div className={itemClassName}>
       <Label htmlFor={testId} className="whitespace-nowrap">
         {label}
       </Label>
@@ -109,7 +116,9 @@ export function AlertListFilters({
     <div
       role="group"
       aria-label={t("filters.label")}
-      className="flex flex-wrap items-center gap-4"
+      className={
+        stacked ? "flex flex-col gap-2" : "flex flex-wrap items-center gap-4"
+      }
     >
       {renderSelect("enabled", t("columns.enabled"), "alert-filter-enabled")}
       {renderSelect(
@@ -117,7 +126,7 @@ export function AlertListFilters({
         t("columns.notifyMe"),
         "alert-filter-notify-me"
       )}
-      <div className="flex items-center gap-2">
+      <div className={itemClassName}>
         <Label className="whitespace-nowrap">
           {tCommon("fields.createdBy")}
         </Label>
@@ -144,7 +153,7 @@ export function AlertListFilters({
             )}
             placeholder={tAudit("allUsers")}
             ariaLabel={tCommon("fields.createdBy")}
-            className="w-auto min-w-40 max-w-72"
+            className="w-auto max-w-72 min-w-40"
             dropdownClassName="p-0 min-w-[240px] max-w-[400px]"
             pageSize={10}
           />

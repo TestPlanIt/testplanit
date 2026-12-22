@@ -8,6 +8,11 @@ import { notFound, useParams, useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "~/lib/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { Loading } from "@/components/Loading";
 import { ColumnSelection } from "@/components/tables/ColumnSelection";
 import { DataTable } from "@/components/tables/DataTable";
@@ -308,6 +313,9 @@ export default function UserAlertsPage() {
 
   // Table state: the list is one unpaged fetch, so filter and sort run here.
   const [searchString, setSearchString] = useState("");
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [listFilters, setListFilters] =
     useState<AlertFilters>(EMPTY_ALERT_FILTERS);
   // Read in an effect, not in the initializer: localStorage isn't available
@@ -621,7 +629,10 @@ export default function UserAlertsPage() {
               </p>
               <div className="flex flex-row items-start justify-between gap-4">
                 <div className="flex grow flex-col">
-                  <div className="flex flex-wrap items-center gap-4">
+                  <div
+                    ref={filterRowRef}
+                    className="flex flex-wrap items-center gap-4"
+                  >
                     <Filter
                       key="alerts-filter"
                       initialSearchString={searchString}
@@ -629,11 +640,22 @@ export default function UserAlertsPage() {
                       dataTestId="alerts-filter"
                       className="min-w-[150px] sm:w-1/3"
                     />
-                    <AlertListFilters
-                      filters={listFilters}
-                      onChange={handleListFiltersChange}
-                      creators={creators}
-                    />
+                    <CollapsibleFilters
+                      collapsed={isFilterRowNarrow}
+                      active={[
+                        listFilters.enabled !== "all",
+                        listFilters.notifyMe !== "all",
+                        listFilters.createdBy.length > 0,
+                      ]}
+                      testIdPrefix="alerts"
+                    >
+                      <AlertListFilters
+                        stacked={isFilterRowNarrow}
+                        filters={listFilters}
+                        onChange={handleListFiltersChange}
+                        creators={creators}
+                      />
+                    </CollapsibleFilters>
                   </div>
                   <div className="m-2">
                     <ColumnSelection

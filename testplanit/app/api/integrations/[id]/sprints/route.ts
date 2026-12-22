@@ -6,8 +6,13 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * GET /api/integrations/[id]/sprints?projectKey=
@@ -15,7 +20,7 @@ import { authOptions } from "~/server/auth";
  * The open (active and future) sprints on the project's boards — the only
  * sprints Jira lets a new issue be created into.
  */
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -36,7 +41,7 @@ export async function GET(
       );
     }
 
-    const projectKey = request.nextUrl.searchParams.get("projectKey");
+    let projectKey = request.nextUrl.searchParams.get("projectKey");
     if (!projectKey) {
       return NextResponse.json(
         { error: "projectKey is required" },
@@ -56,7 +61,8 @@ export async function GET(
 
     // The lookup runs on the integration's connection, so the caller has to
     // be someone who can open a project that uses it.
-    if (!(await userCanUseIntegration(session.user, integrationId))) {
+    const scope = await externalProjectScope(session.user, integrationId);
+    if (!scope) {
       return NextResponse.json(
         { error: "Integration not found or inactive" },
         { status: 404 }
@@ -81,6 +87,19 @@ export async function GET(
           { status: 401 }
         );
       }
+    }
+
+    // On the integration's own credentials only a linked external project's
+    // sprints are listed.
+    if (integration.authType !== "OAUTH2") {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectKey = linkedProject;
     }
 
     const adapter = await IntegrationManager.getInstance().getAdapter(
@@ -128,3 +147,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

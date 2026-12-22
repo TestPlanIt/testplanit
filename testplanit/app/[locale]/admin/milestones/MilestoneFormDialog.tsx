@@ -38,7 +38,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { AlertCircle, Asterisk } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod/v4";
 import { emptyEditorContent } from "~/app/constants";
@@ -144,7 +144,7 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
         label: (
           <div className="flex items-center">
             <DynamicIcon
-              className="w-5 h-5"
+              className="h-5 w-5"
               name={milestoneType.icon?.name as IconName}
             />
             <span className="ms-1">{milestoneType.name}</span>
@@ -198,8 +198,11 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
   }, [defaultMilestoneTypeId, setValue]);
 
   // Reset form when dialog opens
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (open) {
+    const opening = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (opening) {
       reset({
         name: "",
         note: null,
@@ -314,7 +317,7 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                       <FormLabel className="flex items-center">
                         {t("common.name")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                         <HelpPopover helpKey="milestone.name" />
                       </FormLabel>
@@ -360,7 +363,7 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                       <FormLabel className="flex items-center">
                         {t("common.fields.type")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                         <HelpPopover helpKey="milestone.type" />
                       </FormLabel>
@@ -403,12 +406,12 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                   )}
                 />
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-row items-start space-x-3 space-y-0">
+                  <div className="flex flex-row items-start space-y-0 space-x-3">
                     <FormField
                       control={control}
                       name="isStarted"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                           <FormControl>
                             <Switch
                               checked={field.value}
@@ -443,12 +446,12 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                       )}
                     />
                   </div>
-                  <div className="flex flex-row items-start space-x-3 space-y-0">
+                  <div className="flex flex-row items-start space-y-0 space-x-3">
                     <FormField
                       control={control}
                       name="isCompleted"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                           <FormControl>
                             <Switch
                               checked={field.value}
@@ -483,12 +486,12 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                       )}
                     />
                   </div>
-                  <div className="flex flex-row items-start space-x-3 space-y-0">
+                  <div className="flex flex-row items-start space-y-0 space-x-3">
                     <FormField
                       control={control}
                       name="automaticCompletion"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                           <FormControl>
                             <Switch
                               checked={field.value}
@@ -510,7 +513,7 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
                       control={control}
                       name="enableNotifications"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                           <FormControl>
                             <Switch
                               checked={field.value}
@@ -584,7 +587,7 @@ export const MilestoneFormDialog: React.FC<MilestoneFormDialogProps> = ({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

@@ -68,6 +68,12 @@ vi.mock("~/components/WorkflowStateDisplay", () => ({
   ),
 }));
 
+vi.mock("~/components/RelativeTimeTooltip", () => ({
+  RelativeTimeTooltip: ({ date }: { date: string }) => (
+    <span>Date: {date}</span>
+  ),
+}));
+
 // Mock HelpPopover component
 vi.mock("~/components/ui/help-popover", () => ({
   HelpPopover: ({ helpKey }: { helpKey: string }) => (
@@ -591,6 +597,247 @@ describe("useReportColumns", () => {
       expect(container.textContent).toContain("6 minutes");
       expect(queryByTestId("grouped-duration-total")).toBeNull();
       expect(container.textContent).not.toContain("Σ");
+    });
+  });
+
+  describe("Dimensions of the LLM usage report", () => {
+    const row = {
+      integration: { id: 7, name: "OpenAI Prod" },
+      feature: { id: "test_case_generation", name: "Test Case Generation" },
+      model: { id: "m-1", name: "Model One" },
+      outcome: { id: "false", name: "Failed" },
+    } as Record<string, any>;
+    const texts = (dimensionId: string, original: Record<string, any>) => {
+      const { result } = renderHook(() =>
+        useReportColumns([dimensionId], ["llmCallCount"])
+      );
+      const column = result.current.find((c: any) => c.id === dimensionId);
+      const value = original[dimensionId]?.id;
+      const leaf = render(
+        column.cell({ getValue: () => value, row: { original } })
+      ).container.textContent;
+      const group = render(
+        column.aggregatedCell({
+          row: { subRows: [{ original, getValue: () => value }] },
+        })
+      ).container.textContent;
+      return [leaf, group];
+    };
+
+    it.each([
+      ["integration", "OpenAI Prod"],
+      ["feature", "Test Case Generation"],
+      ["model", "Model One"],
+      ["outcome", "reports.metrics.failed"],
+    ])("shows the name of %s, not its id", (dimensionId, name) => {
+      expect(texts(dimensionId, row)).toEqual([name, name]);
+    });
+
+    it("shows a call with no integration as None", () => {
+      const none = { integration: { id: null, name: "None" } };
+      expect(texts("integration", none)).toEqual([
+        "access.none",
+        "access.none",
+      ]);
+    });
+  });
+
+  describe("Group rows whose children do not add up", () => {
+    const groupText = (
+      metricId: string,
+      apiLabel: string,
+      values: unknown[],
+      groupTotals?: Record<string, number>
+    ) => {
+      const { result } = renderHook(() =>
+        useReportColumns(["template", "creator"], [metricId], undefined, [
+          { value: metricId, label: apiLabel, apiLabel },
+        ])
+      );
+      const column = result.current.find((c: any) => c.id === metricId);
+      return render(
+        column.aggregatedCell({
+          getValue: () => 0,
+          row: {
+            subRows: values.map((value) => ({
+              original: groupTotals ? { groupTotals } : {},
+              getValue: () => value,
+            })),
+          },
+        })
+      ).container.textContent;
+    };
+
+    it.each([
+      ["passRate", "Pass Rate (%)", "90.0%", "50.0%"],
+      ["automationRate", "Automation Rate (%)", "90.0%", "50.0%"],
+      ["successRate", "Success Rate (%)", "90.0%", "50.0%"],
+      ["averageSteps", "Average Steps per Case", "90.00", "50.00"],
+    ])(
+      "shows the group's own %s, and the rows' average when none was sent",
+      (metricId, label, own, average) => {
+        expect(groupText(metricId, label, [0, 100], { [label]: 90 })).toBe(own);
+        expect(groupText(metricId, label, [0, 100])).toBe(average);
+      }
+    );
+
+    it("shows the server's total, and the sum when it sent none", () => {
+      const label = "Test Runs Count";
+      expect(groupText("testRunCount", label, [3, 2], { [label]: 4 })).toBe(
+        "4"
+      );
+      expect(groupText("testRunCount", label, [3, 2])).toBe("5");
+      expect(groupText("testRunCount", label, [3, 2], { Other: 1 })).toBe("5");
+    });
+
+    it("shows the earliest first case and the latest last case", () => {
+      const days = ["2026-01-05T00:00:00.000Z", "2026-02-07T00:00:00.000Z"];
+      expect(groupText("firstCaseCreated", "First", [days[1], days[0]])).toBe(
+        `Date: ${days[0]}`
+      );
+      expect(
+        groupText("lastCaseCreated", "Last", [days[1], null, days[0]])
+      ).toBe(`Date: ${days[1]}`);
+      expect(groupText("lastCaseCreated", "Last", [null])).toBe("-");
+    });
+
+    it("shows the group's own creation span, never the sum of its rows", () => {
+      const label = "Span";
+      const id = "caseCreationSpan";
+      expect(groupText(id, label, [10, 10], { [label]: 11 })).toBe("11");
+      expect(groupText(id, label, [10, 10])).toBe("\u2014");
+      expect(groupText(id, label, [10])).toBe("10");
+    });
+  });
+
+  describe("Result field metrics", () => {
+    // The builder's options: a translated label, and the English label the
+    // rows are keyed by.
+    const options = (figure: string) => [
+      {
+        value: `resultField_7_${figure}`,
+        label: `Punteggio: ${figure}`,
+        apiLabel: `Score: ${figure}`,
+      },
+    ];
+    const column = (figure: string, onMetricClick?: any) => {
+      const { result } = renderHook(() =>
+        useReportColumns(
+          ["testRun"],
+          [`resultField_7_${figure}`],
+          undefined,
+          options(figure),
+          onMetricClick
+        )
+      );
+      return result.current.find(
+        (col: any) => col.id === `resultField_7_${figure}`
+      );
+    };
+    const cell = (figure: string, value: unknown, onMetricClick?: any) =>
+      render(
+        <TooltipProvider>
+          {column(figure, onMetricClick).cell({
+            getValue: () => value,
+            row: { original: { [`Score: ${figure}`]: value } },
+          })}
+        </TooltipProvider>
+      );
+    const grouped = (figure: string, values: unknown[]) =>
+      render(
+        <TooltipProvider>
+          {column(figure).aggregatedCell({
+            getValue: () => 0,
+            row: {
+              subRows: values.map((value) => ({
+                original: {},
+                getValue: () => value,
+              })),
+            },
+          })}
+        </TooltipProvider>
+      );
+
+    it("takes its header from the option and reads its value by the English label", () => {
+      const col = column("avg");
+      const header = render(col.header()).container.textContent;
+      expect(header).toContain("Punteggio: avg");
+      // Each figure has its own help text.
+      expect(header).toContain("reportMetrics.resultFieldAvg");
+      expect(col.accessor({ "Score: avg": 0.74 })).toBe(0.74);
+    });
+
+    it("shows decimals, and a name that looks like a rate or a time changes nothing", () => {
+      expect(cell("avg", 0.7412).container.textContent).toBe("0.741");
+      expect(cell("max", 12).container.textContent).toBe("12");
+      expect(cell("min", -3.5).container.textContent).toBe("-3.5");
+      expect(cell("avg", 0).container.textContent).toBe("0");
+
+      const { result } = renderHook(() =>
+        useReportColumns(["testRun"], ["resultField_7_avg"], undefined, [
+          {
+            value: "resultField_7_avg",
+            label: "Avg. Error Rate / Response Time",
+            apiLabel: "Avg. Error Rate / Response Time",
+          },
+        ])
+      );
+      const { container } = render(
+        <TooltipProvider>
+          {result.current
+            .find((col: any) => col.id === "resultField_7_avg")
+            .cell({ getValue: () => 2.5, row: { original: {} } })}
+        </TooltipProvider>
+      );
+      expect(container.textContent).toBe("2.5");
+    });
+
+    it("shows a dash, not 0, for a group with no value", () => {
+      expect(cell("avg", null).container.textContent).toBe("\u2014");
+      expect(cell("median", undefined).container.textContent).toBe("\u2014");
+    });
+
+    it("counts results with a value as a plain count", () => {
+      expect(cell("count", 3).container.textContent).toBe("3");
+      expect(cell("count", 0).container.textContent).toBe("0");
+    });
+
+    it("drills down from a figure, 0 and negative values included, but not from a dash", () => {
+      const onMetricClick = vi.fn();
+      const zero = cell("avg", 0, onMetricClick);
+      zero.container.querySelector("span")!.click();
+      const negative = cell("min", -2, onMetricClick);
+      negative.container.querySelector("span")!.click();
+      expect(onMetricClick).toHaveBeenCalledTimes(2);
+      expect(onMetricClick).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          metricId: "resultField_7_min",
+          metricValue: -2,
+        })
+      );
+
+      const none = cell("avg", null, onMetricClick);
+      none.container.querySelector("span")!.click();
+      expect(onMetricClick).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives a grouped row its minimum and maximum, and a dash for what cannot be derived", () => {
+      expect(grouped("min", [0.5, 0.2, null]).container.textContent).toBe(
+        "0.2"
+      );
+      expect(grouped("max", [0.5, 0.9, null]).container.textContent).toBe(
+        "0.9"
+      );
+      for (const figure of ["avg", "median", "p90"]) {
+        expect(grouped(figure, [0.5, 0.9]).container.textContent).toBe(
+          "\u2014"
+        );
+      }
+      expect(grouped("min", [null, null]).container.textContent).toBe("\u2014");
+    });
+
+    it("sums the count across a grouped row", () => {
+      expect(grouped("count", [2, 3, 0]).container.textContent).toBe("5");
     });
   });
 

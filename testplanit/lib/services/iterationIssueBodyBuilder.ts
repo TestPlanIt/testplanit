@@ -12,6 +12,10 @@ import {
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { buildIterationDeepLink } from "~/lib/services/iterationDeepLink";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import { getAppUrl } from "~/lib/appUrl";
 
 // ── Type shapes ───────────────────────────────────────────────────────
@@ -39,6 +43,11 @@ export interface IterationIssueBodyInput {
    * when an unknown locale is requested.
    */
   locale?: string;
+  /**
+   * Optional reference to the saved result being reported (`manual-12`): the
+   * deep link then opens the iteration's case at that result.
+   */
+  resultRef?: string | null;
   /** Optional Prisma-like client override (tests). Production callers omit
    *  this and the helper uses the real `~/lib/db` client. */
   client?: DbLike;
@@ -208,8 +217,14 @@ export async function buildIterationIssueBody(
   );
 
   // 4. Redact values per the viewer permission (D-13).
+  const sensitive = trc
+    ? (await sensitiveNamesByRunCase(client as never, [trc.id])).get(trc.id)
+    : undefined;
   const paramSchema = parseParameterSchema(
-    trc?.dataSetSnapshot?.parametersJson
+    withSensitiveNames(
+      trc?.dataSetSnapshot?.parametersJson,
+      sensitive ?? new Set()
+    )
   );
   const rawValues = (iteration.valuesJson ?? {}) as Record<string, unknown>;
   const displayValues = redactValues(
@@ -274,6 +289,7 @@ export async function buildIterationIssueBody(
     iterationNumber,
     repositoryCaseId,
     origin,
+    resultRef: input.resultRef,
   });
   const deepLinkLabel = await getServerTranslation(
     locale,

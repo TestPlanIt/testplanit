@@ -18,13 +18,20 @@ vi.mock("~/lib/services/parameterReferences", () => ({
     rows: [],
   })),
   rewriteParameterReferences: vi.fn(async () => undefined),
+  removeParameterValues: vi.fn(async () => undefined),
 }));
 
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
-import { rewriteParameterReferences } from "~/lib/services/parameterReferences";
+import {
+  removeParameterValues,
+  rewriteParameterReferences,
+} from "~/lib/services/parameterReferences";
 import {
   createParameterInTransaction,
+  ParameterNameInUseError,
+  reorderParametersInTransaction,
+  UnknownParametersError,
   updateParameterInTransaction,
   softDeleteParameterInTransaction,
 } from "~/lib/services/parameterMutations";
@@ -33,6 +40,9 @@ const session = { id: "user-1", name: "User One", email: "u@example.com" };
 
 interface BuildTxOpts {
   existingParam?: { id: number; name: string; testCaseId: number } | null;
+  /** The case's parameter that holds the name being taken, if any. */
+  nameHolder?: { id: number; isDeleted: boolean } | null;
+  live?: Array<{ id: number; order: number }>;
   createReturn?: unknown;
   updateReturn?: unknown;
 }
@@ -41,20 +51,6 @@ function buildTx(opts: BuildTxOpts = {}) {
   const calls: string[] = [];
   const txMock = {
     testCaseParameter: {
-      // Create-path is now an upsert so a soft-deleted parameter with
-      // the same (testCaseId, name) gets resurrected instead of 23505ing.
-      // The mock honors `createReturn` for the "no soft-deleted match"
-      // case to stay compatible with existing assertions on the result
-      // shape.
-      upsert: vi.fn(
-        async (args: {
-          where: Record<string, unknown>;
-          create: Record<string, unknown>;
-        }) => {
-          calls.push("testCaseParameter.upsert");
-          return opts.createReturn ?? { id: 1, ...args.create };
-        }
-      ),
       create: vi.fn(async (args: { data: Record<string, unknown> }) => {
         calls.push("testCaseParameter.create");
         return opts.createReturn ?? { id: 1, ...args.data };
@@ -74,8 +70,17 @@ function buildTx(opts: BuildTxOpts = {}) {
           );
         }
       ),
-      findFirst: vi.fn(async () => opts.existingParam ?? null),
+      findFirst: vi.fn(async (args: { where: { name?: string } }) =>
+        args.where.name === undefined
+          ? (opts.existingParam ?? null)
+          : (opts.nameHolder ?? null)
+      ),
+      findUnique: vi.fn(async (args: { where: { id: number } }) => ({
+        id: args.where.id,
+      })),
+      findMany: vi.fn(async () => opts.live ?? []),
     },
+    $executeRaw: vi.fn(async () => 1),
     repositoryCases: {
       update: vi.fn(async (args: Record<string, unknown>) => {
         calls.push("repositoryCases.update");
@@ -112,7 +117,7 @@ describe("createParameterInTransaction", () => {
       session
     );
 
-    expect(tx.testCaseParameter.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.testCaseParameter.create).toHaveBeenCalledTimes(1);
     expect(updateHasParameters).toHaveBeenCalledTimes(1);
     expect(updateHasParameters).toHaveBeenCalledWith(42, tx);
 
@@ -136,10 +141,80 @@ describe("createParameterInTransaction", () => {
       })
     );
 
-    // Order: upsert -> updateHasParameters -> repositoryCases.update -> snapshot
-    const createIdx = calls.indexOf("testCaseParameter.upsert");
+    // Order: create -> updateHasParameters -> repositoryCases.update -> snapshot
+    const createIdx = calls.indexOf("testCaseParameter.create");
     const repoIdx = calls.indexOf("repositoryCases.update");
     expect(createIdx).toBeLessThan(repoIdx);
+  });
+});
+
+describe("a parameter name that is already held", () => {
+  const data = { testCaseId: 42, name: "user", type: "STRING" as const };
+
+  it("is refused when the other parameter is in use", async () => {
+    const { tx } = buildTx({ nameHolder: { id: 5, isDeleted: false } });
+    await expect(
+      createParameterInTransaction(tx, 42, data, session)
+    ).rejects.toBeInstanceOf(ParameterNameInUseError);
+    expect(tx.testCaseParameter.create).not.toHaveBeenCalled();
+    expect(tx.testCaseParameter.update).not.toHaveBeenCalled();
+  });
+
+  it("is taken over from a deleted parameter, without its settings or values", async () => {
+    const { tx } = buildTx({ nameHolder: { id: 5, isDeleted: true } });
+    await createParameterInTransaction(tx, 42, data, session);
+    expect(tx.testCaseParameter.update).toHaveBeenCalledWith({
+      where: { id: 5 },
+      data: {
+        type: "STRING",
+        description: null,
+        lookupDataSetId: null,
+        required: false,
+        sensitive: false,
+        isDeleted: false,
+      },
+    });
+    // The default value and the allowed values.
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(removeParameterValues).toHaveBeenCalledWith(tx, 42, "user");
+  });
+
+  it("refuses a rename onto it", async () => {
+    const { tx } = buildTx({
+      existingParam: { id: 7, name: "login", testCaseId: 42 },
+      nameHolder: { id: 5, isDeleted: false },
+    });
+    await expect(
+      updateParameterInTransaction(tx, 42, 7, { name: "user" }, session)
+    ).rejects.toBeInstanceOf(ParameterNameInUseError);
+    expect(rewriteParameterReferences).not.toHaveBeenCalled();
+  });
+});
+
+describe("reorderParametersInTransaction", () => {
+  const live = [
+    { id: 1, order: 0 },
+    { id: 2, order: 1 },
+    { id: 3, order: 2 },
+  ];
+
+  it("moves what changed and makes one new version", async () => {
+    const { tx } = buildTx({ live });
+    await reorderParametersInTransaction(tx, 42, [2, 1, 3], session);
+    expect(
+      tx.testCaseParameter.update.mock.calls.map(([args]) => args)
+    ).toEqual([
+      { where: { id: 2 }, data: { order: 0 } },
+      { where: { id: 1 }, data: { order: 1 } },
+    ]);
+    expect(createTestCaseVersionInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a list that is not the case's parameters", async () => {
+    const { tx } = buildTx({ live });
+    await expect(
+      reorderParametersInTransaction(tx, 42, [2, 1], session)
+    ).rejects.toBeInstanceOf(UnknownParametersError);
   });
 });
 

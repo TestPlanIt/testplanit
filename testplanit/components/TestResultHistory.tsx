@@ -1,3 +1,5 @@
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
@@ -72,6 +74,7 @@ import {
   Combine,
   History,
   Layers,
+  LinkHorizontal,
   LinkIcon,
   ListOrdered,
   Lock,
@@ -83,7 +86,13 @@ import {
   SquareStack,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import React, { useCallback, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { emptyEditorContent } from "~/app/constants";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
@@ -93,9 +102,11 @@ import FieldValueRenderer from "~/app/[locale]/projects/repository/[projectId]/[
 import { usePanelCollapsed } from "~/hooks/usePanelCollapsed";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useVirtualizedInfiniteList } from "~/hooks/useVirtualizedInfiniteList";
+import { BASE_PATH } from "~/lib/basePath";
 import { resolveEffectiveWindowSeconds } from "~/lib/services/editWindow";
 import { Link, useRouter } from "~/lib/navigation";
 import { getDateFnsLocale } from "~/utils/locales";
+import { resultLinkPath } from "~/utils/runCaseSelection";
 import { sortStepResults } from "~/utils/sortStepResults";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
 import ReadOnlyRichText from "./tiptap/ReadOnlyRichText";
@@ -202,6 +213,90 @@ interface TestResultHistoryProps {
    * repository case page, where no run is "current".
    */
   currentTestRunId?: number;
+  /**
+   * A counter of requests to show a result: the current run's latest one,
+   * unless `focusResultId` names another. Each new value above zero opens
+   * this card if it is collapsed, expands that result and brings it into
+   * view.
+   */
+  focusCurrentRunResult?: number;
+  /**
+   * The one saved result a request is for, as its row is keyed (`manual-12`,
+   * `junit-7`). A result that is not in the history is not replaced by
+   * another one.
+   */
+  focusResultId?: string | null;
+}
+
+/**
+ * How long a result brought into view is kept there. The panels above the
+ * history load on their own and push it down as they arrive, and its own
+ * details open below it.
+ */
+const FOCUS_HOLD_MS = 2000;
+const READER_INPUT_EVENTS = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "keydown",
+] as const;
+
+/**
+ * Brings the row to the top of each scroll area it sits in, below that area's
+ * scroll padding. Inside a fixed panel (the run page's sheet) only the panel's
+ * own scroll areas move: `scrollIntoView` would scroll the page behind it as
+ * well.
+ */
+function scrollRowToTop(row: HTMLElement): void {
+  for (let area = row.parentElement; area; area = area.parentElement) {
+    const style = window.getComputedStyle(area);
+    if (
+      /(auto|scroll)/.test(style.overflowY) &&
+      area.scrollHeight > area.clientHeight
+    ) {
+      const padding = parseFloat(style.scrollPaddingTop) || 0;
+      area.scrollTop +=
+        row.getBoundingClientRect().top -
+        area.getBoundingClientRect().top -
+        padding;
+    }
+    if (style.position === "fixed") return;
+  }
+  row.scrollIntoView?.({ block: "start" });
+}
+
+/**
+ * Scrolls the row to the top of its scroll area and keeps it there until the
+ * hold runs out or the reader scrolls, clicks or types. Returns a function
+ * that ends the hold early.
+ */
+function holdRowInView(findRow: () => HTMLElement | null): () => void {
+  let stopped = false;
+  let frame = 0;
+  const deadline = Date.now() + FOCUS_HOLD_MS;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    READER_INPUT_EVENTS.forEach((name) =>
+      window.removeEventListener(name, stop, true)
+    );
+  };
+  const tick = () => {
+    if (stopped) return;
+    const row = findRow();
+    if (row) scrollRowToTop(row);
+    if (Date.now() < deadline) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      stop();
+    }
+  };
+  READER_INPUT_EVENTS.forEach((name) =>
+    window.addEventListener(name, stop, { capture: true, passive: true })
+  );
+  tick();
+  return stop;
 }
 
 const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
@@ -213,6 +308,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
 }) {
   const tCommon = useTranslations("common");
   const tRunComposition = useTranslations("runs.composition");
+  const tCases = useTranslations("repository.cases");
   const queryClient = useQueryClient();
   const { data: testRuns } = useClientQueries(schema).testRuns.useFindMany({
     where: {
@@ -243,8 +339,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
     orderBy: { name: "asc" },
   });
 
-  const { mutateAsync: createTestRunCase } =
-    useClientQueries(schema).testRunCases.useCreate();
+  const generateRunIterations = useGenerateRunIterations();
 
   const handleAddToTestRun = async (testRunId: number, isLocked: boolean) => {
     // A composition-locked run's case set is frozen — the create would be
@@ -254,13 +349,14 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
       return;
     }
     try {
-      // Just add the test case to the end
-      await createTestRunCase({
-        data: {
-          testRunId,
-          repositoryCaseId: caseId,
-          order: 999, // High number to ensure it's at the end
-        },
+      const { skipped } = await addCasesToRun(testRunId, [caseId]);
+      if (skipped > 0) {
+        toast.error(tCases("addToRunDraftBlocked"));
+        return;
+      }
+      await generateRunIterations({
+        id: testRunId,
+        name: testRuns?.find((run) => run.id === testRunId)?.name ?? "",
       });
 
       // Invalidate the queries to refresh the data
@@ -303,7 +399,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="ms-1 shrink-0">
-                  <Combine className="w-3 h-3 text-muted-foreground" />
+                  <Combine className="h-3 w-3 text-muted-foreground" />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
@@ -312,7 +408,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
                 </p>
                 {testRun.configuration && (
                   <p className="flex text-xs text-background">
-                    <Combine className="w-3 h-3 shrink-0 me-1" />
+                    <Combine className="me-1 h-3 w-3 shrink-0" />
                     {testRun.configuration.name}
                   </p>
                 )}
@@ -323,7 +419,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="ms-1 shrink-0">
-                  <Lock className="w-3 h-3 text-muted-foreground" />
+                  <Lock className="h-3 w-3 text-muted-foreground" />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
@@ -400,13 +496,13 @@ const ResultFieldValuesDisplay = ({
   }
 
   return (
-    <div className="px-4 py-2 space-y-4">
+    <div className="space-y-4 px-4 py-2">
       {fieldValues.map((fieldValue) => (
         <div key={fieldValue.id} className="flex flex-col">
           <span className="text-xs font-medium text-muted-foreground">
             {fieldValue.field.displayName}
           </span>
-          <div className="text-sm mt-1">
+          <div className="mt-1 text-sm">
             <FieldValueRenderer
               fieldValue={fieldValue.value}
               fieldType={fieldValue.field.type.type}
@@ -465,7 +561,7 @@ const StepResultsDisplay = ({
       className={cn("px-4 py-2", stepLayoutClasses.container)}
       data-step-layout={stepLayout}
     >
-      <div className="text-xs font-medium text-muted-foreground mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
         {tCommon("fields.steps")}
         <StepLayoutToggle />
       </div>
@@ -484,16 +580,16 @@ const StepResultsDisplay = ({
                 <div
                   key={`result-${resultId}-shared-group-${stepResult.step.sharedStepGroupId}`}
                 >
-                  <div className="font-bold truncate flex items-center mb-1">
+                  <div className="mb-1 flex items-center truncate font-bold">
                     <div className="flex items-center">
                       <Layers
                         size={16}
-                        className="me-2 text-primary shrink-0"
+                        className="me-2 shrink-0 text-primary"
                       />
                       {tCommon("fields.step")} {stepCounter} -{" "}
                       {stepResult.step.sharedStepGroup?.name ||
                         tCommon("fields.steps")}
-                      <span className="text-xs text-muted-foreground ms-1">
+                      <span className="ms-1 text-xs text-muted-foreground">
                         {tRepository("steps.sharedGroupSuffix")}
                       </span>
                     </div>
@@ -541,7 +637,7 @@ const StepResultsDisplay = ({
             return (
               <div
                 key={`result-${resultId}-step-${stepResult.id}-${index}`}
-                className="space-y-2 border rounded-lg p-4"
+                className="space-y-2 rounded-lg border p-4"
               >
                 <div
                   className={cn(
@@ -551,13 +647,13 @@ const StepResultsDisplay = ({
                     isSideBySide && "@2xl:grid @2xl:grid-cols-2 @2xl:gap-2"
                   )}
                 >
-                  <div className="font-bold text-sm flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold">
                     <ListOrdered className="h-4 w-4 shrink-0" />
                     {tCommon("fields.step")} {stepCounter}
                   </div>
-                  <div className="flex items-center justify-between min-w-0">
+                  <div className="flex min-w-0 items-center justify-between">
                     {isSideBySide && (
-                      <div className="hidden @2xl:block text-xs text-muted-foreground ps-2">
+                      <div className="hidden ps-2 text-xs text-muted-foreground @2xl:block">
                         {tCommon("fields.expectedResult")}
                       </div>
                     )}
@@ -565,7 +661,7 @@ const StepResultsDisplay = ({
                       variant="filled"
                       name={stepResult.status.name}
                       color={stepResult.status.color.value}
-                      className="shrink-0 ms-auto"
+                      className="ms-auto shrink-0"
                     />
                   </div>
                 </div>
@@ -576,16 +672,16 @@ const StepResultsDisplay = ({
                       stepLayoutClasses.pair(isSideBySide)
                     )}
                   >
-                    <div className="bg-muted/30 rounded-lg p-2 min-w-0">
+                    <div className="min-w-0 rounded-lg bg-muted/30 p-2">
                       <ReadOnlyRichText
                         content={stepContent as object}
                         className="prose-sm"
                       />
                     </div>
-                    <div className="bg-muted/30 rounded-lg p-2 min-w-0">
+                    <div className="min-w-0 rounded-lg bg-muted/30 p-2">
                       <div
                         className={cn(
-                          "text-xs text-muted-foreground mb-1",
+                          "mb-1 text-xs text-muted-foreground",
                           stepLayoutClasses.stackedOnly(isSideBySide)
                         )}
                       >
@@ -598,8 +694,8 @@ const StepResultsDisplay = ({
                     </div>
                   </div>
                   {stepResult.notes && !isTiptapEmpty(stepResult.notes) && (
-                    <div className="bg-muted/30 rounded-lg p-2">
-                      <div className="text-xs text-muted-foreground mb-1">
+                    <div className="rounded-lg bg-muted/30 p-2">
+                      <div className="mb-1 text-xs text-muted-foreground">
                         {tCommon("actions.resultDetails")}
                       </div>
                       <ReadOnlyRichText
@@ -609,7 +705,7 @@ const StepResultsDisplay = ({
                     </div>
                   )}
                   {stepResult.elapsed && stepResult.elapsed > 0 && (
-                    <div className="text-xs text-muted-foreground mt-2">
+                    <div className="mt-2 text-xs text-muted-foreground">
                       {tCommon("fields.elapsed")}:{" "}
                       {formatSeconds(stepResult.elapsed, locale)}
                     </div>
@@ -668,7 +764,7 @@ const RenderSharedGroupInHistoryList: React.FC<{
 
   if (isLoading) {
     return (
-      <div className="ms-4 ps-4 py-4 border-s border-dashed">
+      <div className="ms-4 border-s border-dashed py-4 ps-4">
         <LoadingSpinner className="h-6" />
       </div>
     );
@@ -676,14 +772,14 @@ const RenderSharedGroupInHistoryList: React.FC<{
 
   if (!items || items.length === 0) {
     return (
-      <div className="ms-4 ps-4 text-sm text-muted-foreground py-1 border-s border-dashed">
+      <div className="ms-4 border-s border-dashed py-1 ps-4 text-sm text-muted-foreground">
         {tRepository("steps.noStepsInSharedGroup")}
       </div>
     );
   }
 
   return (
-    <ol className="list-decimal overflow-hidden w-full ps-8 border-s border-dashed ms-4 pe-4">
+    <ol className="ms-4 w-full list-decimal overflow-hidden border-s border-dashed ps-8 pe-4">
       {items.map((item, itemIndex) => {
         const stepContentString = item.step
           ? typeof item.step === "string"
@@ -708,9 +804,9 @@ const RenderSharedGroupInHistoryList: React.FC<{
         return (
           <li
             key={`result-${testRunResultId}-shared-${sharedStepGroupId}-item-${item.id || itemIndex}`}
-            className="mb-4 p-4 border rounded-md bg-muted/20"
+            className="mb-4 rounded-md border bg-muted/20 p-4"
           >
-            <div className="flex justify-between items-start">
+            <div className="flex items-start justify-between">
               <div>
                 <div className="truncate font-semibold">
                   <TextFromJson
@@ -718,7 +814,7 @@ const RenderSharedGroupInHistoryList: React.FC<{
                     room={`shared-history-list-${sharedStepGroupId}-item-${item.id || itemIndex}-step`}
                   />
                 </div>
-                <div className="text-sm flex items-center gap-1 truncate mt-1 text-muted-foreground">
+                <div className="mt-1 flex items-center gap-1 truncate text-sm text-muted-foreground">
                   <SearchCheck className="h-4 w-4 shrink-0" />
                   <TextFromJson
                     jsonString={expectedResultString}
@@ -736,8 +832,8 @@ const RenderSharedGroupInHistoryList: React.FC<{
               )}
             </div>
             {itemResult?.notes && !isTiptapEmpty(itemResult.notes) && (
-              <div className="mt-2 p-2 bg-background rounded-md">
-                <div className="text-xs text-muted-foreground mb-1">
+              <div className="mt-2 rounded-md bg-background p-2">
+                <div className="mb-1 text-xs text-muted-foreground">
                   {tCommon("actions.resultDetails")}
                 </div>
                 <ReadOnlyRichText
@@ -747,7 +843,7 @@ const RenderSharedGroupInHistoryList: React.FC<{
               </div>
             )}
             {itemResult?.elapsed && itemResult.elapsed > 0 && (
-              <div className="text-xs text-muted-foreground mt-1">
+              <div className="mt-1 text-xs text-muted-foreground">
                 {tCommon("fields.elapsed")}:{" "}
                 {formatSeconds(itemResult.elapsed, locale)}
               </div>
@@ -785,6 +881,14 @@ const ManualResultExpandedDetails = ({
 }) => {
   const tCommon = useTranslations("common");
   const tParams = useTranslations("parameters");
+  // Read Sensitive on Test Run Result Restricted Fields, in this project.
+  const { permissions: restrictedResultPermissions } = useProjectPermissions(
+    activeProjectId,
+    "TestRunResultRestrictedFields"
+  );
+  const viewerCanReadSensitive =
+    restrictedResultPermissions?.canReadSensitive ??
+    session?.user?.access === "ADMIN";
 
   const { data: details, isLoading } = useClientQueries(
     schema
@@ -886,8 +990,8 @@ const ManualResultExpandedDetails = ({
           (defense-in-depth client gate; server audit boundary is the
           source of truth). */}
       {iteration && (
-        <div className="px-4 py-2 mb-2 bg-muted/50 rounded-md border text-xs space-y-1">
-          <div className="font-semibold text-primary flex items-center gap-1">
+        <div className="mb-2 space-y-1 rounded-md border bg-muted/50 px-4 py-2 text-xs">
+          <div className="flex items-center gap-1 font-semibold text-primary">
             <SquareStack className="h-3 w-3" aria-hidden />
             {tParams("iterationResultLabelHeading") +
               ` ${iteration.rowIndex + 1}`}
@@ -899,13 +1003,13 @@ const ManualResultExpandedDetails = ({
             )}
           </div>
           {iteration.parameterSchema.length > 0 && (
-            <table className="w-full text-start mt-1">
+            <table className="mt-1 w-full text-start">
               <thead>
                 <tr className="border-b">
-                  <th className="font-medium pe-4 py-1">
+                  <th className="py-1 pe-4 font-medium">
                     {tParams("iterationIssueTableHeaderParameter")}
                   </th>
-                  <th className="font-medium py-1">
+                  <th className="py-1 font-medium">
                     {tCommon("fields.value")}
                   </th>
                 </tr>
@@ -916,8 +1020,7 @@ const ManualResultExpandedDetails = ({
                     string,
                     unknown
                   > | null) ?? {})[p.name];
-                  const canSee =
-                    !p.sensitive || session?.user?.access === "ADMIN";
+                  const canSee = !p.sensitive || viewerCanReadSensitive;
                   let display: string;
                   if (!canSee) {
                     display = "••••••";
@@ -934,7 +1037,7 @@ const ManualResultExpandedDetails = ({
                   }
                   return (
                     <tr key={p.name}>
-                      <td className="pe-4 py-1 font-mono">
+                      <td className="py-1 pe-4 font-mono">
                         {"@"}
                         {p.name}
                       </td>
@@ -1010,12 +1113,12 @@ const JUnitResultExpandedDetails = ({
           <div className="text-xs text-muted-foreground">
             {tCommon("fields.notes")}
           </div>
-          <pre className="whitespace-pre-wrap wrap-break-word bg-background border rounded p-2 mt-1 text-sm">
+          <pre className="mt-1 rounded border bg-background p-2 text-sm wrap-break-word whitespace-pre-wrap">
             {details.content}
           </pre>
         </div>
       )}
-      <div className="px-4 py-2 mt-2 bg-muted/50 rounded-md border text-xs space-y-1">
+      <div className="mt-2 space-y-1 rounded-md border bg-muted/50 px-4 py-2 text-xs">
         <div className="font-semibold text-primary">
           {tCommon("actions.automated.details")}
         </div>
@@ -1068,7 +1171,7 @@ const JUnitResultExpandedDetails = ({
             <span className="font-medium">
               {tCommon("fields.systemOutput") + ":"}
             </span>
-            <pre className="whitespace-pre-wrap wrap-break-word bg-background border rounded p-2 mt-1 max-h-40 overflow-auto">
+            <pre className="mt-1 max-h-40 overflow-auto rounded border bg-background p-2 wrap-break-word whitespace-pre-wrap">
               {details.systemOut}
             </pre>
           </div>
@@ -1078,7 +1181,7 @@ const JUnitResultExpandedDetails = ({
             <span className="font-medium">
               {tCommon("fields.systemError") + ":"}
             </span>
-            <pre className="whitespace-pre-wrap wrap-break-word bg-background border rounded p-2 mt-1 max-h-40 overflow-auto">
+            <pre className="mt-1 max-h-40 overflow-auto rounded border bg-background p-2 wrap-break-word whitespace-pre-wrap">
               {details.systemErr}
             </pre>
           </div>
@@ -1105,6 +1208,17 @@ export default function TestResultHistory(props: TestResultHistoryProps) {
     />
   );
 
+  // A request for the current run's result opens a collapsed card, once per
+  // request: the reader can collapse it again afterwards.
+  const focusRequest = props.focusCurrentRunResult ?? 0;
+  const openedForFocusRef = useRef(0);
+  useEffect(() => {
+    if (!hydrated || !focusRequest) return;
+    if (openedForFocusRef.current === focusRequest) return;
+    openedForFocusRef.current = focusRequest;
+    if (collapsed) toggle();
+  }, [hydrated, focusRequest, collapsed, toggle]);
+
   if (hydrated && !collapsed) {
     return (
       <TestResultHistoryContent {...props} collapseToggle={collapseToggle} />
@@ -1117,7 +1231,7 @@ export default function TestResultHistory(props: TestResultHistoryProps) {
         <div>
           <CardTitle className="flex items-center gap-1">
             {collapseToggle}
-            <History className="w-5 h-5" />
+            <History className="h-5 w-5" />
             {tCases("testResultHistory")}
           </CardTitle>
           <CardDescription>
@@ -1134,6 +1248,8 @@ function TestResultHistoryContent({
   projectId,
   session,
   currentTestRunId,
+  focusCurrentRunResult = 0,
+  focusResultId = null,
   collapseToggle,
 }: TestResultHistoryProps & { collapseToggle: React.ReactNode }) {
   const tCommon = useTranslations("common");
@@ -1210,99 +1326,101 @@ function TestResultHistoryContent({
   );
 
   // Fetch test case data
-  const { data: fetchedTestCase, isLoading: isLoadingTestCase } =
-    useClientQueries(schema).repositoryCases.useFindFirst(
-      {
-        where: { id: Number(caseId), isDeleted: false },
-        select: {
-          id: true,
-          name: true, // Added name for EditResultModal
-          project: { select: { id: true, name: true } },
-          steps: {
-            // Drives EditResultModal's form fields, so it must list only the
-            // case's live steps — a soft-deleted step is no longer editable.
-            // Historical rendering does NOT use this list; it reads each
-            // result's own `stepResult.step` to-one relation, which resolves
-            // regardless of isDeleted.
-            where: { isDeleted: false },
-            orderBy: { order: "asc" },
-          },
-          testRunCases: {
-            // A case removed from a run keeps its soft-deleted row.
-            where: { isDeleted: false },
-            select: {
-              id: true, // TestRunCases.id
-              testRun: {
-                // The actual TestRun
-                select: {
-                  id: true,
-                  name: true,
-                  milestone: { select: { name: true } },
-                  isCompleted: true,
-                  completedAt: true,
-                  isDeleted: true,
-                  configurationGroupId: true,
-                  configuration: { select: { id: true, name: true } },
-                },
+  const {
+    data: fetchedTestCase,
+    isLoading: isLoadingTestCase,
+    isFetching: isFetchingTestCase,
+  } = useClientQueries(schema).repositoryCases.useFindFirst(
+    {
+      where: { id: Number(caseId), isDeleted: false },
+      select: {
+        id: true,
+        name: true, // Added name for EditResultModal
+        project: { select: { id: true, name: true } },
+        steps: {
+          // Drives EditResultModal's form fields, so it must list only the
+          // case's live steps — a soft-deleted step is no longer editable.
+          // Historical rendering does NOT use this list; it reads each
+          // result's own `stepResult.step` to-one relation, which resolves
+          // regardless of isDeleted.
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+        },
+        testRunCases: {
+          // A case removed from a run keeps its soft-deleted row.
+          where: { isDeleted: false },
+          select: {
+            id: true, // TestRunCases.id
+            testRun: {
+              // The actual TestRun
+              select: {
+                id: true,
+                name: true,
+                milestone: { select: { name: true } },
+                isCompleted: true,
+                completedAt: true,
+                isDeleted: true,
+                configurationGroupId: true,
+                configuration: { select: { id: true, name: true } },
               },
-              results: {
-                // TestRunResult records for this TestRunCases
-                where: { isDeleted: false },
-                select: {
-                  id: true,
-                  testRunCaseId: true, // This is TestRunCases.id
-                  testRunCaseVersion: true,
-                  // Row-level presence flag only ({ id }): drives the
-                  // SquareStack-icon row indicator. The expanded panel's
-                  // parameter-values block lazy-fetches the full iteration
-                  // (label/values/schema) on expand.
-                  iteration: { select: { id: true } },
-                  status: {
-                    select: { name: true, color: { select: { value: true } } },
+            },
+            results: {
+              // TestRunResult records for this TestRunCases
+              where: { isDeleted: false },
+              select: {
+                id: true,
+                testRunCaseId: true, // This is TestRunCases.id
+                testRunCaseVersion: true,
+                // Row-level presence flag only ({ id }): drives the
+                // SquareStack-icon row indicator. The expanded panel's
+                // parameter-values block lazy-fetches the full iteration
+                // (label/values/schema) on expand.
+                iteration: { select: { id: true } },
+                status: {
+                  select: { name: true, color: { select: { value: true } } },
+                },
+                executedBy: { select: { id: true, name: true } },
+                executedAt: true,
+                editedBy: { select: { id: true, name: true } },
+                editedAt: true,
+                elapsed: true,
+                attempt: true,
+                resultFieldValues: { select: { id: true }, take: 1 }, // For hasCustomFields check
+                attachments: {
+                  where: { isDeleted: false },
+                  select: {
+                    id: true,
+                    name: true,
+                    url: true,
+                    note: true,
+                    mimeType: true,
+                    size: true,
+                    createdAt: true,
+                    createdById: true,
+                    isDeleted: true,
+                    testCaseId: true,
+                    sessionId: true,
+                    sessionResultsId: true,
+                    testRunsId: true,
+                    testRunResultsId: true,
+                    testRunStepResultId: true,
                   },
-                  executedBy: { select: { id: true, name: true } },
-                  executedAt: true,
-                  editedBy: { select: { id: true, name: true } },
-                  editedAt: true,
-                  elapsed: true,
-                  attempt: true,
-                  resultFieldValues: { select: { id: true }, take: 1 }, // For hasCustomFields check
-                  attachments: {
-                    where: { isDeleted: false },
-                    select: {
-                      id: true,
-                      name: true,
-                      url: true,
-                      note: true,
-                      mimeType: true,
-                      size: true,
-                      createdAt: true,
-                      createdById: true,
-                      isDeleted: true,
-                      testCaseId: true,
-                      sessionId: true,
-                      sessionResultsId: true,
-                      testRunsId: true,
-                      testRunResultsId: true,
-                      testRunStepResultId: true,
-                    },
-                  },
-                  // Elapsed-only step rows: the duration column sums these
-                  // into the row total and the expanded panel needs a
-                  // has-steps flag. Full step content/evidence lazy-loads on
-                  // expand (ManualResultExpandedDetails).
-                  stepResults: {
-                    select: { elapsed: true },
-                    where: { isDeleted: false },
-                  },
-                  issues: {
-                    include: {
-                      integration: {
-                        select: {
-                          id: true,
-                          provider: true,
-                          name: true,
-                        },
+                },
+                // Elapsed-only step rows: the duration column sums these
+                // into the row total and the expanded panel needs a
+                // has-steps flag. Full step content/evidence lazy-loads on
+                // expand (ManualResultExpandedDetails).
+                stepResults: {
+                  select: { elapsed: true },
+                  where: { isDeleted: false },
+                },
+                issues: {
+                  include: {
+                    integration: {
+                      select: {
+                        id: true,
+                        provider: true,
+                        name: true,
                       },
                     },
                   },
@@ -1310,70 +1428,71 @@ function TestResultHistoryContent({
               },
             },
           },
-          junitResults: {
-            // content/systemOut/systemErr (raw log text) intentionally NOT
-            // selected — they dominate the payload on automated cases and
-            // lazy-load per result on expand (JUnitResultExpandedDetails).
-            select: {
-              id: true,
-              type: true,
-              message: true,
-              executedAt: true,
-              time: true,
-              assertions: true,
-              file: true,
-              line: true,
-              status: {
-                select: { name: true, color: { select: { value: true } } },
-              },
-              createdBy: { select: { id: true, name: true } },
-              testSuite: {
-                // For linking to a TestRun if applicable
-                select: {
-                  name: true,
-                  testRunId: true,
-                  testRun: {
-                    select: {
-                      id: true,
-                      name: true,
-                      milestone: { select: { name: true } },
-                      isCompleted: true,
-                      isDeleted: true,
-                      configurationGroupId: true,
-                      configuration: { select: { id: true, name: true } },
-                    },
+        },
+        junitResults: {
+          // content/systemOut/systemErr (raw log text) intentionally NOT
+          // selected — they dominate the payload on automated cases and
+          // lazy-load per result on expand (JUnitResultExpandedDetails).
+          select: {
+            id: true,
+            type: true,
+            message: true,
+            executedAt: true,
+            time: true,
+            assertions: true,
+            file: true,
+            line: true,
+            status: {
+              select: { name: true, color: { select: { value: true } } },
+            },
+            createdBy: { select: { id: true, name: true } },
+            testSuite: {
+              // For linking to a TestRun if applicable
+              select: {
+                name: true,
+                testRunId: true,
+                testRun: {
+                  select: {
+                    id: true,
+                    name: true,
+                    milestone: { select: { name: true } },
+                    isCompleted: true,
+                    isDeleted: true,
+                    configurationGroupId: true,
+                    configuration: { select: { id: true, name: true } },
                   },
                 },
               },
-              attachments: {
-                where: { isDeleted: false },
-                select: {
-                  id: true,
-                  name: true,
-                  url: true,
-                  note: true,
-                  mimeType: true,
-                  size: true,
-                  createdAt: true,
-                  createdById: true,
-                  isDeleted: true,
-                  testCaseId: true,
-                  sessionId: true,
-                  sessionResultsId: true,
-                  testRunsId: true,
-                  testRunResultsId: true,
-                  testRunStepResultId: true,
-                  junitTestResultId: true,
-                },
+            },
+            attachments: {
+              where: { isDeleted: false },
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                note: true,
+                mimeType: true,
+                size: true,
+                createdAt: true,
+                createdById: true,
+                isDeleted: true,
+                testCaseId: true,
+                sessionId: true,
+                sessionResultsId: true,
+                testRunsId: true,
+                testRunResultsId: true,
+                testRunStepResultId: true,
+                junitTestResultId: true,
               },
             },
-            orderBy: { executedAt: "desc" },
           },
-          source: true,
+          orderBy: { executedAt: "desc" },
         },
+        source: true,
       },
-      { enabled: !!caseId }
-    ) as any; // Cast to any to handle complex select/include types for now
+    },
+    { enabled: !!caseId }
+  ) as any; // Cast to any to handle complex select/include types for now
 
   const activeProjectId = projectId || fetchedTestCase?.project?.id;
 
@@ -1570,7 +1689,7 @@ function TestResultHistoryContent({
   // viewport-bound computation clamps to its 200px floor (~5 rows).
   const shouldVirtualize = sortedResults.length > VIRTUALIZE_THRESHOLD;
   const noopLoadMore = useCallback(() => {}, []);
-  const { scrollRef, virtualItems, totalSize, measureElement } =
+  const { scrollRef, virtualizer, virtualItems, totalSize, measureElement } =
     useVirtualizedInfiniteList({
       count: shouldVirtualize ? sortedResults.length : 0,
       estimateSize: 53,
@@ -1581,13 +1700,80 @@ function TestResultHistoryContent({
       boundToViewport: false,
     });
 
+  // The current run's latest result: the list is newest first.
+  const currentRunResultIndex = useMemo(
+    () =>
+      currentTestRunId == null
+        ? -1
+        : sortedResults.findIndex(
+            (result) =>
+              !result.isPending &&
+              result.associatedTestRun?.id === currentTestRunId
+          ),
+    [sortedResults, currentTestRunId]
+  );
+  const focusIndex = useMemo(
+    () =>
+      focusResultId
+        ? sortedResults.findIndex(
+            (result) => result.displayId === focusResultId
+          )
+        : currentRunResultIndex,
+    [sortedResults, focusResultId, currentRunResultIndex]
+  );
+  const cardRef = useRef<HTMLDivElement>(null);
+  const handledFocusRef = useRef("");
+  const stopFocusHoldRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopFocusHoldRef.current?.(), []);
+  useEffect(() => {
+    if (!focusCurrentRunResult || isLoadingTestCase) return;
+    // A request is handled once, and again when it comes to name another
+    // result.
+    const focusKey = `${focusCurrentRunResult}:${focusResultId ?? ""}`;
+    if (handledFocusRef.current === focusKey) return;
+    const target = sortedResults[focusIndex];
+    // A cached history may predate the result: wait for the refetch.
+    if (!target && isFetchingTestCase) return;
+    handledFocusRef.current = focusKey;
+    if (!target) {
+      if (focusResultId && fetchedTestCase) {
+        toast.error(tCases("resultLinkNotFound"));
+      }
+      return;
+    }
+    setExpandedResults((prev) =>
+      prev.has(target.displayId) ? prev : new Set(prev).add(target.displayId)
+    );
+    // A virtualized history may not have the row in the DOM yet.
+    if (shouldVirtualize) {
+      virtualizer?.scrollToIndex(focusIndex, { align: "start" });
+    }
+    stopFocusHoldRef.current?.();
+    stopFocusHoldRef.current = holdRowInView(
+      () =>
+        cardRef.current?.querySelector<HTMLElement>(
+          `[data-result-id="${target.displayId}"]`
+        ) ?? null
+    );
+  }, [
+    focusCurrentRunResult,
+    focusResultId,
+    isLoadingTestCase,
+    isFetchingTestCase,
+    fetchedTestCase,
+    sortedResults,
+    focusIndex,
+    shouldVirtualize,
+    virtualizer,
+  ]);
+
   if (isLoadingTestCase) {
     return (
       <Card shadow="none">
         <CardHeader>
           <CardTitle className="flex items-center gap-1">
             {collapseToggle}
-            <History className="w-5 h-5" />
+            <History className="h-5 w-5" />
             {tCases("testResultHistory")}
           </CardTitle>
           <CardDescription>
@@ -1635,7 +1821,7 @@ function TestResultHistoryContent({
         <CardHeader>
           <CardTitle className="flex items-center gap-1">
             {collapseToggle}
-            <History className="w-5 h-5" />
+            <History className="h-5 w-5" />
             {tCases("testResultHistory")}
           </CardTitle>
           <CardDescription>
@@ -1689,7 +1875,7 @@ function TestResultHistoryContent({
             headerCompact && canShowAddToRun ? (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger
-                  className="flex items-center cursor-pointer"
+                  className="flex cursor-pointer items-center"
                   data-testid="result-history-add-to-run"
                 >
                   <PlusSquare className="me-2 h-4 w-4" />
@@ -1746,7 +1932,7 @@ function TestResultHistoryContent({
           <div>
             <CardTitle className="flex items-center gap-1">
               {collapseToggle}
-              <History className="w-5 h-5" />
+              <History className="h-5 w-5" />
               {tCases("testResultHistory")}
             </CardTitle>
             <CardDescription>{tCases("noTestResults")}</CardDescription>
@@ -1762,8 +1948,40 @@ function TestResultHistoryContent({
     nonPendingResults.length > 0 &&
     nonPendingResults.every((r) => expandedResults.has(r.displayId));
 
+  const copyResultLink = (path: string) => {
+    if (!navigator.clipboard) {
+      toast.error(tCommon("messages.copyFailed"));
+      return;
+    }
+    navigator.clipboard
+      .writeText(`${window.location.origin}${BASE_PATH}/${locale}${path}`)
+      .then(() => toast.success(tCommon("messages.linkCopied")))
+      .catch(() => toast.error(tCommon("messages.copyFailed")));
+  };
+
   const renderResultRow = (result: UnifiedTestResult) => {
     const isExpanded = expandedResults.has(result.displayId);
+    // A hand-recorded result opens in its run, which must still exist; an
+    // automated one opens on the case's page.
+    const resultLink =
+      result.sourceType === "manual"
+        ? result.associatedTestRun && !result.associatedTestRun.isDeleted
+          ? resultLinkPath({
+              kind: "manual",
+              projectId: activeProjectId,
+              runId: result.associatedTestRun.id,
+              caseId,
+              resultId: result.originalDbId,
+            })
+          : null
+        : result.sourceType === "junit"
+          ? resultLinkPath({
+              kind: "junit",
+              projectId: activeProjectId,
+              caseId,
+              resultId: result.originalDbId,
+            })
+          : null;
     const isCurrentRun =
       currentTestRunId != null &&
       result.associatedTestRun?.id === currentTestRunId;
@@ -1825,7 +2043,7 @@ function TestResultHistoryContent({
     return (
       <React.Fragment key={result.displayId}>
         <TableRow
-          className={`${isExpanded ? "border-b-0" : ""} ${
+          className={`group ${isExpanded ? "border-b-0" : ""} ${
             isCurrentRun
               ? "border-s-2 border-s-primary bg-primary/5 hover:bg-primary/10"
               : isAssociatedTestRunCompleted
@@ -1833,8 +2051,9 @@ function TestResultHistoryContent({
                 : ""
           }`}
           data-current-run={isCurrentRun || undefined}
+          data-result-id={result.displayId}
         >
-          <TableCell className="px-2 w-8">
+          <TableCell className="w-8 px-2">
             {!result.isPending && (
               <Button
                 type="button"
@@ -1844,6 +2063,7 @@ function TestResultHistoryContent({
                 data-testid={`expand-result-${result.displayId}`}
                 onClick={() => toggleExpanded(result.displayId)}
                 aria-label={tCommon("aria.toggleDetails")}
+                aria-expanded={isExpanded}
               >
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4" />
@@ -1854,23 +2074,23 @@ function TestResultHistoryContent({
             )}
           </TableCell>
           <TableCell className="max-w-[200px]">
-            <div className="flex items-center group">
+            <div className="group flex items-center">
               {result.sourceType === "junit" ? (
                 result.associatedTestRun ? (
-                  <div className="font-medium truncate flex items-center">
+                  <div className="flex items-center truncate font-medium">
                     {result.associatedTestRun.isDeleted ? (
                       <>
-                        <Trash className="w-4 h-4 inline me-1 shrink-0 text-muted-foreground/50" />
+                        <Trash className="me-1 inline h-4 w-4 shrink-0 text-muted-foreground/50" />
                         <span className="truncate text-muted-foreground/50 line-through">
                           {result.associatedTestRun.name}
                         </span>
                       </>
                     ) : (
                       <>
-                        <Bot className="w-4 h-4 inline me-1 shrink-0 text-primary border border-primary rounded-full p-0.5" />
+                        <Bot className="me-1 inline h-4 w-4 shrink-0 rounded-full border border-primary p-0.5 text-primary" />
                         <Link
                           href={`/projects/runs/${activeProjectId}/${result.associatedTestRun.id}?selectedCase=${fetchedTestCase.id}&view=status`}
-                          className="hover:underline truncate"
+                          className="truncate hover:underline"
                         >
                           {result.associatedTestRun.name}
                         </Link>
@@ -1878,8 +2098,8 @@ function TestResultHistoryContent({
                     )}
                   </div>
                 ) : (
-                  <div className="font-medium truncate flex items-center">
-                    <Bot className="w-4 h-4 inline me-1 shrink-0 text-primary border border-primary rounded-full p-0.5" />
+                  <div className="flex items-center truncate font-medium">
+                    <Bot className="me-1 inline h-4 w-4 shrink-0 rounded-full border border-primary p-0.5 text-primary" />
                     <span className="truncate">
                       {result.testSuiteName || "JUnit Import"}
                     </span>
@@ -1893,8 +2113,8 @@ function TestResultHistoryContent({
                   linkSuffix={`?selectedCase=${fetchedTestCase.id}&view=status`}
                 />
               ) : (
-                <div className="font-medium truncate flex items-center">
-                  <PlayCircle className="w-4 h-4 inline me-1 shrink-0" />
+                <div className="flex items-center truncate font-medium">
+                  <PlayCircle className="me-1 inline h-4 w-4 shrink-0" />
                   <span className="truncate">{tCases("unknownRun")}</span>
                 </div>
               )}
@@ -1915,7 +2135,7 @@ function TestResultHistoryContent({
               {result.associatedTestRun &&
                 !result.associatedTestRun.isDeleted &&
                 result.sourceType !== "junit" && (
-                  <LinkIcon className="w-4 h-4 inline ms-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                  <LinkIcon className="ms-1 inline h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                 )}
             </div>
           </TableCell>
@@ -1924,6 +2144,9 @@ function TestResultHistoryContent({
               variant="filled"
               name={result.status.name}
               color={result.status?.color?.value}
+              unfilled={
+                result.isPending && !result.associatedTestRun?.isCompleted
+              }
             />
           </TableCell>
           <TableCell className="max-w-[150px]">
@@ -2034,7 +2257,7 @@ function TestResultHistoryContent({
                   <TooltipTrigger asChild>
                     <span
                       tabIndex={0}
-                      className="text-muted-foreground inline-flex items-center gap-1"
+                      className="inline-flex items-center gap-1 text-muted-foreground"
                       data-testid="snapshot-unavailable"
                       aria-label={tVersion("snapshotUnavailable", {
                         version: result.testRunCaseVersion,
@@ -2060,28 +2283,71 @@ function TestResultHistoryContent({
               ))}
             {result.sourceType !== "manual" && "-"}
           </TableCell>
-          <TableCell className="max-w-[50px]">
-            {showEditButton &&
-              result.sourceType === "manual" &&
-              result.associatedTestRun &&
-              result.associatedTestRunCaseId && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
-                  aria-label={tCommon("actions.edit")}
-                  onClick={() => {
-                    setEditingResult({
-                      id: result.originalDbId,
-                      testRunId: result.associatedTestRun!.id,
-                      testRunCaseId: result.associatedTestRunCaseId!,
-                    });
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
+          {/* Pinned to the trailing edge: the table is wider than a side
+              panel, and editing must not need a sideways scroll. The
+              background is the opaque equivalent of the row's tint, resting
+              and hovered, so the cells scrolling under it do not show
+              through. */}
+          <TableCell
+            className={`sticky end-0 z-10 max-w-[76px] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)] transition-colors ${
+              isCurrentRun
+                ? "bg-[color-mix(in_srgb,var(--color-primary)_5%,var(--color-card))] group-hover:bg-[color-mix(in_srgb,var(--color-primary)_10%,var(--color-card))]"
+                : isAssociatedTestRunCompleted
+                  ? "bg-[color-mix(in_srgb,var(--color-muted-foreground)_20%,var(--color-card))] group-hover:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-card))]"
+                  : "bg-card group-hover:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-card))]"
+            }`}
+            data-testid={`result-actions-${result.displayId}`}
+          >
+            <div className="flex items-center justify-end gap-1">
+              {resultLink && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      aria-label={tCommon("actions.copyLink")}
+                      data-testid={`copy-result-link-${result.displayId}`}
+                      onClick={() => copyResultLink(resultLink)}
+                    >
+                      <LinkHorizontal className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">
+                    {tCommon("actions.copyLink")}
+                  </TooltipContent>
+                </Tooltip>
               )}
+              {showEditButton &&
+                result.sourceType === "manual" &&
+                result.associatedTestRun &&
+                result.associatedTestRunCaseId && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={tCommon("actions.edit")}
+                        onClick={() => {
+                          setEditingResult({
+                            id: result.originalDbId,
+                            testRunId: result.associatedTestRun!.id,
+                            testRunCaseId: result.associatedTestRunCaseId!,
+                          });
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {tCommon("actions.editResult")}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+            </div>
           </TableCell>
         </TableRow>
         {!result.isPending && (
@@ -2090,11 +2356,11 @@ function TestResultHistoryContent({
               isCurrentRun ? "border-s-2 border-s-primary" : ""
             }`}
           >
-            <TableCell colSpan={12} className="py-0 px-2">
+            <TableCell colSpan={12} className="px-2 py-0">
               {" "}
               {/* ColSpan must match TableHeader column count (12 with iteration icon column) */}
               <Collapsible open={isExpanded}>
-                <CollapsibleContent className="overflow-hidden data-[state=open]:animate-slide-down data-[state=closed]:animate-slide-up">
+                <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-slide-up data-[state=open]:animate-slide-down">
                   <div className="pb-2">
                     <Separator className="my-2" />
                     {/* Run details block — Configuration name (+
@@ -2104,7 +2370,7 @@ function TestResultHistoryContent({
                                   expanded panel so it reads like context
                                   metadata before the result content. */}
                     {result.associatedTestRun?.configuration && (
-                      <div className="px-4 py-2 mb-2 bg-muted/50 rounded-md border text-xs space-y-1">
+                      <div className="mb-2 space-y-1 rounded-md border bg-muted/50 px-4 py-2 text-xs">
                         <div className="font-semibold text-primary">
                           {tParams("iterationResultRunDetails")}
                         </div>
@@ -2147,7 +2413,7 @@ function TestResultHistoryContent({
     : 0;
 
   return (
-    <Card shadow="none" data-testid="test-result-history">
+    <Card shadow="none" data-testid="test-result-history" ref={cardRef}>
       <CardHeader
         ref={headerRef}
         className="flex flex-row items-center justify-between p-4"
@@ -2155,7 +2421,7 @@ function TestResultHistoryContent({
         <div>
           <CardTitle className="flex items-center gap-1">
             {collapseToggle}
-            <History className="w-5 h-5" />
+            <History className="h-5 w-5" />
             {tCases("testResultHistory")}
           </CardTitle>
           <CardDescription>
@@ -2168,7 +2434,9 @@ function TestResultHistoryContent({
         <div
           ref={shouldVirtualize ? scrollRef : undefined}
           className={
-            shouldVirtualize ? "max-h-[70vh] overflow-auto" : undefined
+            shouldVirtualize
+              ? "max-h-[70vh] scroll-pt-12 overflow-auto"
+              : undefined
           }
         >
           <Table>
@@ -2239,7 +2507,7 @@ function TestResultHistoryContent({
                 <TableHead className="w-[50px] text-center">
                   {tCommon("fields.version")}
                 </TableHead>
-                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="sticky end-0 z-10 w-[76px] bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)]"></TableHead>
               </TableRow>
             </TableHeader>
             {shouldVirtualize ? (

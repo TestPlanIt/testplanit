@@ -24,17 +24,20 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
   fetchLinkedIssuesContext,
   type GenerationContext,
   type IssueCaseLinkRef,
   type IssueData,
   type TemplateData,
 } from "../shared";
+import { withFieldGuidance } from "../fieldGuidance";
 import { makeRelatedCaseFinder } from "../related-cases";
 import {
   classifyLlmStreamError,
   type LlmStreamErrorCode,
 } from "../error-codes";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 function formatError(err: unknown): string {
@@ -55,7 +58,7 @@ function formatError(err: unknown): string {
   return parts.filter(Boolean).join(": ");
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -65,7 +68,7 @@ export async function POST(req: NextRequest) {
   const {
     projectId,
     issue,
-    template,
+    template: requestedTemplate,
     context,
     quantity,
     autoGenerateTags,
@@ -94,12 +97,13 @@ export async function POST(req: NextRequest) {
     includeScreenshot?: boolean;
   };
 
-  if (!projectId || !issue || !template) {
+  if (!projectId || !issue || !requestedTemplate) {
     return NextResponse.json(
       { error: "Missing required parameters", errorCode: "invalid_request" },
       { status: 400 }
     );
   }
+  const template = await withFieldGuidance(requestedTemplate);
 
   // CR-03 (T-06-04-01): server-side admin gate on the
   // `includeParameters` flag. Mirrors the sync route — the wizard
@@ -185,7 +189,9 @@ export async function POST(req: NextRequest) {
         const resolver = new PromptResolver(baseDb);
         const llmFeature =
           (featureOverride as any) ?? LLM_FEATURES.TEST_CASE_GENERATION;
-        const resolvedPrompt = await resolver.resolve(llmFeature, projectId);
+        const resolvedPrompt = await resolver.resolve(llmFeature, projectId, {
+          templateId: requestedTemplate.id,
+        });
 
         const resolved = await manager.resolveIntegration(
           llmFeature,
@@ -394,7 +400,9 @@ export async function POST(req: NextRequest) {
                     tenantId: getCurrentTenantId(),
                   },
                 },
-                caseContextBudget
+                caseContextBudget,
+                "full",
+                { optionFields: optionFieldsOf(template) }
               )
             : [];
 
@@ -533,3 +541,5 @@ export async function POST(req: NextRequest) {
     },
   });
 }
+
+export const POST = withRequestRouting(handlePOST);

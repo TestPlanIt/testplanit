@@ -91,6 +91,23 @@ export function IterationBulkConfirmDialog({
     orderBy: { order: "asc" },
   });
 
+  const { data: inProgressWorkflow } = useClientQueries(
+    schema
+  ).workflows.useFindFirst(
+    {
+      where: {
+        projects: { some: { projectId: Number(projectId) } },
+        scope: "RUNS",
+        workflowType: "IN_PROGRESS",
+        isEnabled: true,
+        isDeleted: false,
+      },
+      orderBy: { order: "asc" },
+      select: { id: true },
+    },
+    { enabled: open }
+  );
+
   // Reset transient UI state on open and default the picker to the first
   // status in the project's configured order. The user can change it before
   // confirming; Confirm stays disabled until a status is selected.
@@ -121,6 +138,7 @@ export function IterationBulkConfirmDialog({
             iterationIds,
             statusId: chosenStatus.id,
             reason: reason.trim() ? reason.trim() : undefined,
+            inProgressStateId: inProgressWorkflow?.id ?? null,
           }),
         }
       );
@@ -181,7 +199,7 @@ export function IterationBulkConfirmDialog({
           >
             {tCommon("actions.status")}
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           </label>
           <Select
@@ -206,7 +224,7 @@ export function IterationBulkConfirmDialog({
                 >
                   <span className="inline-flex items-center gap-2">
                     <span
-                      className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{
                         backgroundColor: s.color?.value || "#B1B2B3",
                       }}

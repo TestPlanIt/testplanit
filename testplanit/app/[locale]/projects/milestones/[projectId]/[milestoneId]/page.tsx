@@ -78,6 +78,7 @@ import { PanelImperativeHandle } from "react-resizable-panels";
 import { toast } from "sonner";
 import { z } from "zod/v4";
 import type { BatchTestRunSummaryResponse } from "~/app/api/test-runs/summaries/route";
+import { fetchTestRunSummaries } from "~/lib/runs/fetchTestRunSummaries";
 import { emptyEditorContent } from "~/app/constants";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import type { IconName } from "~/types/globals";
@@ -95,6 +96,7 @@ import { Link, useRouter } from "~/lib/navigation";
 import {
   ColorMap,
   createColorMap,
+  isTrackerManaged,
   MilestonesWithTypes,
   sortMilestones,
 } from "~/utils/milestoneUtils";
@@ -131,7 +133,7 @@ export default function MilestoneDetailsPage() {
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
 
-  const [isEditMode, setIsEditMode] = useState(shouldStartInEditMode);
+  const [editRequested, setIsEditMode] = useState(shouldStartInEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [wasDeleted, setWasDeleted] = useState(false);
@@ -213,6 +215,8 @@ export default function MilestoneDetailsPage() {
   const canCompleteSession = canCloseSessionPerm || isSuperAdmin;
   const canCompleteMilestonePerm =
     milestonePermissions?.canClose || isSuperAdmin;
+  // `?edit=true` asks for edit mode; only a user who may edit gets it.
+  const isEditMode = editRequested && showEditButtonPerm;
 
   // Create a simpler schema for the form
   const MilestoneFormSchema = z.object({
@@ -553,32 +557,7 @@ export default function MilestoneDetailsPage() {
   const { data: batchSummaries, isLoading: isBatchSummariesLoading } =
     useQuery<BatchTestRunSummaryResponse>({
       queryKey: ["batchTestRunSummaries", testRunIds],
-      queryFn: async () => {
-        if (testRunIds.length === 0) {
-          return { summaries: {} };
-        }
-        const CHUNK_SIZE = 100;
-        const chunks: number[][] = [];
-        for (let i = 0; i < testRunIds.length; i += CHUNK_SIZE) {
-          chunks.push(testRunIds.slice(i, i + CHUNK_SIZE));
-        }
-        const responses = await Promise.all(
-          chunks.map(async (chunk) => {
-            const response = await apiFetch(
-              `/api/test-runs/summaries?testRunIds=${chunk.join(",")}`
-            );
-            if (!response.ok) {
-              throw new Error("Failed to fetch batch test run summaries");
-            }
-            return response.json() as Promise<BatchTestRunSummaryResponse>;
-          })
-        );
-        const merged: BatchTestRunSummaryResponse = { summaries: {} };
-        for (const part of responses) {
-          Object.assign(merged.summaries, part.summaries);
-        }
-        return merged;
-      },
+      queryFn: () => fetchTestRunSummaries(testRunIds),
       enabled: testRunIds.length > 0,
       staleTime: 30000, // Cache for 30 seconds
     });
@@ -695,7 +674,7 @@ export default function MilestoneDetailsPage() {
       // in the payload would reject the whole update.
       const updateData = buildMilestoneUpdatePayload(
         data,
-        milestone.integrationId != null
+        isTrackerManaged(milestone)
       );
 
       await updateMilestone({
@@ -893,9 +872,9 @@ export default function MilestoneDetailsPage() {
         }}
       >
         <Card
-          className={`group-hover:bg-accent/50 transition-colors ${
+          className={`transition-colors group-hover:bg-accent/50 ${
             milestone?.isCompleted
-              ? "bg-muted-foreground/20 border-muted-foreground"
+              ? "border-muted-foreground bg-muted-foreground/20"
               : ""
           }`}
         >
@@ -903,17 +882,22 @@ export default function MilestoneDetailsPage() {
           <CardHeader>
             <div
               ref={headerRef}
-              className="flex justify-between items-center gap-2"
+              className="flex items-center justify-between gap-2"
             >
-              <div className="flex items-start gap-2 grow">
+              <div className="flex grow items-start gap-2">
                 {!isEditMode && (
-                  <Link href={`/projects/milestones/${projectId}`}>
-                    <Button type="button" variant="outline" size="icon">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="icon"
+                    aria-label={tCommon("actions.back")}
+                  >
+                    <Link href={`/projects/milestones/${projectId}`}>
                       <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 )}
-                <CardTitle className="grow min-w-0 text-xl md:text-2xl">
+                <CardTitle className="min-w-0 grow text-xl md:text-2xl">
                   {isEditMode ? (
                     <FormField
                       control={methods.control}
@@ -923,8 +907,8 @@ export default function MilestoneDetailsPage() {
                           <FormControl>
                             <Textarea
                               {...field}
-                              disabled={milestone?.integrationId != null}
-                              className="text-xl md:text-2xl w-full"
+                              disabled={isTrackerManaged(milestone)}
+                              className="w-full text-xl md:text-2xl"
                             />
                           </FormControl>
                           {error && <FormMessage>{error.message}</FormMessage>}
@@ -932,7 +916,7 @@ export default function MilestoneDetailsPage() {
                       )}
                     />
                   ) : (
-                    <span className="flex items-center gap-2 min-w-0">
+                    <span className="flex min-w-0 items-center gap-2">
                       <DynamicIcon
                         name={
                           (milestone?.milestoneType?.icon?.name as IconName) ||
@@ -955,14 +939,14 @@ export default function MilestoneDetailsPage() {
               </div>
               <ActionBar
                 compact={headerCompact}
-                className="flex-col items-stretch gap-2 ms-4"
+                className="ms-4 flex-col items-stretch gap-2"
               >
                 {!isEditMode && milestone && (
                   <RecordId
                     type="MILESTONE"
                     id={milestone.id}
                     projectId={Number(projectId)}
-                    className="self-end shrink-0 whitespace-nowrap"
+                    className="shrink-0 self-end whitespace-nowrap"
                   />
                 )}
                 {isEditMode ? (
@@ -1052,9 +1036,9 @@ export default function MilestoneDetailsPage() {
                             : tCommon("actions.exportPdf"),
                           onClick: handleExportPdf,
                           disabled: isExportingPdf,
+                          busy: isExportingPdf,
                           testId: "milestone-export-pdf",
                           hidden: !milestone,
-                          className: isExportingPdf ? "animate-pulse" : "",
                         },
                         {
                           key: "complete",
@@ -1113,7 +1097,7 @@ export default function MilestoneDetailsPage() {
                     : ""
                 }
               >
-                <div className="px-4 h-full space-y-4 pb-8">
+                <div className="h-full space-y-4 px-4 pb-8">
                   <FormField
                     name="docs"
                     render={({ field }) => (
@@ -1138,7 +1122,7 @@ export default function MilestoneDetailsPage() {
                             />
                           </FormControl>
                         ) : (
-                          <div className="text-muted-foreground text-sm">
+                          <div className="text-sm text-muted-foreground">
                             {t("empty.documentation")}
                           </div>
                         )}
@@ -1149,7 +1133,7 @@ export default function MilestoneDetailsPage() {
 
                   {!isEditMode && (
                     <div className="mt-6">
-                      <Label className="flex items-center gap-1 mb-2">
+                      <Label className="mb-2 flex items-center gap-1">
                         {tGlobal("common.fields.forecast")}
                       </Label>
                       {isLoadingForecast ? (
@@ -1191,7 +1175,7 @@ export default function MilestoneDetailsPage() {
 
                           if (forecastElements.length > 0) {
                             return (
-                              <div className="text-sm text-muted-foreground space-y-1">
+                              <div className="space-y-1 text-sm text-muted-foreground">
                                 {forecastElements}
                               </div>
                             );
@@ -1228,7 +1212,7 @@ export default function MilestoneDetailsPage() {
 
                             if (childMilestones.length === 0) {
                               return (
-                                <div className="text-muted-foreground text-sm">
+                                <div className="text-sm text-muted-foreground">
                                   {tGlobal("common.empty.childMilestones")}
                                 </div>
                               );
@@ -1318,7 +1302,7 @@ export default function MilestoneDetailsPage() {
                           }}
                         />
                       ) : (
-                        <div className="text-muted-foreground text-sm">
+                        <div className="text-sm text-muted-foreground">
                           {isAnyCardFilterActive(runsCardFilters)
                             ? t("empty.noMatchingTestRuns")
                             : t("empty.testRuns")}
@@ -1363,7 +1347,7 @@ export default function MilestoneDetailsPage() {
                           )}
                         />
                       ) : (
-                        <div className="text-muted-foreground text-sm">
+                        <div className="text-sm text-muted-foreground">
                           {isAnyCardFilterActive(sessionsCardFilters)
                             ? t("empty.noMatchingSessions")
                             : tGlobal("common.empty.sessions")}
@@ -1378,8 +1362,13 @@ export default function MilestoneDetailsPage() {
                 <Button
                   type="button"
                   onClick={toggleCollapseLeft}
+                  aria-label={
+                    isCollapsedLeft
+                      ? tCommon("actions.expandLeftPanel")
+                      : tCommon("actions.collapseLeftPanel")
+                  }
                   variant="secondary"
-                  className="p-0 rounded-e-none"
+                  className="rounded-e-none p-0"
                 >
                   {isCollapsedLeft ? <ChevronRight /> : <ChevronLeft />}
                 </Button>
@@ -1391,8 +1380,13 @@ export default function MilestoneDetailsPage() {
                 <Button
                   type="button"
                   onClick={toggleCollapseRight}
+                  aria-label={
+                    isCollapsedRight
+                      ? tCommon("actions.expandRightPanel")
+                      : tCommon("actions.collapseRightPanel")
+                  }
                   variant="secondary"
-                  className={`p-0 transform ${isCollapsedRight ? "rounded-s-none" : "rounded-e-none rotate-180"}`}
+                  className={`transform p-0 ${isCollapsedRight ? "rounded-s-none" : "rotate-180 rounded-e-none"}`}
                 >
                   <ChevronLeft />
                 </Button>
@@ -1414,7 +1408,7 @@ export default function MilestoneDetailsPage() {
                     : ""
                 }
               >
-                <div className="ps-4 pe-1 pb-1 h-full">
+                <div className="h-full ps-4 pe-1 pb-1">
                   <div className="space-y-4">
                     <MilestoneFormControls
                       isEditMode={isEditMode}
@@ -1426,6 +1420,7 @@ export default function MilestoneDetailsPage() {
                       )}
                       projectId={projectId}
                       milestoneId={milestoneId}
+                      canComplete={Boolean(canCompleteMilestonePerm)}
                     />
                   </div>
                 </div>

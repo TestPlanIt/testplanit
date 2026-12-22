@@ -1,6 +1,10 @@
 import type { DbClient } from "~/lib/zenstack";
 import { resolveStoredCredentials } from "~/lib/integrations/credentials";
 import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  codeRepositoryGranted,
+} from "./connectionGrants";
+import {
   createGitRepoAdapter,
   type ArchiveTree,
   type GitRepoAdapter,
@@ -574,6 +578,15 @@ export async function scanRepoIssues(
   if (config.purpose !== "IMPACT") {
     throw new Error(`Config ${configId} is not an Impact repository`);
   }
+  if (
+    !(await codeRepositoryGranted(
+      dbClient,
+      config.repositoryId,
+      config.projectId
+    ))
+  ) {
+    throw new Error(CODE_REPOSITORY_NOT_GRANTED_MESSAGE);
+  }
   try {
     const credentials = await resolveStoredCredentials(
       config.repository.credentials,
@@ -684,6 +697,24 @@ export async function refreshRepoCache(
 
   if (!config) {
     throw new Error(`ProjectCodeRepositoryConfig ${configId} not found`);
+  }
+  // A connection limited to selected projects serves only those.
+  if (
+    !(await codeRepositoryGranted(
+      dbClient,
+      config.repositoryId,
+      config.projectId
+    ))
+  ) {
+    return {
+      success: false,
+      fileCount: 0,
+      totalSize: 0,
+      truncated: false,
+      contentCached: 0,
+      contentRateLimited: false,
+      error: CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+    };
   }
 
   if (!config.cacheEnabled) {

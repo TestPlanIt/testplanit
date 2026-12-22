@@ -17,7 +17,6 @@ vi.mock("~/services/repositoryCaseSync", () => ({
   syncRepositoryCaseToElasticsearch: vi.fn(async () => true),
 }));
 
-import { materializeForOneCase } from "~/lib/services/iterationFanOut";
 import { mergeCases } from "~/lib/services/mergeService";
 
 const describeIntegration =
@@ -384,15 +383,10 @@ describeIntegration(
           })),
         });
         const runId = await createRun();
-        const primaryRow = await add(runId, primary);
-        await materializeForOneCase(projectId, primaryRow, primary, db);
-        await db.testRunCaseIteration.updateMany({
-          where: { testRunCaseId: primaryRow },
-          data: { statusId, isCompleted: true, isDeleted: true },
-        });
+        const primaryRow = await add(runId, primary, { isDeleted: true });
         await db.testRunCases.update({
           where: { id: primaryRow },
-          data: { statusId, isCompleted: true, isDeleted: true },
+          data: { statusId, isCompleted: true },
         });
         await add(runId, other, { order: 5, assignedToId: userId });
 
@@ -409,7 +403,7 @@ describeIntegration(
               assignedToId: true,
               iterations: {
                 orderBy: { rowIndex: "asc" },
-                select: { valuesJson: true, statusId: true, isDeleted: true },
+                select: { valuesJson: true },
               },
             },
           })
@@ -420,16 +414,8 @@ describeIntegration(
           order: 5,
           assignedToId: userId,
           iterations: [
-            {
-              valuesJson: { user: "alice" },
-              statusId: null,
-              isDeleted: false,
-            },
-            {
-              valuesJson: { user: "bob" },
-              statusId: null,
-              isDeleted: false,
-            },
+            { valuesJson: { user: "alice" } },
+            { valuesJson: { user: "bob" } },
           ],
         });
         expect(await read(runId, other)).toMatchObject({ isDeleted: true });

@@ -1,15 +1,18 @@
 import { z } from "zod/v4";
 
+/** The most cases one copy or move may name. */
+export const MAX_COPY_MOVE_CASES = 50000;
+
 export const preflightSchema = z.object({
   operation: z.enum(["copy", "move"]),
-  caseIds: z.array(z.number().int().positive()).min(1).max(500),
+  caseIds: z.array(z.number().int().positive()).min(1).max(MAX_COPY_MOVE_CASES),
   sourceProjectId: z.number().int().positive(),
   targetProjectId: z.number().int().positive(),
 });
 
 export const submitSchema = z.object({
   operation: z.enum(["copy", "move"]),
-  caseIds: z.array(z.number().int().positive()).min(1).max(500),
+  caseIds: z.array(z.number().int().positive()).min(1).max(MAX_COPY_MOVE_CASES),
   sourceProjectId: z.number().int().positive(),
   targetProjectId: z.number().int().positive(),
   targetFolderId: z.number().int().positive(),
@@ -53,6 +56,8 @@ export interface PreflightResponse {
     className: string | null;
     source: string;
   }>;
+  /** Cases whose parameters and dataset stay behind. */
+  parameterizedCaseCount: number;
   // Resolved target context, forwarded verbatim to the submit route. Absent
   // when preflight could not resolve one (the submit route re-resolves and
   // returns a proper error) and for same-project moves, which use none of

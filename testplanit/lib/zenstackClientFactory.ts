@@ -6,11 +6,19 @@
 // so every one of them carries the plugins that must never be missing — a
 // worker path escaped them before because its client was built elsewhere.
 // `new ZenStackClient(...)` anywhere else is an ESLint error.
+//
+// Every client also writes long `in` lists as one array parameter (see
+// lib/db/longListCompiler.ts), so a filter on more ids than PostgreSQL takes
+// as separate parameters works on all of them.
 import { ZenStackClient, type ClientOptions } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
 
+import { withLongListParameters } from "./db/longListCompiler";
 import { jsonNullPlugin } from "./zenstack-plugins/jsonNullPlugin";
 
 export function createAppZenStackClient(options: ClientOptions<typeof schema>) {
-  return new ZenStackClient(schema, options).$use(jsonNullPlugin);
+  return new ZenStackClient(schema, {
+    ...options,
+    dialect: withLongListParameters(options.dialect),
+  }).$use(jsonNullPlugin);
 }

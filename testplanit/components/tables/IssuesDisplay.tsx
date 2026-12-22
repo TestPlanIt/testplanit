@@ -1,5 +1,6 @@
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
 import { Badge } from "@/components/ui/badge";
 import { trackerLabelStyle } from "~/lib/integrations/trackerLabelStyle";
 import { isDarkTheme } from "~/utils/theme";
@@ -20,13 +21,26 @@ import { useIssueColors } from "@/hooks/useIssueColors";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { ExternalLink, Loader2, Milestone } from "lucide-react";
 import { useTranslations } from "next-intl";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useIssueUpdateStream } from "~/hooks/useIssueUpdateStream";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
+import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
+import { PROVIDERS_WITH_ISSUE_DETAILS } from "~/lib/integrations/trackerIssueFields";
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
 import { Link } from "~/lib/navigation";
 import { schema } from "~/zenstack/schema";
 import { IssueTypeIcon } from "~/utils/issueTypeIcons";
-import { formatIssueDisplayText } from "~/utils/issueDisplayText";
+import {
+  formatIssueDisplayText,
+  formatIssueStatus,
+} from "~/utils/issueDisplayText";
 import { safeExternalUrl } from "~/utils/externalUrl";
 import { apiFetch } from "~/lib/basePath";
 
@@ -67,15 +81,6 @@ const SYNC_ATTEMPT_THROTTLE_MS = 30_000;
 // that arrive later scroll inside it instead of moving it to the other side.
 const ISSUE_POPOVER_CLASS =
   "max-h-[calc(var(--radix-popover-content-available-height)_-_4px)] w-96 overflow-y-auto p-0";
-
-/** The labels a sync stored in an issue's `data`. */
-function storedIssueLabels(data: unknown): string[] {
-  const labels = (data as { labels?: unknown } | null | undefined)?.labels;
-  if (!Array.isArray(labels)) return [];
-  return labels.filter(
-    (label): label is string => typeof label === "string" && label.trim() !== ""
-  );
-}
 // Client mirror of the server's ?trigger=hover freshness window (300s in
 // SyncService.performIssueRefresh): when the row data already says the
 // issue was synced inside the window, skip the POST entirely instead of
@@ -98,8 +103,8 @@ function pruneStaleSyncAttempts(now: number): void {
 export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   id,
   name,
-  externalId: _externalId,
-  externalUrl,
+  externalId,
+  externalUrl: storedExternalUrl,
   title,
   description,
   status,
@@ -108,7 +113,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   size = "small",
   projectIds,
   data,
-  integrationProvider,
+  integrationProvider: givenProvider,
   integrationId,
   issueTypeName,
   issueTypeIconUrl,
@@ -117,6 +122,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const { resolvedTheme } = useTheme();
   const darkTheme = isDarkTheme(resolvedTheme);
   const { getPriorityStyle } = useIssueColors();
+  const listLabelColors = useContext(IssueLabelColorsContext);
   const [isOpen, setIsOpen] = useState(() => issuePopoverOpen.get(id) ?? false);
   const [details, setDetails] = useState<ExternalIssueDetails | null>(
     () => issueDetailsCache.get(id) ?? null
@@ -125,6 +131,31 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const [error, setError] = useState<string | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const syncTriggeredRef = useRef(false);
+
+  // A Simple URL issue's link is the integration's URL pattern with the
+  // issue's id filled in. New issues store no URL at all, and a URL an older
+  // one stored predates any change to the pattern. Most callers load neither
+  // the pattern nor, some of them, the provider, so the chip reads them
+  // itself. Every chip of one integration shares the one cached query.
+  const readsLinkIntegration =
+    !!externalId &&
+    !!integrationId &&
+    (!storedExternalUrl || givenProvider === "SIMPLE_URL");
+  const { data: linkIntegration } = useClientQueries(
+    schema
+  ).integration.useFindUnique(
+    {
+      where: { id: integrationId ?? 0 },
+      select: { provider: true, settings: true },
+    },
+    { enabled: readsLinkIntegration, staleTime: 5 * 60_000 }
+  );
+  const isSimpleUrlIssue =
+    readsLinkIntegration && linkIntegration?.provider === "SIMPLE_URL";
+  const externalUrl = isSimpleUrlIssue
+    ? resolveIssueExternalUrl({ externalId, integration: linkIntegration })
+    : storedExternalUrl;
+  const integrationProvider = isSimpleUrlIssue ? "SIMPLE_URL" : givenProvider;
 
   // Subscribe to live updates for this issue's project(s) — webhook → sync
   // events fan out via the singleton SSE manager so any number of
@@ -209,24 +240,34 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   // Fetch the tracker's issue details when the popover opens. Only the
   // trackers whose keys the details route resolves are asked.
   const hasTrackerDetails =
-    ["JIRA", "GITHUB"].includes(integrationProvider?.toUpperCase() ?? "") &&
-    !!integrationId;
+    PROVIDERS_WITH_ISSUE_DETAILS.has(
+      integrationProvider?.toUpperCase() ?? ""
+    ) && !!integrationId;
 
   // Where the tracker is asked, the labels the last sync stored show as soon
-  // as the popover opens; its answer replaces them and brings their colours.
-  const labels =
-    details?.labels ??
-    (hasTrackerDetails
-      ? storedIssueLabels(data ?? lazyIssueDetails?.data)
-      : []);
+  // as the popover opens; its answer replaces them.
+  const storedData = hasTrackerDetails
+    ? (data ?? lazyIssueDetails?.data)
+    : undefined;
+  const labels = details?.labels ?? issueLabelsOf(storedData);
+  const labelColors = {
+    ...listLabelColors,
+    ...issueLabelColorsOf(storedData),
+    ...details?.labelColors,
+  };
 
   useEffect(() => {
     if (isOpen && externalUrl && hasTrackerDetails && !details) {
       setIsLoading(true);
       setError(null);
 
+      // A GitHub name ("#12") repeats across repositories; its id does not.
+      const issueKey =
+        externalId && canonicalRepositoryIssueId(externalId)
+          ? externalId
+          : name;
       apiFetch(
-        `/api/integrations/issue-details?issueKey=${encodeURIComponent(name)}&integrationId=${integrationId}`
+        `/api/integrations/issue-details?issueKey=${encodeURIComponent(issueKey)}&integrationId=${integrationId}`
       )
         .then(async (res) => {
           if (!res.ok) {
@@ -264,6 +305,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
     hasTrackerDetails,
     integrationId,
     name,
+    externalId,
     details,
     id,
   ]);
@@ -297,9 +339,9 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const badgeContent = (
     <Badge
       key={id}
-      className={`hover:bg-accent hover:text-accent-foreground hover:border-primary transition-colors max-w-full inline-flex ${size === "large" ? "text-base" : ""}`}
+      className={`inline-flex max-w-full transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground ${size === "large" ? "text-base" : ""}`}
     >
-      <div className="flex items-center gap-1 min-w-0 w-full">
+      <div className="flex w-full min-w-0 items-center gap-1">
         <IssueTypeIcon
           issueTypeName={issueTypeName}
           iconUrl={issueTypeIconUrl}
@@ -309,7 +351,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
         <div className="min-w-0 flex-1 overflow-hidden">
           {/* Text only — every branch that has a destination wraps this badge
               in its own anchor, and nesting one here would be invalid HTML. */}
-          <span className="truncate block" title={displayText}>
+          <span className="block truncate" title={displayText}>
             {displayText}
           </span>
         </div>
@@ -320,7 +362,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   if (isExternalIssue) {
     return (
       <div
-        className="flex items-center group max-w-full"
+        className="group flex max-w-full items-center"
         onMouseEnter={() => {
           triggerSyncIfNeeded();
 
@@ -347,7 +389,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center max-w-full no-underline"
+                className="inline-flex max-w-full items-center no-underline"
               >
                 {badgeContent}
               </a>
@@ -385,7 +427,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               </div>
             )}
             {details && !isLoading && !error && (
-              <div className="p-4 space-y-3">
+              <div className="space-y-3 p-4">
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-1">
@@ -422,20 +464,20 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   preview
                   description={details.description}
                   provider={integrationProvider}
-                  className="text-sm text-muted-foreground line-clamp-3"
+                  className="line-clamp-3 text-sm text-muted-foreground"
                 />
 
                 {/* Priority and Assignee */}
-                <div className="flex justify-between items-center gap-4 text-sm">
+                <div className="flex items-center justify-between gap-4 text-sm">
                   {details.priority && (
                     <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-xs text-muted-foreground">
                         {t("common.fields.priority")}:
                       </span>
                       <Badge
                         data-status-surface
                         variant="outline"
-                        className="text-xs gap-1"
+                        className="gap-1 text-xs"
                         style={getPriorityStyle(details.priority.name)}
                       >
                         {details.priority.iconUrl && (
@@ -469,7 +511,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
                   <span>
                     {t("common.ui.issues.updated")}
                     {details.updated
@@ -493,7 +535,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
           </PopoverContent>
         </Popover>
         {safeHref && (
-          <ExternalLink className="w-4 h-4 -ms-1 me-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <ExternalLink className="-ms-1 me-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
         )}
       </div>
     );
@@ -518,13 +560,15 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   ? "MantisBT"
                   : integrationProvider === "CLICKUP"
                     ? "ClickUp"
-                    : integrationProvider === "SIMPLE_URL"
-                      ? "External"
-                      : integrationProvider;
+                    : integrationProvider === "OPENPROJECT"
+                      ? "OpenProject"
+                      : integrationProvider === "SIMPLE_URL"
+                        ? "External"
+                        : integrationProvider;
 
     return (
       <div
-        className="flex items-center group max-w-full"
+        className="group flex max-w-full items-center"
         onMouseEnter={() => {
           triggerSyncIfNeeded();
           if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -541,7 +585,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               href={safeHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center max-w-full no-underline"
+              className="inline-flex max-w-full items-center no-underline"
             >
               {badgeContent}
             </a>
@@ -563,7 +607,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               );
             }}
           >
-            <div className="p-4 space-y-3">
+            <div className="space-y-3 p-4">
               {/* Header */}
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-1">
@@ -597,14 +641,14 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                 preview
                 description={effectiveDescription}
                 provider={integrationProvider}
-                className="text-sm text-muted-foreground line-clamp-3"
+                className="line-clamp-3 text-sm text-muted-foreground"
               />
 
               {/* Priority — only for providers that actually support it */}
               {priority &&
                 ["JIRA", "AZURE_DEVOPS"].includes(integrationProvider!) && (
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-xs text-muted-foreground">
                       {t("common.fields.priority")}:
                     </span>
                     <Badge
@@ -641,7 +685,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               )}
               {labels.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1 text-sm">
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-xs text-muted-foreground">
                     {t(
                       "projects.settings.integrations.integration.requirementsConfig.labelsLabel"
                     )}
@@ -652,10 +696,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                       key={label}
                       variant="outline"
                       className="text-xs"
-                      style={trackerLabelStyle(
-                        details?.labelColors?.[label],
-                        darkTheme
-                      )}
+                      style={trackerLabelStyle(labelColors[label], darkTheme)}
                     >
                       {label}
                     </Badge>
@@ -665,7 +706,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               {details?.milestone && (
                 <div className="flex items-center gap-1 text-sm">
                   <Milestone className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-xs text-muted-foreground">
                     {t("common.fields.milestone")}:
                   </span>
                   <span>{details.milestone.name}</span>
@@ -673,7 +714,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               )}
 
               {/* Footer */}
-              <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+              <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
                 {lastSyncedAt ? (
                   <span>
                     {t("common.ui.issues.updated")}
@@ -697,7 +738,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             </div>
           </PopoverContent>
         </Popover>
-        <ExternalLink className="w-4 h-4 -ms-1 me-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+        <ExternalLink className="-ms-1 me-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
     );
   }
@@ -707,14 +748,14 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   return (
     <TooltipProvider delayDuration={0}>
       <Tooltip>
-        <div className="flex items-center group max-w-full">
+        <div className="group flex max-w-full items-center">
           <TooltipTrigger asChild className="cursor-default">
             {safeHref ? (
               <a
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center max-w-full no-underline"
+                className="inline-flex max-w-full items-center no-underline"
               >
                 {badgeContent}
               </a>
@@ -723,7 +764,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             )}
           </TooltipTrigger>
         </div>
-        <TooltipContent className="max-w-sm bg-popover text-popover-foreground border">
+        <TooltipContent className="max-w-sm border bg-popover text-popover-foreground">
           <div className="space-y-1">
             <div className="font-semibold">{name}</div>
             {title && title !== name && (
@@ -732,7 +773,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             {status && (
               <div className="text-xs opacity-75">
                 {t("common.ui.issues.status")}
-                {status}
+                {formatIssueStatus(status)}
               </div>
             )}
           </div>

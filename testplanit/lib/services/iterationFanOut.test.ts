@@ -30,8 +30,13 @@ interface MockTx {
     findUnique: ReturnType<typeof vi.fn>;
     findFirst: ReturnType<typeof vi.fn>;
   };
-  testRunCaseDataSetSnapshot: { create: ReturnType<typeof vi.fn> };
-  testRunCaseIteration: { createMany: ReturnType<typeof vi.fn> };
+  testRunCaseDataSetSnapshot: { upsert: ReturnType<typeof vi.fn> };
+  testRunCaseIteration: {
+    findMany: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+    createMany: ReturnType<typeof vi.fn>;
+  };
 }
 
 function buildTx(overrides: Partial<MockTx> = {}): MockTx {
@@ -57,9 +62,12 @@ function buildTx(overrides: Partial<MockTx> = {}): MockTx {
       findFirst: vi.fn().mockResolvedValue(null),
     },
     testRunCaseDataSetSnapshot: {
-      create: vi.fn().mockResolvedValue({ id: 999 }),
+      upsert: vi.fn().mockResolvedValue({ id: 999 }),
     },
     testRunCaseIteration: {
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      update: vi.fn(),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     ...overrides,
@@ -89,7 +97,7 @@ describe("materializeIterations (mocked tx)", () => {
       perRunCase: [],
     });
     expect(tx.dataSet.findFirst).not.toHaveBeenCalled();
-    expect(tx.testRunCaseDataSetSnapshot.create).not.toHaveBeenCalled();
+    expect(tx.testRunCaseDataSetSnapshot.upsert).not.toHaveBeenCalled();
     expect(tx.testRunCaseIteration.createMany).not.toHaveBeenCalled();
   });
 
@@ -177,8 +185,9 @@ describe("materializeIterations (mocked tx)", () => {
       },
     });
     await materializeIterations(1, tx as any);
-    expect(tx.testRunCaseDataSetSnapshot.create).toHaveBeenCalledTimes(1);
-    const created = tx.testRunCaseDataSetSnapshot.create.mock.calls[0][0].data;
+    expect(tx.testRunCaseDataSetSnapshot.upsert).toHaveBeenCalledTimes(1);
+    const created =
+      tx.testRunCaseDataSetSnapshot.upsert.mock.calls[0][0].create;
     expect(created.testRunCaseId).toBe(50);
     expect(created.sourceDataSetId).toBe(7);
     expect(created.sourceDataSetName).toBe("myds");
@@ -210,7 +219,8 @@ describe("materializeIterations (mocked tx)", () => {
       dataSet: { findFirst: vi.fn().mockResolvedValue(null) },
     });
     await materializeIterations(1, tx as any);
-    const created = tx.testRunCaseDataSetSnapshot.create.mock.calls[0][0].data;
+    const created =
+      tx.testRunCaseDataSetSnapshot.upsert.mock.calls[0][0].create;
     expect(created.sourceDataSetId).toBeNull();
     expect(created.sourceDataSetName).toBe("(no dataset)");
     expect(created.rowsJson).toEqual([]);
@@ -279,5 +289,78 @@ describe("materializeIterations (mocked tx)", () => {
     expect(onProgress.mock.calls.map((c) => c[0].processedCases)).toEqual([
       2, 4, 5,
     ]);
+  });
+
+  const oneCase = (dataset: object, parameters: object[] = []) =>
+    buildTx({
+      testRunCases: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 50,
+            repositoryCaseId: 200,
+            repositoryCase: { id: 200, name: "C", projectId: 100 },
+          },
+        ]),
+        update: vi.fn(),
+      },
+      testCaseParameter: {
+        findMany: vi.fn().mockResolvedValue(
+          parameters.map((p) => ({
+            defaultValue: null,
+            lookupDataSetId: null,
+            ...p,
+          }))
+        ),
+      },
+      dataSet: { findFirst: vi.fn().mockResolvedValue(dataset) },
+    });
+
+  it("fills in defaults, leaves out values of deleted parameters and closes index gaps", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [
+          { id: 3, rowIndex: 4, label: null, valuesJson: { a: "", gone: "s" } },
+          { id: 4, rowIndex: 9, label: null, valuesJson: { a: "x", b: false } },
+        ],
+      },
+      [
+        { name: "a", defaultValue: "d" },
+        { name: "b", defaultValue: true },
+      ]
+    );
+    await materializeIterations(1, tx as any);
+    const { data } = tx.testRunCaseIteration.createMany.mock.calls[0][0];
+    expect(data.map((row: any) => [row.rowIndex, row.valuesJson])).toEqual([
+      [0, { a: "d", b: true }],
+      [1, { a: "x", b: false }],
+    ]);
+  });
+
+  it("reuses the indexes of a case put back into the run", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "new", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    tx.testRunCaseIteration.findMany.mockResolvedValue([
+      { id: 81, rowIndex: 0 },
+      { id: 82, rowIndex: 1 },
+    ]);
+    await materializeIterations(1, tx as any);
+    expect(tx.testRunCaseIteration.updateMany).toHaveBeenCalledWith({
+      where: { testRunCaseId: 50, isDeleted: false },
+      data: { isDeleted: true },
+    });
+    expect(tx.testRunCaseIteration.update).toHaveBeenCalledTimes(1);
+    expect(tx.testRunCaseIteration.update.mock.calls[0][0]).toMatchObject({
+      where: { id: 81 },
+      data: { label: "new", isDeleted: false, statusId: null },
+    });
+    expect(tx.testRunCaseIteration.createMany).not.toHaveBeenCalled();
   });
 });

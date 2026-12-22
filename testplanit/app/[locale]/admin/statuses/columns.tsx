@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { Status } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { IconName } from "~/types/globals";
@@ -57,7 +58,7 @@ export const getColumns = (
       cell: ({ row }) => (
         <div className="flex space-x-2">
           <div
-            className="w-5 h-5 rounded-full"
+            className="h-5 w-5 rounded-full"
             style={{
               backgroundColor: row.original.color
                 ? row.original.color.value
@@ -215,7 +216,11 @@ export const getColumns = (
           {row.original.scope.map((scope, index) => (
             <span key={index}>
               <Tooltip>
-                <TooltipTrigger type="button" className="cursor-default">
+                <TooltipTrigger
+                  type="button"
+                  className="cursor-default"
+                  aria-label={scope.scope.name}
+                >
                   <DynamicIcon name={scope.scope.icon as IconName} size={20} />
                 </TooltipTrigger>
                 <TooltipContent>
@@ -250,32 +255,22 @@ export const getColumns = (
       enableSorting: false,
       enableHiding: false,
       meta: { isPinned: "right" },
-      size: 80,
+      size: actionsColumnSize(2),
       cell: ({ row }) => (
-        <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
-          {row.original.systemName === "untested" ? (
-            <Button
-              variant="ghost"
-              className="px-2 py-1 h-auto text-muted-foreground cursor-not-allowed"
-              disabled
-              aria-label={tCommon("actions.edit")}
-            >
-              <SquarePen className="h-5 w-5" />
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              className="px-2 py-1 h-auto"
-              onClick={() => onEditStatus?.(row.original)}
-              aria-label={tCommon("actions.edit")}
-            >
-              <SquarePen className="h-5 w-5" />
-            </Button>
-          )}
+        <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
+          <Button
+            variant="ghost"
+            className="h-auto px-2 py-1"
+            onClick={() => onEditStatus?.(row.original)}
+            aria-label={tCommon("actions.edit")}
+            data-testid={`edit-status-${row.original.systemName}`}
+          >
+            <SquarePen className="h-5 w-5" />
+          </Button>
           {row.original.systemName !== "untested" ? (
             <Button
               variant="destructive"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onDeleteStatus?.(row.original)}
               aria-label={tCommon("actions.delete")}
             >
@@ -284,7 +279,7 @@ export const getColumns = (
           ) : (
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto text-muted-foreground cursor-not-allowed"
+              className="h-auto cursor-not-allowed px-2 py-1 text-muted-foreground"
               disabled
               aria-label={tCommon("actions.delete")}
             >

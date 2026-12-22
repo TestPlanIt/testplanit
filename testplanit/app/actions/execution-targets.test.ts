@@ -1,6 +1,17 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { mockRepositoryGranted, mockEnsureRepositoryGrant } = vi.hoisted(() => ({
+  mockRepositoryGranted: vi.fn().mockResolvedValue(true),
+  mockEnsureRepositoryGrant: vi.fn().mockResolvedValue(undefined),
+}));
+// The project is on the repository's list unless a test says otherwise.
+vi.mock("~/lib/services/connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/connectionGrants")>()),
+  codeRepositoryGranted: mockRepositoryGranted,
+  ensureCodeRepositoryGrant: mockEnsureRepositoryGrant,
+}));
+
 vi.mock("~/server/auth", () => ({
   authOptions: {},
   getServerAuthSession: vi.fn(),
@@ -25,6 +36,7 @@ vi.mock("~/lib/db", () => ({
     codeRepository: { findFirst: vi.fn() },
     configurations: { findMany: vi.fn() },
     $executeRaw: vi.fn(),
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn("tx")),
   },
 }));
 
@@ -285,6 +297,78 @@ describe("execution-targets actions", () => {
         fakeEncrypt(JSON.stringify({ personalAccessToken: "ghp_supersecret" }))
       );
       expect(JSON.stringify(data)).not.toContain("ghp_supersecret");
+    });
+
+    it("refuses a repository that is limited to other projects", async () => {
+      asManager();
+      findRepo.mockResolvedValue({ id: REPO_ID, provider: "GITLAB" });
+      mockRepositoryGranted.mockResolvedValueOnce(false);
+
+      const result = await createExecutionTarget(PROJECT_ID, {
+        name: "Gitlab Pipeline Runner",
+        provider: "GITLAB_CI",
+        codeRepositoryId: REPO_ID,
+        workflowRef: null,
+        defaultRef: "main",
+        url: null,
+        staticInputs: {},
+        paramSchema: [],
+        timeoutMinutes: 120,
+        rotateSecret: false,
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: "automation.settings.errors.repositoryNotGranted",
+      });
+      expect(mockRepositoryGranted).toHaveBeenCalledWith(
+        expect.anything(),
+        REPO_ID,
+        PROJECT_ID
+      );
+      expect(createTarget).not.toHaveBeenCalled();
+    });
+
+    it("puts the project on a limited repository's list when a system admin creates the target", async () => {
+      mockedSession.mockResolvedValue({
+        user: { id: "admin-1", name: "Admin", access: "ADMIN" },
+      } as any);
+      mockedCanManage.mockResolvedValue(true);
+      findRepo.mockResolvedValue({ id: REPO_ID, provider: "GITLAB" });
+      createTarget.mockImplementation(async (args: any) =>
+        targetRow({
+          provider: args.data.provider,
+          url: null,
+          credentials: null,
+          codeRepository: {
+            id: REPO_ID,
+            name: "group/app",
+            provider: "GITLAB",
+          },
+        })
+      );
+
+      const result = await createExecutionTarget(PROJECT_ID, {
+        name: "Gitlab Pipeline Runner",
+        provider: "GITLAB_CI",
+        codeRepositoryId: REPO_ID,
+        workflowRef: null,
+        defaultRef: "main",
+        url: null,
+        staticInputs: {},
+        paramSchema: [],
+        timeoutMinutes: 120,
+        rotateSecret: false,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockEnsureRepositoryGrant).toHaveBeenCalledWith(
+        "tx",
+        REPO_ID,
+        PROJECT_ID
+      );
+      // A system admin is not asked whether the project is on the list.
+      expect(mockRepositoryGranted).not.toHaveBeenCalled();
     });
 
     it("creates a GitLab target on a registered repository that no QuickScript or Impact config links to the project", async () => {
@@ -956,6 +1040,42 @@ describe("execution-targets actions", () => {
           changes: { isEnabled: { old: true, new: false } },
         })
       );
+    });
+
+    it("does not switch a target back on while its repository is limited to other projects", async () => {
+      asManager();
+      mockTargetLookup({
+        id: TARGET_ID,
+        projectId: PROJECT_ID,
+        name: "N",
+        codeRepositoryId: REPO_ID,
+      });
+      mockRepositoryGranted.mockResolvedValueOnce(false);
+
+      const result = await setExecutionTargetEnabled(TARGET_ID, true);
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: "automation.settings.errors.repositoryNotGranted",
+      });
+      expect(updateTarget).not.toHaveBeenCalled();
+    });
+
+    it("still switches such a target off", async () => {
+      asManager();
+      mockTargetLookup({
+        id: TARGET_ID,
+        projectId: PROJECT_ID,
+        name: "N",
+        codeRepositoryId: REPO_ID,
+      });
+      mockRepositoryGranted.mockResolvedValue(false);
+      updateTarget.mockResolvedValue(targetRow({ isEnabled: false }));
+
+      const result = await setExecutionTargetEnabled(TARGET_ID, false);
+
+      expect(result).toMatchObject({ success: true });
+      mockRepositoryGranted.mockResolvedValue(true);
     });
 
     it("soft-deletes and disables rather than removing the row", async () => {

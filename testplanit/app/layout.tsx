@@ -8,6 +8,7 @@ import "~/styles/globals.css";
 import { getAppUrl } from "~/lib/appUrl";
 import { withBasePath } from "~/lib/basePath";
 import { CSP_NONCE_HEADER } from "~/lib/contentSecurityPolicy";
+import { PREVIEW_IMAGE } from "~/lib/linkPreview";
 
 export const metadata: Metadata = {
   title: {
@@ -31,6 +32,7 @@ export const metadata: Metadata = {
     description:
       "Streamline your software testing with TestPlanIt's powerful test case management, execution tracking, and comprehensive reporting tools.",
     siteName: "TestPlanIt",
+    images: [PREVIEW_IMAGE],
     locale: "en_US",
     type: "website",
   },
@@ -39,6 +41,7 @@ export const metadata: Metadata = {
     title: "TestPlanIt - Modern Test Management Platform",
     description:
       "Streamline your software testing with TestPlanIt's powerful test case management, execution tracking, and comprehensive reporting tools.",
+    images: [PREVIEW_IMAGE],
   },
 };
 
@@ -94,7 +97,7 @@ export default async function RootLayout({
           body. That keeps `document.body.getBoundingClientRect().top` at 0, which
           the onboarding tour's spotlight positioning relies on to align with its
           target elements. */}
-      <body className="flow-root text-foreground bg-background underline:text-link w-full">
+      <body className="underline:text-link flow-root w-full bg-background text-foreground">
         {children}
       </body>
     </html>

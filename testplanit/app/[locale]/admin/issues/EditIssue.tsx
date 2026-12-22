@@ -140,7 +140,7 @@ export function EditIssue({ issue, open, onClose }: EditIssueProps) {
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="issue.name" />
                   </FormLabel>
@@ -175,7 +175,7 @@ export function EditIssue({ issue, open, onClose }: EditIssueProps) {
                   <FormLabel className="flex items-center">
                     {tCommon("fields.title")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="issue.title" />
                   </FormLabel>
@@ -205,7 +205,7 @@ export function EditIssue({ issue, open, onClose }: EditIssueProps) {
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

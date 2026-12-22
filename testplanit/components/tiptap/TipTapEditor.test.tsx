@@ -15,17 +15,8 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-// Mock ZenStack hooks
-vi.mock("@zenstackhq/tanstack-query/react", () => ({
-  useClientQueries: () => ({
-    projectLlmIntegration: {
-      useFindMany: () => ({
-        data: [], // No LLM integrations by default
-        isLoading: false,
-        error: null,
-      }),
-    },
-  }),
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 // Mock the CSS module

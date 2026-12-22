@@ -2,6 +2,8 @@
  * Base interface for all issue tracking integration adapters
  */
 
+import type { IssueTemplate } from "../issueTemplates";
+
 export interface IssueAdapterCapabilities {
   createIssue: boolean;
   updateIssue: boolean;
@@ -78,6 +80,14 @@ export interface IssueSearchOptions {
    * page as a client-side fallback. See SyncService.performProjectImport.
    */
   issueTypeIds?: string[];
+  /**
+   * Restrict a search/import to issues carrying at least one of these labels,
+   * for a project that classifies requirements by label. Unlike `labels`,
+   * which an adapter may treat as "all of". An adapter that cannot express it
+   * ignores it, and the import orchestrator applies the predicate to each
+   * returned page.
+   */
+  anyOfLabels?: string[];
 }
 
 /**
@@ -174,6 +184,13 @@ export interface IssueData {
    * guard, surfaced here for the membership-import path (D-14).
    */
   parent?: { id: string; key?: string };
+  /**
+   * The tracker project the issue belongs to, by the id and key the
+   * project list gives it. A value is set only when it names one project on
+   * the tracker: a repository's short name, which several owners can share,
+   * is left out.
+   */
+  project?: { id?: string; key?: string };
   createdAt: Date;
   updatedAt: Date;
   url?: string;
@@ -226,6 +243,8 @@ export interface CreateIssueMetadata {
     title: string;
     state: string;
     dueOn?: string | null;
+    /** The id `getExternalMilestones` gives the same milestone. */
+    externalId?: string;
   }>;
   assignees: Array<{
     id: string;
@@ -238,6 +257,31 @@ export interface CreateIssueMetadata {
     description?: string | null;
     color?: string | null;
   }>;
+  /** The tracker's own issue fields, where it defines them per project. */
+  fields?: CreateIssueField[];
+  /** The project's issue templates and issue forms. */
+  templates?: IssueTemplate[];
+  /** False when the project asks for every issue to start from a template. */
+  blankIssuesEnabled?: boolean;
+}
+
+/** Stands for "issues without a type" in `CreateIssueField.pinnedTo`. */
+export const NO_ISSUE_TYPE = "";
+
+/** A tracker field the create form renders and sends back by `key`. */
+export interface CreateIssueField {
+  key: string;
+  name: string;
+  required: boolean;
+  schema: { type: "string" | "number" | "date" | "option" | "array" };
+  input?: "date" | "multiselect";
+  allowedValues?: Array<{ id: string; name: string }>;
+  /**
+   * The issue type ids the tracker shows the field on by default, with
+   * `NO_ISSUE_TYPE` for issues that have none. The form offers the rest
+   * on request.
+   */
+  pinnedTo: string[];
 }
 
 export interface AuthenticationData {
@@ -251,6 +295,13 @@ export interface AuthenticationData {
   expiresAt?: Date;
   email?: string;
   apiToken?: string;
+  /** `apiKey` is a GitHub App installation token, which is no user's. */
+  installation?: boolean;
+  /**
+   * Returns a fresh `apiKey` when the current one is about to expire, for a
+   * credential the adapter can renew by itself.
+   */
+  renew?: () => Promise<{ apiKey: string; expiresAt?: Date }>;
 }
 
 export interface WebhookData {
@@ -378,6 +429,19 @@ export interface IssueAdapter {
   getIssueComments?(issueId: string): Promise<IssueComment[]>;
 
   /**
+   * Write a comment the issue should hold once. `marker` is the text the
+   * body starts with: the comment that already starts with it is replaced,
+   * and one is added when the issue has none. Throws when the tracker
+   * cannot be read or refuses the write. Adapters that cannot edit a
+   * comment omit this method.
+   */
+  upsertIssueComment?(
+    issueId: string,
+    marker: string,
+    body: string
+  ): Promise<{ id?: string; created: boolean; changed: boolean }>;
+
+  /**
    * Fetch time-based tracker artifacts (Jira Fix Versions / Sprints, or the
    * provider's equivalent) for milestone sync. Adapters without the
    * `milestones` capability omit this method and declare `milestones: false`.
@@ -398,6 +462,8 @@ export interface IssueAdapter {
     items: ExternalMilestone[];
     hasMore: boolean;
     nextPageToken?: string;
+    /** Why part of the answer is missing, when the rest could be read. */
+    warnings?: string[];
   }>;
 
   /**
@@ -457,7 +523,7 @@ export interface IssueAdapter {
    */
   getIssueTypes?(
     projectId: string
-  ): Promise<Array<{ id: string; name: string }>>;
+  ): Promise<Array<{ id: string; name: string; color?: string }>>;
 
   /**
    * Get fields for a specific issue type
@@ -474,6 +540,15 @@ export interface IssueAdapter {
    * form can offer for one tracker project. Adapters whose trackers take
    * none of these omit the method.
    */
+  /**
+   * A tracker project's labels as `{ id, name, color }` with `id === name`,
+   * for a tracker whose projects may classify requirements by label instead
+   * of by issue type (GitLab).
+   */
+  getProjectLabels?(
+    projectKey: string
+  ): Promise<Array<{ id: string; name: string; color?: string }>>;
+
   getCreateIssueMetadata?(projectKey: string): Promise<CreateIssueMetadata>;
 
   /**

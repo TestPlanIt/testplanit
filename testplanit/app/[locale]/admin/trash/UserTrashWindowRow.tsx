@@ -72,7 +72,7 @@ export function UserTrashWindowRow() {
       >
         {t("label")}
         <sup>
-          <Asterisk className="w-3 h-3 text-destructive" />
+          <Asterisk className="h-3 w-3 text-destructive" />
         </sup>
         <HelpPopover helpKey="userTrashWindow" />
       </Label>

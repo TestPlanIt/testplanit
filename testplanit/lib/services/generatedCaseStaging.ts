@@ -13,6 +13,8 @@ import {
   type StagingTemplateField,
 } from "~/lib/services/stagedCaseFromGenerated";
 import { getAuthDb } from "~/lib/zenstack";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 
 /**
  * Stage generated test cases: one staged case (a saved CaseDraft) per
@@ -107,7 +109,18 @@ export async function stageGeneratedTestCasesForUser(
   // that names one points at the same row.
   const tagIdByName = new Map<string, number>();
   if (data.autoGenerateTags) {
+    // Creating a tag takes Add/Edit on Tags; without it only the tags that
+    // already exist are put on the staged cases.
+    const mayCreateTags = await userMayCreateTags(userId);
     for (const name of uniqueTagNames(data.testCases)) {
+      if (!mayCreateTags) {
+        const existing = await db.tags.findFirst({
+          where: { name, isDeleted: false },
+          select: { id: true },
+        });
+        if (existing) tagIdByName.set(name, existing.id);
+        continue;
+      }
       const tag = await db.tags.upsert({
         where: { name },
         create: { name, isDeleted: false },
@@ -122,8 +135,22 @@ export async function stageGeneratedTestCasesForUser(
   // issue is upserted through the reviewed shell writer (the same path the
   // import takes); an internal one is looked up project-scoped so a crafted
   // id cannot reach another project's issue, and left unlinked if missing.
+  // Without Add/Edit on Issues only a requirement is linked, and no issue is
+  // created.
+  const linksIssues = await userMayEditIssues(userId, data.projectId);
   let issueIds: number[] = [];
-  if (data.issue) {
+  if (data.issue && !linksIssues) {
+    const requirement = await db.issue.findFirst({
+      where: {
+        externalId: data.issue.externalId,
+        integrationId: data.issue.integrationId,
+        isRequirement: true,
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+    if (requirement) issueIds = [requirement.id];
+  } else if (data.issue) {
     const shell = await upsertLinkedIssueShell(baseDb, {
       externalId: data.issue.externalId,
       integrationId: data.issue.integrationId,
@@ -151,6 +178,7 @@ export async function stageGeneratedTestCasesForUser(
       where: {
         id: data.linkIssueId,
         isDeleted: false,
+        ...(linksIssues ? {} : { isRequirement: true }),
         ...issueInProjectWhere(data.projectId),
       },
       select: { id: true },

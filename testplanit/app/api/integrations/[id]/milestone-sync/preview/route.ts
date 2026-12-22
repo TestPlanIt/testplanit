@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { authorizeProjectMilestoneSyncAdmin } from "~/lib/integrations/importAuthorization";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const VALID_KINDS = new Set(["RELEASE", "ITERATION"]);
 
@@ -15,7 +16,7 @@ const VALID_KINDS = new Set(["RELEASE", "ITERATION"]);
  * import picker (17-06) can show what's available before anything is
  * imported. Project-ADMIN gated (T-17-05-01).
  */
-export const GET = withAuditContext(
+const handleGET = withAuditContext(
   async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
     try {
       const session = await getServerSession(authOptions);
@@ -134,6 +135,7 @@ export const GET = withAuditContext(
 
       const byId = new Map<string, any>();
       const fetchErrors: string[] = [];
+      const partialWarnings: string[] = [];
       for (const mapping of mappings) {
         const sourceProject = {
           id: mapping.id,
@@ -158,6 +160,9 @@ export const GET = withAuditContext(
               byId.set(item.id, { ...item, sourceProjects: [sourceProject] });
             }
           }
+          for (const warning of result.warnings ?? []) {
+            partialWarnings.push(`${sourceProject.key}: ${warning}`);
+          }
         } catch (error: any) {
           fetchErrors.push(
             `${sourceProject.key}: ${error?.message ?? "fetch failed"}`
@@ -171,10 +176,11 @@ export const GET = withAuditContext(
         return NextResponse.json({ error: fetchErrors[0] }, { status: 500 });
       }
 
+      const warnings = [...fetchErrors, ...partialWarnings];
       return NextResponse.json({
         items: Array.from(byId.values()),
         hasMore: false,
-        ...(fetchErrors.length > 0 ? { warnings: fetchErrors } : {}),
+        ...(warnings.length > 0 ? { warnings } : {}),
       });
     } catch (error: any) {
       console.error("Error previewing milestone sync:", error);
@@ -185,3 +191,5 @@ export const GET = withAuditContext(
     }
   }
 );
+
+export const GET = withRequestRouting(handleGET);

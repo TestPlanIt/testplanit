@@ -20,6 +20,7 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
   parseAndValidateTestCases,
   type GeneratedTestCase,
   type GenerationContext,
@@ -28,6 +29,7 @@ import {
   type ParseWarning,
   type TemplateData,
 } from "./shared";
+import { withFieldGuidance } from "./fieldGuidance";
 import { makeRelatedCaseFinder } from "./related-cases";
 
 export interface GenerateTestCasesParams {
@@ -42,6 +44,11 @@ export interface GenerateTestCasesParams {
   issueRef?: IssueCaseLinkRef;
   /** Used for LLM usage attribution (LlmRequest.userId). */
   userId: string;
+  /**
+   * A prompt configuration the caller names itself (a webhook action's). It
+   * is tried before the template's and the project's.
+   */
+  promptConfigId?: string;
   /**
    * Tenant whose search index holds the project's cases. Workers pass the
    * job's tenant; web routes default to this instance's.
@@ -78,15 +85,17 @@ export async function generateTestCasesForProject(
   const {
     projectId,
     issue,
-    template,
+    template: requestedTemplate,
     context,
     quantity,
     autoGenerateTags,
     includeParameters,
     issueRef,
     userId,
+    promptConfigId,
     tenantId = getCurrentTenantId(),
   } = params;
+  const template = await withFieldGuidance(requestedTemplate);
 
   const manager = LlmManager.getInstance(baseDb);
 
@@ -94,7 +103,8 @@ export async function generateTestCasesForProject(
   const resolver = new PromptResolver(baseDb);
   const resolvedPrompt = await resolver.resolve(
     LLM_FEATURES.TEST_CASE_GENERATION,
-    projectId
+    projectId,
+    { templateId: requestedTemplate.id, promptConfigId }
   );
 
   // Resolve LLM integration via 3-tier chain
@@ -181,7 +191,9 @@ export async function generateTestCasesForProject(
               tenantId,
             },
           },
-          contextTokenBudget
+          contextTokenBudget,
+          "full",
+          { optionFields: optionFieldsOf(template) }
         )
       : [];
 

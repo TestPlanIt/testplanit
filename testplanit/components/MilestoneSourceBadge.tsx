@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
@@ -20,12 +21,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ExternalLink, Unlink } from "lucide-react";
+import { ExternalLink, RefreshCw, Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "~/lib/navigation";
-import { siGithub, siJira } from "simple-icons";
+import {
+  siGithub,
+  siGitlab,
+  siJira,
+  siOpenproject,
+  siRedmine,
+} from "simple-icons";
 import { toast } from "sonner";
+import { GiteaPlatformIcon } from "@/components/shared/gitea-family-icon";
+import { MantisBTIcon } from "@/components/shared/mantisbt-icon";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { providerDisplayName } from "~/lib/integrations/providerDisplayName";
 import { safeExternalUrl } from "~/utils/externalUrl";
 import { apiFetch } from "~/lib/basePath";
 
@@ -149,7 +159,17 @@ export function resolveMilestoneProjectSpace(
   return { name, short };
 }
 
-/** The tracker's mark: GitHub's for GitHub milestones, Jira's otherwise. */
+const AZURE_DEVOPS_PATH =
+  "M17,4v9.74l-4,3.28-6.2-2.26V17L3.29,12.41l10.23.8V4.44Zm-3.41.49L7.85,1V3.29L2.58,4.84,1,6.87v4.61l2.26,1V6.57Z";
+
+const SIMPLE_ICON_GLYPHS: Record<string, { path: string; color: string }> = {
+  GITHUB: { path: siGithub.path, color: "text-foreground" },
+  GITLAB: { path: siGitlab.path, color: "text-[#FC6D26]" },
+  REDMINE: { path: siRedmine.path, color: "text-[#B32024]" },
+  OPENPROJECT: { path: siOpenproject.path, color: "text-[#0770B8]" },
+};
+
+/** The tracker's mark; a provider without one of its own shows Jira's. */
 export function TrackerGlyph({
   provider,
   className = "h-3 w-3",
@@ -157,34 +177,42 @@ export function TrackerGlyph({
   provider: string;
   className?: string;
 }) {
-  if (provider === "GITHUB") {
+  const glyph = SIMPLE_ICON_GLYPHS[provider];
+  if (glyph) {
     return (
       <svg
         viewBox="0 0 24 24"
-        className={`${className} text-foreground`}
+        className={`${className} ${glyph.color}`}
         fill="currentColor"
         aria-hidden="true"
       >
-        <path d={siGithub.path} />
+        <path d={glyph.path} />
+      </svg>
+    );
+  }
+  if (provider === "GITEA") {
+    return <GiteaPlatformIcon className={className} />;
+  }
+  if (provider === "MANTISBT") {
+    return <MantisBTIcon className={`${className} text-[#59A635]`} />;
+  }
+  if (provider === "AZURE_DEVOPS") {
+    return (
+      <svg
+        viewBox="0 0 18 18"
+        className={`${className} text-[#0078D7]`}
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d={AZURE_DEVOPS_PATH} />
       </svg>
     );
   }
   return <JiraGlyph className={className} />;
 }
 
-/** The provider segment of the badge label. */
-export function useMilestoneProviderLabel(provider: string): string {
-  const t = useTranslations("milestones");
-  return provider === "GITHUB"
-    ? t("sync.providerGitHub")
-    : t("sync.providerJira");
-}
-
-/**
- * Exported so the requirements provenance badge renders the same Jira mark
- * rather than keeping a second copy of the path data.
- */
-export function JiraGlyph({ className = "h-3 w-3" }: { className?: string }) {
+/** Jira's mark, also drawn for a provider that has none of its own. */
+function JiraGlyph({ className = "h-3 w-3" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -213,7 +241,7 @@ function RemovedOrMergedBadge({
 }: MilestoneSourceBadgeProps & { providerKey: string }) {
   const t = useTranslations("milestones");
   const router = useRouter();
-  const provider = useMilestoneProviderLabel(providerKey);
+  const provider = providerDisplayName(providerKey);
   const isMerged = milestone.externalState === "merged";
 
   // Only look up the merge target when we actually need it — this query is
@@ -249,7 +277,7 @@ function RemovedOrMergedBadge({
       role={isLinkable ? "link" : undefined}
       title={label}
       aria-label={label}
-      className={`text-xs max-w-full gap-1 whitespace-nowrap text-muted-foreground cursor-default ${
+      className={`max-w-full cursor-default gap-1 text-xs whitespace-nowrap text-muted-foreground ${
         isLinkable ? "cursor-pointer hover:bg-secondary/40" : ""
       } ${className ?? ""}`}
       onClick={
@@ -277,7 +305,8 @@ function RemovedOrMergedBadge({
 
 /**
  * Gives a rendered badge its project-admin dropdown ("Open in {provider}" /
- * "Unlink from {provider}") and the unlink confirmation. Split out of
+ * "Sync now" / "Unlink from {provider}") and the unlink confirmation. Split
+ * out of
  * {@link MilestoneSourceBadge} so the permissions fetch and unlink machinery
  * only mount where the menu can actually appear — a picker rendering a badge
  * per option pays for none of it. Non-admins get the badge back untouched.
@@ -302,11 +331,55 @@ function SourceBadgeWithUnlinkMenu({
   const t = useTranslations("milestones");
   const tCommon = useTranslations("common");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isUnlinking, setIsUnlinking] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const { isProjectAdmin } = useProjectPermissions(projectId ?? 0);
 
-  const provider = useMilestoneProviderLabel(providerKey);
+  const provider = providerDisplayName(providerKey);
+
+  // The page's live stream also reports these changes, but only to a page
+  // that was already connected when they happened.
+  const refreshMilestoneData = () => {
+    void queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = JSON.stringify(query.queryKey);
+        return key.includes("Milestones") || key.includes("MilestoneIssue");
+      },
+    });
+    router.refresh();
+  };
+
+  // "Sync now": the server reads the milestone's fields and its issues from
+  // the tracker at once, whatever was read a moment ago. This route does so
+  // for the one milestone it is given, working out the integration itself.
+  const handleSync = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await apiFetch(
+        `/api/milestones/${milestone.id}/members/overflow`,
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(
+          typeof body?.error === "string" && body.error
+            ? body.error
+            : `Sync failed with status ${res.status}`
+        );
+      }
+      toast.success(t("sync.syncSuccess", { provider }));
+      refreshMilestoneData();
+    } catch (err) {
+      console.error("Failed to sync milestone:", err);
+      toast.error(t("sync.syncError"), {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const handleUnlink = async () => {
     setIsUnlinking(true);
@@ -319,7 +392,7 @@ function SourceBadgeWithUnlinkMenu({
       }
       toast.success(t("sync.unlinkSuccess"));
       setConfirmOpen(false);
-      router.refresh();
+      refreshMilestoneData();
     } catch (err) {
       console.error("Failed to unlink milestone:", err);
       toast.error(t("sync.unlinkError"));
@@ -345,7 +418,16 @@ function SourceBadgeWithUnlinkMenu({
             data-testid="milestone-source-menu-open"
           >
             <ExternalLink className="h-4 w-4" />
-            {tCommon("ui.issues.openInJira")}
+            {tCommon("ui.issues.openInExternalSystem", { provider })}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={isSyncing}
+            className="gap-1"
+            onClick={() => void handleSync()}
+            data-testid="milestone-source-menu-sync"
+          >
+            <RefreshCw className="h-4 w-4" />
+            {t("sync.syncNow")}
           </DropdownMenuItem>
           <DropdownMenuItem
             className="gap-1 text-destructive focus:text-destructive-text"
@@ -456,7 +538,7 @@ export function MilestoneSourceBadge({
   const isLocal =
     milestone.integrationId == null && milestone.detachedAt == null;
 
-  const provider = useMilestoneProviderLabel(providerKey);
+  const provider = providerDisplayName(providerKey);
   const kind =
     milestone.externalKind === "RELEASE"
       ? t("import.kindRelease")
@@ -577,7 +659,7 @@ export function MilestoneSourceBadge({
       {trackerUrl && (
         <ExternalLink
           data-testid="milestone-open-in-tracker"
-          className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100"
         />
       )}
     </>
@@ -588,9 +670,13 @@ export function MilestoneSourceBadge({
       data-testid="milestone-source-badge"
       variant="outline"
       role={trackerUrl ? "link" : undefined}
-      title={trackerUrl ? tCommon("ui.issues.openInJira") : badgeLabel}
+      title={
+        trackerUrl
+          ? tCommon("ui.issues.openInExternalSystem", { provider })
+          : badgeLabel
+      }
       aria-label={badgeLabel}
-      className={`text-xs max-w-full gap-1 whitespace-nowrap group ${
+      className={`group max-w-full gap-1 text-xs whitespace-nowrap ${
         asMenuTrigger || trackerUrl
           ? "cursor-pointer hover:bg-secondary/80"
           : "cursor-default"
@@ -618,7 +704,7 @@ export function MilestoneSourceBadge({
         aria-hidden="true"
         className="invisible h-0 overflow-hidden"
       >
-        <Badge variant="outline" className="text-xs gap-1 whitespace-nowrap">
+        <Badge variant="outline" className="gap-1 text-xs whitespace-nowrap">
           <span data-seg="icon" className="flex items-center">
             <TrackerGlyph provider={providerKey} />
           </span>

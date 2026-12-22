@@ -19,10 +19,12 @@ import {
   buildUserPrompt,
   extractStreamedTestCases,
   fetchExistingCasesContext,
+  optionFieldsOf,
   fetchLinkedIssuesContext,
   type GenerationContext,
   type IssueData,
 } from "@/api/llm/generate-test-cases/shared";
+import { withFieldGuidance } from "@/api/llm/generate-test-cases/fieldGuidance";
 import { makeRelatedCaseFinder } from "@/api/llm/generate-test-cases/related-cases";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -37,6 +39,7 @@ import {
   resolveAttachmentImageMime,
   resolveIssueAttachmentImages,
 } from "@/api/llm/generate-test-cases/context-image-sources";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Token-authenticated streaming generation for the Jira panel. The browser
@@ -45,7 +48,7 @@ import {
  * project/issue). Cases are parsed server-side and streamed as `case` SSE
  * events so the panel doesn't need any JSON-extraction logic.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const payload = verifyForgeStreamToken(req.headers.get("X-Forge-Token"));
   if (!payload) {
     return NextResponse.json(
@@ -131,7 +134,7 @@ export async function POST(req: NextRequest) {
           send(controller, { type: "error", message: "Template not found" });
           return;
         }
-        const template = loaded.template;
+        const template = await withFieldGuidance(loaded.template);
 
         send(controller, { type: "stage", stage: "resolving" });
 
@@ -139,7 +142,8 @@ export async function POST(req: NextRequest) {
         const resolver = new PromptResolver(baseDb);
         const resolvedPrompt = await resolver.resolve(
           LLM_FEATURES.TEST_CASE_GENERATION,
-          projectId
+          projectId,
+          { templateId }
         );
         const resolved = await manager.resolveIntegration(
           LLM_FEATURES.TEST_CASE_GENERATION,
@@ -336,7 +340,9 @@ export async function POST(req: NextRequest) {
                     tenantId: getCurrentTenantId(),
                   },
                 },
-                caseContextBudget
+                caseContextBudget,
+                "full",
+                { optionFields: optionFieldsOf(template) }
               )
             : [];
 
@@ -479,6 +485,10 @@ export async function POST(req: NextRequest) {
   });
 }
 
-export async function OPTIONS() {
+export const POST = withRequestRouting(handlePOST);
+
+async function handleOPTIONS() {
   return new Response(null, { status: 200, headers: FORGE_CORS_HEADERS });
 }
+
+export const OPTIONS = withRequestRouting(handleOPTIONS);

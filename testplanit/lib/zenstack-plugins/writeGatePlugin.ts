@@ -2,8 +2,11 @@
 //
 // The checks a write through the model API (/api/model) has to pass that the
 // access rules cannot express: who may complete a run or a session, which
-// workflow state changes need an approved review, and how long a recorded
-// result and its step results can still be edited or deleted.
+// workflow state changes need an approved review, how long a recorded
+// result and its step results can still be edited or deleted, who may set a
+// restricted field's value, who may create an issue or attach and detach
+// one, and which projects may link a connection that is limited to selected
+// projects.
 //
 // They run here, on the rows a statement changed, and not on the request,
 // because one row can be reached by many requests: the model's own update,
@@ -32,6 +35,10 @@
 // the user may close in a project, is worked out by the route before the
 // handler starts and handed over in the frame.
 //
+// It writes in one case only, through the same client: a system
+// administrator's link to a limited connection puts the project on that
+// connection's list (checkConnectionGrants).
+//
 // It only acts inside the frame the model API route opens
 // (lib/modelApiWriteGate.ts). Nothing reachable from here may import
 // ~/lib/db or ~/lib/zenstack at module scope: the clients are built while
@@ -44,6 +51,18 @@ import {
   rejectModelApiWrite,
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
+import {
+  comparableResultValue,
+  isBlankResultValue,
+  restrictedCaseFieldMessage,
+  restrictedResultFieldMessage,
+} from "~/lib/restrictedFieldGuard";
+import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  EXTERNAL_PROJECT_NOT_GRANTED_MESSAGE,
+  INTEGRATION_NOT_GRANTED_MESSAGE,
+  externalProjectAllowed,
+} from "~/lib/services/connectionGrants";
 import type { TxClient } from "~/lib/zenstack";
 import type { ReviewEntityType } from "~/zenstack/models";
 
@@ -63,13 +82,104 @@ const STATE_CHECKED: Record<
   Sessions: { entityType: "SESSION", scope: "SESSIONS" },
 };
 
-const COMPLETION_CHECKED: Record<
-  string,
-  { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" }
-> = {
+type CompletionChecked = {
+  entityType: "RUN" | "SESSION" | "MILESTONE";
+  area: "TestRuns" | "Sessions" | "Milestones";
+};
+
+const COMPLETION_CHECKED: Record<string, CompletionChecked> = {
   TestRuns: { entityType: "RUN", area: "TestRuns" },
   Sessions: { entityType: "SESSION", area: "Sessions" },
+  // Completing a milestone has its own route; this covers the completed flag
+  // written directly, which is also how a milestone is reopened.
+  Milestones: { entityType: "MILESTONE", area: "Milestones" },
 };
+
+/**
+ * The custom field values of results and sessions, with the table their
+ * fields are defined in. A restricted field's value takes its own permission
+ * to set, change or remove.
+ */
+const VALUE_CHECKED: Record<string, { fieldTable: string }> = {
+  ResultFieldValues: { fieldTable: '"ResultFields"' },
+  SessionFieldValues: { fieldTable: '"CaseFields"' },
+  CaseFieldValues: { fieldTable: '"CaseFields"' },
+};
+
+/** The columns that say what a field value is and what it belongs to. */
+const VALUE_COLUMNS = [
+  "value",
+  "fieldId",
+  "sessionResultsId",
+  "testRunResultsId",
+  "sessionId",
+  "testCaseId",
+];
+
+/**
+ * What attaches an issue to something, by the name the hook sees: the join
+ * tables of the implicit relations, where A is the issue, and the link
+ * models. `ownerProjects` gives the project of what the issue is attached to.
+ */
+const ISSUE_LINKS: Record<
+  string,
+  { issueColumn: string; ownerColumn: string; ownerProjects: string }
+> = {
+  _IssueToTestRuns: {
+    issueColumn: "A",
+    ownerColumn: "B",
+    ownerProjects: `SELECT id, "projectId" FROM "TestRuns" WHERE id = ANY($1::int[])`,
+  },
+  _IssueToTestRunResults: {
+    issueColumn: "A",
+    ownerColumn: "B",
+    ownerProjects: `SELECT r.id, t."projectId"
+       FROM "TestRunResults" r JOIN "TestRuns" t ON t.id = r."testRunId"
+      WHERE r.id = ANY($1::int[])`,
+  },
+  _IssueToTestRunStepResults: {
+    issueColumn: "A",
+    ownerColumn: "B",
+    ownerProjects: `SELECT s.id, t."projectId"
+       FROM "TestRunStepResults" s
+       JOIN "TestRunResults" r ON r.id = s."testRunResultId"
+       JOIN "TestRuns" t ON t.id = r."testRunId"
+      WHERE s.id = ANY($1::int[])`,
+  },
+  _IssueToSessions: {
+    issueColumn: "A",
+    ownerColumn: "B",
+    ownerProjects: `SELECT id, "projectId" FROM "Sessions" WHERE id = ANY($1::int[])`,
+  },
+  _IssueToSessionResults: {
+    issueColumn: "A",
+    ownerColumn: "B",
+    ownerProjects: `SELECT r.id, s."projectId"
+       FROM "SessionResults" r JOIN "Sessions" s ON s.id = r."sessionId"
+      WHERE r.id = ANY($1::int[])`,
+  },
+  RepositoryCaseIssue: {
+    issueColumn: "issueId",
+    ownerColumn: "caseId",
+    ownerProjects: `SELECT id, "projectId" FROM "RepositoryCases" WHERE id = ANY($1::int[])`,
+  },
+  MilestoneIssue: {
+    issueColumn: "issueId",
+    ownerColumn: "milestoneId",
+    ownerProjects: `SELECT id, "projectId" FROM "Milestones" WHERE id = ANY($1::int[])`,
+  },
+  FailureSignatureIssue: {
+    issueColumn: "issueId",
+    ownerColumn: "signatureId",
+    ownerProjects: `SELECT id, "projectId" FROM "FailureSignature" WHERE id = ANY($1::int[])`,
+  },
+};
+
+const ISSUE_MODEL = "Issue";
+
+const SESSION_FIELDS_AREA = "SessionsRestrictedFields";
+const RUN_RESULT_FIELDS_AREA = "TestRunResultRestrictedFields";
+const CASE_FIELDS_AREA = "TestCaseRestrictedFields";
 
 const RESULT_MODEL = "TestRunResults";
 const STEP_RESULT_MODEL = "TestRunStepResults";
@@ -81,7 +191,9 @@ function isCheckedModel(model: string): boolean {
     model === RESULT_MODEL ||
     model === STEP_RESULT_MODEL ||
     STATE_CHECKED[model] !== undefined ||
-    COMPLETION_CHECKED[model] !== undefined
+    COMPLETION_CHECKED[model] !== undefined ||
+    VALUE_CHECKED[model] !== undefined ||
+    model === ISSUE_MODEL
   );
 }
 
@@ -190,7 +302,25 @@ function updateIsChecked(
   if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
   if (gate.actorAccess === ADMIN_ACCESS) return false;
   if (STATE_CHECKED[model] && columns.has("stateId")) return true;
+  if (VALUE_CHECKED[model]) {
+    return VALUE_COLUMNS.some((column) => columns.has(column));
+  }
+  if (model === ISSUE_MODEL) return columns.has("isRequirement");
   return model === RESULT_MODEL || model === STEP_RESULT_MODEL;
+}
+
+/**
+ * Whether an update of a link can re-point it: one that names the issue or
+ * what it is attached to, or whose columns cannot be read.
+ */
+function updateMovesIssueLink(model: string, queryNode: unknown): boolean {
+  const link = ISSUE_LINKS[model];
+  const columns = updatedColumns(queryNode);
+  return (
+    columns === null ||
+    columns.has(link.issueColumn) ||
+    columns.has(link.ownerColumn)
+  );
 }
 
 function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
@@ -198,6 +328,8 @@ function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
     COMPLETION_CHECKED[model] !== undefined ||
     (gate.actorAccess !== ADMIN_ACCESS &&
       (STATE_CHECKED[model] !== undefined ||
+        VALUE_CHECKED[model] !== undefined ||
+        model === ISSUE_MODEL ||
         model === RESULT_MODEL ||
         model === STEP_RESULT_MODEL))
   );
@@ -208,6 +340,11 @@ const LOCKED_TABLES: Record<string, string> = {
   RepositoryCases: '"RepositoryCases"',
   TestRuns: '"TestRuns"',
   Sessions: '"Sessions"',
+  Milestones: '"Milestones"',
+  ResultFieldValues: '"ResultFieldValues"',
+  SessionFieldValues: '"SessionFieldValues"',
+  CaseFieldValues: '"CaseFieldValues"',
+  [ISSUE_MODEL]: '"Issue"',
   [RESULT_MODEL]: '"TestRunResults"',
   [STEP_RESULT_MODEL]: '"TestRunStepResults"',
 };
@@ -296,7 +433,7 @@ async function loadReviewOffProjects(tx: Tx, projectIds: number[]) {
 
 function checkCompletion(
   gate: ModelApiWriteGate,
-  checked: { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" },
+  checked: CompletionChecked,
   action: string,
   after: Row[],
   before: Map<unknown, Row>
@@ -333,6 +470,364 @@ function checkCompletion(
       entityType: checked.entityType,
       entityIds: denied,
     });
+  }
+}
+
+/** One field value before and after a write; one side is missing on a create or a delete. */
+type ValueChange = { before?: Row; after?: Row };
+
+/**
+ * Holds a restricted field's value to Add/Edit on the restricted-fields area
+ * of what the value belongs to: Sessions Restricted Fields for a session or
+ * a session result, Test Run Result Restricted Fields for a test run result,
+ * Test Case Restricted Fields for a test case.
+ *
+ * The forms send every field of the template, the restricted ones included,
+ * so a write that leaves a restricted field as it was passes: the stored
+ * value on an edit, the field's default or nothing on a new row. Setting
+ * another value, changing it, moving the row to another field or owner, and
+ * deleting a value that was set all take the permission.
+ */
+async function checkRestrictedValues(
+  gate: ModelApiWriteGate,
+  model: string,
+  changes: ValueChange[],
+  tx: Tx
+): Promise<void> {
+  const { fieldTable } = VALUE_CHECKED[model];
+  const moved = (change: ValueChange) =>
+    change.before !== undefined &&
+    change.after !== undefined &&
+    VALUE_COLUMNS.some(
+      (column) =>
+        column !== "value" &&
+        !sameValue(change.before?.[column], change.after?.[column])
+    );
+
+  const fieldIds = distinctNumbers(
+    changes.flatMap((change) => [change.before?.fieldId, change.after?.fieldId])
+  );
+  if (fieldIds.length === 0) return;
+  const fields = await tx.$queryRawUnsafe<
+    Array<{
+      id: number;
+      displayName: string;
+      defaultValue: string | null;
+      type: string | null;
+    }>
+  >(
+    `SELECT f.id, f."displayName", f."defaultValue", t.type
+       FROM ${fieldTable} f
+       LEFT JOIN "CaseFieldTypes" t ON t.id = f."typeId"
+      WHERE f."isRestricted" AND f.id = ANY($1::int[])`,
+    fieldIds
+  );
+  if (fields.length === 0) return;
+  const fieldById = new Map(fields.map((field) => [field.id, field]));
+
+  // A value that is set: neither blank nor the field's default.
+  const isSet = (row: Row | undefined) => {
+    const field = fieldById.get(Number(row?.fieldId));
+    if (!row || !field) return undefined;
+    const type = field.type ?? "";
+    const set =
+      !isBlankResultValue(type, row.value) &&
+      comparableResultValue(type, row.value) !==
+        comparableResultValue(type, field.defaultValue);
+    return set ? field : undefined;
+  };
+
+  // The rows whose owner has to allow the write, with the field refused.
+  const needed: Array<{ row: Row; displayName: string }> = [];
+  for (const change of changes) {
+    const { before, after } = change;
+    if (before && after && !moved(change)) {
+      const field = fieldById.get(Number(after.fieldId));
+      if (!field) continue;
+      const type = field.type ?? "";
+      if (
+        comparableResultValue(type, before.value) !==
+        comparableResultValue(type, after.value)
+      ) {
+        needed.push({ row: after, displayName: field.displayName });
+      }
+      continue;
+    }
+    // A new row, a deleted one, or one moved to another field or owner:
+    // what it takes away on one side and what it sets on the other.
+    for (const row of [before, after]) {
+      const field = isSet(row);
+      if (row && field) needed.push({ row, displayName: field.displayName });
+    }
+  }
+  if (needed.length === 0) return;
+
+  const idsOf = (column: string) =>
+    distinctNumbers(needed.map(({ row }) => row[column]));
+  const projectsBy = async (sql: string, ids: number[]) => {
+    if (ids.length === 0) return new Map<number, number>();
+    const rows = await tx.$queryRawUnsafe<
+      Array<{ id: number; projectId: number }>
+    >(sql, ids);
+    return new Map(rows.map((row) => [row.id, row.projectId]));
+  };
+  const projectOfSession = await projectsBy(
+    `SELECT id, "projectId" FROM "Sessions" WHERE id = ANY($1::int[])`,
+    idsOf("sessionId")
+  );
+  const projectOfSessionResult = await projectsBy(
+    `SELECT r.id, s."projectId"
+       FROM "SessionResults" r JOIN "Sessions" s ON s.id = r."sessionId"
+      WHERE r.id = ANY($1::int[])`,
+    idsOf("sessionResultsId")
+  );
+  const projectOfRunResult = await projectsBy(
+    `SELECT r.id, t."projectId"
+       FROM "TestRunResults" r JOIN "TestRuns" t ON t.id = r."testRunId"
+      WHERE r.id = ANY($1::int[])`,
+    idsOf("testRunResultsId")
+  );
+  const projectOfCase = await projectsBy(
+    `SELECT id, "projectId" FROM "RepositoryCases" WHERE id = ANY($1::int[])`,
+    idsOf("testCaseId")
+  );
+
+  const allowed = (area: string, projectId: number | undefined) =>
+    projectId !== undefined &&
+    gate.restrictedFieldProjects?.get(area)?.has(projectId) === true;
+  for (const { row, displayName } of needed) {
+    const owners: Array<[string, number | undefined]> = [];
+    const sessionId = numberOrNull(row.sessionId);
+    const sessionResultsId = numberOrNull(row.sessionResultsId);
+    const testRunResultsId = numberOrNull(row.testRunResultsId);
+    if (sessionId !== null) {
+      owners.push([SESSION_FIELDS_AREA, projectOfSession.get(sessionId)]);
+    }
+    if (sessionResultsId !== null) {
+      owners.push([
+        SESSION_FIELDS_AREA,
+        projectOfSessionResult.get(sessionResultsId),
+      ]);
+    }
+    if (testRunResultsId !== null) {
+      owners.push([
+        RUN_RESULT_FIELDS_AREA,
+        projectOfRunResult.get(testRunResultsId),
+      ]);
+    }
+    const testCaseId = numberOrNull(row.testCaseId);
+    if (testCaseId !== null) {
+      owners.push([CASE_FIELDS_AREA, projectOfCase.get(testCaseId)]);
+    }
+    // A value that belongs to nothing known is nobody's to set here.
+    if (
+      owners.length === 0 ||
+      owners.some(([area, projectId]) => !allowed(area, projectId))
+    ) {
+      throw rejectModelApiWrite(gate, {
+        code: "RESTRICTED_FIELD",
+        message:
+          model === "CaseFieldValues"
+            ? restrictedCaseFieldMessage(displayName)
+            : restrictedResultFieldMessage(displayName),
+      });
+    }
+  }
+}
+
+function mayEditIssuesIn(gate: ModelApiWriteGate, projectId: unknown) {
+  const id = numberOrNull(projectId);
+  return id !== null && gate.issueProjects?.has(id) === true;
+}
+
+function issuesNotPermitted(gate: ModelApiWriteGate) {
+  return rejectModelApiWrite(gate, { code: "ISSUES_NOT_PERMITTED" });
+}
+
+/**
+ * Holds attaching and detaching an issue to Add/Edit on Issues in the project
+ * of what it is attached to. `rows` are link rows: the ones a statement
+ * inserted, is about to delete, or re-points. A requirement's links follow
+ * the rules of what they are attached to and are not checked here.
+ */
+async function checkIssueLinks(
+  gate: ModelApiWriteGate,
+  model: string,
+  rows: Row[],
+  tx: Tx
+): Promise<void> {
+  if (gate.actorAccess === ADMIN_ACCESS || rows.length === 0) return;
+  const link = ISSUE_LINKS[model];
+  const issueIds = distinctNumbers(rows.map((row) => row[link.issueColumn]));
+  const requirements = new Set(
+    issueIds.length === 0
+      ? []
+      : (
+          await tx.$queryRawUnsafe<Array<{ id: number }>>(
+            `SELECT id FROM "Issue" WHERE "isRequirement" AND id = ANY($1::int[])`,
+            issueIds
+          )
+        ).map((issue) => issue.id)
+  );
+  const checked = rows.filter(
+    (row) => !requirements.has(Number(row[link.issueColumn]))
+  );
+  if (checked.length === 0) return;
+
+  const owners = await tx.$queryRawUnsafe<
+    Array<{ id: number; projectId: number }>
+  >(
+    link.ownerProjects,
+    distinctNumbers(checked.map((row) => row[link.ownerColumn]))
+  );
+  const projectOfOwner = new Map(owners.map((row) => [row.id, row.projectId]));
+  // A link to nothing known is nobody's to write here.
+  const refused = checked.some(
+    (row) =>
+      !mayEditIssuesIn(gate, projectOfOwner.get(Number(row[link.ownerColumn])))
+  );
+  if (refused) throw issuesNotPermitted(gate);
+}
+
+/**
+ * Holds creating an issue to Add/Edit on Issues in its project. A requirement
+ * is created under the requirement rules, so turning one into an ordinary
+ * issue afterwards takes the same permission as creating that issue.
+ */
+function checkIssueRows(
+  gate: ModelApiWriteGate,
+  action: string,
+  after: Row[],
+  before: Map<unknown, Row>
+): void {
+  const refused = after.some((row) => {
+    if (row.isRequirement === true) return false;
+    const becameIssue =
+      action === "create" || before.get(row.id)?.isRequirement !== false;
+    return becameIssue && !mayEditIssuesIn(gate, row.projectId);
+  });
+  if (refused) throw issuesNotPermitted(gate);
+}
+
+/**
+ * A project's links to a connection that a system administrator can limit to
+ * selected projects: its issue integration, the external projects linked
+ * there, and its code repository configurations.
+ */
+const GRANT_CHECKED = new Set([
+  "ProjectIntegration",
+  "IntegrationProject",
+  "ProjectCodeRepositoryConfig",
+]);
+
+/**
+ * Holds a project's link to a limited connection to the administrator's list:
+ * the project needs a grant, and a linked external project has to be one the
+ * grant names. `rows` are the links as a statement left them; a link that is
+ * switched off is not in use and is left alone.
+ *
+ * A system administrator's own link is the grant: the project joins the
+ * connection's list in the same transaction. The external projects a grant
+ * names are changed only on the integration, so they hold for an
+ * administrator too.
+ */
+async function checkConnectionGrants(
+  gate: ModelApiWriteGate,
+  model: string,
+  rows: Row[],
+  tx: Tx
+): Promise<void> {
+  if (rows.length === 0) return;
+  const isAdmin = gate.actorAccess === ADMIN_ACCESS;
+  const refuse = (message: string) =>
+    rejectModelApiWrite(gate, { code: "CONNECTION_NOT_GRANTED", message });
+
+  if (model === "ProjectCodeRepositoryConfig") {
+    const ids = distinctNumbers(rows.map((row) => row.id));
+    if (isAdmin) {
+      await tx.$queryRawUnsafe(
+        `INSERT INTO "CodeRepositoryGrant" ("repositoryId", "projectId")
+         SELECT DISTINCT c."repositoryId", c."projectId"
+           FROM "ProjectCodeRepositoryConfig" c
+           JOIN "CodeRepository" r ON r.id = c."repositoryId"
+          WHERE c.id = ANY($1::int[]) AND r."limitToProjects"
+         ON CONFLICT DO NOTHING`,
+        ids
+      );
+      return;
+    }
+    const outside = await tx.$queryRawUnsafe<Array<{ id: number }>>(
+      `SELECT c.id FROM "ProjectCodeRepositoryConfig" c
+         JOIN "CodeRepository" r ON r.id = c."repositoryId"
+        WHERE c.id = ANY($1::int[]) AND r."limitToProjects"
+          AND NOT EXISTS (
+            SELECT 1 FROM "CodeRepositoryGrant" g
+             WHERE g."repositoryId" = r.id AND g."projectId" = c."projectId")`,
+      ids
+    );
+    if (outside.length > 0) throw refuse(CODE_REPOSITORY_NOT_GRANTED_MESSAGE);
+    return;
+  }
+
+  const active = rows
+    .filter((row) => row.isActive === true && typeof row.id === "string")
+    .map((row) => row.id as string);
+  if (active.length === 0) return;
+
+  if (model === "ProjectIntegration") {
+    if (isAdmin) {
+      await tx.$queryRawUnsafe(
+        `INSERT INTO "IntegrationGrant" ("integrationId", "projectId")
+         SELECT DISTINCT pi."integrationId", pi."projectId"
+           FROM "ProjectIntegration" pi
+           JOIN "Integration" i ON i.id = pi."integrationId"
+          WHERE pi.id = ANY($1::text[]) AND i."limitToProjects"
+         ON CONFLICT DO NOTHING`,
+        active
+      );
+      return;
+    }
+    const outside = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+      `SELECT pi.id FROM "ProjectIntegration" pi
+         JOIN "Integration" i ON i.id = pi."integrationId"
+        WHERE pi.id = ANY($1::text[]) AND i."limitToProjects"
+          AND NOT EXISTS (
+            SELECT 1 FROM "IntegrationGrant" g
+             WHERE g."integrationId" = i.id AND g."projectId" = pi."projectId")`,
+      active
+    );
+    if (outside.length > 0) throw refuse(INTEGRATION_NOT_GRANTED_MESSAGE);
+    return;
+  }
+
+  const links = await tx.$queryRawUnsafe<
+    Array<{
+      externalProjectId: string;
+      externalProjectKey: string;
+      externalProjectName: string;
+      granted: boolean;
+      externalProjects: string[] | null;
+    }>
+  >(
+    `SELECT ip."externalProjectId", ip."externalProjectKey",
+            ip."externalProjectName",
+            (g."integrationId" IS NOT NULL) AS granted, g."externalProjects"
+       FROM "IntegrationProject" ip
+       JOIN "ProjectIntegration" pi ON pi.id = ip."projectIntegrationId"
+       JOIN "Integration" i ON i.id = pi."integrationId"
+       LEFT JOIN "IntegrationGrant" g
+         ON g."integrationId" = i.id AND g."projectId" = pi."projectId"
+      WHERE ip.id = ANY($1::text[]) AND i."limitToProjects"`,
+    active
+  );
+  for (const link of links) {
+    if (!link.granted) throw refuse(INTEGRATION_NOT_GRANTED_MESSAGE);
+    const covered = externalProjectAllowed(link.externalProjects ?? [], {
+      id: link.externalProjectId,
+      key: link.externalProjectKey,
+      name: link.externalProjectName,
+    });
+    if (!covered) throw refuse(EXTERNAL_PROJECT_NOT_GRANTED_MESSAGE);
   }
 }
 
@@ -753,6 +1248,60 @@ export async function checkModelApiWrite(params: {
   if (model === STEP_RESULT_MODEL) {
     await checkStepResultEdits(gate, action, after, before, tx);
   }
+
+  if (VALUE_CHECKED[model]) {
+    await checkRestrictedValues(
+      gate,
+      model,
+      after.map((row) => ({
+        before: action === "update" ? before.get(row.id) : undefined,
+        after: row,
+      })),
+      tx
+    );
+  }
+
+  if (
+    model === ISSUE_MODEL &&
+    (action === "create" || maySet("isRequirement"))
+  ) {
+    checkIssueRows(gate, action, after, before);
+  }
+}
+
+/**
+ * The check on issue links, for the rows a statement inserted, is about to
+ * delete, or re-points. Exported for the unit tests.
+ */
+export async function checkModelApiIssueLinks(params: {
+  gate: ModelApiWriteGate;
+  model: string;
+  rows: Row[];
+  tx: Tx;
+}): Promise<void> {
+  const { gate, model, rows, tx } = params;
+  if (!ISSUE_LINKS[model]) return;
+  await checkIssueLinks(gate, model, rows, tx);
+}
+
+/**
+ * Deleting a restricted field's value clears it, which takes the same
+ * permission as setting it. Exported for the unit tests.
+ */
+export async function checkModelApiValueDelete(params: {
+  gate: ModelApiWriteGate;
+  model: string;
+  deleted: Row[];
+  tx: Tx;
+}): Promise<void> {
+  const { gate, model, deleted, tx } = params;
+  if (!VALUE_CHECKED[model] || gate.actorAccess === ADMIN_ACCESS) return;
+  await checkRestrictedValues(
+    gate,
+    model,
+    deleted.map((row) => ({ before: row })),
+    tx
+  );
 }
 
 export const writeGatePlugin = definePlugin(schema, {
@@ -770,6 +1319,35 @@ export const writeGatePlugin = definePlugin(schema, {
         queryNode,
         loadBeforeMutationEntities,
       }) => {
+        if (ISSUE_LINKS[model]) {
+          const frame = getModelApiWriteGate();
+          if (!frame || frame.actorAccess === ADMIN_ACCESS) return;
+          // The links as they are: the ones a delete takes away, and the
+          // ones an update moves off their issue or their owner.
+          if (
+            action === "delete" ||
+            (action === "update" && updateMovesIssueLink(model, queryNode))
+          ) {
+            await checkModelApiIssueLinks({
+              gate: frame,
+              model,
+              rows: ((await loadBeforeMutationEntities()) ?? []) as Row[],
+              tx: client as unknown as Tx,
+            });
+          }
+          return;
+        }
+        if (action === "delete" && VALUE_CHECKED[model]) {
+          const frame = getModelApiWriteGate();
+          if (!frame || frame.actorAccess === ADMIN_ACCESS) return;
+          await checkModelApiValueDelete({
+            gate: frame,
+            model,
+            deleted: ((await loadBeforeMutationEntities()) ?? []) as Row[],
+            tx: client as unknown as Tx,
+          });
+          return;
+        }
         if (action !== "update" || !isCheckedModel(model)) return;
         const gate = getModelApiWriteGate();
         if (!gate) return;
@@ -808,6 +1386,37 @@ export const writeGatePlugin = definePlugin(schema, {
         queryNode,
         loadAfterMutationEntities,
       }) => {
+        if (ISSUE_LINKS[model]) {
+          const frame = getModelApiWriteGate();
+          if (!frame || frame.actorAccess === ADMIN_ACCESS) return;
+          // The links as they now are: new ones, and moved ones where they
+          // landed.
+          if (
+            action === "create" ||
+            (action === "update" && updateMovesIssueLink(model, queryNode))
+          ) {
+            await checkModelApiIssueLinks({
+              gate: frame,
+              model,
+              rows: ((await loadAfterMutationEntities()) ?? []) as Row[],
+              tx: client as unknown as Tx,
+            });
+          }
+          return;
+        }
+        if (GRANT_CHECKED.has(model)) {
+          const frame = getModelApiWriteGate();
+          if (!frame) return;
+          if (action !== "delete") {
+            await checkConnectionGrants(
+              frame,
+              model,
+              ((await loadAfterMutationEntities()) ?? []) as Row[],
+              client as unknown as Tx
+            );
+          }
+          return;
+        }
         if (action === "delete" || !isCheckedModel(model)) return;
         const gate = getModelApiWriteGate();
         if (!gate) return;

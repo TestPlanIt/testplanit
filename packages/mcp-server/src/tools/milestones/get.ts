@@ -20,6 +20,8 @@ import {
   fetchDescendantCounts,
   mapMilestoneDetail,
   mergeMilestoneStatusGroups,
+  toStatusNames,
+  STATUS_NAME_SELECT,
   type BatchedRunGroup,
   type BatchedSessionGroup,
   type RawMilestoneDetail,
@@ -57,7 +59,7 @@ export function registerMilestonesGet(
     {
       annotations: READS,
       description:
-        "Fetch a single Milestone by id with denormalized header (milestoneType {id,name}, creator, parentId, directChildrenCount, commentCount, totalDescendants), note + docs (as Markdown), pooled statusCounts (testRuns + sessions merged) + untested + total, and three inlined linked arrays — linkedTestRuns (cap 250), linkedSessions (cap 100), children (cap 100, 1-level deep with totalDescendants). When an array overflows the cap the response carries truncated.<key>: true; the rest is reachable via testplanit_milestones_list with parentId, or testplanit_test_runs_list. No icon field — schema only carries an icon class identifier, deliberately dropped for v1.",
+        "Fetch a single Milestone by id with denormalized header (milestoneType {id,name}, creator, parentId, directChildrenCount, commentCount, totalDescendants), note + docs (as Markdown), pooled statusCounts (testRuns + sessions merged) + untested + total (`untested` = cases with no result, including the cases recorded with the Untested status, which is never a statusCounts entry), and three inlined linked arrays — linkedTestRuns (cap 250), linkedSessions (cap 100), children (cap 100, 1-level deep with totalDescendants). When an array overflows the cap the response carries truncated.<key>: true; the rest is reachable via testplanit_milestones_list with parentId, or testplanit_test_runs_list. No icon field — schema only carries an icon class identifier, deliberately dropped for v1.",
       inputSchema: { milestoneId: z.number().int().positive() },
     },
     async (input) => {
@@ -184,18 +186,18 @@ export function registerMilestonesGet(
         const statuses =
           nonNullStatusIds.length === 0
             ? []
-            : ((await zenstack<Array<{ id: number; name: string }>>(
+            : ((await zenstack<
+                Array<{ id: number; name: string; systemName: string }>
+              >(
                 "status",
                 "findMany",
                 {
                   where: { id: { in: nonNullStatusIds } },
-                  select: { id: true, name: true },
+                  select: STATUS_NAME_SELECT,
                 } satisfies StatusFindManyArgs,
                 deps.env,
               )) ?? []);
-        const nameById = new Map<number, string>(
-          statuses.map((s) => [s.id, s.name]),
-        );
+        const names = toStatusNames(statuses);
 
         const runIdToMilestoneId = new Map<number, number>(
           runIds.map((id) => [id, raw.id]),
@@ -211,7 +213,7 @@ export function registerMilestonesGet(
         });
         const rollup = computeStatusRollup(
           groupsByMilestone.get(raw.id) ?? [],
-          nameById,
+          names,
         );
 
         // Two CTE calls — one for the milestone itself, one batched across

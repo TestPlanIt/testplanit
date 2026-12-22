@@ -31,7 +31,6 @@
  * handleViewChange / seed effect rather than a reimplementation.
  */
 
-import React from "react";
 import {
   act,
   cleanup,
@@ -102,6 +101,9 @@ const { setCurrentPageSpy, toastErrorSpy, caseDetailsSpy } = vi.hoisted(() => ({
   toastErrorSpy: vi.fn(),
   caseDetailsSpy: vi.fn(),
 }));
+
+const syncNodeUrlParamSpy = vi.hoisted(() => vi.fn());
+vi.mock("./nodeUrlParam", () => ({ syncNodeUrlParam: syncNodeUrlParamSpy }));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -189,9 +191,6 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     repositories: {
       useFindFirst: () => ({ data: { id: 7 }, isLoading: false }),
     },
-    projectLlmIntegration: {
-      useFindMany: () => ({ data: [], isLoading: false }),
-    },
     testRunCases: {
       useFindMany: () => ({ data: [], isLoading: false }),
     },
@@ -216,6 +215,10 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useDelete: () => ({ mutateAsync: vi.fn() }),
     },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("~/lib/useFolderStats", () => ({
@@ -660,6 +663,7 @@ describe("run-mode first-folder auto-select vs shared filter links", () => {
     renderRunFolders();
 
     expect(lastProps(treeViewSpy).selectedFolderId).toBe(9);
+    expect(syncNodeUrlParamSpy).toHaveBeenCalledWith(9);
   });
 
   it("stands down when the link already carries f params", () => {

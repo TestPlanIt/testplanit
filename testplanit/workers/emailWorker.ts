@@ -1,4 +1,4 @@
-import { Job, Worker } from "bullmq";
+import { Job, UnrecoverableError, Worker } from "bullmq";
 import { isEmailServerConfigured } from "../lib/email/emailConfig";
 import {
   sendDigestEmail,
@@ -44,6 +44,20 @@ interface SendDigestEmailJobData extends MultiTenantJobData {
     createdAt: Date;
     url?: string;
   }>;
+}
+
+/**
+ * A permanent SMTP rejection (a 5xx reply, such as an unknown recipient) gets
+ * the same answer on every attempt, so the job fails once instead of retrying.
+ */
+function asJobError(error: unknown): unknown {
+  if (
+    error instanceof Error &&
+    (error as { permanent?: boolean }).permanent === true
+  ) {
+    return new UnrecoverableError(error.message);
+  }
+  return error;
 }
 
 const processor = async (job: Job) => {
@@ -120,6 +134,14 @@ const processor = async (job: Job) => {
           // Surface the admin user list so the recipient can find the
           // newly-registered user without an extra search step.
           notificationUrl = `${baseUrl}/${urlLocale}/admin/users`;
+        } else if (notification.type === "NEW_RELEASE_AVAILABLE") {
+          // The release notes, on the release source rather than this instance.
+          if (
+            typeof data.releaseUrl === "string" &&
+            data.releaseUrl.startsWith("https://")
+          ) {
+            notificationUrl = data.releaseUrl;
+          }
         } else if (notification.type === "INTEGRATION_AUTH_EXPIRED") {
           // OAuth re-auth kickoff is an API route — deliberately no locale prefix.
           if (data.provider && data.integrationId) {
@@ -213,6 +235,20 @@ const processor = async (job: Job) => {
           notification.type === "SYSTEM_ANNOUNCEMENT" ||
           notification.type === "WHATS_NEW"
         ) {
+          if (
+            data.alert === "magicLinkSendCeiling" &&
+            typeof data.ceiling === "number"
+          ) {
+            translatedTitle = await getServerTranslation(
+              userLocale,
+              "components.notifications.content.magicLinkSendCeilingTitle"
+            );
+            translatedMessage = await getServerTranslation(
+              userLocale,
+              "components.notifications.content.magicLinkSendCeilingMessage",
+              { ceiling: data.ceiling }
+            );
+          }
           // For system announcements, check if we have rich content or raw HTML
           if (data.htmlContent) {
             // Use raw HTML content (e.g., from upgrade notifications)
@@ -258,12 +294,36 @@ const processor = async (job: Job) => {
             userLocale,
             data.registrationMethod === "sso"
               ? "components.notifications.content.userRegisteredMessageSso"
-              : "components.notifications.content.userRegisteredMessageForm",
+              : data.registrationMethod === "magicLink"
+                ? "components.notifications.content.userRegisteredMessageMagicLink"
+                : "components.notifications.content.userRegisteredMessageForm",
             {
               userName: data.newUserName ?? "",
               userEmail: data.newUserEmail ?? "",
             }
           );
+        } else if (
+          notification.type === "NEW_RELEASE_AVAILABLE" &&
+          data.latestVersion &&
+          data.currentVersion
+        ) {
+          translatedTitle = await getServerTranslation(
+            userLocale,
+            "components.notifications.content.newReleaseTitle",
+            { version: data.latestVersion }
+          );
+          translatedMessage = await getServerTranslation(
+            userLocale,
+            "components.notifications.content.newReleaseMessage",
+            { version: data.currentVersion }
+          );
+          if (data.latestOnLineVersion) {
+            translatedMessage += ` ${await getServerTranslation(
+              userLocale,
+              "components.notifications.content.newReleaseOnLine",
+              { version: data.latestOnLineVersion }
+            )}`;
+          }
         } else if (notification.type === "SHARE_LINK_ACCESSED") {
           const viewer =
             data.viewerName ||
@@ -533,7 +593,7 @@ const processor = async (job: Job) => {
         console.log(`Sent notification email to ${notification.user.email}`);
       } catch (error) {
         console.error(`Failed to send notification email:`, error);
-        throw error;
+        throw asJobError(error);
       }
       break;
 
@@ -914,7 +974,7 @@ const processor = async (job: Job) => {
         );
       } catch (error) {
         console.error(`Failed to send digest email:`, error);
-        throw error;
+        throw asJobError(error);
       }
       break;
 

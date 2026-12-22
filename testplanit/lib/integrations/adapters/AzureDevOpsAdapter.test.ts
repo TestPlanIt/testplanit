@@ -68,7 +68,7 @@ describe("AzureDevOpsAdapter", () => {
         attachments: true,
         linkedIssues: true,
         comments: true,
-        milestones: false,
+        milestones: { kinds: ["ITERATION"], webhooks: false },
       });
     });
   });
@@ -229,11 +229,85 @@ describe("AzureDevOpsAdapter", () => {
       const createCall = mockFetch.mock.calls[1];
       const body = JSON.parse(createCall[1].body);
 
-      // Should extract text from TipTap
       const descriptionField = body.find(
         (f: any) => f.path === "/fields/System.Description"
       );
-      expect(descriptionField.value).toContain("TipTap content");
+      expect(descriptionField.value).toBe("<p>TipTap content</p>");
+    });
+
+    it("sends a rich description as HTML, with its formatting and without its images", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        description: {
+          type: "doc",
+          content: [
+            {
+              type: "heading",
+              attrs: { level: 2 },
+              content: [{ type: "text", text: "Steps" }],
+            },
+            {
+              type: "bulletList",
+              content: [
+                {
+                  type: "listItem",
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [
+                        {
+                          type: "text",
+                          text: "Open <Settings>",
+                          marks: [{ type: "bold" }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            { type: "image", attrs: { src: "/api/storage/shot.png" } },
+            {
+              type: "codeBlock",
+              content: [{ type: "text", text: "if (a < b) {}" }],
+            },
+          ],
+        } as any,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      const descriptionField = body.find(
+        (f: any) => f.path === "/fields/System.Description"
+      );
+      expect(descriptionField.value).toBe(
+        "<h2>Steps</h2>" +
+          "<ul><li><p><strong>Open &lt;Settings&gt;</strong></p></li></ul>" +
+          "<pre><code>if (a &lt; b) {}</code></pre>"
+      );
+    });
+
+    it("sends no description for an empty document", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        description: { type: "doc", content: [] } as any,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(
+        body.find((f: any) => f.path === "/fields/System.Description")
+      ).toBeUndefined();
     });
 
     it("should create work item with priority", async () => {
@@ -256,6 +330,53 @@ describe("AzureDevOpsAdapter", () => {
         path: "/fields/Microsoft.VSTS.Common.Priority",
         value: 2,
       });
+    });
+
+    it.each([
+      ["urgent", 1],
+      ["high", 2],
+      ["medium", 3],
+      ["low", 4],
+      ["High", 2],
+    ])("should send the form's %s priority as %i", async (priority, value) => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        priority,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(body).toContainEqual({
+        op: "add",
+        path: "/fields/Microsoft.VSTS.Common.Priority",
+        value,
+      });
+    });
+
+    it("should leave out a priority it cannot read", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        priority: "blocker",
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(
+        body.find(
+          (op: { path: string }) =>
+            op.path === "/fields/Microsoft.VSTS.Common.Priority"
+        )
+      ).toBeUndefined();
     });
 
     it("should create work item with assignee", async () => {
@@ -343,6 +464,7 @@ describe("AzureDevOpsAdapter", () => {
               { referenceName: "Custom.Retries", type: "integer" },
               { referenceName: "Custom.FoundOn", type: "dateTime" },
               { referenceName: "Custom.Build", type: "string" },
+              { referenceName: "Custom.Notes", type: "html" },
             ],
           }),
       });
@@ -360,6 +482,19 @@ describe("AzureDevOpsAdapter", () => {
           "Custom.FoundOn": "2026-11-23",
           "Custom.Build": "2026.11",
           "Custom.Empty": "",
+          // What the rich text editor of an HTML field holds.
+          "Custom.Notes": {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: "Fails on " },
+                  { type: "text", text: "a < b", marks: [{ type: "bold" }] },
+                ],
+              },
+            ],
+          },
         },
       });
 
@@ -374,6 +509,7 @@ describe("AzureDevOpsAdapter", () => {
         "/fields/Custom.Retries": 3,
         "/fields/Custom.FoundOn": "2026-11-23T12:00:00Z",
         "/fields/Custom.Build": "2026.11",
+        "/fields/Custom.Notes": "<p>Fails on <strong>a &lt; b</strong></p>",
       });
     });
 
@@ -541,6 +677,7 @@ describe("AzureDevOpsAdapter", () => {
 
       expect(result.id).toBe("123");
       expect(result.key).toBe("123");
+      expect(result.project).toEqual({ key: "TestProject" });
       expect(result.title).toBe("Test Work Item");
       expect(result.description).toBe("Test description");
       expect(result.status).toBe("Active");
@@ -1429,7 +1566,77 @@ describe("AzureDevOpsAdapter", () => {
       // Find the WIQL call (second call: index 0 = auth, index 1 = WIQL)
       const wiqlCall = mockFetch.mock.calls[1];
       const body = JSON.parse(wiqlCall[1].body);
-      expect(body.query).toContain("[System.TeamProject] = 'MyProject'");
+      expect(wiqlCall[0]).toContain("/MyProject/_apis/wit/wiql?");
+      expect(body.query).toContain("[System.TeamProject] = @project");
+    });
+
+    it("should search a project given by its id", async () => {
+      mockFetch.mockReset();
+      const projectGuid = "6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c";
+      const adapterWithoutProject = new AzureDevOpsAdapter({
+        provider: "AZURE_DEVOPS",
+        organizationUrl: "https://dev.azure.com/testorg",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapterWithoutProject.authenticate({
+        type: "api_key",
+        apiKey: "test-pat-token",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      await adapterWithoutProject.searchIssues({
+        projectId: projectGuid,
+        query: "login",
+      });
+
+      const wiqlCall = mockFetch.mock.calls[1];
+      const body = JSON.parse(wiqlCall[1].body);
+      expect(wiqlCall[0]).toContain(
+        `https://dev.azure.com/testorg/${projectGuid}/_apis/wit/wiql?`
+      );
+      expect(body.query).toContain("[System.TeamProject] = @project");
+      expect(body.query).not.toContain(projectGuid);
+    });
+
+    it("should search the whole organization when no project is known", async () => {
+      mockFetch.mockReset();
+      const adapterWithoutProject = new AzureDevOpsAdapter({
+        provider: "AZURE_DEVOPS",
+        organizationUrl: "https://dev.azure.com/testorg",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapterWithoutProject.authenticate({
+        type: "api_key",
+        apiKey: "test-pat-token",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      await adapterWithoutProject.searchIssues({ query: "login" });
+
+      const wiqlCall = mockFetch.mock.calls[1];
+      const body = JSON.parse(wiqlCall[1].body);
+      expect(wiqlCall[0]).toContain(
+        "https://dev.azure.com/testorg/_apis/wit/wiql?"
+      );
+      expect(body.query).not.toContain("System.TeamProject");
     });
 
     it("should filter by status", async () => {
@@ -1801,6 +2008,19 @@ describe("AzureDevOpsAdapter", () => {
       ]);
     });
 
+    it("should encode the project in the request path", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapter.getIssueTypes("Web Shop");
+
+      expect(mockFetch.mock.calls[1][0]).toContain(
+        "https://dev.azure.com/testorg/Web%20Shop/_apis/wit/workitemtypes?"
+      );
+    });
+
     it("should throw error when project not specified", async () => {
       const adapterNoProject = new AzureDevOpsAdapter({
         provider: "AZURE_DEVOPS",
@@ -1871,6 +2091,7 @@ describe("AzureDevOpsAdapter", () => {
           { referenceName: "Custom.Retries", name: "Retries", defaultValue: 2 },
           { referenceName: "Custom.FoundOn", name: "Found on" },
           { referenceName: "Custom.Notes", name: "Notes" },
+          { referenceName: "Custom.Log", name: "Log" },
           { referenceName: "Custom.Area", name: "Area" },
         ],
         [
@@ -1880,6 +2101,7 @@ describe("AzureDevOpsAdapter", () => {
           { referenceName: "Custom.Retries", type: "integer" },
           { referenceName: "Custom.FoundOn", type: "dateTime" },
           { referenceName: "Custom.Notes", type: "html" },
+          { referenceName: "Custom.Log", type: "plainText" },
           { referenceName: "Custom.Area", type: "treePath" },
         ]
       );
@@ -1900,6 +2122,7 @@ describe("AzureDevOpsAdapter", () => {
         "Custom.Retries",
         "Custom.FoundOn",
         "Custom.Notes",
+        "Custom.Log",
       ]);
       const byKey = Object.fromEntries(fields.map((f) => [f.key, f]));
       expect(byKey["Custom.Build"]).toMatchObject({
@@ -1921,7 +2144,10 @@ describe("AzureDevOpsAdapter", () => {
         defaultValue: 2,
       });
       expect(byKey["Custom.FoundOn"].input).toBe("date");
-      expect(byKey["Custom.Notes"].input).toBe("textarea");
+      // An HTML field shows formatting, so the form writes it in the rich
+      // text editor; a plain text field stays a text box.
+      expect(byKey["Custom.Notes"].input).toBe("richtext");
+      expect(byKey["Custom.Log"].input).toBe("textarea");
     });
 
     it("returns no fields when the work item type cannot be read", async () => {
@@ -2078,6 +2304,283 @@ describe("AzureDevOpsAdapter", () => {
 
       expect(result.id).toBe("123");
       expect(result.title).toBe("Test Work Item");
+    });
+  });
+
+  describe("milestone sync", () => {
+    const iterationTree = {
+      id: 10,
+      name: "Web Shop",
+      structureType: "iteration",
+      hasChildren: true,
+      children: [
+        {
+          id: 11,
+          name: "Release 1",
+          structureType: "iteration",
+          hasChildren: true,
+          children: [
+            {
+              id: 12,
+              name: "Sprint 1",
+              attributes: {
+                startDate: "2020-01-06T00:00:00Z",
+                finishDate: "2020-01-17T00:00:00Z",
+              },
+            },
+            {
+              id: 13,
+              name: "Sprint 2",
+              attributes: {
+                startDate: "2020-01-20T00:00:00Z",
+                finishDate: "2999-01-31T00:00:00Z",
+              },
+            },
+          ],
+        },
+        {
+          id: 14,
+          name: "Sprint O'Brien",
+          attributes: {
+            startDate: "2999-02-03T00:00:00Z",
+            finishDate: "2999-02-14T00:00:00Z",
+          },
+        },
+      ],
+    };
+
+    beforeEach(async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+      await adapter.authenticate({ type: "api_key", apiKey: "test-token" });
+      (adapter as any).rateLimitDelay = 0;
+    });
+
+    const treeResponse = () =>
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(iterationTree),
+      });
+
+    it("flattens the project's iteration tree and reads each state off its dates", async () => {
+      treeResponse();
+
+      const result = await adapter.getExternalMilestones({
+        projectKey: "Web Shop",
+        includeClosed: true,
+      });
+
+      expect(mockFetch.mock.calls[1][0]).toBe(
+        "https://dev.azure.com/testorg/Web%20Shop/_apis/wit/classificationnodes/Iterations?$depth=10&api-version=7.0"
+      );
+      expect(result).toEqual({
+        hasMore: false,
+        items: [
+          {
+            id: "Web Shop#11",
+            kind: "ITERATION",
+            name: "Release 1",
+            startDate: undefined,
+            endDate: undefined,
+            state: "FUTURE",
+            rawState: "future",
+          },
+          {
+            id: "Web Shop#12",
+            kind: "ITERATION",
+            name: "Release 1\\Sprint 1",
+            startDate: new Date("2020-01-06T00:00:00Z"),
+            endDate: new Date("2020-01-17T00:00:00Z"),
+            state: "CLOSED",
+            rawState: "past",
+          },
+          {
+            id: "Web Shop#13",
+            kind: "ITERATION",
+            name: "Release 1\\Sprint 2",
+            startDate: new Date("2020-01-20T00:00:00Z"),
+            endDate: new Date("2999-01-31T00:00:00Z"),
+            state: "ACTIVE",
+            rawState: "current",
+          },
+          {
+            id: "Web Shop#14",
+            kind: "ITERATION",
+            name: "Sprint O'Brien",
+            startDate: new Date("2999-02-03T00:00:00Z"),
+            endDate: new Date("2999-02-14T00:00:00Z"),
+            state: "FUTURE",
+            rawState: "future",
+          },
+        ],
+      });
+    });
+
+    it("leaves past iterations out unless closed ones are wanted", async () => {
+      treeResponse();
+
+      const result = await adapter.getExternalMilestones({
+        projectKey: "Web Shop",
+      });
+
+      expect(result.items.map((item) => item.id)).toEqual([
+        "Web Shop#11",
+        "Web Shop#13",
+        "Web Shop#14",
+      ]);
+    });
+
+    it("keeps an iteration current through its last day", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2020-01-17T18:00:00Z"));
+      (adapter as any).lastRequestTime = 0;
+      treeResponse();
+
+      const lastDay = await adapter.getExternalMilestones({
+        projectKey: "Web Shop",
+        includeClosed: true,
+      });
+
+      vi.setSystemTime(new Date("2020-01-18T00:00:00Z"));
+      treeResponse();
+      const dayAfter = await adapter.getExternalMilestones({
+        projectKey: "Web Shop",
+        includeClosed: true,
+      });
+      vi.useRealTimers();
+
+      const sprintOne = (result: typeof lastDay) =>
+        result.items.find((item) => item.id === "Web Shop#12")?.state;
+      expect(sprintOne(lastDay)).toBe("ACTIVE");
+      expect(sprintOne(dayAfter)).toBe("CLOSED");
+    });
+
+    it("has no release milestones", async () => {
+      const result = await adapter.getExternalMilestones({
+        projectKey: "Web Shop",
+        kind: "RELEASE",
+      });
+
+      expect(result).toEqual({ items: [], hasMore: false });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("pages the work items assigned to the iteration's own path", async () => {
+      treeResponse();
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({ workItems: [{ id: 5 }, { id: 6 }, { id: 7 }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              value: [
+                { ...mockWorkItem, id: 6 },
+                { ...mockWorkItem, id: 7 },
+              ],
+            }),
+        });
+
+      const result = await adapter.getMilestoneIssues(
+        { id: "Web Shop#13", kind: "ITERATION" },
+        { pageToken: "1", limit: 2 }
+      );
+
+      const [wiqlUrl, wiqlInit] = mockFetch.mock.calls[2];
+      expect(wiqlUrl).toBe(
+        "https://dev.azure.com/testorg/_apis/wit/wiql?api-version=7.0&$top=20000"
+      );
+      expect(JSON.parse(wiqlInit.body).query).toBe(
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = 'Web Shop' AND [System.IterationPath] = 'Web Shop\\Release 1\\Sprint 2' ORDER BY [System.Id]"
+      );
+      expect(mockFetch.mock.calls[3][0]).toBe(
+        "https://dev.azure.com/testorg/_apis/wit/workitems?ids=6,7&api-version=7.0&$expand=all"
+      );
+      expect(result.issues.map((issue) => issue.id)).toEqual(["6", "7"]);
+      expect(result.total).toBe(3);
+      expect(result.hasMore).toBe(false);
+      expect(result.nextPageToken).toBeUndefined();
+    });
+
+    it("reports more pages while work items remain", async () => {
+      treeResponse();
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({ workItems: [{ id: 5 }, { id: 6 }, { id: 7 }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve({ value: [{ ...mockWorkItem, id: 5 }] }),
+        });
+
+      const result = await adapter.getMilestoneIssues(
+        { id: "Web Shop#13", kind: "ITERATION" },
+        { limit: 1 }
+      );
+
+      expect(result.hasMore).toBe(true);
+      expect(result.nextPageToken).toBe("1");
+    });
+
+    it("escapes a quote in the iteration path", async () => {
+      treeResponse();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      const result = await adapter.getMilestoneIssues({
+        id: "Web Shop#14",
+        kind: "ITERATION",
+      });
+
+      expect(JSON.parse(mockFetch.mock.calls[2][1].body).query).toContain(
+        "[System.IterationPath] = 'Web Shop\\Sprint O''Brien'"
+      );
+      expect(result).toEqual({ issues: [], total: 0, hasMore: false });
+    });
+
+    it("reads the tree once for iterations it has already listed", async () => {
+      treeResponse();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      await adapter.getExternalMilestones({ projectKey: "Web Shop" });
+      await adapter.getMilestoneIssues({
+        id: "Web Shop#12",
+        kind: "ITERATION",
+      });
+
+      const urls = mockFetch.mock.calls.map((call: any[]) => call[0] as string);
+      expect(
+        urls.filter((url) => url.includes("classificationnodes"))
+      ).toHaveLength(1);
+    });
+
+    it("fails for an iteration that is gone, so its members are not taken to have left", async () => {
+      treeResponse();
+
+      await expect(
+        adapter.getMilestoneIssues({ id: "Web Shop#99", kind: "ITERATION" })
+      ).rejects.toThrow("Azure DevOps iteration Web Shop#99 was not found");
+    });
+
+    it("returns no members for another kind or a reference it cannot read", async () => {
+      await expect(
+        adapter.getMilestoneIssues({ id: "Web Shop#12", kind: "RELEASE" })
+      ).resolves.toEqual({ issues: [], hasMore: false });
+      await expect(
+        adapter.getMilestoneIssues({ id: "no-ref", kind: "ITERATION" })
+      ).resolves.toEqual({ issues: [], hasMore: false });
     });
   });
 });

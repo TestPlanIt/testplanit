@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReportChart } from "./ReportChart";
+import { plottableReportRows, ReportChart } from "./ReportChart";
 
 // Mock next-intl
 vi.mock("next-intl", () => ({
@@ -45,7 +45,19 @@ vi.mock("./ReportGroupedBarChart", () => ({
 }));
 
 vi.mock("./ReportSunburstChart", () => ({
-  ReportSunburstChart: () => <div data-testid="ReportSunburstChart" />,
+  ReportSunburstChart: ({
+    formattedTotal,
+    totalLabel,
+  }: {
+    formattedTotal?: string;
+    totalLabel?: string;
+  }) => (
+    <div
+      data-testid="ReportSunburstChart"
+      data-total={formattedTotal}
+      data-label={totalLabel}
+    />
+  ),
 }));
 
 vi.mock("./ReportMultiLineChart", () => ({
@@ -72,8 +84,17 @@ vi.mock("./ReportMultiLineChart", () => ({
 }));
 
 vi.mock("./ReportMultiMetricBarChart", () => ({
-  ReportMultiMetricBarChart: () => (
-    <div data-testid="ReportMultiMetricBarChart" />
+  ReportMultiMetricBarChart: ({
+    data,
+  }: {
+    data?: Array<{ group: string; metricName: string; value: number }>;
+  }) => (
+    <div
+      data-testid="ReportMultiMetricBarChart"
+      data-bars={JSON.stringify(
+        data?.map((d) => [d.group, d.metricName, d.value])
+      )}
+    />
   ),
 }));
 
@@ -108,7 +129,22 @@ vi.mock("./TestCaseHealthChart", () => ({
 }));
 
 vi.mock("./RecentResultsDonut", () => ({
-  default: () => <div data-testid="RecentResultsDonut" />,
+  default: ({
+    data,
+    formattedTotal,
+    centerLabel,
+  }: {
+    data?: Array<{ name: string }>;
+    formattedTotal?: string;
+    centerLabel?: string;
+  }) => (
+    <div
+      data-testid="RecentResultsDonut"
+      data-names={JSON.stringify(data?.map((d) => d.name))}
+      data-total={formattedTotal}
+      data-label={centerLabel}
+    />
+  ),
 }));
 
 describe("ReportChart", () => {
@@ -176,6 +212,106 @@ describe("ReportChart", () => {
     expect(screen.getByTestId("ReportLineChart")).toBeInTheDocument();
   });
 
+  describe("a result field's figure", () => {
+    const scoreMetric = {
+      value: "resultField_7_avg",
+      label: "Punteggio: media",
+      apiLabel: "Avg. Score",
+    };
+    const rows = [
+      { date: { executedAt: "2024-01-01" }, "Avg. Score": 0.5 },
+      // No result on this date has a score.
+      { date: { executedAt: "2024-02-01" }, "Avg. Score": null },
+      { date: { executedAt: "2024-03-01" }, "Avg. Score": 0 },
+    ];
+
+    it("leaves a date with no value off the line, and keeps a real 0", () => {
+      render(
+        <ReportChart
+          results={rows}
+          dimensions={lineDimensions}
+          metrics={[scoreMetric]}
+        />
+      );
+      expect(
+        screen.getByTestId("ReportLineChart").getAttribute("data-values")
+      ).toBe("[0.5,0]");
+    });
+
+    it("keeps every row for a count, where no value is a real 0", () => {
+      const countMetric = {
+        value: "resultField_7_count",
+        label: "Punteggio: risultati",
+        apiLabel: "Score count",
+      };
+      const counted = [
+        { date: { executedAt: "2024-01-01" }, [countMetric.apiLabel]: 2 },
+        { date: { executedAt: "2024-02-01" }, [countMetric.apiLabel]: 0 },
+      ];
+      expect(plottableReportRows(counted, [countMetric])).toBe(counted);
+      expect(plottableReportRows(rows, [scoreMetric])).toEqual([
+        rows[0],
+        rows[2],
+      ]);
+      // Other metrics are untouched: a null rate still plots as before.
+      const rate = [{ date: { executedAt: "2024-01-01" }, passRate: null }];
+      expect(
+        plottableReportRows(rate, [{ value: "passRate", label: "passRate" }])
+      ).toBe(rate);
+    });
+
+    const byStatus = [
+      { status: { name: "Passed" }, "Avg. Score": 0.8, "Test Results": 2 },
+      // One result, and it has no score.
+      { status: { name: "Blocked" }, "Avg. Score": null, "Test Results": 1 },
+      { status: { name: "Failed" }, "Avg. Score": 0.4, "Test Results": 1 },
+    ];
+    const resultsMetric = { value: "testResults", label: "Test Results" };
+
+    it("keeps a group for its other metrics and draws no bar for the missing figure", () => {
+      expect(
+        plottableReportRows(byStatus, [resultsMetric, scoreMetric])
+      ).toEqual(byStatus);
+      render(
+        <ReportChart
+          results={byStatus}
+          dimensions={[{ value: "status", label: "Status" }]}
+          metrics={[resultsMetric, scoreMetric]}
+        />
+      );
+      expect(
+        JSON.parse(
+          screen
+            .getByTestId("ReportMultiMetricBarChart")
+            .getAttribute("data-bars")!
+        )
+      ).toEqual([
+        ["Passed", "Test Results", 2],
+        ["Passed", scoreMetric.label, 0.8],
+        ["Blocked", "Test Results", 1],
+        ["Failed", "Test Results", 1],
+        ["Failed", scoreMetric.label, 0.4],
+      ]);
+    });
+
+    it("leaves a group with no value out of the average at the centre", () => {
+      render(
+        <ReportChart
+          results={byStatus}
+          dimensions={[{ value: "status", label: "Status" }]}
+          metrics={[scoreMetric]}
+        />
+      );
+      const donut = screen.getByTestId("RecentResultsDonut");
+      expect(JSON.parse(donut.getAttribute("data-names")!)).toEqual([
+        "Passed",
+        "Failed",
+      ]);
+      // (0.8 + 0.4) / 2, not divided by three.
+      expect(Number(donut.getAttribute("data-total"))).toBeCloseTo(0.6);
+    });
+  });
+
   it("renders ReportSunburstChart when 2 non-categorical dimensions with 1 metric", () => {
     render(
       <ReportChart
@@ -185,6 +321,79 @@ describe("ReportChart", () => {
       />
     );
     expect(screen.getByTestId("ReportSunburstChart")).toBeInTheDocument();
+  });
+
+  describe.each([
+    ["donut", "RecentResultsDonut", ["status"]],
+    ["sunburst", "ReportSunburstChart", ["testCase", "folder"]],
+  ])("the figure at the centre of a %s", (_name, testId, dimensionIds) => {
+    const centre = (
+      metric: string,
+      values: Array<number | null>,
+      extra: Record<string, unknown> = {}
+    ) => {
+      render(
+        <ReportChart
+          results={values.map((value, index) => ({
+            status: { id: index, name: `Status ${index}` },
+            testCase: { id: index, name: `Case ${index}` },
+            folder: { id: index, name: `Folder ${index}` },
+            Metric: value,
+            ...extra,
+          }))}
+          dimensions={dimensionIds.map((id) => ({ value: id, label: id }))}
+          metrics={[{ value: metric, label: "Metric" }]}
+        />
+      );
+      const chart = screen.getByTestId(testId);
+      return [
+        chart.getAttribute("data-total"),
+        chart.getAttribute("data-label"),
+      ];
+    };
+    const TOTAL = "common.labels.total";
+    const AVERAGE = "charts.average";
+
+    it("adds the rows up when they share no records", () => {
+      expect(centre("testResults", [3, 4])).toEqual(["7", TOTAL]);
+    });
+
+    it("shows the server's total when rows share records", () => {
+      expect(
+        centre("testRunCount", [3, 4], { reportTotals: { Metric: 5 } })
+      ).toEqual(["5", TOTAL]);
+    });
+
+    it("averages rates, leaving out rows that have none", () => {
+      expect(centre("passRate", [50, 100, null])).toEqual(["75.00%", AVERAGE]);
+    });
+
+    it("shows the server's rate, which weighs the rows", () => {
+      expect(
+        centre("passRate", [0, 100], { reportTotals: { Metric: 90 } })
+      ).toEqual(["90.00%", AVERAGE]);
+    });
+
+    it("keeps the average of the rows for a duration", () => {
+      // toHumanReadable is mocked, so only the label tells them apart.
+      expect(
+        centre("totalElapsedTime", [60, 120], { reportTotals: { Metric: 150 } })
+      ).toEqual(["1m", AVERAGE]);
+    });
+
+    it("averages an average", () => {
+      expect(centre("averageSteps", [2, 4])).toEqual(["3", AVERAGE]);
+    });
+
+    it("never adds up time spans", () => {
+      expect(
+        centre("caseCreationSpan", [10, 20], { reportTotals: { Metric: 25 } })
+      ).toEqual(["25", TOTAL]);
+    });
+
+    it("shows no time span when a saved report has none", () => {
+      expect(centre("caseCreationSpan", [10, 20])).toEqual(["\u2014", TOTAL]);
+    });
   });
 
   it("renders FlakyTestsBubbleChart when reportType is 'flaky-tests'", () => {
@@ -428,6 +637,36 @@ describe("ReportChart", () => {
     expect(total.values).toEqual([40, 12]);
     expect(series[0].emphasis).toBe(false);
   });
+
+  it.each([
+    ["groupTotals", ["date", "status"]],
+    ["dateTotals", ["status", "date"]],
+  ])(
+    "draws the total line through the server's %s where series share records",
+    (property, dimensionIds) => {
+      const row = (status: string, runs: number) => ({
+        date: { executedAt: "2026-07-01T00:00:00.000Z" },
+        status: { id: status, name: status },
+        "Test Runs Count": runs,
+        [property]: { "Test Runs Count": 4 },
+      });
+      render(
+        <ReportChart
+          results={[row("Passed", 3), row("Failed", 2)]}
+          showTotals
+          dimensions={dimensionIds.map((value) => ({ value, label: value }))}
+          metrics={[
+            {
+              value: "testRunCount",
+              label: "Runs (translated)",
+              apiLabel: "Test Runs Count",
+            },
+          ]}
+        />
+      );
+      expect(readSeries().at(-1)!.values).toEqual([4]);
+    }
+  );
 
   it("plots no total series when the option is off", () => {
     render(

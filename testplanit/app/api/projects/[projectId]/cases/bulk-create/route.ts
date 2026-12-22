@@ -6,19 +6,26 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { findProjectDefaultTemplateId } from "~/lib/defaultTemplate";
 import { loadTemplateData } from "~/lib/services/jira-panel-generation";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { resolveTagByName } from "~/lib/services/tagResolution";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 import {
   IssueKeyResolutionError,
   resolveIssueKeys,
   type IssueKeyResolution,
 } from "~/lib/services/resolveIssueKeys";
+import { MAX_DATASET_ROWS } from "~/lib/schemas/datasetRowSchema";
 import {
+  InlineDatasetRowSchema,
+  InlineParameterSchema,
   persistGeneratedTestCases,
   type ImportCaseResult,
   type ImportInput,
 } from "~/lib/services/testCaseImport";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 // Bulk case-creation endpoint reached by the MCP `testplanit_cases_create_many`
 // tool (and any other programmatic caller). It resolves the shared context
@@ -69,6 +76,9 @@ const caseSchema = z.object({
   // The importer records when the case was staged and retires the staged
   // case; an id that is not the caller's own live staged case fails the case.
   stagedDraftId: z.string().min(1).max(64).optional(),
+  // A data-driven case: its parameters, and one dataset row per iteration.
+  parameters: z.array(InlineParameterSchema).max(100).optional(),
+  datasetRows: z.array(InlineDatasetRowSchema).max(MAX_DATASET_ROWS).optional(),
 });
 
 const bulkCreateSchema = z.object({
@@ -87,7 +97,7 @@ const bulkCreateSchema = z.object({
 type BulkCreateRequest = z.infer<typeof bulkCreateSchema>;
 type IndexedCase = BulkCreateRequest["cases"][number] & { __id: string };
 
-export const POST = withAuditContext(
+const handlePOST = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ projectId: string }> }
@@ -132,6 +142,25 @@ export const POST = withAuditContext(
       // ── Parse + validate body ─────────────────────────────────────────────
       const body = await request.json();
       const data: BulkCreateRequest = bulkCreateSchema.parse(body);
+
+      // Data rows sent with a new case become a dataset.
+      if (
+        data.cases.some((c) => c.datasetRows?.length) &&
+        !(await userCanAddEditArea(
+          userId,
+          projectId,
+          ApplicationArea.Datasets,
+          auth.actor.access
+        ))
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "You do not have permission to add dataset rows in this project.",
+          },
+          { status: 403 }
+        );
+      }
 
       // ── Resolve template once ─────────────────────────────────────────────
       let templateId = data.templateId;
@@ -230,8 +259,14 @@ export const POST = withAuditContext(
           if (typeof t === "string") allTagNames.add(t.trim());
         }
       }
+      // Creating a tag takes Add/Edit on Tags; without it a name that
+      // matches no existing tag is left off the cases.
+      const mayCreateTags =
+        allTagNames.size > 0 && (await userMayCreateTags(userId));
       for (const name of allTagNames) {
-        const tag = await resolveTagByName(name, { createIfMissing: true });
+        const tag = await resolveTagByName(name, {
+          createIfMissing: mayCreateTags,
+        });
         if (tag) tagNameToId.set(name, tag.id);
       }
 
@@ -241,7 +276,15 @@ export const POST = withAuditContext(
       // that cite it out of the batch — the rest still import.
       const issueKeyResults = new Map<string, IssueKeyResolution>();
       const allIssueKeys = valid.flatMap((c) => c.issues ?? []);
-      if (allIssueKeys.length > 0) {
+      // Linking an issue, or creating the local copy of a tracker issue,
+      // takes Add/Edit on Issues. Without it nothing is looked up or
+      // created, and the cases that name an issue fail below.
+      const namesIssues = valid.some(
+        (c) => (c.issues?.length ?? 0) > 0 || (c.issueIds?.length ?? 0) > 0
+      );
+      const mayEditIssues =
+        !namesIssues || (await userMayEditIssues(userId, projectId));
+      if (allIssueKeys.length > 0 && mayEditIssues) {
         try {
           const resolvedKeys = await resolveIssueKeys({
             projectId,
@@ -288,6 +331,18 @@ export const POST = withAuditContext(
       const issueIdsByCase = new Map<string, number[]>();
       for (const c of valid) {
         const keys = c.issues ?? [];
+        if (
+          !mayEditIssues &&
+          (keys.length > 0 || (c.issueIds?.length ?? 0) > 0)
+        ) {
+          resultsById.set(c.__id, {
+            id: c.__id,
+            name: c.name,
+            status: "error",
+            error: ISSUES_NOT_PERMITTED_MESSAGE,
+          });
+          continue;
+        }
         const failures: string[] = [];
         const issueIds: number[] = [];
         for (const id of c.issueIds ?? []) {
@@ -459,6 +514,9 @@ export const POST = withAuditContext(
             ...(c.automated !== undefined ? { automated: c.automated } : {}),
             ...(c.estimate !== undefined ? { estimate: c.estimate } : {}),
             ...(c.stagedDraftId ? { stagedDraftId: c.stagedDraftId } : {}),
+            ...(c.parameters?.length
+              ? { parameters: c.parameters, datasetRows: c.datasetRows }
+              : {}),
           };
         });
 
@@ -544,3 +602,5 @@ export const POST = withAuditContext(
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

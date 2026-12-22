@@ -47,9 +47,10 @@ import {
   resolveIssueAttachmentImages,
   type ContextImagesRequestBody,
 } from "../context-image-sources";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
       issueRef,
       contextImages: contextImagesRequest,
       documentDoc,
+      templateId,
     } = body as {
       projectId: number;
       issue: IssueData;
@@ -95,6 +97,9 @@ export async function POST(request: NextRequest) {
       // Document-tab rich text (TipTap JSON). Source of truth for editor
       // image srcs; resolution only reads own storage / data URIs.
       documentDoc?: unknown;
+      // The template the cases will use. Its prompt configuration, when it
+      // has one, is the one the expand step uses too.
+      templateId?: number;
     };
 
     if (!projectId || !issue) {
@@ -127,7 +132,8 @@ export async function POST(request: NextRequest) {
     const resolver = new PromptResolver(baseDb);
     const resolvedPrompt = await resolver.resolve(
       LLM_FEATURES.TEST_CASE_GENERATION,
-      projectId
+      projectId,
+      { templateId: Number.isInteger(templateId) ? templateId : undefined }
     );
 
     const resolved = await manager.resolveIntegration(
@@ -492,3 +498,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

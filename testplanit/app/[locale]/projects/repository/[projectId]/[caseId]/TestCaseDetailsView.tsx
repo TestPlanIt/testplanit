@@ -23,6 +23,10 @@ import { CaseDisplay } from "@/components/tables/CaseDisplay";
 import { RecordId } from "@/components/RecordId";
 import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
 import TestResultHistory from "@/components/TestResultHistory";
+import {
+  parseShowResultRef,
+  SHOW_RESULT_PARAM,
+} from "~/utils/runCaseSelection";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,6 +119,12 @@ import { CaseDraftRecoveryBanner } from "@/components/caseDrafts/CaseDraftRecove
 import { CaseDraftStatus } from "@/components/caseDrafts/CaseDraftStatus";
 import { RestoreCaseDraftDialog } from "@/components/caseDrafts/RestoreCaseDraftDialog";
 import {
+  CaseChangedDialog,
+  hasCaseChangedSinceLoad,
+} from "@/components/cases/CaseChangedDialog";
+import { CaseChangeSuggestions } from "@/components/cases/CaseChangeSuggestions";
+import { LoadFromVersionMenu } from "@/components/cases/LoadFromVersionMenu";
+import {
   ConfirmTemplateSwitchDialog,
   type PendingTemplateSwitch,
 } from "@/components/cases/ConfirmTemplateSwitchDialog";
@@ -125,11 +135,13 @@ import {
   templateFieldDefaults,
 } from "~/lib/services/caseTemplateSwitch";
 import { useCaseDraft } from "~/hooks/useCaseDraft";
+import { caseVersionToFormValues } from "~/utils/caseVersionRestore";
 import {
   caseDraftDigest,
   reviveCaseDraftValues,
   type CaseDraftExtras,
 } from "~/lib/services/caseDraft";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import {
   RunAutomatedCaseButton,
@@ -146,6 +158,7 @@ import {
   pickerOwnedIssueIds,
   planCaseIssueLinkWrite,
 } from "~/utils/caseIssueLinkWrite";
+import { cn } from "~/utils";
 import { shouldResetCaseForm } from "~/utils/caseFormReset";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
@@ -153,7 +166,7 @@ import { ExtendedCases } from "../columns";
 import { DeleteCaseModal } from "../DeleteCase";
 import { QuickScriptModal } from "../QuickScriptModal";
 import { FolderNode } from "../TreeView";
-import FieldValueRenderer from "./FieldValueRenderer";
+import FieldValueRenderer, { hasLabelableControl } from "./FieldValueRenderer";
 import { isCaseFieldValueEmpty } from "./isCaseFieldValueEmpty";
 import { StepsDisplay } from "./StepsDisplay";
 import { type LinkAttachmentInput } from "@/components/UploadAttachments";
@@ -368,7 +381,7 @@ const createFormSchema = (fields: any[], t: (key: any) => string) => {
       }
       return schema;
     },
-    {} as Record<string, z.ZodTypeAny>
+    {} as Record<string, z.ZodType>
   );
 
   const fullSchema = z.object({
@@ -378,6 +391,9 @@ const createFormSchema = (fields: any[], t: (key: any) => string) => {
 
   return fullSchema;
 };
+
+/** Below this pane width a docked case shows one column instead of two. */
+const STACK_COLUMNS_BELOW_PX = 640;
 
 interface TestCaseDetailsViewProps {
   /** Case id when rendered in the repository list Sheet; overrides the route param. */
@@ -415,6 +431,8 @@ export function TestCaseDetailsView({
   const projectId = projectIdOverride ?? routeParams.projectId;
   const caseId = caseIdOverride ?? routeParams.caseId;
   const searchParams = useSearchParams();
+  // A link to one saved result opens this page at that result in the history.
+  const showResultRef = parseShowResultRef(searchParams.get(SHOW_RESULT_PARAM));
   const t = useTranslations();
   const queryClient = useQueryClient();
 
@@ -441,6 +459,7 @@ export function TestCaseDetailsView({
     Number(projectId),
     ApplicationArea.TestRuns
   );
+  const { canEditIssues } = useCanEditIssues(Number(projectId));
   const { permissions: testRunResultsPermissions } = useProjectPermissions(
     Number(projectId),
     ApplicationArea.TestRunResults
@@ -488,18 +507,25 @@ export function TestCaseDetailsView({
   // action buttons collapse into a kebab menu. Measured via ResizeObserver on
   // the form root so it reflects the actual pane width in any context.
   const [headerCompact, setHeaderCompact] = useState(false);
+  // A docked panel too narrow for two readable columns shows the properties
+  // below the steps instead of beside them.
+  const [isNarrowPane, setIsNarrowPane] = useState(false);
+  const stackColumns = inSheet && isNarrowPane;
   const headerResizeObserverRef = useRef<ResizeObserver | null>(null);
   const setRootRef = useCallback((node: HTMLFormElement | null) => {
     headerResizeObserverRef.current?.disconnect();
     if (node && typeof ResizeObserver !== "undefined") {
+      const applyWidth = (width: number) => {
+        setHeaderCompact(width > 0 && width < 768);
+        setIsNarrowPane(width > 0 && width < STACK_COLUMNS_BELOW_PX);
+      };
       // Measure synchronously as the node attaches (commit phase, before paint)
       // so a remount — e.g. navigating to the next case — paints the collapsed
       // layout directly instead of flashing the expanded buttons before the
       // async ResizeObserver collapses them.
-      setHeaderCompact(node.offsetWidth > 0 && node.offsetWidth < 768);
+      applyWidth(node.offsetWidth);
       const ro = new ResizeObserver((entries) => {
-        const width = entries[0]?.contentRect.width ?? 0;
-        setHeaderCompact(width > 0 && width < 768);
+        applyWidth(entries[0]?.contentRect.width ?? 0);
       });
       ro.observe(node);
       headerResizeObserverRef.current = ro;
@@ -517,14 +543,14 @@ export function TestCaseDetailsView({
   ) =>
     headerCompact ? (
       <>
-        <Icon className="w-5 h-5 shrink-0" />
+        <Icon className="h-5 w-5 shrink-0" />
         <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
           {label}
         </span>
       </>
     ) : (
       <div className="flex items-center">
-        <Icon className="w-5 h-5 me-2" />
+        <Icon className="me-2 h-5 w-5" />
         <div>{label}</div>
       </div>
     );
@@ -1302,6 +1328,211 @@ export function TestCaseDetailsView({
     setIsEditMode(true);
   }, [handleRestoreDraft, testcase?.template?.id]);
 
+  // "Load values from version" in the edit form: an earlier version's content
+  // is laid over the form as unsaved work, the same way a recovered draft is,
+  // and nothing is written until the user saves.
+  const [versionLoadRequest, setVersionLoadRequest] = useState<number | null>(
+    null
+  );
+  const [loadedFromVersion, setLoadedFromVersion] = useState<{
+    version: number;
+    skippedFields: string[];
+    skippedTags: string[];
+    skippedIssues: number;
+    fieldValuesNotRecorded: boolean;
+  } | null>(null);
+  // Whether the user has changed anything since edit mode opened or a version
+  // was last loaded. A form change alone is not proof: the rich text editors
+  // report changes while they mount. So a change only counts once the user has
+  // acted inside the form: a key or pointer press, typed or pasted input, or
+  // a drop.
+  const editedSinceLoadRef = useRef(false);
+  const interactedSinceLoadRef = useRef(false);
+  useEffect(() => {
+    if (!isEditMode) return;
+    editedSinceLoadRef.current = false;
+    interactedSinceLoadRef.current = false;
+    const markInteraction = (event: Event) => {
+      const target = event.target as Element | null;
+      if (
+        target?.closest?.("form") &&
+        !target.closest('[data-testid="load-from-version-button"]')
+      ) {
+        interactedSinceLoadRef.current = true;
+      }
+    };
+    const interactionEvents = [
+      "keydown",
+      "pointerdown",
+      "input",
+      "paste",
+      "drop",
+    ];
+    for (const type of interactionEvents) {
+      document.addEventListener(type, markInteraction, true);
+    }
+    const subscription = watch(() => {
+      if (interactedSinceLoadRef.current) editedSinceLoadRef.current = true;
+    });
+    return () => {
+      for (const type of interactionEvents) {
+        document.removeEventListener(type, markInteraction, true);
+      }
+      subscription.unsubscribe();
+    };
+  }, [isEditMode, watch]);
+
+  const { data: versionToLoad } = useClientQueries(
+    schema
+  ).repositoryCaseVersions.useFindFirst(
+    {
+      where: {
+        repositoryCaseId: numericCaseId,
+        version: versionLoadRequest ?? -1,
+        isDeleted: false,
+      },
+      include: { caseFieldVersionValues: true },
+    },
+    { enabled: versionLoadRequest !== null && isValidCaseId }
+  );
+  const versionTagNames = useMemo(
+    () =>
+      Array.isArray(versionToLoad?.tags)
+        ? (versionToLoad.tags as unknown[]).filter(
+            (name): name is string => typeof name === "string"
+          )
+        : [],
+    [versionToLoad]
+  );
+  const versionIssueIds = useMemo(
+    () =>
+      Array.isArray(versionToLoad?.issues)
+        ? (versionToLoad.issues as any[])
+            .map((issue) => issue?.id)
+            .filter((id): id is number => typeof id === "number")
+        : [],
+    [versionToLoad]
+  );
+  const { data: versionTags } = useClientQueries(schema).tags.useFindMany(
+    {
+      where: { name: { in: versionTagNames }, isDeleted: false },
+      select: { id: true, name: true },
+    },
+    { enabled: !!versionToLoad }
+  );
+  // Only issues an integration owns: those are the links the Issues field
+  // holds (see pickerOwnedIssueIds); the rest are left as the case has them.
+  const { data: versionIssues } = useClientQueries(schema).issue.useFindMany(
+    {
+      where: {
+        id: { in: versionIssueIds },
+        isDeleted: false,
+        integrationId: { not: null },
+      },
+      select: { id: true },
+    },
+    { enabled: !!versionToLoad }
+  );
+
+  // Every stored field value of the case. `testcase.caseFieldValues` leaves
+  // out the values of fields outside the case's current template, and a
+  // version can bring its own template back; without these the form would
+  // show those fields empty and saving would clear them.
+  const { data: storedFieldValues } = useClientQueries(
+    schema
+  ).caseFieldValues.useFindMany(
+    {
+      where: {
+        testCaseId: numericCaseId,
+        field: { isEnabled: true, isDeleted: false },
+      },
+      select: { id: true, fieldId: true, value: true },
+    },
+    { enabled: versionLoadRequest !== null && isValidCaseId }
+  );
+
+  useEffect(() => {
+    if (
+      versionLoadRequest === null ||
+      versionToLoad?.version !== versionLoadRequest ||
+      !versionTags ||
+      !versionIssues ||
+      !storedFieldValues ||
+      !testcase?.template?.id ||
+      !templates ||
+      !isEditMode
+    ) {
+      return;
+    }
+
+    // The version's own template when the project still has it; a field is
+    // matched by name either way.
+    const template =
+      templates.find((item) => item.id === versionToLoad.templateId) ??
+      templates.find((item) => item.id === testcase.template.id);
+    const templateId = template?.id ?? testcase.template.id;
+    const templateFields = (template?.caseFields ?? []).filter(isEnabledField);
+    const { values: loaded, skipped } = caseVersionToFormValues({
+      version: versionToLoad,
+      templateFields,
+      tags: versionTags,
+      linkableIssueIds: versionIssues.map((issue) => issue.id),
+      formatEstimate: formatSeconds,
+    });
+    const current = getValues();
+    const values: Record<string, any> = {
+      workflowId: current.workflowId ?? testcase.state.id,
+      folderId: current.folderId ?? testcase.folderId,
+      automated: current.automated ?? testcase.automated,
+      templateId,
+    };
+    // The case's own field values first, so a snapshot that recorded no field
+    // values leaves them as they are.
+    templateFields.forEach((fieldMeta) => {
+      values[fieldMeta.caseField.id.toString()] = savedCaseFieldValue(
+        storedFieldValues as ExtendedCases["caseFieldValues"],
+        fieldMeta
+      );
+    });
+    Object.assign(values, loaded);
+
+    setRestoredDraftSteps(values.steps);
+    restoredDraftValuesRef.current = values;
+    editedSinceLoadRef.current = false;
+    interactedSinceLoadRef.current = false;
+    setLoadedFromVersion({
+      version: versionToLoad.version,
+      skippedFields: skipped.fields,
+      skippedTags: skipped.tags,
+      skippedIssues: skipped.issues,
+      fieldValuesNotRecorded: skipped.fieldValuesNotRecorded,
+    });
+    setVersionLoadRequest(null);
+    setDraftRestoreNonce((n) => n + 1);
+    // Effect 2 only resets an edit-mode form when the template changes, and
+    // then applies the values held above. With the template unchanged the
+    // values have to be applied here.
+    if (templateId === lastResetTemplateIdRef.current) {
+      reset(values);
+    } else {
+      setSelectedTemplateId(templateId);
+    }
+  }, [
+    versionLoadRequest,
+    versionToLoad,
+    versionTags,
+    versionIssues,
+    storedFieldValues,
+    testcase,
+    templates,
+    isEditMode,
+    getValues,
+    reset,
+  ]);
+
+  /** Whether the form holds edits that loading a version would replace. */
+  const hasEditsToReplace = useCallback(() => editedSinceLoadRef.current, []);
+
   const viewVersion = (version: string) => {
     router.push(`/projects/repository/${projectId}/${caseId}/${version}`);
   };
@@ -1403,6 +1634,23 @@ export function TestCaseDetailsView({
     }
   }, [searchParams, startInEditMode, canAddEdit, testcase, isEditMode]);
 
+  // The case version the edit session started from. A background refetch
+  // moves `testcase.currentVersion` without resetting the form, so the
+  // comparison at save time needs the version the form was filled from.
+  const editBaseVersionRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isEditMode) {
+      editBaseVersionRef.current = null;
+    } else if (
+      editBaseVersionRef.current === null &&
+      testcase?.currentVersion != null
+    ) {
+      editBaseVersionRef.current = testcase.currentVersion;
+    }
+  }, [isEditMode, testcase?.currentVersion]);
+  const [caseChangedOpen, setCaseChangedOpen] = useState(false);
+  const overwriteConfirmedRef = useRef(false);
+
   const handleCancel = () => {
     setIsEditMode(false);
     setSelectedTemplateId(testcase.template.id ?? null);
@@ -1413,6 +1661,8 @@ export function TestCaseDetailsView({
     draft.clear();
     setRestoredDraftSteps(null);
     restoredDraftValuesRef.current = null;
+    setLoadedFromVersion(null);
+    setVersionLoadRequest(null);
     // Form will be reset through the template change effect
     onEditExit?.(false);
   };
@@ -1570,6 +1820,24 @@ export function TestCaseDetailsView({
       return;
     }
 
+    // Save against the case as the server has it now, not as it was loaded:
+    // someone else may have saved it while this form was open.
+    const overwriteConfirmed = overwriteConfirmedRef.current;
+    overwriteConfirmedRef.current = false;
+    const latest = await refetch();
+    const currentCase = (latest.data as any as ExtendedCases) ?? testcase;
+    if (
+      !overwriteConfirmed &&
+      hasCaseChangedSinceLoad(
+        editBaseVersionRef.current,
+        currentCase.currentVersion
+      )
+    ) {
+      setIsSubmitting(false);
+      setCaseChangedOpen(true);
+      return;
+    }
+
     try {
       // Phase 14 CTX-03: open the logical save group. Every ZenStack write
       // below shares this operationId via the global fetcher's X-Operation-Id
@@ -1594,11 +1862,11 @@ export function TestCaseDetailsView({
           folderId: data.folderId as number,
           estimate: estimateInSeconds,
           automated: data.automated as boolean,
-          currentVersion: testcase.currentVersion + 1,
+          currentVersion: currentCase.currentVersion + 1,
           templateId: data.templateId || undefined,
         },
       });
-      if (data.folderId !== testcase.folderId) {
+      if (data.folderId !== currentCase.folderId) {
         void queryClient.invalidateQueries({ queryKey: ["folderStats"] });
       }
 
@@ -1618,31 +1886,36 @@ export function TestCaseDetailsView({
         });
       }
 
-      // Replace the case's issue links on the explicit join model, covering
+      // Write the case's issue links on the explicit join model, covering
       // only the links the Issues picker owns — see planCaseIssueLinkWrite for
-      // why the rest are held out of the replace rather than resubmitted.
-      const { preservedIssueIds, linkedIssueIds } = planCaseIssueLinkWrite(
-        testcase.caseIssues,
+      // why the rest are held out rather than resubmitted. A link that stays
+      // keeps its row.
+      const { keptIssueIds, linkedIssueIds } = planCaseIssueLinkWrite(
+        currentCase.caseIssues,
         issuesArray
       );
 
-      await deleteManyRepositoryCaseIssue({
-        where: {
-          caseId: Number(caseId),
-          ...(preservedIssueIds.length > 0
-            ? { issueId: { notIn: preservedIssueIds } }
-            : {}),
-        },
-      });
-      const issueLinks = linkedIssueIds.map((issueId: number) => ({
-        caseId: Number(caseId),
-        issueId,
-      }));
-      if (issueLinks.length > 0) {
-        await createManyRepositoryCaseIssue({
-          data: issueLinks,
-          skipDuplicates: true,
+      // Without Add/Edit on Issues the picker is read-only, so there is no
+      // link change to write.
+      if (canEditIssues) {
+        await deleteManyRepositoryCaseIssue({
+          where: {
+            caseId: Number(caseId),
+            ...(keptIssueIds.length > 0
+              ? { issueId: { notIn: keptIssueIds } }
+              : {}),
+          },
         });
+        const issueLinks = linkedIssueIds.map((issueId: number) => ({
+          caseId: Number(caseId),
+          issueId,
+        }));
+        if (issueLinks.length > 0) {
+          await createManyRepositoryCaseIssue({
+            data: issueLinks,
+            skipDuplicates: true,
+          });
+        }
       }
 
       // Refetch to ensure we have the updated currentVersion from the database
@@ -1654,7 +1927,7 @@ export function TestCaseDetailsView({
       }
 
       if (data.steps) {
-        const existingSteps = testcase?.steps || [];
+        const existingSteps = currentCase?.steps || [];
         interface FormStepData {
           step: any;
           expectedResult?: any;
@@ -1691,6 +1964,12 @@ export function TestCaseDetailsView({
               );
               const updateData: StepsUpdateArgs["data"] = {};
               let requiresUpdate = false;
+              // Someone else removed this step while the form was open;
+              // overwriting with these edits brings it back.
+              if (!existingDatabaseStep) {
+                updateData.isDeleted = false;
+                requiresUpdate = true;
+              }
               if (index !== existingDatabaseStep?.order) {
                 updateData.order = index;
                 requiresUpdate = true;
@@ -1787,9 +2066,9 @@ export function TestCaseDetailsView({
           }
         );
         await Promise.all(stepPromises);
-      } else if (testcase?.steps && testcase.steps.length > 0) {
+      } else if (currentCase?.steps && currentCase.steps.length > 0) {
         await updateManySteps({
-          where: { id: { in: testcase.steps.map((s) => s.id) } },
+          where: { id: { in: currentCase.steps.map((s) => s.id) } },
           data: { isDeleted: true },
         });
       }
@@ -1883,7 +2162,7 @@ export function TestCaseDetailsView({
 
       // Get existing attachments, applying pending edits and filtering out deleted ones
       // Explicitly pick only primitive fields to avoid relation objects
-      const existingAttachmentsForVersion = (testcase.attachments || [])
+      const existingAttachmentsForVersion = (currentCase.attachments || [])
         .filter((att) => !pendingAttachmentChanges.deletes.includes(att.id))
         .map((att) => {
           const edit = pendingAttachmentChanges.edits.find(
@@ -1934,7 +2213,8 @@ export function TestCaseDetailsView({
         .filter((name: string | undefined): name is string => !!name);
       // Resolve issue details for version snapshot
       // First check existing case issues, then fetch any newly linked ones
-      const knownIssues = testcase.caseIssues?.map((ci: any) => ci.issue) || [];
+      const knownIssues =
+        currentCase.caseIssues?.map((ci: any) => ci.issue) || [];
       const newIssueIds = issuesArray
         .filter((id: any) => id != null)
         .filter((id: number) => !knownIssues.some((iss: any) => iss.id === id));
@@ -1986,7 +2266,7 @@ export function TestCaseDetailsView({
           name: string;
           externalId: string | null;
         }[],
-        testcase.caseIssues
+        currentCase.caseIssues
       );
 
       const resolvedStepsForVersion: any[] = [];
@@ -2145,7 +2425,7 @@ export function TestCaseDetailsView({
       await Promise.all(createCaseFieldVersionValuesPromises);
 
       // Sync CaseFieldValues (the main table that's displayed on the details page)
-      const existingFieldValues = testcase.caseFieldValues || [];
+      const existingFieldValues = currentCase.caseFieldValues || [];
       const caseFieldValuesSyncPromises = formFields.map(
         async ({ fieldId, value }: { fieldId: number; value: any }) => {
           const existingValue = existingFieldValues.find(
@@ -2187,6 +2467,8 @@ export function TestCaseDetailsView({
       draft.clear();
       setRestoredDraftSteps(null);
       restoredDraftValuesRef.current = null;
+      setLoadedFromVersion(null);
+      setVersionLoadRequest(null);
       void refetch();
       onEditExit?.(true);
     } catch (error) {
@@ -2294,7 +2576,7 @@ export function TestCaseDetailsView({
       }, 100);
     }
     return (
-      <div className="text-muted-foreground text-center p-4">
+      <div className="p-4 text-center text-muted-foreground">
         {t("repository.cases.notFound")}
       </div>
     );
@@ -2305,11 +2587,11 @@ export function TestCaseDetailsView({
       <form
         ref={setRootRef}
         onSubmit={handleSubmit(handleSave)}
-        className="h-full flex flex-col"
+        className="flex h-full flex-col"
       >
         <div>
           {isSubmitting && (
-            <LoadingSpinnerAlert className="w-[120px] h-[120px] text-primary" />
+            <LoadingSpinnerAlert className="h-[120px] w-[120px] text-primary" />
           )}
           <div className="px-6">
             {!isEditMode && (
@@ -2390,9 +2672,9 @@ export function TestCaseDetailsView({
                   />
                 )}
               </div>
-              <div className="flex items-start justify-between text-primary text-lg md:text-xl max-w-full">
+              <div className="flex max-w-full items-start justify-between text-lg text-primary md:text-xl">
                 {isEditMode && !isSubmitting ? (
-                  <div className="w-full me-6 -mt-2">
+                  <div className="me-6 -mt-2 w-full">
                     <FormField
                       control={control}
                       name="name"
@@ -2411,12 +2693,12 @@ export function TestCaseDetailsView({
                         </FormItem>
                       )}
                     />
-                    <span className="absolute top-0 start-0 ms-[-18px] mt-2.5">
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                    <span className="absolute inset-s-0 top-0 ms-[-18px] mt-2.5">
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </span>
                   </div>
                 ) : (
-                  <div className="flex items-center space-x-2 w-fit">
+                  <div className="flex w-fit items-center space-x-2">
                     {/* 2.5.8 Target Size: `asChild` renders one anchor with the
                         button's styles. Nesting the button inside the link put
                         a target inside a target, leaving the outer one all but
@@ -2450,7 +2732,7 @@ export function TestCaseDetailsView({
                     />
                   </div>
                 )}
-                <div className="flex items-center space-x-2 w-fit">
+                <div className="flex w-fit items-center space-x-2">
                   {!isEditMode && !headerCompact && (
                     <VersionSelect
                       versions={versions || []}
@@ -2461,7 +2743,7 @@ export function TestCaseDetailsView({
                     />
                   )}
                   {isEditMode && !isSubmitting ? (
-                    <div className="space-y-2 w-full">
+                    <div className="w-full space-y-2">
                       <div className="flex items-center space-x-2">
                         {(() => {
                           // Save-blocked detection: either the strict-
@@ -2539,40 +2821,54 @@ export function TestCaseDetailsView({
                       </div>
                       {errors.root && (
                         <div
-                          className="bg-destructive text-destructive-foreground text-sm p-2"
+                          className="bg-destructive p-2 text-sm text-destructive-foreground"
                           role="alert"
                         >
                           {errors.root.message}
                         </div>
                       )}
-                      {/* Deleting takes the Delete permission, and automated
-                          test cases are never deleted here. */}
-                      {canDelete && !isAutomatedCaseSource(testcase.source) && (
-                        <div className="w-full flex justify-end">
-                          <Button
-                            variant="destructive"
-                            className={`px-2 py-1 h-auto ${compactActionClass || "w-full"}`}
-                            type="button"
-                            onClick={() => setIsDeleteCaseOpen(true)}
-                          >
-                            {renderActionButtonContent(
-                              Trash,
-                              t("common.actions.delete")
-                            )}
-                          </Button>
-                          {isDeleteCaseOpen && (
-                            <DeleteCaseModal
-                              testcase={testcase}
-                              open={isDeleteCaseOpen}
-                              onClose={() => setIsDeleteCaseOpen(false)}
-                              onDeleteSuccess={inSheet ? onClose : undefined}
-                            />
+                      <div className="flex w-full items-stretch justify-end gap-2">
+                        <LoadFromVersionMenu
+                          versions={versions || []}
+                          currentVersion={testcase.currentVersion}
+                          hasUnsavedEdits={hasEditsToReplace}
+                          onLoad={setVersionLoadRequest}
+                          dateFormat={session?.user.preferences?.dateFormat}
+                          timeFormat={session?.user.preferences?.timeFormat}
+                          timezone={session?.user.preferences?.timezone}
+                        />
+                        {/* Deleting takes the Delete permission, and automated
+                            test cases are never deleted here. */}
+                        {canDelete &&
+                          !isAutomatedCaseSource(testcase.source) && (
+                            <>
+                              <Button
+                                variant="destructive"
+                                className={`h-auto px-2 py-1 ${compactActionClass || "flex-1"}`}
+                                type="button"
+                                onClick={() => setIsDeleteCaseOpen(true)}
+                              >
+                                {renderActionButtonContent(
+                                  Trash,
+                                  t("common.actions.delete")
+                                )}
+                              </Button>
+                              {isDeleteCaseOpen && (
+                                <DeleteCaseModal
+                                  testcase={testcase}
+                                  open={isDeleteCaseOpen}
+                                  onClose={() => setIsDeleteCaseOpen(false)}
+                                  onDeleteSuccess={
+                                    inSheet ? onClose : undefined
+                                  }
+                                />
+                              )}
+                            </>
                           )}
-                        </div>
-                      )}
+                      </div>
                     </div>
                   ) : headerCompact ? (
-                    <div className="flex items-center space-x-2 justify-end">
+                    <div className="flex items-center justify-end space-x-2">
                       <RequestReviewButton
                         entityType="CASE"
                         entityId={testcase.id}
@@ -2596,7 +2892,7 @@ export function TestCaseDetailsView({
                         <DropdownMenuContent align="end">
                           {canAddEdit && (
                             <DropdownMenuItem
-                              className="flex items-center cursor-pointer"
+                              className="flex cursor-pointer items-center"
                               onClick={handleEditModeToggle}
                               disabled={isLoadingSharedStepGroups}
                               data-testid="edit-test-case-button"
@@ -2607,7 +2903,7 @@ export function TestCaseDetailsView({
                           )}
                           {quickScriptEnabled && canAddEdit && (
                             <DropdownMenuItem
-                              className="flex items-center cursor-pointer"
+                              className="flex cursor-pointer items-center"
                               onClick={() => setIsQuickScriptModalOpen(true)}
                               data-testid="quickscript-case-button"
                             >
@@ -2621,7 +2917,7 @@ export function TestCaseDetailsView({
                             />
                           )}
                           <DropdownMenuItem
-                            className="flex items-center cursor-pointer"
+                            className="flex cursor-pointer items-center"
                             onClick={() => setIsCaseAuditOpen(true)}
                             data-testid="case-actions-activity-log"
                           >
@@ -2631,12 +2927,12 @@ export function TestCaseDetailsView({
                           {versions && versions.length > 1 && (
                             <DropdownMenuSub>
                               <DropdownMenuSubTrigger
-                                className="flex items-center cursor-pointer"
+                                className="flex cursor-pointer items-center"
                                 data-testid="case-actions-version"
                               >
                                 <GitBranch className="me-2 h-4 w-4" />
                                 <span>{t("common.fields.version")}</span>
-                                <Badge className="text-primary-foreground text-xs ms-2">
+                                <Badge className="ms-2 text-xs text-primary-foreground">
                                   {t("common.version.prefix")}
                                   {testcase.currentVersion}
                                 </Badge>
@@ -2645,12 +2941,12 @@ export function TestCaseDetailsView({
                                 {versions.map((v, index) => (
                                   <DropdownMenuItem
                                     key={`kebab-version-${index}`}
-                                    className="flex items-center gap-2 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2"
                                     onClick={() =>
                                       viewVersion(v.version.toString())
                                     }
                                   >
-                                    <Badge className="text-primary-foreground text-xs">
+                                    <Badge className="text-xs text-primary-foreground">
                                       {t("common.version.prefix")}
                                       {v.version}
                                     </Badge>
@@ -2696,7 +2992,7 @@ export function TestCaseDetailsView({
                       )}
                     </div>
                   ) : (
-                    <div className="flex items-center space-x-2 justify-end">
+                    <div className="flex items-center justify-end space-x-2">
                       <RepositoryCaseAuditLogSheet caseId={testcase.id} />
                       <RequestReviewButton
                         entityType="CASE"
@@ -2718,7 +3014,7 @@ export function TestCaseDetailsView({
                           variant="outline"
                           onClick={() => setIsQuickScriptModalOpen(true)}
                           data-testid="quickscript-case-button"
-                          className="group px-4 hover:px-4 transition-all duration-200 gap-0 hover:gap-2"
+                          className="group gap-0 px-4 transition-all duration-200 hover:gap-2 hover:px-4"
                         >
                           <ScrollText className="h-4 w-4 shrink-0" />
                           <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
@@ -2733,7 +3029,7 @@ export function TestCaseDetailsView({
                           onClick={handleEditModeToggle}
                           disabled={isLoadingSharedStepGroups}
                           data-testid="edit-test-case-button"
-                          className="group px-4 hover:px-4 transition-all duration-200 gap-0 hover:gap-2"
+                          className="group gap-0 px-4 transition-all duration-200 hover:gap-2 hover:px-4"
                         >
                           <SquarePen className="h-4 w-4 shrink-0" />
                           <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
@@ -2765,10 +3061,10 @@ export function TestCaseDetailsView({
                             section labels (Steps / Attachments / Properties
                             / custom-field display labels).
                           */}
-                          <div className="font-bold text-base text-foreground mb-1 flex items-center">
+                          <div className="mb-1 flex items-center text-base font-bold text-foreground">
                             {t("common.fields.state")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>{" "}
                           </div>
                           <FormControl>
@@ -2780,7 +3076,9 @@ export function TestCaseDetailsView({
                                   onValueChange={(val) => onChange(Number(val))}
                                   value={value ? value.toString() : ""}
                                 >
-                                  <SelectTrigger>
+                                  <SelectTrigger
+                                    aria-label={t("common.fields.state")}
+                                  >
                                     <SelectValue
                                       placeholder={t(
                                         "common.placeholders.selectState"
@@ -2810,7 +3108,7 @@ export function TestCaseDetailsView({
                              error has been picked up by the form context. */}
                           {!transitionCheck.allowed &&
                             transitionCheck.blockingGate && (
-                              <p className="text-[0.8rem] font-medium text-destructive mt-1">
+                              <p className="mt-1 text-[0.8rem] font-medium text-destructive">
                                 {t("reviews.transitionGate.blockedByGate", {
                                   gateName: transitionCheck.blockingGate.name,
                                 })}
@@ -2851,7 +3149,9 @@ export function TestCaseDetailsView({
                                 }}
                                 value={value ? value.toString() : ""}
                               >
-                                <SelectTrigger>
+                                <SelectTrigger
+                                  aria-label={t("common.fields.template")}
+                                >
                                   <SelectValue
                                     placeholder={t(
                                       "common.placeholders.selectTemplate"
@@ -2886,6 +3186,59 @@ export function TestCaseDetailsView({
               </div>
             </CardDescription>
           </CardHeader>
+          {isEditMode && loadedFromVersion && (
+            <div className="px-6 pb-4">
+              <Alert data-testid="loaded-from-version-alert">
+                <History className="h-4 w-4" />
+                <AlertDescription className="text-sm">
+                  <p>
+                    {t("repository.version.loadedFromVersion", {
+                      version: loadedFromVersion.version,
+                    })}
+                  </p>
+                  {loadedFromVersion.fieldValuesNotRecorded && (
+                    <p>{t("repository.version.fieldValuesNotRecorded")}</p>
+                  )}
+                  {loadedFromVersion.skippedFields.length > 0 && (
+                    <p>
+                      {t("repository.version.skippedFields", {
+                        count: loadedFromVersion.skippedFields.length,
+                        fields: loadedFromVersion.skippedFields.join(", "),
+                      })}
+                    </p>
+                  )}
+                  {loadedFromVersion.skippedTags.length > 0 && (
+                    <p>
+                      {t("repository.version.skippedTags", {
+                        count: loadedFromVersion.skippedTags.length,
+                        tags: loadedFromVersion.skippedTags.join(", "),
+                      })}
+                    </p>
+                  )}
+                  {loadedFromVersion.skippedIssues > 0 && (
+                    <p>
+                      {t("repository.version.skippedIssues", {
+                        count: loadedFromVersion.skippedIssues,
+                      })}
+                    </p>
+                  )}
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+          {!isEditMode && testcase && (
+            <CaseChangeSuggestions
+              caseId={testcase.id}
+              testcase={testcase}
+              currentVersion={testcase.currentVersion}
+              canDecide={canAddEdit}
+              canDelete={canDelete}
+              onCaseChanged={() => void refetch()}
+              onCaseDeleted={() =>
+                router.push(`/projects/repository/${projectId}`)
+              }
+            />
+          )}
           {/* Template not assigned to project warning */}
           {testcase?.template &&
           "projects" in testcase.template &&
@@ -2911,12 +3264,14 @@ export function TestCaseDetailsView({
               autoSaveId={
                 inSheet ? "case-detail-panels-docked" : "case-detail-panels"
               }
+              // `!`: the library sets `display: flex` inline on the group.
+              className={cn(stackColumns && "block!")}
             >
               <ResizablePanel
                 id="case-detail-left"
                 order={1}
                 ref={panelLeftRef}
-                className={`p-0 m-0 min-w-6 ${
+                className={`m-0 min-w-6 p-0 ${
                   isTransitioning
                     ? "transition-all duration-300 ease-in-out"
                     : ""
@@ -2967,6 +3322,11 @@ export function TestCaseDetailsView({
                         );
                         const isEditableStepsField = isStepsField && canAddEdit;
                         if (isEditMode && !isEnabledField(field)) return null;
+                        const fieldControlId =
+                          isEditMode &&
+                          hasLabelableControl(field.caseField.type.type)
+                            ? `case-field-${field.caseField.id}`
+                            : undefined;
                         if (
                           !isEditMode &&
                           isFieldEmpty &&
@@ -2982,14 +3342,20 @@ export function TestCaseDetailsView({
                             // the old text — the restore looks like it dropped
                             // every rich-text field.
                             key={`case-field-${field.caseField.id}-${fieldIndex}-${draftRestoreNonce}`}
-                            className="mb-2 me-6"
+                            className={cn("mb-2", !stackColumns && "me-6")}
                           >
                             {field.caseField.type.type !== "Steps" && (
-                              <div className="font-bold flex items-center">
-                                {field.caseField.displayName}
+                              <div className="flex items-center font-bold">
+                                {fieldControlId ? (
+                                  <label htmlFor={fieldControlId}>
+                                    {field.caseField.displayName}
+                                  </label>
+                                ) : (
+                                  <span>{field.caseField.displayName}</span>
+                                )}
                                 {isEditMode && field.caseField.isRequired && (
                                   <sup>
-                                    <Asterisk className="w-3 h-3 text-destructive" />
+                                    <Asterisk className="h-3 w-3 text-destructive" />
                                   </sup>
                                 )}
                                 {field.caseField.isRestricted && (
@@ -2997,7 +3363,7 @@ export function TestCaseDetailsView({
                                     title={t("common.aria.restrictedField")}
                                     className="ms-1 text-muted-foreground"
                                   >
-                                    <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                                    <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                                   </span>
                                 )}
                               </div>
@@ -3024,6 +3390,7 @@ export function TestCaseDetailsView({
                             <FieldValueRenderer
                               fieldValue={fieldValue}
                               fieldType={field.caseField.type.type}
+                              controlId={fieldControlId}
                               caseId={caseId?.toString() || ""}
                               projectId={Number(projectIdParam)}
                               stepsForDisplay={
@@ -3074,8 +3441,8 @@ export function TestCaseDetailsView({
                     !displayedTemplate?.caseFields?.some(
                       (f) => f.caseField.type.type === "Steps"
                     ) && (
-                      <div className="mb-4 me-6">
-                        <Alert className="border-warning/50 bg-warning/10 mb-2">
+                      <div className={cn("mb-4", !stackColumns && "me-6")}>
+                        <Alert className="mb-2 border-warning/50 bg-warning/10">
                           <AlertCircle className="h-4 w-4 text-warning" />
                           <AlertDescription className="text-sm text-warning-text">
                             {t("repository.orphanedStepsWarning", {
@@ -3114,8 +3481,8 @@ export function TestCaseDetailsView({
                     if (orphanedFieldValues.length === 0) return null;
 
                     return (
-                      <div className="mb-4 me-6">
-                        <Alert className="border-warning/50 bg-warning/10 mb-2">
+                      <div className={cn("mb-4", !stackColumns && "me-6")}>
+                        <Alert className="mb-2 border-warning/50 bg-warning/10">
                           <AlertCircle className="h-4 w-4 text-warning" />
                           <AlertDescription className="text-sm text-warning-text">
                             {t("repository.orphanedFieldsWarning", {
@@ -3132,7 +3499,7 @@ export function TestCaseDetailsView({
                                 key={`orphaned-field-${cfv.id}-${index}`}
                                 className="mb-2"
                               >
-                                <div className="font-bold flex items-center">
+                                <div className="flex items-center font-bold">
                                   {cfv.field?.displayName || "Unknown Field"}
                                 </div>
                                 <FieldValueRenderer
@@ -3175,10 +3542,10 @@ export function TestCaseDetailsView({
                     <div className="space-y-4">
                       {junitSteps && junitSteps.length > 0 && (
                         <div>
-                          <div className="font-bold mb-1">
+                          <div className="mb-1 font-bold">
                             {t("common.fields.steps")}
                           </div>
-                          <ul className="list-disc ms-6">
+                          <ul className="ms-6 list-disc">
                             {junitSteps.map((step, index) => (
                               <li key={`junit-step-${step.id}-${index}`}>
                                 {step.name}
@@ -3190,10 +3557,10 @@ export function TestCaseDetailsView({
                       )}
                       {junitAttachments && junitAttachments.length > 0 && (
                         <div>
-                          <div className="font-bold mb-1">
+                          <div className="mb-1 font-bold">
                             {t("common.fields.attachments")}
                           </div>
-                          <ul className="list-disc ms-6">
+                          <ul className="ms-6 list-disc">
                             {junitAttachments.map((att, index) => (
                               <li key={`junit-att-${att.id}-${index}`}>
                                 {att.name} {"("}
@@ -3206,10 +3573,10 @@ export function TestCaseDetailsView({
                       )}
                       {junitProperties && junitProperties.length > 0 && (
                         <div>
-                          <div className="font-bold mb-1">
+                          <div className="mb-1 font-bold">
                             {t("common.fields.properties")}
                           </div>
-                          <ul className="list-disc ms-6">
+                          <ul className="ms-6 list-disc">
                             {junitProperties.map((prop, index) => (
                               <li key={`junit-prop-${prop.id}-${index}`}>
                                 {prop.name}
@@ -3223,7 +3590,7 @@ export function TestCaseDetailsView({
                   )}
                 </div>
               </ResizablePanel>
-              <div>
+              <div className={cn(stackColumns && "hidden")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>
@@ -3234,9 +3601,9 @@ export function TestCaseDetailsView({
                         size="sm"
                         data-testid="toggle-left-panel-button"
                         aria-label={t("common.aria.togglePanel")}
-                        className={`p-0 transform ${
+                        className={`transform p-0 ${
                           isCollapsedLeft
-                            ? "rounded-s-none rotate-180"
+                            ? "rotate-180 rounded-s-none"
                             : "rounded-e-none"
                         }`}
                       >
@@ -3253,8 +3620,11 @@ export function TestCaseDetailsView({
                   </TooltipContent>
                 </Tooltip>
               </div>
-              <ResizableHandle withHandle className="w-1" />
-              <div>
+              <ResizableHandle
+                withHandle
+                className={cn("w-1", stackColumns && "hidden")}
+              />
+              <div className={cn(stackColumns && "hidden")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>
@@ -3265,10 +3635,10 @@ export function TestCaseDetailsView({
                         size="sm"
                         data-testid="toggle-right-panel-button"
                         aria-label={t("common.aria.togglePanel")}
-                        className={`p-0 transform ${
+                        className={`transform p-0 ${
                           isCollapsedRight
                             ? "rounded-s-none"
-                            : "rounded-e-none rotate-180"
+                            : "rotate-180 rounded-e-none"
                         }`}
                       >
                         <ChevronLeft />
@@ -3360,7 +3730,12 @@ export function TestCaseDetailsView({
             )}
             {!isEditMode && !isSubmitting && (
               <div id="result-history" className="mt-6 scroll-mt-4">
-                <TestResultHistory caseId={testcase.id} session={session} />
+                <TestResultHistory
+                  caseId={testcase.id}
+                  session={session}
+                  focusCurrentRunResult={showResultRef ? 1 : 0}
+                  focusResultId={showResultRef}
+                />
               </div>
             )}
           </CardContent>
@@ -3390,6 +3765,19 @@ export function TestCaseDetailsView({
         isStale={draft.isRestoreStale}
         onRestore={handleRestoreDraft}
         onDiscard={handleDiscardDraft}
+      />
+      <CaseChangedDialog
+        open={caseChangedOpen}
+        onCancel={() => setCaseChangedOpen(false)}
+        onReload={() => {
+          setCaseChangedOpen(false);
+          handleCancel();
+        }}
+        onOverwrite={() => {
+          setCaseChangedOpen(false);
+          overwriteConfirmedRef.current = true;
+          void handleSubmit(handleSave)();
+        }}
       />
       <ConfirmTemplateSwitchDialog
         pending={pendingTemplateSwitch}

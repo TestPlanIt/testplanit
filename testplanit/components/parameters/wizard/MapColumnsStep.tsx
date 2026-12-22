@@ -18,6 +18,11 @@ import {
 import { AlertTriangle, Asterisk } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef } from "react";
+import {
+  CSV_LABEL_TARGET,
+  CSV_SKIP_TARGET,
+} from "~/lib/schemas/datasetRowSchema";
+import { autoMapCsvHeaders } from "../csvRows";
 
 export interface MapColumnsStepParameter {
   name: string;
@@ -35,22 +40,7 @@ export interface MapColumnsStepProps {
   toolbar?: React.ReactNode;
 }
 
-export const SKIP_VALUE = "__skip__";
-
-/** Maps each CSV header to the parameter of the same name, ignoring case. */
-export function autoMapDatasetColumns(
-  csvHeaders: string[],
-  parameters: MapColumnsStepParameter[]
-): Record<string, string> {
-  const initial: Record<string, string> = {};
-  csvHeaders.forEach((h) => {
-    const match = parameters.find(
-      (p) => p.name.toLowerCase() === h.toLowerCase()
-    );
-    initial[h] = match ? match.name : SKIP_VALUE;
-  });
-  return initial;
-}
+export const SKIP_VALUE = CSV_SKIP_TARGET;
 
 /**
  * Surface E.3 — Step 2 (Map columns).
@@ -70,6 +60,7 @@ export function MapColumnsStep({
   toolbar,
 }: MapColumnsStepProps) {
   const t = useTranslations("parameters");
+  const tCommon = useTranslations("common");
   const autoMappedRef = useRef(false);
 
   // Auto-map once on mount if mapping is empty.
@@ -81,7 +72,7 @@ export function MapColumnsStep({
     }
     if (csvHeaders.length === 0) return;
     autoMappedRef.current = true;
-    onMappingChange(autoMapDatasetColumns(csvHeaders, parameters));
+    onMappingChange(autoMapCsvHeaders(csvHeaders, parameters));
   }, [csvHeaders, parameters, mapping, onMappingChange]);
 
   const unmappedRequired = useMemo(() => {
@@ -94,7 +85,7 @@ export function MapColumnsStep({
   }, [unmappedRequired, onValidityChange]);
 
   return (
-    <div className="p-6 space-y-4" data-testid="dataset-import-wizard-step-map">
+    <div className="space-y-4 p-6" data-testid="dataset-import-wizard-step-map">
       <h3 className="text-base font-semibold">{t("importStep2Heading")}</h3>
 
       {toolbar}
@@ -102,10 +93,10 @@ export function MapColumnsStep({
       {unmappedRequired.length > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-2 text-xs rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs"
           data-testid="dataset-import-wizard-map-warning"
         >
-          <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="space-y-1">
             {unmappedRequired.map((p) => (
               <div key={p.name}>
@@ -133,7 +124,17 @@ export function MapColumnsStep({
               <TableCell>
                 <Select
                   value={mapping[h] ?? SKIP_VALUE}
-                  onValueChange={(v) => onMappingChange({ ...mapping, [h]: v })}
+                  onValueChange={(v) =>
+                    onMappingChange({
+                      ...Object.fromEntries(
+                        Object.entries(mapping).map(([header, target]) => [
+                          header,
+                          target === v ? SKIP_VALUE : target,
+                        ])
+                      ),
+                      [h]: v,
+                    })
+                  }
                 >
                   <SelectTrigger
                     data-testid={`dataset-import-wizard-map-select-${h}`}
@@ -144,14 +145,19 @@ export function MapColumnsStep({
                     <SelectItem value={SKIP_VALUE}>
                       {t("importStep2SkipColumn")}
                     </SelectItem>
+                    <SelectItem value={CSV_LABEL_TARGET}>
+                      {tCommon("fields.options.label")}
+                    </SelectItem>
                     {parameters.map((p) => (
                       <SelectItem key={p.name} value={p.name}>
-                        {p.name}
-                        {p.required && (
-                          <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
-                          </sup>
-                        )}
+                        <span className="flex items-center">
+                          {p.name}
+                          {p.required && (
+                            <sup>
+                              <Asterisk className="h-3 w-3 text-destructive" />
+                            </sup>
+                          )}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

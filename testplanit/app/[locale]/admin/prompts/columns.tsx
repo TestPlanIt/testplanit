@@ -11,7 +11,9 @@ import type {
   PromptConfigPrompt,
 } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
-import { Edit, MessageSquareCode, Trash } from "lucide-react";
+import { Edit, Trash } from "lucide-react";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
+import { TemplateListDisplay } from "@/components/tables/TemplateListDisplay";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -22,6 +24,7 @@ export interface PromptConfigPromptWithIntegration extends PromptConfigPrompt {
 export interface ExtendedPromptConfig extends PromptConfig {
   prompts?: PromptConfigPromptWithIntegration[];
   projects?: Projects[];
+  templates?: { id: number; templateName: string }[];
 }
 
 /** Wrapper component that fetches the count of projects using the default prompt config (explicitly assigned or null promptConfigId). */
@@ -66,9 +69,12 @@ export const useColumns = (
         meta: { isPinned: "left" },
         size: 240,
         cell: ({ row }) => (
-          <div className="bg-primary-foreground flex items-center gap-2">
-            <MessageSquareCode className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">{row.original.name}</span>
+          <div className="flex items-center gap-2 bg-primary-foreground">
+            <PromptConfigNameDisplay
+              name={row.original.name}
+              className="font-medium"
+              iconClassName="text-muted-foreground"
+            />
             {row.original.isDefault && (
               <Badge variant="secondary" className="text-xs">
                 {tCommon("fields.default")}
@@ -109,7 +115,7 @@ export const useColumns = (
           if (integrationMap.size === 0) {
             return (
               <span className="text-sm text-muted-foreground">
-                {t("llmIntegrationPlaceholder")}
+                {tCommon("labels.access.projectDefault")}
               </span>
             );
           }
@@ -152,6 +158,23 @@ export const useColumns = (
             </div>
           );
         },
+      },
+      {
+        id: "templates",
+        header: tCommon("fields.templates"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 130,
+        cell: ({ row }) => (
+          <div className="text-center" data-testid="prompt-config-templates">
+            <TemplateListDisplay
+              templates={(row.original.templates ?? []).map((template) => ({
+                templateId: template.id,
+                templateName: template.templateName,
+              }))}
+            />
+          </div>
+        ),
       },
       {
         id: "isDefault",
@@ -233,12 +256,12 @@ export const useColumns = (
         size: 100,
         meta: { isPinned: "right" },
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => onEditConfig?.(row.original)}
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               aria-label={tCommon("actions.edit")}
             >
               <Edit className="h-4 w-4" />
@@ -247,7 +270,7 @@ export const useColumns = (
               variant="destructive"
               size="icon"
               onClick={() => onDeleteConfig?.(row.original)}
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               disabled={row.original.isDefault}
               title={
                 row.original.isDefault ? t("cannotDeleteDefault") : undefined

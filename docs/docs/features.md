@@ -105,12 +105,12 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 - **Due dates** - Set target dates and monitor timeline adherence
 - **Alerts** - Receive notifications when milestone due dates are approaching
 - **Milestone types** - Define custom milestone categories (releases, sprints, etc.)
-- **Jira milestone sync** - Import Jira Fix Versions and Sprints as Milestones, kept fresh via webhooks and periodic refresh, with synced issue membership and per-issue test coverage
+- **Milestone sync from your tracker** - Import Azure DevOps iterations, Gitea, GitHub and GitLab milestones, Jira Fix Versions and Sprints, MantisBT versions, OpenProject versions and sprints, and Redmine versions as Milestones, kept fresh via webhooks and periodic refresh, with synced issue membership and per-issue test coverage
 
 ### Requirements
 
 - **Requirement hierarchies** - Model what the system should do as requirement trees — multiple independent hierarchies per project, nested to any depth (opt-in per project)
-- **Tracker-synced requirements** - Designate which issue types count as requirements and mirror them, hierarchy included, as live read-only requirements; supported for Jira, Azure DevOps, GitLab, Redmine, MantisBT, and ClickUp, with GitHub classifying by label
+- **Tracker-synced requirements** - Designate which issue types count as requirements and mirror them, hierarchy included, as live read-only requirements; supported for Azure DevOps, ClickUp, GitLab, Jira, MantisBT, OpenProject, and Redmine, with GitHub classifying by label
 - **Three ownership modes** - Keep a requirement synced and locked to the tracker, detach it to local ownership while keeping its tracker reference, or author it natively in TestPlanIt
 - **Rich documentation** - Every requirement carries rich-text documentation and attachments, editable even on synced requirements
 - **Many-to-many test linkage** - Link test cases to requirements from either side, including cases in other projects
@@ -122,15 +122,16 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 ### Issue Tracking Integration
 
-- **Jira integration** - Link test cases and results to Jira issues
+- **Azure DevOps integration** - Sync with Azure Boards work items
+- **ClickUp integration** - Create and sync ClickUp tasks, with custom fields, attachments and task links
+- **Gitea / Forgejo / Gogs integration** - Connect to self-hosted Gitea-family issue trackers
 - **GitHub integration** - Connect with GitHub Issues for defect tracking; supports GitHub Enterprise Server via configurable API base URL
 - **GitLab integration** - Link to GitLab.com or self-hosted GitLab issues
-- **Gitea / Forgejo / Gogs integration** - Connect to self-hosted Gitea-family issue trackers
-- **Azure DevOps integration** - Sync with Azure Boards work items
-- **Redmine integration** - Connect to a self-hosted Redmine instance for issue tracking
+- **Jira integration** - Link test cases and results to Jira issues
 - **MantisBT integration** - Connect to a self-hosted MantisBT instance for issue tracking
-- **ClickUp integration** - Create and sync ClickUp tasks, with custom fields, attachments and task links
-- **OAuth 2.0 authentication** - Use OAuth for Jira, GitHub, GitLab, and Gitea/Forgejo connections (no personal access token required)
+- **OpenProject integration** - Create and sync OpenProject work packages, cloud or self-hosted, with custom fields, attachments and relations
+- **Redmine integration** - Connect to a self-hosted Redmine instance for issue tracking
+- **OAuth 2.0 authentication** - Use OAuth for ClickUp, Gitea/Forgejo, GitHub, GitLab, Jira, and OpenProject connections (no personal access token required)
 - **Two-way sync** - Optional outbound notifications and inbound webhook updates between TestPlanIt and the issue tracker
 - **Linked-issue context for AI** - Auto-tag and test case generation pull labels, components, and metadata from linked issues
 - **Bi-directional linking** - Navigate seamlessly between tests and issues
@@ -195,7 +196,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 - **Role-based access** - Define custom roles with granular permissions, including a per-area "Can Approve" right for Review & Approval reviewers
 - **Groups** - Organize users into groups for easier permission management
-- **SSO support** - Integrate with your identity provider via [SAML, Google OAuth, Apple Sign In, or Microsoft (Azure AD)](./user-guide/sso.md). SAML providers expose per-provider `Require signed assertions` and `Require signed response` toggles so a standard IdP that signs only the assertion (Okta's default) works out of the box, and a stricter IdP can require both signatures.
+- **SSO support** - Integrate with your identity provider via [SAML, LDAP, Google OAuth, Apple Sign In, or Microsoft (Azure AD)](./user-guide/sso.md). SAML providers expose per-provider `Require signed assertions` and `Require signed response` toggles so a standard IdP that signs only the assertion (Okta's default) works out of the box, and a stricter IdP can require both signatures.
 - **SCIM 2.0 provisioning** - Provision, update, and de-provision users and groups from your IdP via [SCIM 2.0](./user-guide/scim.md). Includes a per-token rate limit, a 5-minute coalescing window to avoid first-sync webhook floods, and an admin conflict log surfacing JIT binds, resurrections, skipped-member operations, and cross-IdP conflicts.
 - **Multiple identity providers** - Point several IdPs at one instance and keep their directories separate: each user and group records which provider provisioned it, reads are scoped to the calling provider, and a write from another one is [refused rather than silently overwriting](./user-guide/scim.md#running-more-than-one-identity-provider). Ownership tracks the provider rather than the individual token, so rotating a token keeps full access.
 - **Overlap-window token rotation** - [Re-key a SCIM token in place](./user-guide/scim.md#rotating-a-token) while the old bearer keeps working for a configurable window, so provisioning does not break in the gap between rotating and pasting the new value into your IdP. The token keeps its name, provider, and everything it has provisioned.
@@ -235,7 +236,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 - **Real-time notification delivery** - Server-sent events push the bell badge instantly, no polling
 - **@mentions** - Tag team members in discussions
 - **Activity feeds** - See recent activity across your projects
-- **Link previews** - Pasting a TestPlanIt link into Slack, Teams, or iMessage unfurls a card naming what the link points to. By default the card names only the *kind* of record, so nothing private reaches a channel; instances that prefer richer cards can opt into showing record and project names
+- **Link previews** - Pasting a TestPlanIt link into Slack, Teams, or iMessage unfurls a card naming what the link points to. By default the card names only the _kind_ of record, so nothing private reaches a channel; instances that prefer richer cards can opt into showing record and project names
 - **Localized UI** - Ship-with-product localization for 17 locales including English, Arabic, Czech, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese (Brazil), Russian, Turkish, Vietnamese, and Simplified + Traditional Chinese
 - **Right-to-left (RTL) support** - The entire interface mirrors automatically for right-to-left languages such as Arabic
 
@@ -244,6 +245,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 - **Drag and drop import** - Drag files directly from your desktop onto the Repository or Test Runs page to instantly start an import with the file pre-loaded
 - **Bulk import** - Import test cases from CSV with automatic markdown/HTML detection for rich text fields
 - **Markdown import** - Paste markdown source directly to seed cases, steps, and documentation pages
+- **TestRail import** - Import the test cases and sections of a TestRail suite from its XML export, with steps, tables and variables carried over
 - **Test Results import** - Import automated test results via popular formats like JUnit XML
 - **TestMo migration** - Special import support for migrating from Testmo
 - **Export capabilities** - Export data in CSV or PDF, with markdown format option for rich text fields
@@ -261,7 +263,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 ### Inbound Webhooks
 
-- **Issue-tracker sync** - Configure inbound webhooks from Jira / GitHub / GitLab / Gitea / Azure DevOps / Redmine / MantisBT / ClickUp so issue updates flow back into TestPlanIt
+- **Issue-tracker sync** - Configure inbound webhooks from Azure DevOps / ClickUp / Gitea / GitHub / GitLab / Jira / MantisBT / OpenProject / Redmine so issue updates flow back into TestPlanIt
 - **Adapter-aware** - The inbound config is keyed to the issue integration so swapping providers cleanly resets the webhook
 
 ### Agent Integrations

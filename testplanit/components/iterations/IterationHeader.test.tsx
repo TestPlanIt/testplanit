@@ -15,6 +15,7 @@ describe("IterationHeader", () => {
         hasResult={false}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onMenuAction={vi.fn()}
       />
     );
@@ -41,6 +42,7 @@ describe("IterationHeader", () => {
         hasResult={true}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onMenuAction={vi.fn()}
       />
     );
@@ -63,6 +65,7 @@ describe("IterationHeader", () => {
         hasResult={false}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onMenuAction={vi.fn()}
       />
     );
@@ -86,6 +89,7 @@ describe("IterationHeader", () => {
           hasResult={true}
           isRunCompleted={false}
           canRecordResults={canRecordResults}
+          canResetResults={canRecordResults}
           onMenuAction={vi.fn()}
         />
       );

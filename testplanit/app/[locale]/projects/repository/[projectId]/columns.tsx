@@ -12,7 +12,8 @@ import React, {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { getMaxOrderInTestRun } from "~/app/actions/test-run";
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
 import { useUrlParamWriter } from "~/hooks/useUrlParamWriter";
 import { cn } from "~/utils";
 
@@ -85,6 +86,7 @@ import {
   Bot,
   Check,
   ExternalLink,
+  Eye,
   Flame,
   Folder,
   GripVertical,
@@ -108,8 +110,9 @@ import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
-import { setSelectedRunCase } from "~/utils/runCaseSelection";
+import { runCaseHasResult, setSelectedRunCase } from "~/utils/runCaseSelection";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
+import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import { RecordId } from "@/components/RecordId";
 import { RecordKeyMenuItem } from "@/components/RecordKeyMenuItem";
 import { RECORD_TYPES } from "~/lib/recordKey";
@@ -185,11 +188,14 @@ export interface ExtendedCases extends RepositoryCases {
   testRunStatus?: {
     id: number;
     name: string;
+    systemName?: string | null;
     color: {
       value: string;
     };
   } | null;
   testRunStatusId?: number | null;
+  /** Results recorded by hand on this run case that are not deleted. */
+  liveResultCount?: number;
   /**
    * Phase 3 — when > 0, the case is parameterized in this run. The status
    * cell becomes read-only (sheet-opener) since case-level status is
@@ -269,12 +275,12 @@ function TypeIconWithParamBadge({
 }) {
   const t = useTranslations("parameters");
   if (isSoftDeletedInRun) {
-    return <Trash className="w-4 h-4 me-1 text-muted-foreground shrink-0" />;
+    return <Trash className="me-1 h-4 w-4 shrink-0 text-muted-foreground" />;
   }
   const Base = automated || isAutomatedCaseSource(source) ? Bot : ListChecks;
   return (
-    <span className="inline-flex items-center gap-1 shrink-0 me-1">
-      <Base className={cn("w-4 h-4 shrink-0", colorClass)} />
+    <span className="me-1 inline-flex shrink-0 items-center gap-1">
+      <Base className={cn("h-4 w-4 shrink-0", colorClass)} />
       {hasParameters && (
         <span
           title={t("hasParametersBadgeTooltip")}
@@ -284,7 +290,7 @@ function TypeIconWithParamBadge({
           <SquareStack
             data-testid="has-parameters-badge"
             aria-hidden="true"
-            className="w-4 h-4 shrink-0 text-primary"
+            className="h-4 w-4 shrink-0 text-primary"
           />
         </span>
       )}
@@ -404,7 +410,7 @@ const NameCell = React.memo(function NameCell({
     };
 
     return (
-      <div className="flex items-center min-w-0">
+      <div className="flex min-w-0 items-center">
         <TypeIconWithParamBadge
           isSoftDeletedInRun={isSoftDeletedInRun}
           automated={automated}
@@ -418,14 +424,14 @@ const NameCell = React.memo(function NameCell({
         />
         <div
           className={cn(
-            "truncate whitespace-nowrap overflow-hidden group min-w-0 flex-auto",
+            "group min-w-0 flex-auto truncate overflow-hidden whitespace-nowrap",
             isSoftDeletedInRun ? "cursor-default" : "cursor-pointer",
-            isSoftDeletedInRun && "line-through text-muted-foreground"
+            isSoftDeletedInRun && "text-muted-foreground line-through"
           )}
           onClick={handleClick}
         >
           {name}
-          <ArrowRight className="w-4 h-4 inline ms-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+          <ArrowRight className="ms-1 inline h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
 
         {showFolderInfo && folder && (
@@ -434,7 +440,7 @@ const NameCell = React.memo(function NameCell({
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className="ms-2 text-muted-foreground text-xs bg-muted px-2 py-0.5 rounded flex items-center min-w-0 shrink-[9999] max-w-[150px] hover:bg-muted/80 transition-colors cursor-pointer"
+                  className="ms-2 flex max-w-[150px] min-w-0 shrink-[9999] cursor-pointer items-center rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/80"
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -447,8 +453,8 @@ const NameCell = React.memo(function NameCell({
                     );
                   }}
                 >
-                  <Folder className="w-3 h-3 me-1 shrink-0" />
-                  <span className="truncate min-w-0">{folder.name}</span>
+                  <Folder className="me-1 h-3 w-3 shrink-0" />
+                  <span className="min-w-0 truncate">{folder.name}</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-md">
@@ -462,7 +468,7 @@ const NameCell = React.memo(function NameCell({
   }
 
   return (
-    <div className="flex items-center min-w-0">
+    <div className="flex min-w-0 items-center">
       <TypeIconWithParamBadge
         isSoftDeletedInRun={isSoftDeletedInRun}
         automated={automated}
@@ -474,7 +480,7 @@ const NameCell = React.memo(function NameCell({
         href={`/projects/repository/${projectId}/${id}`}
         className={cn(
           "group min-w-0 flex-auto",
-          isSoftDeletedInRun && "line-through text-muted-foreground"
+          isSoftDeletedInRun && "text-muted-foreground line-through"
         )}
         target={
           isSelectionMode || opensFullPageInNewWindow ? "_blank" : undefined
@@ -501,14 +507,14 @@ const NameCell = React.memo(function NameCell({
           });
         }}
       >
-        <div className="truncate whitespace-nowrap overflow-hidden">
+        <div className="truncate overflow-hidden whitespace-nowrap">
           {name}
           {/* The link icon signals "opens a new page" — only true when the
               click navigates (selection mode → new tab, run mode → case page).
               In plain repository browsing the click opens the docked details
               panel, so hide it — unless the user prefers a new window. */}
           {(isRunMode || isSelectionMode || opensFullPageInNewWindow) && (
-            <LinkIcon className="w-4 h-4 inline ms-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            <LinkIcon className="ms-1 inline h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
           )}
         </div>
       </Link>
@@ -519,7 +525,7 @@ const NameCell = React.memo(function NameCell({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="ms-2 text-muted-foreground text-xs bg-muted px-2 py-0.5 rounded flex items-center min-w-0 shrink-[9999] max-w-[150px] hover:bg-muted/80 transition-colors cursor-pointer"
+                className="ms-2 flex max-w-[150px] min-w-0 shrink-[9999] cursor-pointer items-center rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/80"
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
@@ -532,8 +538,8 @@ const NameCell = React.memo(function NameCell({
                   );
                 }}
               >
-                <Folder className="w-3 h-3 me-1 shrink-0" />
-                <span className="truncate min-w-0">{folder.name}</span>
+                <Folder className="me-1 h-3 w-3 shrink-0" />
+                <span className="min-w-0 truncate">{folder.name}</span>
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" className="max-w-md">
@@ -546,84 +552,31 @@ const NameCell = React.memo(function NameCell({
   );
 });
 
-const TestRunStatusCell = React.memo(function TestRunStatusCell({
-  status,
-  caseId,
-  testRunCaseId,
-  currentAssignee,
-  testRunId,
-  caseName,
-  projectId,
-  table,
-  onModalOpen,
-  isCompleted,
-  steps,
-  isSoftDeletedInRun,
-  onOpenAddResultModal,
-  onOpenAssignModal,
-  totalIterations,
-  dependencyState,
-  selectedRunId,
-}: {
-  status: ExtendedCases["testRunStatus"];
-  caseId: number;
+type OpenAddResultModal = (modalData: {
   testRunCaseId?: number;
-  currentAssignee?: {
-    id: string;
-    name: string;
-  } | null;
   testRunId: number;
   caseName: string;
   projectId: number;
-  table?: any;
-  onModalOpen?: (isOpen: boolean) => void;
-  isCompleted?: boolean;
-  steps?: Steps[];
-  isSoftDeletedInRun?: boolean;
-  onOpenAddResultModal?: (modalData: {
-    testRunCaseId?: number;
-    testRunId: number;
-    caseName: string;
-    projectId: number;
-    defaultStatusId?: string;
-    isBulkResult?: boolean;
-    selectedCases?: ExtendedCases[];
-    steps?: any[];
-    configuration?: { id: number; name: string } | null;
-  }) => void;
-  onOpenAssignModal?: (modalData: {
-    testRunId: number;
-    testRunCaseId?: number;
-    caseId: number;
-    caseName: string;
-    projectId: number;
-    currentAssigneeId?: string | null;
-    isBulkAssign: boolean;
-    selectedCases?: ExtendedCases[];
-  }) => void;
-  totalIterations?: number;
-  /** Dependency gate state; a blocked case cannot open the result form. */
-  dependencyState?: CaseDependencyState;
-  /** The row's run when the table lists several configurations of a group. */
-  selectedRunId?: number;
-}) {
-  // For parameterized cases, the status is derived from the iteration
-  // rollup (no per-case-level result writes). Render a click-to-open-sheet
-  // button instead of the status-picker dropdown.
-  const replaceUrlParams = useUrlParamWriter();
-  const isParameterized = (totalIterations ?? 0) > 0;
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [isBulkAssign, setIsBulkAssign] = useState(false);
-  const [isInitialRender, setIsInitialRender] = useState(true);
-  const t = useTranslations();
+  defaultStatusId?: string;
+  isBulkResult?: boolean;
+  selectedCases?: ExtendedCases[];
+  steps?: any[];
+  configuration?: { id: number; name: string } | null;
+}) => void;
 
-  const { mutateAsync: _updateTestRunCase } =
-    useClientQueries(schema).testRunCases.useUpdate();
+type OpenAssignModal = (modalData: {
+  testRunId: number;
+  testRunCaseId?: number;
+  caseId: number;
+  caseName: string;
+  projectId: number;
+  currentAssigneeId?: string | null;
+  isBulkAssign: boolean;
+  selectedCases?: ExtendedCases[];
+}) => void;
 
-  useEffect(() => {
-    setIsInitialRender(false);
-  }, []);
-
+/** The project's enabled statuses for test run results, in display order. */
+function useTestRunStatuses(projectId: number) {
   const { data: statuses } = useClientQueries(schema).status.useFindMany({
     where: {
       AND: [
@@ -658,14 +611,81 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
       },
     },
   });
+  return statuses;
+}
 
-  const defaultStatus = statuses?.[0];
-  const successStatus = statuses?.find(
-    (status: Status) => status.isSuccess === true
-  );
+const TestRunStatusCell = React.memo(function TestRunStatusCell({
+  status,
+  caseId,
+  testRunCaseId,
+  testRunId,
+  caseName,
+  projectId,
+  onModalOpen,
+  isCompleted,
+  steps,
+  isSoftDeletedInRun,
+  onOpenAddResultModal,
+  totalIterations,
+  dependencyState,
+  selectedRunId,
+}: {
+  status: ExtendedCases["testRunStatus"];
+  caseId: number;
+  testRunCaseId?: number;
+  testRunId: number;
+  caseName: string;
+  projectId: number;
+  onModalOpen?: (isOpen: boolean) => void;
+  isCompleted?: boolean;
+  steps?: Steps[];
+  isSoftDeletedInRun?: boolean;
+  onOpenAddResultModal?: OpenAddResultModal;
+  totalIterations?: number;
+  /** Dependency gate state; a blocked case cannot open the result form. */
+  dependencyState?: CaseDependencyState;
+  /** The row's run when the table lists several configurations of a group. */
+  selectedRunId?: number;
+}) {
+  // For parameterized cases, the status is derived from the iteration
+  // rollup (no per-case-level result writes). Render a click-to-open-sheet
+  // button instead of the status-picker dropdown.
+  const replaceUrlParams = useUrlParamWriter();
+  const isParameterized = (totalIterations ?? 0) > 0;
+  const [isInitialRender, setIsInitialRender] = useState(true);
+  const t = useTranslations();
 
-  const displayStatus = status || defaultStatus;
-  if (!displayStatus) return null;
+  const { mutateAsync: _updateTestRunCase } =
+    useClientQueries(schema).testRunCases.useUpdate();
+
+  useEffect(() => {
+    setIsInitialRender(false);
+  }, []);
+
+  const statuses = useTestRunStatuses(projectId);
+
+  // A case with no status has a name of its own, Pending, or Untested once
+  // the run is completed, when a case holding the Untested status reads the
+  // same. Only the colour is borrowed from that status.
+  const untestedStatus =
+    statuses?.find((option: Status) => isUntestedStatus(option)) ??
+    statuses?.[0];
+  const unexecuted =
+    !status || (!!isCompleted && status.id === untestedStatus?.id);
+  const displayStatus = unexecuted
+    ? {
+        id: null,
+        name: t(unexecutedLabelKey(isCompleted)),
+        color: untestedStatus?.color?.value,
+        pending: !status && !isCompleted,
+      }
+    : {
+        id: status.id,
+        name: status.name,
+        color:
+          "color" in status && status.color ? status.color.value : undefined,
+        pending: false,
+      };
 
   const handleOpenParameterizedSheet = () => {
     if (isSoftDeletedInRun) return;
@@ -675,7 +695,6 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
       setSelectedRunCase(params, caseId, selectedRunId)
     );
   };
-
   // A case blocked by an unpassed dependency in this run cannot take a
   // result (the server refuses one); the cell shows why instead. Assigning
   // it must keep working — the handoff notifies the assignee.
@@ -684,9 +703,210 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
   // Combine isCompleted with isSoftDeletedInRun for disabling logic
   const isDisabled = isCompleted || isSoftDeletedInRun;
   const isResultDisabled = isDisabled || isBlocked;
+  const handleStatusChange = (statusId: string) => {
+    if (isCompleted || isBlocked) return;
+    if (isInitialRender) return;
+    if (onOpenAddResultModal) {
+      onOpenAddResultModal({
+        testRunCaseId,
+        testRunId,
+        caseName,
+        projectId,
+        defaultStatusId: statusId,
+        isBulkResult: false,
+        steps,
+      });
+    }
+    onModalOpen?.(true);
+  };
+  // Blocked: the status control becomes a read-only lock with the blockers
+  // in its tooltip. A plain element rather than a disabled button, because a
+  // disabled button swallows the hover the tooltip needs.
+  const blockedControl =
+    isBlocked && dependencyState ? (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              role="status"
+              className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-dashed px-3 text-sm text-muted-foreground"
+              data-testid={`testrun-status-cell-blocked-${caseId}`}
+              aria-label={t("runs.dependencies.blocked")}
+            >
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <StatusDisplay
+                name={displayStatus.name}
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
+                className="flex min-w-0 items-center space-x-1 overflow-hidden"
+                nameClassName="truncate"
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="left" className="max-w-xs">
+            <p>
+              {t("runs.dependencies.blockedBy", {
+                count: dependencyState.blockedBy.length,
+              })}
+            </p>
+            <ul className="mt-1 list-disc ps-4">
+              {dependencyState.blockedBy.map((prerequisite) => (
+                <li key={prerequisite.testRunCaseId}>
+                  {prerequisite.name ?? `#${prerequisite.repositoryCaseId}`}
+                </li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    ) : null;
+
+  return (
+    <div className="flex w-full items-center">
+      {blockedControl ? (
+        blockedControl
+      ) : isParameterized ? (
+        <Button
+          variant="outline"
+          className="h-8 min-w-0 flex-1 justify-between gap-1 overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
+          disabled={isSoftDeletedInRun}
+          onClick={handleOpenParameterizedSheet}
+          data-testid={`testrun-status-cell-parameterized-${caseId}`}
+          title={t("repository.cases.parameterizedStatusReadOnly")}
+        >
+          <StatusDisplay
+            name={displayStatus.name}
+            color={displayStatus.color}
+            unfilled={displayStatus.pending}
+            className="flex min-w-0 items-center space-x-1 overflow-hidden"
+            nameClassName="truncate"
+          />
+          <SquareStack className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </Button>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              className="h-8 min-w-0 flex-1 justify-start overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
+              disabled={isResultDisabled}
+            >
+              <StatusDisplay
+                name={displayStatus.name}
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
+                className="flex min-w-0 items-center space-x-1 overflow-hidden"
+                nameClassName="truncate"
+              />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[140px]">
+            {statuses?.map((statusOption) => (
+              <DropdownMenuItem
+                key={statusOption.id}
+                onClick={() => handleStatusChange(statusOption.id.toString())}
+                className={`flex cursor-pointer items-center ${
+                  statusOption.id === displayStatus.id ? "bg-muted" : ""
+                }`}
+              >
+                <StatusDisplay
+                  name={statusOption.name}
+                  color={statusOption.color?.value}
+                  dotClassName="w-3 h-3 rounded-full me-2"
+                  nameClassName="flex-1"
+                />
+                {statusOption.id === displayStatus.id && (
+                  <Check className="ms-2 h-4 w-4 text-muted-foreground" />
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+});
+
+/**
+ * A run row's actions: its result in this run, and the menu for assigning the
+ * case, adding a result and opening it in the repository.
+ */
+const TestRunRowActionsCell = React.memo(function TestRunRowActionsCell({
+  caseId,
+  testRunCaseId,
+  currentAssignee,
+  testRunId,
+  caseName,
+  projectId,
+  table,
+  onModalOpen,
+  isCompleted,
+  steps,
+  isSoftDeletedInRun,
+  onOpenAddResultModal,
+  onOpenAssignModal,
+  totalIterations,
+  dependencyState,
+  selectedRunId,
+  hasResult,
+}: {
+  caseId: number;
+  testRunCaseId?: number;
+  currentAssignee?: {
+    id: string;
+    name: string;
+  } | null;
+  testRunId: number;
+  caseName: string;
+  projectId: number;
+  table?: any;
+  onModalOpen?: (isOpen: boolean) => void;
+  isCompleted?: boolean;
+  steps?: Steps[];
+  isSoftDeletedInRun?: boolean;
+  onOpenAddResultModal?: OpenAddResultModal;
+  onOpenAssignModal?: OpenAssignModal;
+  totalIterations?: number;
+  /** Dependency gate state; a blocked case cannot take a result. */
+  dependencyState?: CaseDependencyState;
+  /** The row's run when the table lists several configurations of a group. */
+  selectedRunId?: number;
+  /** The case has a result in this run to open from the row. */
+  hasResult?: boolean;
+}) {
+  const replaceUrlParams = useUrlParamWriter();
+  // A parameterized case takes its results per iteration, in the sheet.
+  const isParameterized = (totalIterations ?? 0) > 0;
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [isBulkAssign, setIsBulkAssign] = useState(false);
+  const t = useTranslations();
+  const statuses = useTestRunStatuses(projectId);
+
+  const successStatus = statuses?.find(
+    (status: Status) => status.isSuccess === true
+  );
+  const handleViewResult = () => {
+    replaceUrlParams((params) =>
+      setSelectedRunCase(params, caseId, selectedRunId, true)
+    );
+  };
+  // A case blocked by an unpassed dependency in this run cannot take a
+  // result; assigning it must keep working.
+  const isBlocked = isBlockedByDependencies(dependencyState);
+
+  // Combine isCompleted with isSoftDeletedInRun for disabling logic
+  const isDisabled = isCompleted || isSoftDeletedInRun;
+  const isResultDisabled = isDisabled || isBlocked;
 
   const rowSelection = table?.store?.state.rowSelection;
-  const selectedCount = rowSelection ? Object.keys(rowSelection).length : 0;
+  const loadedSelectedCount = rowSelection
+    ? Object.keys(rowSelection).length
+    : 0;
+  // The selection can reach further than the rows the table has loaded.
+  const selectedCount = Math.max(
+    useContext(SelectedCaseCountContext),
+    loadedSelectedCount
+  );
 
   const isRowSelected =
     selectedCount > 0 && rowSelection
@@ -700,7 +920,7 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
   const isMenuDisabled = selectedCount > 0 && !isRowSelected;
 
   const getSelectedCases = () => {
-    if (!table || selectedCount === 0) return [];
+    if (!table || loadedSelectedCount === 0) return [];
     return Object.keys(rowSelection || {}).map(
       (rowId) => table.getRow(rowId).original
     );
@@ -740,24 +960,6 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     setShowAssignModal(false);
     onModalOpen?.(false);
   };
-
-  const handleStatusChange = (statusId: string) => {
-    if (isCompleted || isBlocked) return;
-    if (isInitialRender) return;
-    if (onOpenAddResultModal) {
-      onOpenAddResultModal({
-        testRunCaseId,
-        testRunId,
-        caseName,
-        projectId,
-        defaultStatusId: statusId,
-        isBulkResult: false,
-        steps,
-      });
-    }
-    onModalOpen?.(true);
-  };
-
   const handleBulkResult = () => {
     if (isCompleted) return;
     if (document.activeElement instanceof HTMLElement) {
@@ -793,132 +995,37 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     }
     onModalOpen?.(true);
   };
-
-  const hasColor = (
-    s: typeof displayStatus
-  ): s is { id: number; name: string; color: { value: string } } => {
-    return "color" in s && s.color !== undefined;
-  };
-
-  // Blocked: the status control becomes a read-only lock with the blockers
-  // in its tooltip. A plain element rather than a disabled button, because a
-  // disabled button swallows the hover the tooltip needs.
-  const blockedControl =
-    isBlocked && dependencyState ? (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div
-              role="status"
-              className="flex-1 min-w-0 h-8 inline-flex items-center gap-1.5 rounded-md border border-dashed px-3 text-sm text-muted-foreground overflow-hidden"
-              data-testid={`testrun-status-cell-blocked-${caseId}`}
-              aria-label={t("runs.dependencies.blocked")}
-            >
-              <Lock className="h-3.5 w-3.5 shrink-0" />
-              <StatusDisplay
-                name={displayStatus.name}
-                color={
-                  hasColor(displayStatus)
-                    ? displayStatus.color.value
-                    : undefined
-                }
-                className="flex items-center space-x-1 min-w-0 overflow-hidden"
-                nameClassName="truncate"
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="max-w-xs">
-            <p>
-              {t("runs.dependencies.blockedBy", {
-                count: dependencyState.blockedBy.length,
-              })}
-            </p>
-            <ul className="mt-1 list-disc ps-4">
-              {dependencyState.blockedBy.map((prerequisite) => (
-                <li key={prerequisite.testRunCaseId}>
-                  {prerequisite.name ?? `#${prerequisite.repositoryCaseId}`}
-                </li>
-              ))}
-            </ul>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    ) : null;
-
   return (
     <>
-      <div className="flex items-center justify-between w-full">
-        {blockedControl ? (
-          blockedControl
-        ) : isParameterized ? (
-          <Button
-            variant="outline"
-            className="flex-1 min-w-0 h-8 bg-transparent hover:bg-muted hover:text-foreground justify-between gap-1 overflow-hidden"
-            disabled={isSoftDeletedInRun}
-            onClick={handleOpenParameterizedSheet}
-            data-testid={`testrun-status-cell-parameterized-${caseId}`}
-            title={t("repository.cases.parameterizedStatusReadOnly")}
-          >
-            <StatusDisplay
-              name={displayStatus.name}
-              color={
-                hasColor(displayStatus) ? displayStatus.color.value : undefined
-              }
-              className="flex items-center space-x-1 min-w-0 overflow-hidden"
-              nameClassName="truncate"
-            />
-            <SquareStack className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          </Button>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="flex-1 min-w-0 h-8 bg-transparent hover:bg-muted hover:text-foreground justify-start overflow-hidden"
-                disabled={isResultDisabled}
-              >
-                <StatusDisplay
-                  name={displayStatus.name}
-                  color={
-                    hasColor(displayStatus)
-                      ? displayStatus.color.value
-                      : undefined
-                  }
-                  className="flex items-center space-x-1 min-w-0 overflow-hidden"
-                  nameClassName="truncate"
-                />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-[140px]">
-              {statuses?.map((statusOption) => (
-                <DropdownMenuItem
-                  key={statusOption.id}
-                  onClick={() => handleStatusChange(statusOption.id.toString())}
-                  className={`flex items-center cursor-pointer ${
-                    statusOption.id === displayStatus.id ? "bg-muted" : ""
-                  }`}
+      <div className="flex items-center justify-end">
+        {hasResult && !isSoftDeletedInRun && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0"
+                  onClick={handleViewResult}
+                  aria-label={t("common.actions.viewResultDetails")}
+                  data-testid={`testrun-view-result-${caseId}`}
                 >
-                  <StatusDisplay
-                    name={statusOption.name}
-                    color={statusOption.color?.value}
-                    dotClassName="w-3 h-3 rounded-full me-2"
-                    nameClassName="flex-1"
-                  />
-                  {statusOption.id === displayStatus.id && (
-                    <Check className="h-4 w-4 ms-2 text-muted-foreground" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <Eye className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {t("common.actions.viewResultDetails")}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild disabled={isMenuDisabled || isDisabled}>
             <Button
               variant="ghost"
               size="icon"
-              className={`h-8 w-8 ms-1 ${isMenuDisabled || isDisabled ? "text-muted-foreground opacity-30 cursor-not-allowed" : ""}`}
+              className={`ms-1 h-8 w-8 ${isMenuDisabled || isDisabled ? "cursor-not-allowed text-muted-foreground opacity-30" : ""}`}
               disabled={isMenuDisabled || isDisabled}
             >
               <MoreVertical className="h-4 w-4" />
@@ -987,7 +1094,7 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
               href={`/projects/repository/${projectId}/${caseId}`}
               target="_blank"
             >
-              <DropdownMenuItem className="flex items-center cursor-pointer">
+              <DropdownMenuItem className="flex cursor-pointer items-center">
                 <ExternalLink className="me-2 h-4 w-4" />
                 <span>{t("common.actions.viewInRepository")}</span>
               </DropdownMenuItem>
@@ -1022,8 +1129,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
   projectId: number;
 }) {
   const t = useTranslations();
-  const { mutateAsync: upsertTestRunCase } =
-    useClientQueries(schema).testRunCases.useUpsert();
+  const generateRunIterations = useGenerateRunIterations();
 
   const {
     data: testRuns,
@@ -1059,26 +1165,14 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
       return;
     }
     try {
-      // Get the current maximum order for the selected test run
-      const maxOrder = await getMaxOrderInTestRun(testRunId);
-      const newOrder = maxOrder.data + 1;
-
-      await upsertTestRunCase({
-        where: {
-          testRunId_repositoryCaseId: {
-            testRunId,
-            repositoryCaseId: caseId,
-          },
-        },
-        create: {
-          testRunId,
-          repositoryCaseId: caseId,
-          order: newOrder,
-        },
-        update: {
-          isDeleted: false,
-          order: newOrder,
-        },
+      const { skipped } = await addCasesToRun(testRunId, [caseId]);
+      if (skipped > 0) {
+        toast.error(t("repository.cases.addToRunDraftBlocked"));
+        return;
+      }
+      await generateRunIterations({
+        id: testRunId,
+        name: testRuns?.find((run) => run.id === testRunId)?.name ?? "",
       });
 
       await refetchTestRuns();
@@ -1121,7 +1215,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="ms-1 shrink-0">
-                  <Lock className="w-3 h-3 text-muted-foreground" />
+                  <Lock className="h-3 w-3 text-muted-foreground" />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
@@ -1173,7 +1267,7 @@ const ActionsCell = React.memo(function ActionsCell({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   return (
-    <div className="flex justify-center w-full">
+    <div className="flex w-full justify-center">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -1458,7 +1552,7 @@ const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
     <TooltipProvider delayDuration={1000}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="cursor-pointer">
+          <div className="flex cursor-pointer">
             <Checkbox
               data-testid="select-all-cases-checkbox"
               checked={
@@ -1493,7 +1587,7 @@ const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
         >
           <p className="text-xs">{tooltipContent}</p>
           {!isShiftPressed && (
-            <p className="text-xs text-primary-foreground/65 mt-1">
+            <p className="mt-1 text-xs text-primary-foreground/65">
               {t("repository.shiftClickHint")}
             </p>
           )}
@@ -1644,7 +1738,7 @@ export const getColumns = (
       return (
         <div
           // Use the calculated showHandle to set padding
-          className={`flex items-center justify-center w-full ${showHandle ? "ps-6" : "ps-3"}`}
+          className={`flex w-full items-center justify-center ${showHandle ? "ps-6" : "ps-3"}`}
           onClick={(e) => e.stopPropagation()}
         >
           <SelectAllCheckbox
@@ -1662,12 +1756,12 @@ export const getColumns = (
 
       return (
         <div
-          className="flex items-center justify-center gap-1 w-full"
+          className="flex w-full items-center justify-center gap-1"
           onClick={(e) => e.stopPropagation()}
         >
           {showHandle && (
             <GripVertical
-              className="h-5 w-5 min-w-5 min-h-5 text-muted-foreground shrink-0"
+              className="h-5 min-h-5 w-5 min-w-5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
           )}
@@ -1753,7 +1847,7 @@ export const getColumns = (
                 fieldOption ? (
                   <div key={index} className="flex items-center space-x-1">
                     <DynamicIcon
-                      className="w-5 h-5 min-w-5 min-h-5"
+                      className="h-5 min-h-5 w-5 min-w-5"
                       name={fieldOption.fieldOption.icon?.name as IconName}
                       color={fieldOption.fieldOption.iconColor?.value}
                     />
@@ -1779,7 +1873,7 @@ export const getColumns = (
         if (fieldType === "Date") {
           return (
             <div
-              className="truncate whitespace-nowrap overflow-hidden"
+              className="truncate overflow-hidden whitespace-nowrap"
               style={{ maxWidth: column.getSize() }}
             >
               <DateFormatter
@@ -1794,7 +1888,7 @@ export const getColumns = (
         if (fieldType === "Link") {
           return (
             <div
-              className="truncate whitespace-nowrap overflow-hidden"
+              className="truncate overflow-hidden whitespace-nowrap"
               style={{ maxWidth: column.getSize() }}
             >
               <Link
@@ -1821,7 +1915,7 @@ export const getColumns = (
         if (fieldType === "Number" || fieldType === "Integer") {
           return (
             <div
-              className="truncate whitespace-nowrap overflow-hidden"
+              className="truncate overflow-hidden whitespace-nowrap"
               style={{ maxWidth: column.getSize() }}
             >
               {value === null || value === undefined
@@ -1841,11 +1935,11 @@ export const getColumns = (
                   <TooltipTrigger asChild>
                     <DialogTrigger asChild>
                       <div
-                        className="items-center flex w-fit cursor-pointer hover:bg-muted rounded px-2 py-1"
+                        className="flex w-fit cursor-pointer items-center rounded px-2 py-1 hover:bg-muted"
                         key={row.original.id.toString()}
                       >
                         <div
-                          className="truncate whitespace-nowrap overflow-hidden"
+                          className="truncate overflow-hidden whitespace-nowrap"
                           style={{ maxWidth: column.getSize() }}
                           key={row.original.id.toString()}
                         >
@@ -1871,7 +1965,7 @@ export const getColumns = (
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
-              <DialogContent className="max-w-4xl h-[90vh] flex flex-col overflow-hidden">
+              <DialogContent className="flex h-[90vh] max-w-4xl flex-col overflow-hidden">
                 <DialogHeader>
                   <DialogTitle>{field.displayName}</DialogTitle>
                   <DialogDescription className="sr-only">
@@ -1905,7 +1999,7 @@ export const getColumns = (
             <Tooltip>
               <TooltipTrigger type="button">
                 <div
-                  className="truncate whitespace-nowrap overflow-hidden"
+                  className="truncate overflow-hidden whitespace-nowrap"
                   style={{ maxWidth: column.getSize() }}
                 >
                   {value === null || value === undefined
@@ -1949,12 +2043,12 @@ export const getColumns = (
           Date.now() - new Date(row.original.createdAt).getTime() <
             5 * 60 * 1000;
         return (
-          <div className="flex items-center min-w-0">
+          <div className="flex min-w-0 items-center">
             {isNew && (
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Flame className="h-4 w-4 me-1 shrink-0 text-orange-500 fill-orange-500 animate-pulse" />
+                    <Flame className="me-1 h-4 w-4 shrink-0 animate-pulse fill-orange-500 text-orange-500" />
                   </TooltipTrigger>
                   <TooltipContent>{columnTranslations.newBadge}</TooltipContent>
                 </Tooltip>
@@ -2213,7 +2307,7 @@ export const getColumns = (
       minSize: 100,
       cell: ({ row, column }) => (
         <div
-          className="truncate whitespace-nowrap overflow-hidden"
+          className="truncate overflow-hidden whitespace-nowrap"
           style={{ maxWidth: column.getSize() }}
         >
           <DurationDisplay seconds={row.original.estimate as number} />
@@ -2234,7 +2328,7 @@ export const getColumns = (
       minSize: 100,
       cell: ({ row, column }) => (
         <div
-          className="truncate whitespace-nowrap overflow-hidden"
+          className="truncate overflow-hidden whitespace-nowrap"
           style={{ maxWidth: column.getSize() }}
         >
           <ForecastDisplay
@@ -2279,7 +2373,7 @@ export const getColumns = (
       cell: ({ row }) => (
         <div className="flex items-center space-x-1 whitespace-nowrap">
           <DynamicIcon
-            className="w-5 h-5 min-w-5 min-h-5"
+            className="h-5 min-h-5 w-5 min-w-5"
             name={row.original.state?.icon?.name as IconName}
             color={row.original.state?.color?.value}
           />
@@ -2335,7 +2429,7 @@ export const getColumns = (
       minSize: 100,
       cell: ({ row, column }) => (
         <div
-          className="truncate whitespace-nowrap overflow-hidden"
+          className="truncate overflow-hidden whitespace-nowrap"
           style={{ maxWidth: column.getSize() }}
         >
           <DateFormatter
@@ -2484,7 +2578,7 @@ export const getColumns = (
       meta: { isPinned: "right" },
       size: 150,
       minSize: 150,
-      cell: ({ row, table }) => {
+      cell: ({ row }) => {
         const isSoftDeletedInRun = isRunMode && row.original.isDeleted;
 
         return (
@@ -2493,11 +2587,9 @@ export const getColumns = (
             status={row.original.testRunStatus}
             caseId={row.original.id}
             testRunCaseId={row.original.testRunCaseId}
-            currentAssignee={row.original.assignedTo}
             testRunId={row.original.testRunId || runId || 0}
             caseName={row.original.name}
             projectId={Number(row.original.projectId || 0)}
-            table={table}
             onModalOpen={(isOpen) => {
               const event = new CustomEvent("modalStateChange", {
                 detail: { isOpen },
@@ -2516,7 +2608,6 @@ export const getColumns = (
                     })
                 : undefined
             }
-            onOpenAssignModal={onOpenAssignModal}
             totalIterations={row.original.totalIterations}
             dependencyState={row.original.dependencyState}
             selectedRunId={
@@ -2525,6 +2616,57 @@ export const getColumns = (
           />
         );
       },
+    });
+    orderedColumns.push({
+      id: "actions",
+      header: () => (
+        <div className="flex justify-center" style={{ width: 72 }}>
+          <Activity className="h-4 w-4 text-muted-foreground" />
+        </div>
+      ),
+      enableResizing: false,
+      enableSorting: false,
+      enableHiding: false,
+      meta: { isPinned: "right" },
+      size: 88,
+      cell: ({ row, table }) => (
+        <TestRunRowActionsCell
+          key={`actions-${row.id}`}
+          caseId={row.original.id}
+          testRunCaseId={row.original.testRunCaseId}
+          currentAssignee={row.original.assignedTo}
+          testRunId={row.original.testRunId || runId || 0}
+          caseName={row.original.name}
+          projectId={Number(row.original.projectId || 0)}
+          table={table}
+          onModalOpen={(isOpen) => {
+            const event = new CustomEvent("modalStateChange", {
+              detail: { isOpen },
+            });
+            window.dispatchEvent(event);
+          }}
+          isCompleted={isCompleted || !canAddEditResults}
+          steps={row.original.steps || []}
+          isSoftDeletedInRun={isRunMode && row.original.isDeleted}
+          onOpenAddResultModal={
+            onOpenAddResultModal
+              ? (modalData) =>
+                  onOpenAddResultModal({
+                    ...modalData,
+                    configuration: row.original.testRunConfiguration,
+                  })
+              : undefined
+          }
+          onOpenAssignModal={onOpenAssignModal}
+          totalIterations={row.original.totalIterations}
+          dependencyState={row.original.dependencyState}
+          selectedRunId={isMultiConfigRun ? row.original.testRunId : undefined}
+          hasResult={runCaseHasResult({
+            liveResultCount: row.original.liveResultCount,
+            status: row.original.testRunStatus,
+          })}
+        />
+      ),
     });
   } else {
     if (

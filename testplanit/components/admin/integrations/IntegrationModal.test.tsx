@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- Mocks ---
@@ -12,6 +11,7 @@ vi.mock("sonner", () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
 }));
 
@@ -73,6 +73,23 @@ vi.mock("@/components/ui/help-popover", () => ({
 }));
 
 // Stub IntegrationConfigForm and IntegrationTypeSelector
+const { mockAccessSave } = vi.hoisted(() => ({
+  mockAccessSave: vi.fn().mockResolvedValue(true),
+}));
+// The list of projects has its own tests; here it only has to be saved.
+vi.mock("../ConnectionProjectAccess", () => ({
+  useConnectionProjectAccess: () => ({
+    value: { limitToProjects: false, grants: [] },
+    setValue: vi.fn(),
+    impact: null,
+    save: mockAccessSave,
+    isLoading: false,
+  }),
+  ConnectionProjectAccessField: ({ kind }: { kind: string }) => (
+    <div data-testid="connection-project-access" data-kind={kind} />
+  ),
+}));
+
 vi.mock("./IntegrationConfigForm", () => ({
   IntegrationConfigForm: ({
     provider,
@@ -268,6 +285,31 @@ describe("IntegrationModal", () => {
     });
   });
 
+  it("does not report success for OAuth, where the test checks nothing", async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, requiresUserAuth: true }),
+    });
+    render(
+      <IntegrationModal isOpen={true} onClose={vi.fn()} integration={null} />
+    );
+    fireEvent.click(screen.getByTestId("select-jira"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /testConnection/i })
+    );
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledWith("testCredentialsSaved", {
+        description: "testCredentialsSavedDescription",
+      });
+    });
+    expect(toast.success).not.toHaveBeenCalledWith(
+      "testCredentialsSaved",
+      expect.anything()
+    );
+  });
+
   // These saves must go through the admin API routes, not a direct model
   // write: the routes are what encrypt `credentials` at rest, merge partial
   // credential edits over what is stored, and evict the cached adapter. A
@@ -319,6 +361,11 @@ describe("IntegrationModal", () => {
       // stored (encrypted) values are left alone.
       expect(bodyOf(call)).not.toHaveProperty("credentials");
     });
+    // Its list of projects is saved for the same integration.
+    expect(screen.getByTestId("connection-project-access").dataset.kind).toBe(
+      "integration"
+    );
+    await waitFor(() => expect(mockAccessSave).toHaveBeenCalledWith(3));
   });
 
   it("saves an OAuth integration someone has signed in to", async () => {
@@ -326,12 +373,12 @@ describe("IntegrationModal", () => {
     // pending sign-in state. Neither is text, and neither is the form's.
     const existingIntegration: any = {
       id: 9,
-      name: "GitLab OAuth",
-      provider: "GITLAB",
+      name: "OpenProject OAuth",
+      provider: "OPENPROJECT",
       authType: "OAUTH2",
       status: "ACTIVE",
       settings: {
-        instanceUrl: "https://gitlab.example.com",
+        baseUrl: "https://openproject.example.com",
         connected: true,
         connectedAt: "2026-11-30T17:17:36.892Z",
         oauthState: { abc: { userId: "user-1", expiresAt: "2026-11-30" } },
@@ -358,7 +405,7 @@ describe("IntegrationModal", () => {
       expect(call[0]).toBe("/api/integrations/9");
       expect(call[1].method).toBe("PUT");
       expect(bodyOf(call).settings).toEqual({
-        instanceUrl: "https://gitlab.example.com",
+        baseUrl: "https://openproject.example.com",
         connectedAt: "2026-11-30T17:17:36.892Z",
       });
     });

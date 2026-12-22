@@ -150,8 +150,8 @@ export function AddMilestoneType({ open, onClose }: AddMilestoneTypeProps) {
               </DialogDescription>
             </DialogHeader>
             <div>
-              <div className="w-16 h-full">
-                <FormLabel className="whitespace-nowrap flex items-center">
+              <div className="h-full w-16">
+                <FormLabel className="flex items-center whitespace-nowrap">
                   {tCommon("fields.icon")}
                   <HelpPopover helpKey="milestoneType.icon" />
                 </FormLabel>
@@ -168,7 +168,7 @@ export function AddMilestoneType({ open, onClose }: AddMilestoneTypeProps) {
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="milestoneType.name" />
                   </FormLabel>
@@ -184,7 +184,7 @@ export function AddMilestoneType({ open, onClose }: AddMilestoneTypeProps) {
               name="isDefault"
               render={({ field }) => (
                 <FormItem>
-                  <div className="flex flex-row items-center space-x-3 space-y-0">
+                  <div className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -192,7 +192,7 @@ export function AddMilestoneType({ open, onClose }: AddMilestoneTypeProps) {
                         disabled={mustBeDefault}
                       />
                     </FormControl>
-                    <FormLabel className="flex items-center mt-0!">
+                    <FormLabel className="mt-0! flex items-center">
                       {tCommon("fields.default")}
                       <HelpPopover helpKey="milestoneType.isDefault" />
                     </FormLabel>
@@ -207,7 +207,7 @@ export function AddMilestoneType({ open, onClose }: AddMilestoneTypeProps) {
             <DialogFooter>
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

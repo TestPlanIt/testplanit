@@ -121,6 +121,7 @@ async function setupFixture(): Promise<Fixture> {
     "TestCaseRepository",
     "Milestones",
     "SharedSteps",
+    "Datasets",
     "Reporting",
     "Settings",
     "TestRuns",

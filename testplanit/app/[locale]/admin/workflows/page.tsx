@@ -196,7 +196,8 @@ function WorkflowComponent() {
         // the previous default for this scope atomically.
         await updateWorkflows({
           where: { id: selectedWorkflowId },
-          data: { isDefault: true, isEnabled: true },
+          // The default state cannot hold unreviewed AI drafts.
+          data: { isDefault: true, isEnabled: true, isAiDraft: false },
         });
 
         await deleteManyProjectWorkflowAssignment({
@@ -350,7 +351,7 @@ function WorkflowComponent() {
             open={isAlertDialogOpen}
             onOpenChange={setIsAlertDialogOpen}
           >
-            <AlertDialogContent className="sm:max-w-[425px] lg:max-w-[400px] border-destructive">
+            <AlertDialogContent className="border-destructive sm:max-w-[425px] lg:max-w-[400px]">
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center">
                   {t("setDefault.title")}

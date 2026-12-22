@@ -1,3 +1,5 @@
+import { emojiText } from "~/lib/tiptap/emojiText";
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 // Extensions that are safe for email rendering - defined as a plain object to avoid importing extensions on client
 const _extensionConfig = {
   starterKit: {
@@ -19,8 +21,26 @@ const _extensionConfig = {
   },
 };
 
+const escapeHtml = (value: unknown): string =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+/** A link target that runs script is replaced by one that goes nowhere. */
+const safeHref = (value: unknown): string => {
+  const href = String(value ?? "").trim();
+  if (!href || /^(javascript|vbscript|data):/i.test(href.replace(/\s+/g, ""))) {
+    return "#";
+  }
+  return href;
+};
+
 /**
- * Minimal HTML generation fallback for when TipTap fails
+ * Minimal HTML generation fallback for when TipTap fails. Text and attribute
+ * values are escaped: a document says what it says, it adds no markup.
  */
 export function generateHTMLFallback(content: any): string {
   if (!content || !content.content) {
@@ -39,7 +59,7 @@ export function generateHTMLFallback(content: any): string {
         return `<p>${pContent}</p>`;
 
       case "text":
-        let text = node.text || "";
+        let text = escapeHtml(node.text || "");
         if (node.marks) {
           for (const mark of node.marks) {
             switch (mark.type) {
@@ -68,8 +88,8 @@ export function generateHTMLFallback(content: any): string {
                 text = `<sup>${text}</sup>`;
                 break;
               case "link":
-                const href = mark.attrs?.href || "#";
-                const target = mark.attrs?.target || "_blank";
+                const href = escapeHtml(safeHref(mark.attrs?.href));
+                const target = escapeHtml(mark.attrs?.target || "_blank");
                 text = `<a href="${href}" target="${target}" rel="noopener noreferrer">${text}</a>`;
                 break;
             }
@@ -78,7 +98,7 @@ export function generateHTMLFallback(content: any): string {
         return text;
 
       case "heading":
-        const level = node.attrs?.level || 1;
+        const level = Math.max(1, Math.min(6, Number(node.attrs?.level) || 1));
         const hContent = node.content?.map(processNode).join("") || "";
         return `<h${level}>${hContent}</h${level}>`;
 
@@ -88,7 +108,7 @@ export function generateHTMLFallback(content: any): string {
 
       case "orderedList":
         const olContent = node.content?.map(processNode).join("") || "";
-        const start = node.attrs?.start || 1;
+        const start = Math.floor(Number(node.attrs?.start)) || 1;
         return start > 1
           ? `<ol start="${start}">${olContent}</ol>`
           : `<ol>${olContent}</ol>`;
@@ -128,9 +148,15 @@ export function generateHTMLFallback(content: any): string {
         return `<th>${thContent}</th>`;
 
       case "image":
-        const src = node.attrs?.src || "";
-        const alt = node.attrs?.alt || "";
+        const src = escapeHtml(node.attrs?.src || "");
+        const alt = escapeHtml(node.attrs?.alt || "");
         return `<img src="${src}" alt="${alt}" style="max-width: 100%; height: auto;" />`;
+
+      case "parameterMention":
+        return escapeHtml(parameterReferenceText(node) ?? "");
+
+      case "emoji":
+        return escapeHtml(emojiText(node) ?? "");
 
       default:
         return node.content?.map(processNode).join("") || "";

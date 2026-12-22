@@ -14,7 +14,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ApplicationArea } from "~/zenstack/models";
 import {
   Gauge,
   BookText as DocumentationIcon,
@@ -45,13 +44,10 @@ import {
   Webhook,
   Fingerprint,
 } from "lucide-react";
-import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useClientQueries } from "@zenstackhq/tanstack-query/react";
-import { schema } from "~/zenstack/schema";
-import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { useProjectMenuVisibility } from "~/hooks/useProjectMenuVisibility";
 import { Link, usePathname } from "~/lib/navigation";
 import { cn } from "~/utils";
 
@@ -115,7 +111,7 @@ function MenuLink({
           className={cn(
             buttonVariants({ variant: "ghost" }),
             menuButtonClass,
-            "flex items-center py-2 md:py-0 no-underline",
+            "flex items-center py-2 no-underline md:py-0",
             isActive
               ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
               : "hover:bg-primary/10 hover:text-primary"
@@ -125,7 +121,7 @@ function MenuLink({
           <span
             className={`hidden md:inline-block ${isActive ? "font-bold" : ""} ${
               isCollapsed
-                ? "md:max-w-0 md:opacity-0 md:overflow-hidden"
+                ? "md:max-w-0 md:overflow-hidden md:opacity-0"
                 : "md:max-w-[200px] md:opacity-100"
             } md:whitespace-nowrap md:transition-all md:duration-500`}
           >
@@ -153,59 +149,15 @@ export default function ProjectsMenu({
   const shouldRenderMenu = projectId && !isNaN(Number(projectId));
   const t = useTranslations();
   const tCommon = useTranslations("common");
-  const { data: session } = useSession();
-
-  // Requirements is opt-in per project. Teams whose source of truth is their
-  // tracker never turn it on and should not carry a permanently empty section
-  // in the menu; the flag lives on the project rather than on an integration's
-  // config because a project with no tracker at all is exactly the case the
-  // feature was asked for (requirements authored natively in TestPlanIt).
-  const { data: project } = useClientQueries(schema).projects.useFindUnique(
-    {
-      where: { id: Number(projectId) },
-      select: { requirementsEnabled: true, failureTriageEnabled: true },
-    },
-    { enabled: Boolean(projectId) && !isNaN(Number(projectId)) }
-  );
-  const requirementsEnabled = project?.requirementsEnabled === true;
-  const failureTriageEnabled = project?.failureTriageEnabled === true;
-
-  // Permission check for Shared Steps
-  const safeProjectId = projectId ? String(projectId) : "";
-  const { permissions: sharedStepsPerms } = useProjectPermissions(
-    safeProjectId,
-    ApplicationArea.SharedSteps
-  );
-  const canSeeSharedSteps =
-    sharedStepsPerms &&
-    (sharedStepsPerms.canAddEdit || sharedStepsPerms.canDelete);
-
-  // Issues are accessible to all users - no permission check needed
-
-  // Permission check for Reporting
-  const { permissions: reportingPerms } = useProjectPermissions(
-    safeProjectId,
-    ApplicationArea.Reporting
-  );
-  const canSeeReports =
-    reportingPerms && (reportingPerms.canAddEdit || reportingPerms.canDelete);
-
-  // Settings and the project audit log are for project admins.
-  // `isProjectAdmin` is the server's own resolution — the same one the
-  // settings pages, their server actions and the write policies gate on:
-  // 1. System ADMIN users (always have access to all projects)
-  // 2. System PROJECTADMIN users, on projects they are assigned to
-  // 3. Users whose effective project role carries Settings canAddEdit
-  // 4. The project's creator
-  const { isProjectAdmin } = useProjectPermissions(
-    safeProjectId,
-    ApplicationArea.Settings
-  );
-  const canSeeSettings = isProjectAdmin;
-  const canSeeAuditLogs =
-    isProjectAdmin ||
-    session?.user?.access === "ADMIN" ||
-    session?.user?.access === "PROJECTADMIN";
+  const {
+    requirementsEnabled,
+    failureTriageEnabled,
+    canSeeSharedSteps,
+    canSeeReports,
+    canSeeSettings,
+    canSeeAccess,
+    canSeeAuditLogs,
+  } = useProjectMenuVisibility(projectId as string | undefined);
 
   const menuOptions: MenuOption[] = [
     // Project
@@ -328,8 +280,9 @@ export default function ProjectsMenu({
           },
         ]
       : []),
-    // Settings
-    ...(canSeeSettings
+    // Settings. Access is listed for project admins and for whoever may
+    // change the project's access; the rest is for project admins.
+    ...(canSeeAccess
       ? [
           {
             icon: KeyRound,
@@ -338,6 +291,10 @@ export default function ProjectsMenu({
             id: "settings-access-link",
             section: "settings" as MenuSection,
           },
+        ]
+      : []),
+    ...(canSeeSettings
+      ? [
           {
             icon: Plug,
             label: t("admin.menu.integrations"),
@@ -493,11 +450,11 @@ export default function ProjectsMenu({
   return (
     <Card
       shadow="none"
-      className="sticky top-0 z-10 rounded-none border-none h-full shadow-none"
+      className="sticky top-0 z-10 h-full rounded-none border-none shadow-none"
     >
-      <CardContent className="bg-primary-foreground h-full p-0 flex flex-col">
+      <CardContent className="flex h-full flex-col bg-primary-foreground p-0">
         <CardHeader
-          className={`${isCollapsed ? "mb-0 -ms-6" : "mb-0 md:-mb-6"}`}
+          className={`${isCollapsed ? "-ms-6 mb-0" : "mb-0 md:-mb-6"}`}
         >
           <CardTitle>
             <ProjectDropdownMenu isCollapsed={isCollapsed} />
@@ -515,21 +472,21 @@ export default function ProjectsMenu({
                 <AccordionItem
                   key={group.key}
                   value={group.key}
-                  className="border-0 rounded-none overflow-visible mb-0"
+                  className="mb-0 overflow-visible rounded-none border-0"
                   data-testid={`project-menu-section-${group.key}`}
                 >
                   <AccordionTrigger
                     className={cn(
-                      "ms-3 py-2 mt-2 px-0 bg-transparent hover:bg-transparent uppercase text-xs hover:no-underline flex border-b-2 border-primary/40 md:border-b-0",
+                      "ms-3 mt-2 flex border-b-2 border-primary/40 bg-transparent px-0 py-2 text-xs uppercase hover:bg-transparent hover:no-underline md:border-b-0",
                       isCollapsed &&
-                        "md:max-h-0 md:opacity-0 md:overflow-hidden md:p-0 md:m-0"
+                        "md:m-0 md:max-h-0 md:overflow-hidden md:p-0 md:opacity-0"
                     )}
                   >
                     <span className="md:hidden">
                       {(() => {
                         const Icon = sectionIcons[group.key];
                         return (
-                          <Icon className="w-5 h-5 shrink-0 stroke-primary" />
+                          <Icon className="h-5 w-5 shrink-0 stroke-primary" />
                         );
                       })()}
                     </span>
@@ -537,7 +494,7 @@ export default function ProjectsMenu({
                       {sectionLabels[group.key]}
                     </span>
                   </AccordionTrigger>
-                  <AccordionContent className="pb-0 pt-0">
+                  <AccordionContent className="pt-0 pb-0">
                     {group.items.map((option) => {
                       const isActive = option.path.startsWith("settings/")
                         ? page === "settings" &&

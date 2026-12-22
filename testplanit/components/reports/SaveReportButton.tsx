@@ -58,7 +58,7 @@ export function SaveReportButton({
         variant="ghost"
         size="sm"
         onClick={() => setOpen(true)}
-        className="gap-0 group overflow-hidden transition-all hover:gap-2"
+        className="group gap-0 overflow-hidden transition-all hover:gap-2"
       >
         <BookmarkPlus className="h-4 w-4 shrink-0" />
         <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all group-hover:max-w-xs">
@@ -159,7 +159,7 @@ function SaveReportDialog({
             <Label htmlFor="save-report-name" className="flex items-center">
               {tCommon("name")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
             <Input

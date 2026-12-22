@@ -37,6 +37,8 @@ export function DeletePromptConfig({
     useClientQueries(schema).promptConfig.useUpdate();
   const { mutateAsync: updateManyProjects } =
     useClientQueries(schema).projects.useUpdateMany();
+  const { mutateAsync: updateManyTemplates } =
+    useClientQueries(schema).templates.useUpdateMany();
 
   const handleDelete = async () => {
     setLoading(true);
@@ -44,6 +46,11 @@ export function DeletePromptConfig({
     try {
       // Unassign any projects using this config (set to null = use system default)
       await updateManyProjects({
+        where: { promptConfigId: config.id },
+        data: { promptConfigId: null },
+      });
+      // And any templates that name it (null = the project's configuration)
+      await updateManyTemplates({
         where: { promptConfigId: config.id },
         data: { promptConfigId: null },
       });
@@ -69,7 +76,12 @@ export function DeletePromptConfig({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onClose}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !loading) onClose();
+      }}
+    >
       <AlertDialogContent className="border-destructive">
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
@@ -82,16 +94,19 @@ export function DeletePromptConfig({
             })}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-900 dark:text-yellow-200 p-3 rounded border border-yellow-300 dark:border-yellow-700">
+        <div className="rounded border border-yellow-300 bg-yellow-100 p-3 text-yellow-900 dark:border-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-200">
           <p className="text-sm">{t("warning")}</p>
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onClose}>
+          <AlertDialogCancel disabled={loading}>
             {tCommon("cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={handleDelete}
+            onClick={(event) => {
+              event.preventDefault();
+              void handleDelete();
+            }}
             disabled={loading}
           >
             {loading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

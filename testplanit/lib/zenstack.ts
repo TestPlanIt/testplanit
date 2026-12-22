@@ -27,6 +27,7 @@ import { getPoolConfig } from "./db/poolConfig";
 import { createDialect } from "./db/readWriteDialect";
 import { getReplicaUrls } from "./db/replicaConfig";
 import { createAppZenStackClient } from "./zenstackClientFactory";
+import { aclCachePlugin } from "./zenstack-plugins/aclCachePlugin";
 import { esSyncPlugin } from "./zenstack-plugins/esSyncPlugin";
 import { repoJobStatusPlugin } from "./zenstack-plugins/repoJobStatusPlugin";
 import { completedRunLinksPlugin } from "./zenstack-plugins/completedRunLinksPlugin";
@@ -55,6 +56,8 @@ function createClients() {
   // functions read the row back through `rawClient` on a separate connection,
   // which cannot see uncommitted data. Indexing from inside the transaction
   // silently skipped rows whenever the transaction outlived the read.
+  // `aclCachePlugin` also runs after commit: it drops the cached project
+  // scopes when a write changes what they are computed from.
   // `repoJobStatusPlugin` is read-side: it reports a connection's jobs from
   // the repo-cache queue instead of the saved flags, so the settings pages
   // see Queued / Running / Interrupted through the RPC reads they already
@@ -74,6 +77,7 @@ function createClients() {
     .$use(writeGatePlugin)
     .$use(sideEffectsPlugin)
     .$use(esSyncPlugin)
+    .$use(aclCachePlugin)
     .$use(repoJobStatusPlugin)
     .$use(sensitiveValuesPlugin)
     .$use(completedRunLinksPlugin);
@@ -91,16 +95,19 @@ function createClients() {
   return { rawClient, baseClient, policyClient };
 }
 
-// Reuse a single set of clients across dev hot-reloads to avoid exhausting the
-// connection pool (mirrors the v2 global-singleton pattern).
+// One set of clients per process, kept on globalThis. Next.js loads this
+// module once per server layer, and each copy would otherwise open its own
+// connection pools, multiplying DATABASE_POOL_MAX by the number of layers. The
+// same global also survives dev hot-reloads.
+//
+// The plugins on the shared client come from whichever layer loaded first, so
+// any per-request state they read (audit context, audit transaction, routing
+// frame) must live on globalThis too.
 const globalForZenstack = globalThis as unknown as {
   __zenstackClients?: ReturnType<typeof createClients>;
 };
 
-const clients =
-  process.env.NODE_ENV === "production"
-    ? createClients()
-    : (globalForZenstack.__zenstackClients ??= createClients());
+const clients = (globalForZenstack.__zenstackClients ??= createClients());
 
 export const rawClient = clients.rawClient;
 export const baseClient = clients.baseClient;

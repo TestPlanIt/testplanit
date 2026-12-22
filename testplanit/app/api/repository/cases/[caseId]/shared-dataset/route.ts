@@ -14,6 +14,7 @@ import {
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 /**
@@ -89,7 +90,7 @@ function deriveVersionColumns(version: {
   return [];
 }
 
-export async function GET(
+async function handleGET(
   _request: NextRequest,
   { params }: { params: Promise<{ caseId: string }> }
 ) {
@@ -137,7 +138,9 @@ export async function GET(
   }
 }
 
-export const PUT = withAuditContext(
+export const GET = withRequestRouting(handleGET);
+
+const handlePUT = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ caseId: string }> }
@@ -359,7 +362,9 @@ export const PUT = withAuditContext(
   }
 );
 
-export const DELETE = withAuditContext(
+export const PUT = withRequestRouting(handlePUT);
+
+const handleDELETE = withAuditContext(
   async (
     _request: NextRequest,
     { params }: { params: Promise<{ caseId: string }> }
@@ -432,3 +437,5 @@ export const DELETE = withAuditContext(
     }
   }
 );
+
+export const DELETE = withRequestRouting(handleDELETE);

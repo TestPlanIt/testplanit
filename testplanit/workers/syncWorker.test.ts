@@ -5,14 +5,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockPerformSync = vi.fn();
 const mockPerformIssueRefresh = vi.fn();
 const mockPerformProjectImport = vi.fn();
+const mockPerformUnlinkedIssueReconnect = vi.fn();
 
 vi.mock("../lib/integrations/services/SyncService", () => ({
   syncService: {
     performSync: (...args: any[]) => mockPerformSync(...args),
     performIssueRefresh: (...args: any[]) => mockPerformIssueRefresh(...args),
     performProjectImport: (...args: any[]) => mockPerformProjectImport(...args),
+    performUnlinkedIssueReconnect: (...args: any[]) =>
+      mockPerformUnlinkedIssueReconnect(...args),
   },
   SyncJobData: {},
+}));
+
+const mockPostRunResultComments = vi.fn();
+vi.mock("../lib/integrations/services/ResultCommentService", () => ({
+  resultCommentService: {
+    postRunResultComments: (...args: any[]) =>
+      mockPostRunResultComments(...args),
+  },
 }));
 
 // Mock Valkey connection to null to prevent worker creation
@@ -23,6 +34,7 @@ vi.mock("../lib/valkey", () => ({
 // Mock queue names
 vi.mock("../lib/queueNames", () => ({
   SYNC_QUEUE_NAME: "test-sync-queue",
+  JOB_POST_RESULT_COMMENTS: "post-result-comments",
 }));
 
 // Mock multi-tenant db helpers so `processor` can run in single-tenant mode
@@ -301,6 +313,115 @@ describe("SyncWorker", () => {
           }),
         })
       );
+    });
+  });
+
+  describe("reconnect-unlinked-issues job", () => {
+    const dbClient = {};
+
+    beforeEach(() => {
+      mockGetDbClientForJob.mockReturnValue(dbClient);
+    });
+
+    function reconnectJob(data: Record<string, unknown>) {
+      return {
+        id: "job-9",
+        name: "reconnect-unlinked-issues",
+        data: { userId: "user-1", integrationId: 5, action: "sync", ...data },
+        updateProgress: vi.fn(),
+      } as unknown as Job;
+    }
+
+    it("checks the project's unlinked issues against the integration and audits the outcome", async () => {
+      const outcome = { checked: 6, reconnected: 4, skipped: 1, errors: [] };
+      mockPerformUnlinkedIssueReconnect.mockResolvedValue(outcome);
+      const { processor } = await import("./syncWorker");
+      const job = reconnectJob({ projectId: "42" });
+
+      expect(await processor(job)).toEqual(outcome);
+
+      expect(mockPerformUnlinkedIssueReconnect).toHaveBeenCalledWith(
+        5,
+        42,
+        job,
+        { dbClient }
+      );
+      expect(mockCaptureAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "BULK_UPDATE",
+          entityType: "Issue",
+          userId: "user-1",
+          projectId: 42,
+          metadata: expect.objectContaining({
+            source: "sync-worker:reconnect",
+            integrationId: 5,
+            checkedCount: 6,
+            reconnectedCount: 4,
+            skippedCount: 1,
+            errorCount: 0,
+          }),
+        })
+      );
+    });
+
+    it("refuses a job that names no project", async () => {
+      const { processor } = await import("./syncWorker");
+
+      await expect(processor(reconnectJob({}))).rejects.toThrow(
+        "Project ID is required to reconnect issues"
+      );
+      expect(mockPerformUnlinkedIssueReconnect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("post-result-comments job", () => {
+    const db = { marker: "tenant-db" };
+
+    beforeEach(() => {
+      mockGetDbClientForJob.mockReturnValue(db);
+    });
+
+    const jobFor = (data: unknown) =>
+      ({
+        id: "job-9",
+        name: "post-result-comments",
+        data: {
+          userId: "user-1",
+          integrationId: 14,
+          projectId: "374",
+          action: "sync" as const,
+          data,
+          tenantId: "tenant-a",
+        },
+      }) as unknown as Job;
+
+    it("posts the run's comments with the job's database client and tenant", async () => {
+      const outcome = {
+        success: true,
+        created: 1,
+        updated: 2,
+        unchanged: 0,
+        errors: [],
+      };
+      mockPostRunResultComments.mockResolvedValue(outcome);
+
+      const { processor } = await import("./syncWorker");
+      const result = await processor(jobFor({ runId: 81 }));
+
+      expect(mockPostRunResultComments).toHaveBeenCalledWith(81, {
+        dbClient: db,
+        tenantId: "tenant-a",
+      });
+      expect(result).toBe(outcome);
+    });
+
+    it("refuses a job that names no run", async () => {
+      const { processor } = await import("./syncWorker");
+
+      await expect(processor(jobFor({}))).rejects.toThrow(
+        "Run ID is required to post result comments"
+      );
+      expect(mockPostRunResultComments).not.toHaveBeenCalled();
     });
   });
 

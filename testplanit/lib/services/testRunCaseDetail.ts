@@ -206,6 +206,8 @@ function selectFor(testRunId: number | undefined) {
           where: { isDeleted: false },
           select: {
             id: true,
+            statusId: true,
+            iterationId: true,
             status: {
               select: {
                 name: true,

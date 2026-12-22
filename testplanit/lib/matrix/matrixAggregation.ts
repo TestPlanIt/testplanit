@@ -20,6 +20,10 @@
 
 import { type RawBuilder, sql } from "kysely";
 
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
 import {
@@ -37,8 +41,10 @@ import {
   redactValues,
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 import { buildAxes } from "./buildAxes";
+import { iterationStatusMatch } from "./iterationStatusFilter";
 import { runCellCountPreflight } from "./matrixCellCount";
 import type {
   AxesShape,
@@ -77,9 +83,11 @@ interface ConfigRow {
 
 interface SnapshotRow {
   case_id: number;
+  run_case_id: number;
   rows_json: unknown;
   parameters_json: unknown;
   created_at: Date;
+  source_version_id: number | null;
 }
 
 interface IterationJsonShape {
@@ -96,7 +104,7 @@ interface IterationJsonShape {
 interface AggregateRow {
   case_id: number;
   config_id: number;
-  row_index: number;
+  row_key: string;
   iteration_count: bigint;
   pass_count: bigint;
   fail_count: bigint;
@@ -108,6 +116,7 @@ interface AggregateRow {
 }
 
 interface SnapshotRowShape {
+  sourceRowId?: number | null;
   rowIndex: number;
   label: string | null;
   valuesJson: Record<string, unknown> | null;
@@ -157,7 +166,7 @@ function buildFilterFragments(filters: MatrixFilters): FilterFragments {
 
   const iterationFragment =
     filters.statusIds && filters.statusIds.length > 0
-      ? sql`AND iter."statusId" = ANY(${filters.statusIds}::int[])`
+      ? sql`AND ${iterationStatusMatch(filters.statusIds)}`
       : sql``;
 
   return { scopeFragment, iterationFragment };
@@ -256,21 +265,48 @@ async function fetchConfigAxis(
 }
 
 /**
- * Fetch the canonical snapshot per (case, run) tuple. We pick the
- * snapshot from the MOST RECENT matching run for each case so the
- * matrix presents the latest known parameter-row schema.
+ * What makes a row of one run the same as a row of another. A case's own
+ * dataset keeps the identity of its rows, whatever is added, deleted or moved
+ * around them. A version of a shared dataset does not, and neither does a row
+ * that a CI import added: those are told apart by their place.
+ */
+const ROW_KEY = sql<string>`
+  CASE WHEN src.source_row_id IS NULL
+       THEN 'place:' || iter."rowIndex"
+       ELSE 'row:' || src.source_row_id END`;
+
+const rowKeyOf = (
+  snapshot: SnapshotRow,
+  row: SnapshotRowShape,
+  place: number
+) =>
+  snapshot.source_version_id === null && row.sourceRowId != null
+    ? `row:${row.sourceRowId}`
+    : `place:${place}`;
+
+interface CaseRows {
+  axis: ParamRowAxisItem[];
+  /** The place on the axis of each row key. */
+  indexOf: Map<string, number>;
+}
+
+/**
+ * The parameter rows of each case: those of its most recent run, then the
+ * rows that only older runs had.
  */
 async function fetchParamRowsByCaseId(
   db: DbLike,
   projectId: number,
   scopeFragment: RawBuilder<unknown>,
   viewerCanReadSensitive: boolean
-): Promise<Map<number, ParamRowAxisItem[]>> {
+): Promise<Map<number, CaseRows>> {
   const result = await sql<SnapshotRow>`
     SELECT
       trc."repositoryCaseId" AS case_id,
+      trc.id AS run_case_id,
       trcs."rowsJson" AS rows_json,
       trcs."parametersJson" AS parameters_json,
+      trcs."sourceVersionId" AS source_version_id,
       tr."createdAt" AS created_at
     FROM "TestRunCaseDataSetSnapshot" trcs
     INNER JOIN "TestRunCases" trc ON trcs."testRunCaseId" = trc.id
@@ -284,29 +320,66 @@ async function fetchParamRowsByCaseId(
   `.execute(db.$qb);
   const rows = result.rows;
 
-  const out = new Map<number, ParamRowAxisItem[]>();
+  // What is sensitive for each run case now: a parameter flagged after the
+  // run was created is masked too.
+  const sensitive = viewerCanReadSensitive
+    ? new Map<number, Set<string>>()
+    : await sensitiveNamesByRunCase(
+        db as never,
+        rows.map((row) => Number(row.run_case_id))
+      );
+
+  // Most recent run first, so its rows lead and its labels and values win.
+  const out = new Map<number, CaseRows>();
   for (const row of rows) {
     const caseId = Number(row.case_id);
-    if (out.has(caseId)) continue; // first row per case == most recent run
     const rawRows = (row.rows_json ?? []) as SnapshotRowShape[];
-    const parameters = (row.parameters_json ?? []) as ParameterSchemaEntry[];
-    if (rawRows.length === 0) {
-      // Snapshot exists but has no rows -> non-parameterized case;
-      // buildAxes will synthesize the (no parameters) sub-row when the
-      // map entry is absent. Skip.
-      continue;
-    }
-    const items: ParamRowAxisItem[] = rawRows.map((r) => {
-      const values = (r.valuesJson ?? {}) as Record<string, unknown>;
-      return {
-        index: r.rowIndex,
+    if (rawRows.length === 0) continue;
+    const parameters: ParameterSchemaEntry[] = withSensitiveNames(
+      row.parameters_json,
+      sensitive.get(Number(row.run_case_id)) ?? new Set()
+    );
+    const caseRows: CaseRows = out.get(caseId) ?? {
+      axis: [],
+      indexOf: new Map(),
+    };
+    rawRows.forEach((r, place) => {
+      const key = rowKeyOf(row, r, place);
+      if (caseRows.indexOf.has(key)) return;
+      const index = caseRows.axis.length;
+      caseRows.indexOf.set(key, index);
+      caseRows.axis.push({
+        index,
         label: r.label ?? null,
-        values: redactValues(values, parameters, viewerCanReadSensitive),
-      };
+        values: redactValues(
+          (r.valuesJson ?? {}) as Record<string, unknown>,
+          parameters,
+          viewerCanReadSensitive
+        ),
+      });
     });
-    out.set(caseId, items);
+    out.set(caseId, caseRows);
   }
   return out;
+}
+
+/** A cell's place on its case's axis; a row only CI knows gets one of its own. */
+function axisIndexFor(
+  caseRows: Map<number, CaseRows>,
+  caseId: number,
+  key: string
+): number {
+  const rows: CaseRows = caseRows.get(caseId) ?? {
+    axis: [],
+    indexOf: new Map(),
+  };
+  caseRows.set(caseId, rows);
+  const known = rows.indexOf.get(key);
+  if (known !== undefined) return known;
+  const index = rows.axis.length;
+  rows.indexOf.set(key, index);
+  rows.axis.push({ index, label: null, values: {} });
+  return index;
 }
 
 async function fetchStatusMap(db: DbLike): Promise<{
@@ -360,15 +433,19 @@ async function fetchAggregateCells(
     SELECT
       trc."repositoryCaseId" AS case_id,
       COALESCE(tr."configId", 0)::int AS config_id,
-      iter."rowIndex" AS row_index,
+      ${ROW_KEY} AS row_key,
       COUNT(iter.id)::bigint AS iteration_count,
       COUNT(iter.id) FILTER (WHERE st."isSuccess" = true)::bigint AS pass_count,
       COUNT(iter.id) FILTER (WHERE st."isFailure" = true)::bigint AS fail_count,
-      COUNT(iter.id) FILTER (WHERE iter."statusId" IS NULL)::bigint AS notrun_count,
+      COUNT(iter.id) FILTER (
+        WHERE iter."statusId" IS NULL
+          OR st."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME}
+      )::bigint AS notrun_count,
       COUNT(iter.id) FILTER (
         WHERE st.id IS NOT NULL
           AND st."isSuccess" = false
           AND st."isFailure" = false
+          AND st."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
       )::bigint AS other_count,
       MAX(iter."completedAt") AS most_recent_completed_at,
       ARRAY_AGG(iter.id ORDER BY iter.id) AS iteration_ids,
@@ -388,13 +465,29 @@ async function fetchAggregateCells(
     INNER JOIN "TestRunCases" trc ON iter."testRunCaseId" = trc.id
     INNER JOIN "TestRuns" tr ON trc."testRunId" = tr.id
     LEFT JOIN "Status" st ON st.id = iter."statusId"
+    LEFT JOIN (
+      SELECT trcs."testRunCaseId" AS run_case_id,
+             (e.place - 1)::int AS place,
+             e.value ->> 'sourceRowId' AS source_row_id
+      FROM "TestRunCaseDataSetSnapshot" trcs
+      INNER JOIN "TestRunCases" trc ON trcs."testRunCaseId" = trc.id
+      INNER JOIN "TestRuns" tr ON trc."testRunId" = tr.id
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(trcs."rowsJson") = 'array'
+             THEN trcs."rowsJson" ELSE '[]'::jsonb END
+      ) WITH ORDINALITY AS e(value, place)
+      WHERE tr."projectId" = ${projectId}
+        AND trcs."isDeleted" = false
+        AND trcs."sourceVersionId" IS NULL
+        ${scopeFragment}
+    ) src ON src.run_case_id = trc.id AND src.place = iter."rowIndex"
     WHERE tr."projectId" = ${projectId}
       AND tr."isDeleted" = false
       AND trc."isDeleted" = false
       AND iter."isDeleted" = false
       ${scopeFragment}
       ${iterationFragment}
-    GROUP BY trc."repositoryCaseId", COALESCE(tr."configId", 0), iter."rowIndex"
+    GROUP BY trc."repositoryCaseId", COALESCE(tr."configId", 0), ${ROW_KEY}
   `.execute(db.$qb);
   return result.rows;
 }
@@ -420,7 +513,7 @@ export async function runMatrixAggregation(
 
   const { scopeFragment, iterationFragment } = buildFilterFragments(filters);
 
-  const [caseRows, configRows, paramRowsByCaseId, statusMaps, aggregateRows] =
+  const [caseRows, configRows, caseRowsById, statusMaps, aggregateRows] =
     await Promise.all([
       fetchCaseAxis(db, projectId, scopeFragment),
       fetchConfigAxis(db, projectId, scopeFragment),
@@ -496,7 +589,7 @@ export async function runMatrixAggregation(
     return {
       caseId: Number(r.case_id),
       configId: Number(r.config_id),
-      rowIndex: Number(r.row_index),
+      rowIndex: axisIndexFor(caseRowsById, Number(r.case_id), r.row_key),
       iterationCount: Number(r.iteration_count),
       pass: Number(r.pass_count),
       fail: Number(r.fail_count),
@@ -512,7 +605,9 @@ export async function runMatrixAggregation(
     cases: buildAxesCases,
     configs: configAxis,
     cells,
-    paramRowsByCaseId,
+    paramRowsByCaseId: new Map(
+      Array.from(caseRowsById, ([caseId, rows]) => [caseId, rows.axis])
+    ),
     statusMap: statusMaps.record,
   });
 }

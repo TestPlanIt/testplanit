@@ -1,3 +1,4 @@
+import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
@@ -9,6 +10,11 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  findRefusedRestrictedResultField,
+  restrictedResultFieldMessage,
+  type RestrictedResultFieldReader,
+} from "~/lib/restrictedFieldGuard";
 import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
@@ -25,6 +31,11 @@ import {
   type UnblockedDependant,
 } from "~/lib/services/dependencyGate";
 import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
+import {
+  ISSUES_NOT_PERMITTED_MESSAGE,
+  changedIssueIds,
+} from "~/lib/issues/issuePermission";
+import { userMayLinkIssues } from "~/lib/services/issueAccess";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { isNotFoundError } from "~/lib/utils/errors";
 import {
@@ -39,6 +50,7 @@ import {
   type EditedStepResultInput,
 } from "~/lib/services/stepResultWrites";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Edits an existing manual test-run result under the same governance as
@@ -86,7 +98,7 @@ const editResultSchema = z.object({
 // Scalar fields captured before and after the update so the audit event
 // records an accurate field-level diff (calculateDiff skips timestamps/ids it
 // doesn't care about and masks sensitive values).
-export const POST = withAuditContext(async (req: NextRequest) => {
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     const auth = await authenticateRequest(req, session);
@@ -136,7 +148,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         // Drives the run-case status sync below: an iteration-scoped result
         // rolls up through its iteration, a null one is the legacy path.
         iterationId: true,
-        resultFieldValues: { select: { id: true, fieldId: true } },
+        resultFieldValues: { select: { id: true, fieldId: true, value: true } },
         issues: { select: { id: true } },
         stepResults: {
           where: { isDeleted: false },
@@ -144,6 +156,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
             id: true,
             stepId: true,
             sharedStepItemId: true,
+            issues: { select: { id: true } },
             _count: { select: { issues: true } },
           },
         },
@@ -259,6 +272,57 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       return NextResponse.json(
         { error: invalidStepResults, code: "INVALID_STEP_RESULTS" },
         { status: 400 }
+      );
+    }
+
+    // Restricted result fields take their own permission; a value the edit
+    // leaves as stored passes.
+    const refusedRestrictedField = await findRefusedRestrictedResultField({
+      reader: baseDb as unknown as RestrictedResultFieldReader,
+      actor: { id: user.id, access: user.access },
+      projectId: existing.testRunCase.testRun.projectId,
+      area: ApplicationArea.TestRunResultRestrictedFields,
+      submitted: input.fieldValues ?? [],
+      stored: new Map(
+        existing.resultFieldValues.map((fv) => [fv.fieldId, fv.value])
+      ),
+    });
+    if (refusedRestrictedField) {
+      return NextResponse.json(
+        {
+          error: restrictedResultFieldMessage(refusedRestrictedField),
+          code: "RESTRICTED_FIELD",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Attaching or detaching an issue, on the result or on one of its steps,
+    // takes Add/Edit on Issues; links the edit leaves as stored pass.
+    const stepIssues = new Map(
+      existing.stepResults.map((sr) => [
+        sr.id,
+        sr.issues.map((issue) => issue.id),
+      ])
+    );
+    const linksIssues = await userMayLinkIssues(
+      user.id,
+      existing.testRunCase.testRun.projectId,
+      [
+        ...changedIssueIds(
+          existing.issues.map((issue) => issue.id),
+          input.issueIds
+        ),
+        ...stepUpdates.flatMap((entry) =>
+          changedIssueIds(stepIssues.get(entry.id) ?? [], entry.issueIds)
+        ),
+        ...stepCreates.flatMap((entry) => entry.issueIds ?? []),
+      ]
+    );
+    if (!linksIssues) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
+        { status: 403 }
       );
     }
 
@@ -494,3 +558,5 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

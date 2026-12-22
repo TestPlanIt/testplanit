@@ -43,7 +43,8 @@ async function setupClient() {
   const server = new McpServer({ name: "test", version: "0.0.0" });
   registerCasesList(server, deps);
 
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -77,7 +78,9 @@ describe("registerCasesList", () => {
     });
 
     expect(result.isError).toBeFalsy();
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent;
     const items = (structured as { items: unknown[] }).items;
     expect(items).toHaveLength(3);
     // Verify shape of first item
@@ -275,7 +278,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7 },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     expect((structured.items as unknown[]).length).toBe(25);
     expect(structured.hasNextPage).toBe(true);
     expect(structured.nextCursor).toBe(25); // id of last item in trimmed slice
@@ -289,7 +294,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7 },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     expect(structured.hasNextPage).toBe(false);
     expect(structured.nextCursor).toBeNull();
   });
@@ -311,7 +318,7 @@ describe("registerCasesList", () => {
       new TestPlanItHttpError("denied by policy", {
         statusCode: 422,
         code: "POLICY_DENIAL",
-      }),
+      })
     );
     const { client } = await setupClient();
     const result = await client.callTool({
@@ -319,7 +326,9 @@ describe("registerCasesList", () => {
       arguments: { projectId: 7 },
     });
     expect(result.isError).toBe(true);
-    const textContent = (result.content as Array<{ type: string; text: string }>)[0];
+    const textContent = (
+      result.content as Array<{ type: string; text: string }>
+    )[0];
     expect(textContent.text).toContain("422");
   });
 
@@ -399,7 +408,8 @@ describe("registerCasesList", () => {
     const server = new McpServer({ name: "test", version: "0.0.0" });
     registerCasesList(server, deps);
 
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test-client", version: "0.0.0" });
     await server.connect(serverTransport);
     await client.connect(clientTransport);
@@ -415,7 +425,7 @@ describe("registerCasesList", () => {
   // Helper: build a raw row with the new sub-include fields.
   function makeRawRowP8(
     overrides: Record<string, unknown> = {},
-    id = 1,
+    id = 1
   ): Record<string, unknown> {
     return {
       ...makeRawRow({}, id),
@@ -474,7 +484,7 @@ describe("registerCasesList", () => {
     expect(where.repositoryId).toBe(42);
   });
 
-  it("filter: hasNeverExecuted emits both junitResults.none and testRunCases.none.results.some", async () => {
+  it("filter: hasNeverExecuted ignores deleted results and results recorded as Untested", async () => {
     mockZenstack.mockResolvedValueOnce([]);
     const { client } = await setupClient();
     await client.callTool({
@@ -483,8 +493,19 @@ describe("registerCasesList", () => {
     });
     const body = getLastCallBody();
     const where = body?.where as Record<string, unknown>;
-    expect(where.junitResults).toEqual({ none: {} });
-    expect(where.testRunCases).toEqual({ none: { results: { some: {} } } });
+    expect(where.junitResults).toEqual({
+      none: { NOT: { status: { systemName: "untested" } } },
+    });
+    expect(where.testRunCases).toEqual({
+      none: {
+        results: {
+          some: {
+            isDeleted: false,
+            status: { systemName: { not: "untested" } },
+          },
+        },
+      },
+    });
   });
 
   it("filter: updatedAfter routes through repositoryCaseVersions.some.createdAt.gte", async () => {
@@ -501,7 +522,7 @@ describe("registerCasesList", () => {
     };
     expect(versions.some.createdAt.gte).toBeInstanceOf(Date);
     expect(versions.some.createdAt.gte.toISOString()).toBe(
-      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z"
     );
     expect(versions.some.createdAt.lte).toBeUndefined();
   });
@@ -629,7 +650,7 @@ describe("registerCasesList", () => {
           },
         ],
       },
-      1,
+      1
     );
     const fresh = makeRawRowP8(
       {
@@ -644,7 +665,7 @@ describe("registerCasesList", () => {
           },
         ],
       },
-      2,
+      2
     );
     mockZenstack.mockResolvedValueOnce([stale, fresh]);
 
@@ -653,8 +674,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7, staleSinceUpdate: true },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> })
-      .structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     const items = structured.items as Array<{ id: number }>;
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe(1);
@@ -669,7 +691,7 @@ describe("registerCasesList", () => {
         junitResults: [],
         testRunCases: [],
       },
-      1,
+      1
     );
     mockZenstack.mockResolvedValueOnce([neverExecuted]);
 
@@ -678,8 +700,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7, staleSinceUpdate: true },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> })
-      .structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     const items = structured.items as Array<{ id: number }>;
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe(1);
@@ -696,8 +719,8 @@ describe("registerCasesList", () => {
           junitResults: [],
           testRunCases: [],
         },
-        i + 1,
-      ),
+        i + 1
+      )
     );
     mockZenstack.mockResolvedValueOnce(rows);
 
@@ -706,8 +729,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7, limit: 100, staleSinceUpdate: true },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> })
-      .structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     expect(structured.truncated).toBe(true);
   });
 
@@ -718,8 +742,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7 },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> })
-      .structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     expect(structured.truncated).toBeUndefined();
   });
 
@@ -737,7 +762,7 @@ describe("registerCasesList", () => {
           },
         ],
       },
-      1,
+      1
     );
     mockZenstack.mockResolvedValueOnce([row]);
     const { client } = await setupClient();
@@ -745,8 +770,9 @@ describe("registerCasesList", () => {
       name: "testplanit_cases_list",
       arguments: { projectId: 7 },
     });
-    const structured = (result as { structuredContent?: Record<string, unknown> })
-      .structuredContent as Record<string, unknown>;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent as Record<string, unknown>;
     const items = structured.items as Array<Record<string, unknown>>;
     expect(items[0].lastUpdatedAt).toBe("2026-04-10T00:00:00.000Z");
     expect(items[0].latestResult).toEqual({
@@ -804,7 +830,8 @@ describe("registerCasesList", () => {
       arguments: { projectId: 7, from: "2026-04-01T00:00:00Z" },
     });
     const body = getLastCallBody();
-    const where = (body as { where: { createdAt: { gte?: Date; lte?: Date } } }).where;
+    const where = (body as { where: { createdAt: { gte?: Date; lte?: Date } } })
+      .where;
     expect(where.createdAt.gte).toEqual(new Date("2026-04-01T00:00:00Z"));
     expect(where.createdAt).not.toHaveProperty("lte");
   });
@@ -817,7 +844,8 @@ describe("registerCasesList", () => {
       arguments: { projectId: 7, to: "2026-05-01T00:00:00Z" },
     });
     const body = getLastCallBody();
-    const where = (body as { where: { createdAt: { gte?: Date; lte?: Date } } }).where;
+    const where = (body as { where: { createdAt: { gte?: Date; lte?: Date } } })
+      .where;
     expect(where.createdAt.lte).toEqual(new Date("2026-05-01T00:00:00Z"));
     expect(where.createdAt).not.toHaveProperty("gte");
   });
@@ -849,7 +877,11 @@ describe("registerCasesList", () => {
 
   // ── includeDescendants (§4.2) ────────────────────────────────────────────
 
-  function flatFolder(id: number, parentId: number | null, name = `Folder ${id}`) {
+  function flatFolder(
+    id: number,
+    parentId: number | null,
+    name = `Folder ${id}`
+  ) {
     return { id, name, parentId, order: 0, _count: { cases: 0 } };
   }
 
@@ -878,7 +910,9 @@ describe("registerCasesList", () => {
     expect(mockZenstack.mock.calls[0]![0]).toBe("repositoryFolders");
     const body = getLastCallBody();
     const where = (body as { where: Record<string, unknown> }).where;
-    const inClause = (where.folderId as { in: number[] }).in.sort((a, b) => a - b);
+    const inClause = (where.folderId as { in: number[] }).in.sort(
+      (a, b) => a - b
+    );
     expect(inClause).toEqual([1713, 1817, 4462]); // subtree only — root 9 excluded
     expect(where.automated).toBe(true);
   });
@@ -943,8 +977,11 @@ describe("registerCasesList", () => {
       arguments: { projectId: 7, includeFolderPath: true },
     });
 
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent;
-    const items = (structured as { items: Array<Record<string, unknown>> }).items;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent;
+    const items = (structured as { items: Array<Record<string, unknown>> })
+      .items;
     expect(items[0]!.folder).toEqual({
       id: 12,
       name: "Auth",
@@ -965,8 +1002,11 @@ describe("registerCasesList", () => {
     });
 
     expect(mockZenstack).toHaveBeenCalledTimes(1);
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent;
-    const items = (structured as { items: Array<Record<string, unknown>> }).items;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent;
+    const items = (structured as { items: Array<Record<string, unknown>> })
+      .items;
     expect(items[0]!.folder).toEqual({ id: 12, name: "Auth" });
   });
 
@@ -984,7 +1024,7 @@ describe("registerCasesList", () => {
             },
           ],
         },
-        1,
+        1
       ),
       makeRawRow({}, 2),
     ]);
@@ -995,8 +1035,11 @@ describe("registerCasesList", () => {
       arguments: { projectId: 7 },
     });
 
-    const structured = (result as { structuredContent?: Record<string, unknown> }).structuredContent;
-    const items = (structured as { items: Array<Record<string, unknown>> }).items;
+    const structured = (
+      result as { structuredContent?: Record<string, unknown> }
+    ).structuredContent;
+    const items = (structured as { items: Array<Record<string, unknown>> })
+      .items;
     expect(items[0]!.hasAutomatedResults).toBe(true);
     expect(items[0]!.lastAutomatedResultAt).toBe("2026-08-01T00:00:00.000Z");
     expect(items[1]!.hasAutomatedResults).toBe(false);

@@ -39,6 +39,22 @@ export function formatIssueDisplayText(issue: {
 }
 
 /**
+ * `formatIssueDisplayText` without the repository or project that some
+ * trackers put in front of the number: "acme/shop#12: Title" reads
+ * "#12: Title". For narrow lists, where that prefix repeats on every row and
+ * pushes the title out of view; show the full text on hover.
+ */
+export function shortIssueDisplayText(issue: {
+  name: string;
+  title?: string | null;
+  externalUrl?: string | null;
+}): string {
+  if (!hasDistinctIssueTitle(issue)) return issue.name;
+  const number = /^\S.*(#\d+)$/.exec(issue.name)?.[1];
+  return `${number ?? issue.name}: ${issue.title}`;
+}
+
+/**
  * `formatIssueDisplayText`'s convention, specialized for the requirement
  * report row shapes (`RequirementCoverageGapReportRow` /
  * `RequirementTraceabilityReportRow`), which carry a `requirementKey`/
@@ -120,4 +136,17 @@ export function resolveRequirementDisplayPriority(row: {
   return isRequirementLocked(row)
     ? (row.externalPriority ?? row.priority ?? null)
     : (row.priority ?? row.externalPriority ?? null);
+}
+
+/**
+ * How a tracker status reads on screen. Trackers with fixed states report
+ * them as lower-case tokens (`not_planned`, `opened`); those are written as
+ * words starting with a capital. A status that carries any capital is one
+ * somebody named, and is shown as they wrote it. What is stored and matched
+ * stays the raw value.
+ */
+export function formatIssueStatus(status: string): string {
+  if (!status || status !== status.toLowerCase()) return status;
+  const words = status.replace(/_+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : status;
 }

@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { PromptConfigSelect } from "@/components/PromptConfigSelect";
 import { Switch } from "@/components/ui/switch";
 
 import { Asterisk } from "lucide-react";
@@ -55,6 +56,7 @@ function buildFormSchema(t: (key: any) => string) {
     }),
     isDefault: z.boolean().prefault(false),
     isEnabled: z.boolean().prefault(false),
+    promptConfigId: z.string().nullable().optional(),
     projects: z.array(z.number()).optional(),
     caseFields: z.array(z.number()).optional(),
     resultFields: z.array(z.number()).optional(),
@@ -173,6 +175,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
       name: template.templateName,
       isDefault: template.isDefault,
       isEnabled: template.isEnabled,
+      promptConfigId: template.promptConfigId ?? null,
       projects: template.projects.map((p) => p.projectId),
       caseFields: template.caseFields.map((cf) => cf.caseFieldId),
       resultFields: template.resultFields.map((rf) => rf.resultFieldId),
@@ -334,32 +337,40 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
           templateName: data.name,
           isDefault: data.isDefault,
           isEnabled: data.isEnabled,
+          promptConfigId: data.promptConfigId ?? null,
         },
       });
 
-      // Handle project assignments
-      await deleteManyTemplateProjectAssignment({
-        where: { templateId: template.id, project: { isDeleted: false } },
-      });
-
+      // Project assignments: only the difference is written, so a project
+      // never loses the template while the save is in flight.
       if (data.isDefault) {
-        if (Array.isArray(projects)) {
+        if (Array.isArray(projects) && projects.length > 0) {
           await createManyTemplateProjectAssignment({
             data: projects.map((project: Projects) => ({
               projectId: project.id,
               templateId: template.id,
             })),
+            skipDuplicates: true,
           });
         }
-      }
-
-      if (!data.isDefault && data.projects && data.projects.length) {
-        await createManyTemplateProjectAssignment({
-          data: data.projects.map((projectId) => ({
-            projectId,
+      } else {
+        const projectIds = data.projects ?? [];
+        await deleteManyTemplateProjectAssignment({
+          where: {
             templateId: template.id,
-          })),
+            project: { isDeleted: false },
+            projectId: { notIn: projectIds },
+          },
         });
+        if (projectIds.length > 0) {
+          await createManyTemplateProjectAssignment({
+            data: projectIds.map((projectId) => ({
+              projectId,
+              templateId: template.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       // Handle case field assignments
@@ -413,7 +424,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
         <Form {...form}>
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="space-y-4 w-fit"
+            className="w-fit space-y-4"
             data-testid="template-form"
           >
             <DialogHeader>
@@ -430,7 +441,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                   <FormLabel className="flex items-center">
                     {tCommon("name")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="template.name" />
                   </FormLabel>
@@ -446,7 +457,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                 control={form.control}
                 name="isEnabled"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -467,7 +478,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                 control={form.control}
                 name="isDefault"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -476,7 +487,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                         data-testid="template-default-switch"
                       />
                     </FormControl>
-                    <FormLabel className="flex items-center mt-0!">
+                    <FormLabel className="mt-0! flex items-center">
                       {tCommon("fields.default")}
                       <HelpPopover helpKey="template.isDefault" />
                     </FormLabel>
@@ -490,6 +501,30 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="promptConfigId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.promptConfig")}
+                    <HelpPopover helpKey="template.promptConfig" />
+                  </FormLabel>
+                  <FormControl>
+                    <PromptConfigSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      noneLabel={tGlobal("admin.templates.promptConfigNone")}
+                      ariaLabel={tCommon("fields.promptConfig")}
+                      className="w-full"
+                      data-testid="template-prompt-config-select"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

@@ -1,3 +1,4 @@
+import { uniqueEmail } from "../../../utils/unique-email";
 import { expect, test } from "../../../fixtures";
 import type { APIResponse } from "@playwright/test";
 
@@ -17,7 +18,7 @@ test.describe("User Management Gaps", () => {
       api,
       browser,
     }) => {
-      const testEmail = `deactivate-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("deactivate-test");
       const testPassword = "password123";
       const testUser = await api.createUser({
         name: "Deactivate Test User",
@@ -48,7 +49,9 @@ test.describe("User Management Gaps", () => {
         });
 
         await test.step("Locate test user row and confirm active toggle", async () => {
-          // Find the test user row and the active toggle
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Deactivate Test User");
           const userRow = page.getByRole("row").filter({ hasText: testEmail });
           await expect(userRow).toBeVisible();
 
@@ -134,7 +137,7 @@ test.describe("User Management Gaps", () => {
       page,
       api,
     }) => {
-      const testEmail = `active-toggle-gap-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("active-toggle-gap");
       const testUser = await api.createUser({
         name: "Active Toggle Gap User",
         email: testEmail,
@@ -162,6 +165,9 @@ test.describe("User Management Gaps", () => {
             await page.waitForLoadState("networkidle");
           }
 
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Active Toggle Gap User");
           await expect(activeSwitch).toBeVisible();
         });
 
@@ -196,7 +202,7 @@ test.describe("User Management Gaps", () => {
       page,
       api,
     }) => {
-      const testEmail = `2fa-view-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("2fa-view-test");
       const testUser = await api.createUser({
         name: "2FA View Test User",
         email: testEmail,
@@ -258,7 +264,7 @@ test.describe("User Management Gaps", () => {
       page,
       api,
     }) => {
-      const testEmail = `api-key-revoke-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("api-key-revoke");
       const testUser = await api.createUser({
         name: "API Key Revoke User",
         email: testEmail,

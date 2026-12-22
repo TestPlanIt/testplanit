@@ -8,8 +8,22 @@ import {
 import { useStepLayout } from "~/hooks/useStepLayout";
 import { cn } from "~/utils";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
+import { ReportIssueFromResultDialog } from "@/components/issues/ReportIssueFromResultDialog";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { TimeTracker, TimeTrackerRef } from "@/components/TimeTracker";
+import { TrackedElapsedField } from "@/components/TrackedElapsedField";
+import {
+  consumeExecutionTimer,
+  executionTimerElapsed,
+  executionTimerKey,
+} from "~/hooks/useExecutionTimer";
 import ReadOnlyRichText from "@/components/tiptap/ReadOnlyRichText";
 import TipTapEditor from "@/components/tiptap/TipTapEditor";
 import { HelpPopover } from "@/components/ui/help-popover";
@@ -30,6 +44,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Asterisk,
   Bug,
+  ChevronDown,
   Combine,
   Layers,
   ListChecks,
@@ -64,7 +79,8 @@ import {
 } from "~/utils/failureStatusFlip";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { editorMinHeightStyle } from "~/utils/editorHeight";
-import { ExtendedCases } from "./columns";
+import type { SelectedRunCase } from "~/lib/runs/fetchSelectedRunCases";
+import { settleWithLimit } from "~/utils/settleWithLimit";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -201,7 +217,7 @@ const formSchema = (
       schema[fieldId] = mapFieldToZodType(field, tCommon);
       return schema;
     },
-    {} as Record<string, z.ZodTypeAny>
+    {} as Record<string, z.ZodType>
   );
 
   // Schema for step results
@@ -218,7 +234,7 @@ const formSchema = (
       }
       return schema;
     },
-    {} as Record<string, z.ZodTypeAny>
+    {} as Record<string, z.ZodType>
   );
 
   return z.object({
@@ -246,7 +262,7 @@ interface AddResultModalProps {
   currentAttempt?: number;
   defaultStatusId?: string;
   isBulkResult?: boolean;
-  selectedCases?: ExtendedCases[];
+  selectedCases?: SelectedRunCase[];
   steps?: EnrichedStep[]; // Updated to EnrichedStep
   configuration?: { id: number; name: string } | null;
   /**
@@ -289,6 +305,12 @@ interface AddResultModalProps {
   issueOnFailureError?: boolean;
 }
 
+/** Cases of a bulk result submitted at the same time. */
+const BULK_RESULT_REQUESTS = 8;
+
+/** Refused cases named in the message after a bulk result. */
+const FAILED_NAMES_SHOWN = 10;
+
 export function AddResultModal({
   isOpen,
   onClose,
@@ -318,11 +340,22 @@ export function AddResultModal({
   // submitTestRunResult uses a raw fetch call, so nothing invalidates for it.
   const invalidateAfterSubmit = () => invalidateAfterResultSubmit(queryClient);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Save and Report Issue: set for the one submit that asked for it, and the
+  // saved result the Create Issue form is then opened for.
+  const reportAfterSaveRef = useRef(false);
+  const [reportResultId, setReportResultId] = useState<number | null>(null);
+  const { canEditIssues } = useCanEditIssues(projectId);
   const [, setSelectedStatusColor] = useState<string>("#3b82f6");
   const [editorKey, setEditorKey] = useState<number>(0);
   const [uploadAttachmentsKey, setUploadAttachmentsKey] = useState<number>(0);
   const [, setTrackedSeconds] = useState(0);
   const timeTrackerRef = useRef<TimeTrackerRef>(null);
+  // A single case's time is tracked from when the tester first looks at it;
+  // a bulk result has no one case to time and keeps the manual tracker.
+  const timerKey =
+    !isBulkResult && testRunCaseId != null
+      ? executionTimerKey(testRunId, testRunCaseId, iterationId)
+      : null;
   // Ensures the validate-on-open pass runs once per escalation open.
   const validatedOnOpenRef = useRef(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -400,11 +433,6 @@ export function AddResultModal({
   // A bulk result has no single run case: each selected case keeps its own
   // template and attempt history.
   const isSingleCase = !isBulkResult && testRunCaseId != null;
-  const bulkRunCaseIds = isBulkResult
-    ? selectedCases
-        .map((selectedCase) => selectedCase.testRunCaseId)
-        .filter((id): id is number => id != null)
-    : [];
   const bulkTemplateIds = isBulkResult
     ? Array.from(
         new Set(selectedCases.map((selectedCase) => selectedCase.templateId))
@@ -426,16 +454,6 @@ export function AddResultModal({
     },
     { enabled: isSingleCase }
   );
-
-  const { data: bulkLatestAttempts, isLoading: isLoadingBulkAttempts } =
-    useClientQueries(schema).testRunResults.useGroupBy(
-      {
-        by: ["testRunCaseId"],
-        where: { testRunCaseId: { in: bulkRunCaseIds } },
-        _max: { attempt: true },
-      },
-      { enabled: bulkRunCaseIds.length > 0 }
-    );
 
   // Find the repository case to get its template ID
   const { data: repositoryCase, isLoading: isLoadingCase } = useClientQueries(
@@ -504,6 +522,7 @@ export function AddResultModal({
   ).projects.useFindFirst({
     where: { id: projectId },
     select: {
+      requireIssueOnFailure: true,
       projectIntegrations: {
         where: {
           isActive: true,
@@ -782,21 +801,25 @@ export function AddResultModal({
     }
   };
 
+  const formatElapsed = (seconds: number): string => {
+    if (seconds <= 0) return "";
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    let timeString = "";
+
+    if (minutes > 0) {
+      timeString += `${minutes} ${tCommon("time.minutes", { count: minutes })} `;
+    }
+    if (remainingSeconds > 0 || minutes === 0) {
+      timeString += `${remainingSeconds} ${tCommon("time.seconds", { count: remainingSeconds })}`;
+    }
+    return timeString.trim();
+  };
+
   const handleTimeUpdate = (seconds: number) => {
     setTrackedSeconds(seconds);
     if (seconds > 0) {
-      const minutes = Math.floor(seconds / 60);
-      const remainingSeconds = seconds % 60;
-      let timeString = "";
-
-      if (minutes > 0) {
-        timeString += `${minutes} ${tCommon("time.minutes", { count: minutes })} `;
-      }
-      if (remainingSeconds > 0 || minutes === 0) {
-        timeString += `${remainingSeconds} ${tCommon("time.seconds", { count: remainingSeconds })}`;
-      }
-
-      form.setValue("elapsed", timeString, {
+      form.setValue("elapsed", formatElapsed(seconds), {
         shouldValidate: true,
         shouldDirty: true,
       });
@@ -967,6 +990,7 @@ export function AddResultModal({
     const values = form.getValues();
     setIsSubmitting(true);
     let bulkFailedCaseNames: string[] = [];
+    let resultToReport: number | null = null;
 
     try {
       // One operationId for the whole "record result" action: the submit-result
@@ -974,7 +998,9 @@ export function AddResultModal({
       // groups them.
       beginOperation();
       let elapsedInSeconds: number | null = null;
-      if (values.elapsed) {
+      if (timerKey) {
+        elapsedInSeconds = executionTimerElapsed(timerKey);
+      } else if (values.elapsed) {
         const durationInMilliseconds = parseDuration(values.elapsed as string);
         if (durationInMilliseconds !== null) {
           elapsedInSeconds = Math.round(durationInMilliseconds / 1000);
@@ -1168,28 +1194,22 @@ export function AddResultModal({
 
       if (isBulkResult && selectedCases.length > 0) {
         // Handle bulk result submission
-        const latestAttemptByRunCase = new Map(
-          (bulkLatestAttempts ?? []).map((group) => [
-            group.testRunCaseId,
-            group._max?.attempt ?? 0,
-          ])
-        );
-        const bulkPromises = selectedCases.map(async (selectedCase) => {
+        const submitForCase = async (selectedCase: SelectedRunCase) => {
           if (!selectedCase.testRunCaseId) return;
           const bulkRunCaseId = selectedCase.testRunCaseId;
 
           const templateFieldIds = resultFieldIdsByTemplate.get(
             selectedCase.templateId
           );
+          // The server numbers each case's attempt.
           const result = await submitTestRunResult({
-            testRunId,
+            // A several-configuration view lists cases of sibling runs.
+            testRunId: selectedCase.testRunId ?? testRunId,
             testRunCaseId: selectedCase.testRunCaseId,
             statusId: parseInt(values.statusId as string),
             notes: values.resultData || emptyEditorContent,
             evidence: values.evidence as any,
             elapsed: elapsedInSeconds,
-            attempt:
-              (latestAttemptByRunCase.get(selectedCase.testRunCaseId) ?? 0) + 1,
             testRunCaseVersion: selectedCase.currentVersion,
             issueIds: issueIdsToConnect,
             stepResults,
@@ -1208,11 +1228,15 @@ export function AddResultModal({
           ) {
             await uploadFiles(result.id);
           }
-        });
+        };
 
         // Each case is its own submission: report the ones the server refused
         // rather than dropping them behind a success toast.
-        const settled = await Promise.allSettled(bulkPromises);
+        const settled = await settleWithLimit(
+          selectedCases,
+          BULK_RESULT_REQUESTS,
+          submitForCase
+        );
         const failures = settled.flatMap((outcome, index) =>
           outcome.status === "rejected"
             ? [{ name: selectedCases[index].name, reason: outcome.reason }]
@@ -1241,11 +1265,17 @@ export function AddResultModal({
           fieldValues: resultFieldValues,
         });
 
-        if (result) await failRunCaseFromSteps(testRunCaseId);
+        // An iteration's case takes the roll-up of all its iterations.
+        if (result && iterationId === undefined) {
+          await failRunCaseFromSteps(testRunCaseId);
+        }
 
         // Upload attachments if there are any (files OR external links)
         if ((selectedFiles.length > 0 || selectedLinks.length > 0) && result) {
           await uploadFiles(result.id);
+        }
+        if (reportAfterSaveRef.current && result) {
+          resultToReport = result.id;
         }
       } else {
         // Falling through would reach the success toast below having written
@@ -1278,7 +1308,8 @@ export function AddResultModal({
         }, {}),
       });
 
-      // Reset the TimeTracker
+      // The tracked time went into the result; the manual tracker starts over.
+      consumeExecutionTimer(timerKey);
       timeTrackerRef.current?.reset();
 
       // Reset selected files + staged external links
@@ -1300,7 +1331,11 @@ export function AddResultModal({
             failedCount: bulkFailedCaseNames.length,
             totalCount: selectedCases.length,
           }),
-          { description: bulkFailedCaseNames.join(", ") }
+          {
+            description:
+              bulkFailedCaseNames.slice(0, FAILED_NAMES_SHOWN).join(", ") +
+              (bulkFailedCaseNames.length > FAILED_NAMES_SHOWN ? ", …" : ""),
+          }
         );
       } else {
         toast.success(
@@ -1319,7 +1354,13 @@ export function AddResultModal({
         );
       }
 
-      onClose();
+      // Save and Report Issue keeps this dialog's place until the Create Issue
+      // form for the saved result is closed.
+      if (resultToReport !== null) {
+        setReportResultId(resultToReport);
+      } else {
+        onClose();
+      }
 
       // The result is already persisted, so close immediately and refresh
       // caches in the background. Awaiting a keyless invalidate here would hold
@@ -1355,6 +1396,7 @@ export function AddResultModal({
         });
       }
     } finally {
+      reportAfterSaveRef.current = false;
       setIsSubmitting(false);
       endOperation();
     }
@@ -1382,7 +1424,6 @@ export function AddResultModal({
     !session ||
     !statuses ||
     isLoadingCase ||
-    isLoadingBulkAttempts ||
     isLoadingTemplateFields ||
     isLoadingProject;
 
@@ -1451,7 +1492,7 @@ export function AddResultModal({
                   {displayName}
                   {isRequired && (
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   )}
                   {isRestricted && ( // Add LockIcon
@@ -1459,7 +1500,7 @@ export function AddResultModal({
                       title={tCommon("aria.restrictedField")}
                       className="ms-1"
                     >
-                      <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                      <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                     </span>
                   )}
                 </FormLabel>
@@ -1492,7 +1533,7 @@ export function AddResultModal({
                   {displayName}
                   {isRequired && (
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   )}
                   {isRestricted && ( // Add LockIcon
@@ -1500,7 +1541,7 @@ export function AddResultModal({
                       title={tCommon("aria.restrictedField")}
                       className="ms-1"
                     >
-                      <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                      <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                     </span>
                   )}
                 </FormLabel>
@@ -1539,7 +1580,7 @@ export function AddResultModal({
                   {displayName}
                   {isRequired && (
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   )}
                   {isRestricted && ( // Add LockIcon
@@ -1547,7 +1588,7 @@ export function AddResultModal({
                       title={tCommon("aria.restrictedField")}
                       className="ms-1"
                     >
-                      <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                      <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                     </span>
                   )}
                 </FormLabel>
@@ -1630,7 +1671,7 @@ export function AddResultModal({
                       {displayName}
                       {isRequired && (
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       )}
                       {isRestricted && ( // Add LockIcon
@@ -1638,7 +1679,7 @@ export function AddResultModal({
                           title={tCommon("aria.restrictedField")}
                           className="ms-1"
                         >
-                          <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                          <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                         </span>
                       )}
                     </FormLabel>
@@ -1680,7 +1721,7 @@ export function AddResultModal({
                     {`${displayName} (${fieldType})`}
                     {isRequired && (
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     )}
                     {isRestricted && ( // Add LockIcon
@@ -1688,7 +1729,7 @@ export function AddResultModal({
                         title={tCommon("aria.restrictedField")}
                         className="ms-1"
                       >
-                        <LockIcon className="w-4 h-4 shrink-0 text-muted-foreground/50" />
+                        <LockIcon className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                       </span>
                     )}
                   </FormLabel>
@@ -1714,318 +1755,400 @@ export function AddResultModal({
     return fieldComponent;
   };
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent
-        className={`max-w-4xl border-8 ${animateBorder ? "transition-[border-color] duration-2000" : ""}`}
-        style={{
-          borderColor: watchedStatusId
-            ? statuses?.find((s) => s.id.toString() === watchedStatusId)?.color
-                ?.value
-            : undefined,
-          backgroundColor: "hsl(var(--background))",
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {tCommon("actions.addResult")}
-            {iterationLabel ? ` — ${iterationLabel}` : ""}
-          </DialogTitle>
-          <DialogDescription asChild>
-            <div className="text-sm text-muted-foreground flex flex-col gap-1">
-              {isBulkResult ? (
-                tCommon("actions.addingResultsToMultiple", {
-                  count: selectedCases.length,
-                })
-              ) : (
-                <div className="flex items-center">
-                  <ListChecks className="me-1 h-4 w-4 shrink-0" />
-                  {caseName}
-                </div>
-              )}
-              {configuration && (
-                <Badge className="flex items-center gap-1 text-sm w-fit">
-                  <Combine className="w-4 h-4 shrink-0" />
-                  <span>{configuration.name}</span>
-                </Badge>
-              )}
-            </div>
-          </DialogDescription>
-        </DialogHeader>
+  // Reporting an issue takes a result that is saved first, so it is offered
+  // for one case with a failure status, where the user may create issues in a
+  // tracker that accepts them. A project that requires an issue on every
+  // failure cannot save first; its issue is linked in the form above.
+  const reportProvider =
+    projectData?.projectIntegrations?.[0]?.integration?.provider;
+  const canReportIssue =
+    !isBulkResult &&
+    testRunCaseId != null &&
+    canEditIssues &&
+    !!reportProvider &&
+    reportProvider !== "SIMPLE_URL" &&
+    !projectData?.requireIssueOnFailure &&
+    !!watchedStatusId &&
+    isFailureStatus(String(watchedStatusId));
 
-        <Form {...form}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void form.handleSubmit(handleSubmit)(e);
-            }}
-            className="space-y-2"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+  return (
+    <>
+      <Dialog open={isOpen && reportResultId === null} onOpenChange={onClose}>
+        <DialogContent
+          className={`max-w-4xl border-8 ${animateBorder ? "transition-[border-color] duration-2000" : ""}`}
+          style={{
+            borderColor: watchedStatusId
+              ? statuses?.find((s) => s.id.toString() === watchedStatusId)
+                  ?.color?.value
+              : undefined,
+            backgroundColor: "hsl(var(--background))",
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {tCommon("actions.addResult")}
+              {iterationLabel ? ` — ${iterationLabel}` : ""}
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+                {isBulkResult ? (
+                  tCommon("actions.addingResultsToMultiple", {
+                    count: selectedCases.length,
+                  })
+                ) : (
+                  <div className="flex items-center">
+                    <ListChecks className="me-1 h-4 w-4 shrink-0" />
+                    {caseName}
+                  </div>
+                )}
+                {configuration && (
+                  <Badge className="flex w-fit items-center gap-1 text-sm">
+                    <Combine className="h-4 w-4 shrink-0" />
+                    <span>{configuration.name}</span>
+                  </Badge>
+                )}
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void form.handleSubmit(handleSubmit)(e);
+              }}
+              className="space-y-2"
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="statusId"
+                  render={({ field: _field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        {tCommon("actions.status")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                        <HelpPopover helpKey="testResult.status" />
+                      </FormLabel>
+                      <FormControl>
+                        <Select
+                          onValueChange={handleStatusChange}
+                          value={currentStatusId as string}
+                        >
+                          <SelectTrigger
+                            className="w-full"
+                            data-testid="add-result-status"
+                          >
+                            <SelectValue
+                              placeholder={tCommon("placeholders.selectStatus")}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {statuses?.map((status) => (
+                              <SelectItem
+                                key={status.id}
+                                value={status.id.toString()}
+                              >
+                                <div className="flex items-center">
+                                  <div
+                                    className="me-2 h-3 w-3 rounded-full"
+                                    style={{
+                                      backgroundColor:
+                                        status.color?.value || "#B1B2B3",
+                                    }}
+                                  />
+                                  <span>{status.name}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="elapsed"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        {tCommon("fields.elapsed")}
+                        <HelpPopover helpKey="testResult.elapsedTime" />
+                      </FormLabel>
+                      {timerKey ? (
+                        <TrackedElapsedField
+                          timerKey={timerKey}
+                          formatSeconds={formatElapsed}
+                          onTextChange={field.onChange}
+                          placeholder={tCommon("placeholders.duration")}
+                          inputProps={{
+                            name: field.name,
+                            onBlur: field.onBlur,
+                            "aria-label": tCommon("fields.elapsed"),
+                          }}
+                        />
+                      ) : (
+                        <div className="flex items-end space-x-2">
+                          <div className="time-tracker">
+                            <TimeTracker
+                              ref={timeTrackerRef}
+                              onTimeUpdate={handleTimeUpdate}
+                            />
+                          </div>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              value={(field.value as string) || ""}
+                              placeholder={tCommon("placeholders.duration")}
+                            />
+                          </FormControl>
+                        </div>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* --- Manage Issues --- */}
+              <FormItem>
+                <FormLabel className="flex items-center gap-1">
+                  <Bug className="h-4 w-4" />
+                  {tCommon("fields.issues")}
+                  <HelpPopover helpKey="testResult.issues" />
+                </FormLabel>
+                <FormControl>
+                  <UnifiedIssueManager
+                    projectId={Number(projectId)}
+                    linkedIssueIds={selectedMainIssues}
+                    setLinkedIssueIds={(ids) => {
+                      flipToFailureOnIssueLink(selectedMainIssues, ids);
+                      setSelectedMainIssues(ids);
+                    }}
+                    entityType="testRunResult"
+                    iterationContext={
+                      iterationId && testRunCaseId
+                        ? {
+                            iterationId,
+                            testRunId,
+                            testRunCaseId,
+                          }
+                        : undefined
+                    }
+                  />
+                </FormControl>
+                {showIssueRequiredError && (
+                  <p className="text-sm font-medium text-destructive">
+                    {tCommon("errors.issueRequiredOnFailureDescription")}
+                  </p>
+                )}
+              </FormItem>
+
+              {/* --- Result Details --- */}
               <FormField
                 control={form.control}
-                name="statusId"
-                render={({ field: _field }) => (
+                name="resultData"
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel className="flex items-center">
-                      {tCommon("actions.status")}
-                      <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
-                      </sup>
-                      <HelpPopover helpKey="testResult.status" />
+                      {tCommon("actions.resultDetails")}
+                      <HelpPopover helpKey="testResult.resultData" />
                     </FormLabel>
                     <FormControl>
-                      <Select
-                        onValueChange={handleStatusChange}
-                        value={currentStatusId as string}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={tCommon("placeholders.selectStatus")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {statuses?.map((status) => (
-                            <SelectItem
-                              key={status.id}
-                              value={status.id.toString()}
-                            >
-                              <div className="flex items-center">
-                                <div
-                                  className="w-3 h-3 rounded-full me-2"
-                                  style={{
-                                    backgroundColor:
-                                      status.color?.value || "#B1B2B3",
-                                  }}
-                                />
-                                <span>{status.name}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="w-full rounded-lg border">
+                        <TipTapEditor
+                          key={editorKey}
+                          content={field.value as any}
+                          onUpdate={(content) => {
+                            field.onChange(content);
+                            // Clear the justification error as the tester types.
+                            if (form.formState.errors.resultData) {
+                              form.clearErrors("resultData");
+                            }
+                          }}
+                          placeholder={t(
+                            "common.actions.resultDetailsPlaceholder"
+                          )}
+                          projectId={projectId.toString()}
+                        />
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="elapsed"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex items-center">
-                      {tCommon("fields.elapsed")}
-                      <HelpPopover helpKey="testResult.elapsedTime" />
-                    </FormLabel>
-                    <div className="flex items-end space-x-2">
-                      <div className="time-tracker">
-                        <TimeTracker
-                          ref={timeTrackerRef}
-                          onTimeUpdate={handleTimeUpdate}
-                        />
-                      </div>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          value={(field.value as string) || ""}
-                          placeholder={tCommon("placeholders.duration")}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* --- Manage Issues --- */}
-            <FormItem>
-              <FormLabel className="flex items-center gap-1">
-                <Bug className="h-4 w-4" />
-                {tCommon("fields.issues")}
-                <HelpPopover helpKey="testResult.issues" />
-              </FormLabel>
-              <FormControl>
-                <UnifiedIssueManager
-                  projectId={Number(projectId)}
-                  linkedIssueIds={selectedMainIssues}
-                  setLinkedIssueIds={(ids) => {
-                    flipToFailureOnIssueLink(selectedMainIssues, ids);
-                    setSelectedMainIssues(ids);
-                  }}
-                  entityType="testRunResult"
-                  iterationContext={
-                    iterationId && testRunCaseId
-                      ? {
-                          iterationId,
-                          testRunId,
-                          testRunCaseId,
-                        }
-                      : undefined
-                  }
-                />
-              </FormControl>
-              {showIssueRequiredError && (
-                <p className="text-sm font-medium text-destructive">
-                  {tCommon("errors.issueRequiredOnFailureDescription")}
-                </p>
-              )}
-            </FormItem>
-
-            {/* --- Result Details --- */}
-            <FormField
-              control={form.control}
-              name="resultData"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center">
-                    {tCommon("actions.resultDetails")}
-                    <HelpPopover helpKey="testResult.resultData" />
-                  </FormLabel>
-                  <FormControl>
-                    <div className="w-full border rounded-lg">
-                      <TipTapEditor
-                        key={editorKey}
-                        content={field.value as any}
-                        onUpdate={(content) => {
-                          field.onChange(content);
-                          // Clear the justification error as the tester types.
-                          if (form.formState.errors.resultData) {
-                            form.clearErrors("resultData");
-                          }
-                        }}
-                        placeholder={t(
-                          "common.actions.resultDetailsPlaceholder"
-                        )}
-                        projectId={projectId.toString()}
-                      />
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Dynamic template fields */}
-            {templateFields.length > 0 && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {templateFields.map((field: any) => (
-                    <React.Fragment key={field.resultField.id}>
-                      {renderDynamicField(field)}
-                    </React.Fragment>
-                  ))}
+              {/* Dynamic template fields */}
+              {templateFields.length > 0 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {templateFields.map((field: any) => (
+                      <React.Fragment key={field.resultField.id}>
+                        {renderDynamicField(field)}
+                      </React.Fragment>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Step results */}
-            {steps.length > 0 && (
-              <div
-                className={cn("space-y-4", stepLayoutClasses.container)}
-                data-step-layout={stepLayout}
-              >
-                <div className="font-bold -mb-2 flex items-center justify-between">
-                  {tCommon("fields.steps")}
-                  <StepLayoutToggle />
-                </div>
-                <ol className="space-y-4">
-                  {steps.map((step, index) => {
-                    // Handle Shared Step Group
-                    if (step.sharedStepGroupId && step.sharedStepGroup) {
+              {/* Step results */}
+              {steps.length > 0 && (
+                <div
+                  className={cn("space-y-4", stepLayoutClasses.container)}
+                  data-step-layout={stepLayout}
+                >
+                  <div className="-mb-2 flex items-center justify-between font-bold">
+                    {tCommon("fields.steps")}
+                    <StepLayoutToggle />
+                  </div>
+                  <ol className="space-y-4">
+                    {steps.map((step, index) => {
+                      // Handle Shared Step Group
+                      if (step.sharedStepGroupId && step.sharedStepGroup) {
+                        return (
+                          <li
+                            key={`shared-group-${step.sharedStepGroupId}-${index}`}
+                            className="space-y-2 rounded-lg border-2 border-primary/20 bg-muted/60 p-2"
+                          >
+                            <div className="mb-2 flex items-center font-bold text-primary">
+                              <Layers className="me-2 h-5 w-5 shrink-0" />
+                              {step.sharedStepGroup.name ||
+                                t("repository.steps.unnamedSharedGroup")}
+                            </div>
+                            <SharedStepGroupInputs
+                              sharedStepGroupId={step.sharedStepGroupId}
+                              form={form}
+                              control={form.control}
+                              setValue={form.setValue}
+                              getValues={form.getValues}
+                              statuses={statuses}
+                              projectId={projectId}
+                              projectIntegration={
+                                projectData?.projectIntegrations?.[0]
+                              }
+                              selectedIssues={selectedSharedItemIssues}
+                              setSelectedIssues={setSelectedSharedItemIssues}
+                              issueMap={issueMap}
+                              onMainStatusChange={handleMainStatusAnimate}
+                              parameters={parameters}
+                            />
+                          </li>
+                        );
+                      }
+
                       return (
-                        <li
-                          key={`shared-group-${step.sharedStepGroupId}-${index}`}
-                          className="space-y-2 border-2 border-primary/20 rounded-lg bg-muted/60 p-2"
-                        >
-                          <div className="flex items-center font-bold text-primary mb-2">
-                            <Layers className="me-2 h-5 w-5 shrink-0" />
-                            {step.sharedStepGroup.name ||
-                              t("repository.steps.unnamedSharedGroup")}
-                          </div>
-                          <SharedStepGroupInputs
-                            sharedStepGroupId={step.sharedStepGroupId}
-                            form={form}
-                            control={form.control}
-                            setValue={form.setValue}
-                            getValues={form.getValues}
-                            statuses={statuses}
-                            projectId={projectId}
-                            projectIntegration={
-                              projectData?.projectIntegrations?.[0]
-                            }
-                            selectedIssues={selectedSharedItemIssues}
-                            setSelectedIssues={setSelectedSharedItemIssues}
-                            issueMap={issueMap}
-                            onMainStatusChange={handleMainStatusAnimate}
-                            parameters={parameters}
-                          />
-                        </li>
+                        <StepResultRow
+                          key={step.id}
+                          step={step}
+                          index={index}
+                          form={form}
+                          statuses={statuses}
+                          projectId={projectId}
+                          parameters={parameters}
+                          isSideBySide={isSideBySide}
+                          linkedIssueIds={
+                            selectedStepIssues[step.id] ?? NO_ISSUES
+                          }
+                          onLinkedIssuesChange={handleStepIssuesChange}
+                          onStatusChange={handleStepStatusChange}
+                        />
                       );
-                    }
+                    })}
+                  </ol>
+                </div>
+              )}
 
-                    return (
-                      <StepResultRow
-                        key={step.id}
-                        step={step}
-                        index={index}
-                        form={form}
-                        statuses={statuses}
-                        projectId={projectId}
-                        parameters={parameters}
-                        isSideBySide={isSideBySide}
-                        linkedIssueIds={
-                          selectedStepIssues[step.id] ?? NO_ISSUES
-                        }
-                        onLinkedIssuesChange={handleStepIssuesChange}
-                        onStatusChange={handleStepStatusChange}
-                      />
-                    );
-                  })}
-                </ol>
+              <div className="space-y-2">
+                <FormLabel className="flex items-center">
+                  {tCommon("fields.attachments")}
+                  <HelpPopover helpKey="testResult.evidence" />
+                </FormLabel>
+                <UploadAttachments
+                  key={uploadAttachmentsKey}
+                  onFileSelect={setSelectedFiles}
+                  allowLinks
+                  onLinksChange={setSelectedLinks}
+                />
               </div>
-            )}
 
-            <div className="space-y-2">
-              <FormLabel className="flex items-center">
-                {tCommon("fields.attachments")}
-                <HelpPopover helpKey="testResult.evidence" />
-              </FormLabel>
-              <UploadAttachments
-                key={uploadAttachmentsKey}
-                onFileSelect={setSelectedFiles}
-                allowLinks
-                onLinksChange={setSelectedLinks}
-              />
-            </div>
+              <div className="flex justify-end space-x-2">
+                <Button variant="outline" type="button" onClick={onClose}>
+                  {tCommon("cancel")}
+                </Button>
+                <div className="flex">
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className={canReportIssue ? "rounded-e-none" : undefined}
+                    data-testid="add-result-save"
+                  >
+                    {isSubmitting ? (
+                      <>{tCommon("actions.submitting")}</>
+                    ) : (
+                      <>{tCommon("actions.save")}</>
+                    )}
+                  </Button>
+                  {canReportIssue && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          disabled={isSubmitting}
+                          className="rounded-s-none border-s border-primary-foreground/30 px-2"
+                          aria-label={t("runs.resultIssue.moreSaveActions")}
+                          data-testid="add-result-save-menu"
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="gap-2"
+                          data-testid="add-result-save-and-report"
+                          onSelect={() => {
+                            reportAfterSaveRef.current = true;
+                            void form.handleSubmit(handleSubmit)();
+                          }}
+                        >
+                          <Bug className="h-4 w-4" />
+                          {t("runs.resultIssue.saveAndReport")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+              </div>
+            </form>
+          </Form>
 
-            <div className="flex justify-end space-x-2">
-              <Button variant="outline" type="button" onClick={onClose}>
-                {tCommon("cancel")}
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>{tCommon("actions.submitting")}</>
-                ) : (
-                  <>{tCommon("actions.save")}</>
-                )}
-              </Button>
-            </div>
-          </form>
-        </Form>
-
-        {selectedAttachmentIndex !== null && (
-          <AttachmentsCarousel
-            attachments={selectedAttachments}
-            initialIndex={selectedAttachmentIndex}
-            onClose={handleAttachmentClose}
-            canEdit={false} // TODO: Add canEdit
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+          {selectedAttachmentIndex !== null && (
+            <AttachmentsCarousel
+              attachments={selectedAttachments}
+              initialIndex={selectedAttachmentIndex}
+              onClose={handleAttachmentClose}
+              canEdit={false} // TODO: Add canEdit
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      {reportResultId !== null && (
+        <ReportIssueFromResultDialog
+          projectId={Number(projectId)}
+          resultId={reportResultId}
+          onClose={() => {
+            setReportResultId(null);
+            onClose();
+            // The new issue is linked to the result that was just saved.
+            void invalidateAfterSubmit();
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -2081,15 +2204,15 @@ const StepResultRow = React.memo(function StepResultRow({
 
   return (
     <Form {...form}>
-      <li className="space-y-2 border-2 border-primary/20 rounded-lg p-2">
+      <li className="space-y-2 rounded-lg border-2 border-primary/20 p-2">
         <div className={stepLayoutClasses.pair(isSideBySide)}>
           <div
             className={cn(
-              "flex gap-2 w-full min-w-0 ring-2 ring-primary/50 p-2 rounded-lg bg-primary-foreground",
+              "flex w-full min-w-0 gap-2 rounded-lg bg-primary-foreground p-2 ring-2 ring-primary/50",
               stepLayoutClasses.stepBlock(isSideBySide)
             )}
           >
-            <div className="font-bold flex items-center justify-center p-2 text-primary-foreground bg-primary border-2 border-primary rounded-full w-8 h-8">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary bg-primary p-2 font-bold text-primary-foreground">
               {index + 1}
             </div>
             <div className="flex-1">
@@ -2102,12 +2225,12 @@ const StepResultRow = React.memo(function StepResultRow({
           </div>
           <div
             className={cn(
-              "flex gap-1 w-full min-w-0 ring-2 ring-primary/50 p-2 rounded-lg bg-primary-foreground",
+              "flex w-full min-w-0 gap-1 rounded-lg bg-primary-foreground p-2 ring-2 ring-primary/50",
               stepLayoutClasses.expectedBlock(isSideBySide)
             )}
             data-testid={`expected-result-${index}`}
           >
-            <SearchCheck className="text-primary h-7 w-7 shrink-0 mt-1" />
+            <SearchCheck className="mt-1 h-7 w-7 shrink-0 text-primary" />
             <div className="flex-1">
               <ReadOnlyRichText
                 content={step.expectedResult}
@@ -2117,7 +2240,7 @@ const StepResultRow = React.memo(function StepResultRow({
             </div>
           </div>
         </div>
-        <div className="pt-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
           <FormField
             control={form.control}
             name={`step_${stepId}_statusId`}
@@ -2151,7 +2274,7 @@ const StepResultRow = React.memo(function StepResultRow({
                         >
                           <div className="flex items-center">
                             <div
-                              className="w-3 h-3 rounded-full me-2"
+                              className="me-2 h-3 w-3 rounded-full"
                               style={{
                                 backgroundColor:
                                   status.color?.value || "#B1B2B3",
@@ -2200,7 +2323,7 @@ const StepResultRow = React.memo(function StepResultRow({
                 <HelpPopover helpKey="testResult.stepNotes" />
               </FormLabel>
               <FormControl>
-                <div className="w-full border rounded-lg">
+                <div className="w-full rounded-lg border">
                   <TipTapEditor
                     content={field.value || emptyEditorContent}
                     onUpdate={field.onChange}
@@ -2361,23 +2484,23 @@ const SharedStepGroupInputs = React.memo(function SharedStepGroupInputs({
 
   return (
     <Form {...form}>
-      <div className="space-y-4 ms-4 ps-4 border-s-2 border-dashed">
+      <div className="ms-4 space-y-4 border-s-2 border-dashed ps-4">
         {items.map((item, index) => {
           const itemIdStr = item.id.toString();
 
           return (
             <div
               key={item.id}
-              className="space-y-2 border rounded-md p-3 bg-muted/30"
+              className="space-y-2 rounded-md border bg-muted/30 p-3"
             >
               <div className={stepLayoutClasses.pair(isSideBySide)}>
                 <div
                   className={cn(
-                    "flex gap-2 w-full min-w-0 ring-1 ring-primary/30 p-2 rounded-lg bg-primary-foreground",
+                    "flex w-full min-w-0 gap-2 rounded-lg bg-primary-foreground p-2 ring-1 ring-primary/30",
                     stepLayoutClasses.stepBlock(isSideBySide)
                   )}
                 >
-                  <div className="font-bold flex items-center justify-center p-1 text-primary-foreground bg-primary border border-primary rounded-full w-6 h-6 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full border border-primary bg-primary p-1 text-xs font-bold text-primary-foreground">
                     {index + 1}
                   </div>
                   <div className="flex-1">
@@ -2390,11 +2513,11 @@ const SharedStepGroupInputs = React.memo(function SharedStepGroupInputs({
                 </div>
                 <div
                   className={cn(
-                    "flex gap-1 w-full min-w-0 ring-1 ring-primary/30 p-2 rounded-lg bg-primary-foreground",
+                    "flex w-full min-w-0 gap-1 rounded-lg bg-primary-foreground p-2 ring-1 ring-primary/30",
                     stepLayoutClasses.expectedBlock(isSideBySide)
                   )}
                 >
-                  <SearchCheck className="text-primary h-6 w-6 shrink-0 mt-0.5" />
+                  <SearchCheck className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
                   <div className="flex-1">
                     <ReadOnlyRichText
                       content={item.expectedResult}
@@ -2405,7 +2528,7 @@ const SharedStepGroupInputs = React.memo(function SharedStepGroupInputs({
                 </div>
               </div>
 
-              <div className="pt-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
                 <FormField
                   control={control}
                   name={`shared_item_${itemIdStr}_statusId`}
@@ -2448,7 +2571,7 @@ const SharedStepGroupInputs = React.memo(function SharedStepGroupInputs({
                               >
                                 <div className="flex items-center">
                                   <div
-                                    className="w-3 h-3 rounded-full me-2"
+                                    className="me-2 h-3 w-3 rounded-full"
                                     style={{
                                       backgroundColor:
                                         status.color?.value || "#B1B2B3",
@@ -2497,7 +2620,7 @@ const SharedStepGroupInputs = React.memo(function SharedStepGroupInputs({
                       <HelpPopover helpKey="testResult.stepNotes" />
                     </FormLabel>
                     <FormControl>
-                      <div className="w-full border rounded-lg">
+                      <div className="w-full rounded-lg border">
                         <TipTapEditor
                           content={field.value || emptyEditorContent}
                           onUpdate={field.onChange}

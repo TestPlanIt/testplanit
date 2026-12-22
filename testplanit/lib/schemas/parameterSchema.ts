@@ -49,7 +49,7 @@ export const parameterValueSchema = z.union([
 export const parameterCreateSchema = z
   .object({
     testCaseId: z.number().int().positive(),
-    name: z.string().min(1),
+    name: z.string().trim().min(1),
     description: z.string().nullish(),
     type: parameterTypeSchema,
     defaultValue: z.json().nullish(),
@@ -68,7 +68,7 @@ export const parameterCreateSchema = z
       // XOR: exactly one of the two source fields must be set.
       if (hasInline === hasLookup) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message:
             "SELECT parameters require exactly one of allowedValuesJson or lookupDataSetId",
           path: ["allowedValuesJson"],
@@ -78,7 +78,7 @@ export const parameterCreateSchema = z
       // Non-SELECT: both source fields must be null/undefined.
       if (hasInline || hasLookup) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message:
             "Non-SELECT parameters must not specify allowedValuesJson or lookupDataSetId",
           path: ["type"],
@@ -102,7 +102,7 @@ export const parameterCreateSchema = z
  */
 export const parameterUpdateSchema = z
   .object({
-    name: z.string().min(1).optional(),
+    name: z.string().trim().min(1).optional(),
     description: z.string().nullish(),
     type: parameterTypeSchema.optional(),
     defaultValue: z.json().nullish(),

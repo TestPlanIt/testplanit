@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { baseDb } from "~/lib/db";
+import { PREVIEW_IMAGE } from "~/lib/linkPreview";
 import type { Locale } from "~/i18n/navigation";
 
 /**
@@ -80,11 +81,13 @@ export async function generateMetadata({
       description,
       type: "website",
       siteName: t("siteName"),
+      images: [PREVIEW_IMAGE],
     },
     twitter: {
       card: "summary",
       title,
       description,
+      images: [PREVIEW_IMAGE],
     },
   };
 }

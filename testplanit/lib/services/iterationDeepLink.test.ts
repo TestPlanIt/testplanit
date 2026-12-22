@@ -99,4 +99,28 @@ describe("buildIterationDeepLink", () => {
     });
     expect(url).toBe("/projects/runs/7/42?iteration=3&selectedCase=199");
   });
+
+  it("opens the case at one saved result when given its reference", () => {
+    const url = buildIterationDeepLink({
+      projectId: 7,
+      runId: 42,
+      iterationNumber: 3,
+      repositoryCaseId: 199,
+      resultRef: "manual-501",
+    });
+    expect(url).toBe(
+      "/projects/runs/7/42?iteration=3&selectedCase=199&showResult=manual-501"
+    );
+  });
+
+  it("leaves the link as it was without a result reference", () => {
+    const url = buildIterationDeepLink({
+      projectId: 7,
+      runId: 42,
+      iterationNumber: 3,
+      repositoryCaseId: 199,
+      resultRef: null,
+    });
+    expect(url).toBe("/projects/runs/7/42?iteration=3&selectedCase=199");
+  });
 });

@@ -305,6 +305,109 @@ export class NotificationService {
   }
 
   /**
+   * An Update test cases rule finished with an issue whose text changed. One
+   * per recipient: `summary` for what was rewritten, added, deleted and
+   * suggested; `failed` when the work could not be done; `reminder` for
+   * suggestions still waiting on a decision. The stored title and message are
+   * the English fallback; the bell and the email render from `data`.
+   */
+  static async createCasesUpdatedNotification(params: {
+    userId: string;
+    kind: "summary" | "failed" | "reminder";
+    projectId: number;
+    projectName: string;
+    issueId: number;
+    issueKey: string;
+    issueTitle: string;
+    rewritten?: number;
+    added?: number;
+    deleted?: number;
+    suggested?: number;
+    /** Names of the drafts the update deleted, for restoring them. */
+    deletedNames?: string[];
+    /** Why the work failed. */
+    detail?: string;
+    tenantId?: string;
+  }) {
+    const counts = {
+      rewritten: params.rewritten ?? 0,
+      added: params.added ?? 0,
+      deleted: params.deleted ?? 0,
+      suggested: params.suggested ?? 0,
+    };
+    const subject = `${params.issueKey} "${params.issueTitle}" in project "${params.projectName}"`;
+    const title =
+      params.kind === "failed"
+        ? "Test cases could not be updated"
+        : params.kind === "reminder"
+          ? "Suggested test case changes are waiting"
+          : "Test cases updated after an issue change";
+    const message =
+      params.kind === "failed"
+        ? `Test cases for ${subject} could not be checked against its new text${params.detail ? `: ${params.detail}` : "."}`
+        : params.kind === "reminder"
+          ? `${counts.suggested} suggested change${counts.suggested === 1 ? " is" : "s are"} waiting for a decision for ${subject}.`
+          : `${subject} changed: ${counts.rewritten} rewritten, ${counts.added} added, ${counts.deleted} deleted, ${counts.suggested} suggested.`;
+
+    return this.createNotification({
+      userId: params.userId,
+      type: NotificationType.CASES_UPDATED,
+      title,
+      message,
+      relatedEntityId: params.issueId.toString(),
+      relatedEntityType: "Issue",
+      tenantId: params.tenantId,
+      data: {
+        kind: params.kind,
+        projectId: params.projectId,
+        projectName: params.projectName,
+        issueId: params.issueId,
+        issueKey: params.issueKey,
+        issueTitle: params.issueTitle,
+        ...counts,
+        deletedNames: (params.deletedNames ?? []).slice(0, 20),
+        ...(params.detail ? { detail: params.detail.slice(0, 300) } : {}),
+      },
+    });
+  }
+
+  /**
+   * An outbound webhook endpoint was switched off after too many failed
+   * deliveries in a row. The stored `title`/`message` are the English
+   * fallback; the bell renders localized copy from `data`.
+   */
+  static async createWebhookEndpointDisabledNotification(params: {
+    userId: string;
+    webhookConfigId: string;
+    endpointName: string;
+    /** Null for a system-level endpoint, which belongs to no project. */
+    projectId: number | null;
+    projectName: string;
+    tenantId?: string;
+  }) {
+    const subject =
+      params.projectId === null
+        ? `The system webhook "${params.endpointName}"`
+        : `The webhook "${params.endpointName}" in project "${params.projectName}"`;
+
+    return this.createNotification({
+      userId: params.userId,
+      type: NotificationType.WEBHOOK_ENDPOINT_DISABLED,
+      title: "Webhook endpoint disabled",
+      message: `${subject} was disabled after too many failed deliveries in a row. Nothing is sent to it until it is re-enabled.`,
+      relatedEntityId: params.webhookConfigId,
+      relatedEntityType: "WebhookConfig",
+      tenantId: params.tenantId,
+      data: {
+        webhookConfigId: params.webhookConfigId,
+        endpointName: params.endpointName,
+        projectId: params.projectId,
+        projectName: params.projectName,
+      },
+    });
+  }
+
+  /**
    * Alert fired (#651): one notification per subscriber. The
    * stored `title`/`message` are the English fallback; the bell and the
    * email worker render localized copy from `data`, which carries every
@@ -389,7 +492,7 @@ export class NotificationService {
     newUserName: string,
     newUserEmail: string,
     newUserId: string,
-    registrationMethod: "form" | "sso"
+    registrationMethod: "form" | "sso" | "magicLink"
   ) {
     // Import db directly to avoid circular dependencies
     const { db } = await import("~/server/db");
@@ -413,7 +516,12 @@ export class NotificationService {
       }
 
       const title = "New User Registration";
-      const method = registrationMethod === "sso" ? "SSO" : "registration form";
+      const method =
+        registrationMethod === "sso"
+          ? "SSO"
+          : registrationMethod === "magicLink"
+            ? "Magic Link"
+            : "registration form";
       const message = `${newUserName} (${newUserEmail}) has registered via ${method}`;
 
       // Create notifications for each system admin

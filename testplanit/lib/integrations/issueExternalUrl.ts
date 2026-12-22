@@ -44,6 +44,9 @@ export const constructExternalUrl = (
       if (match) return `${cleanBaseUrl}/${match[1]}/issues/${match[2]}`;
       return null;
     }
+    case IntegrationProvider.OPENPROJECT:
+      // OpenProject key format: "#number", or "PROJ-number" with project-based ids
+      return `${cleanBaseUrl}/work_packages/${encodeURIComponent(externalKey.replace(/^#/, ""))}`;
     case IntegrationProvider.REDMINE: {
       // Redmine key format: "#id"
       const match = externalKey.match(/^#?(\d+)$/);

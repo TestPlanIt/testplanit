@@ -6,6 +6,7 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Admin user-create endpoint with atomic soft-delete detection.
@@ -36,7 +37,7 @@ import { getServerAuthSession } from "~/server/auth";
 
 const createSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  email: z.email(),
   password: z.string().min(4),
   access: z.enum(["NONE", "USER", "PROJECTADMIN", "ADMIN"]).default("USER"),
   roleId: z.number().int(),
@@ -44,10 +45,10 @@ const createSchema = z.object({
   isApi: z.boolean().default(false),
   // ISO string OR null OR undefined. Null means "verified now"; undefined
   // means "leave the column unset and follow registration-settings rules".
-  emailVerified: z.string().datetime().nullable().optional(),
+  emailVerified: z.iso.datetime().nullable().optional(),
 });
 
-export const POST = withAuditContext(async (req: NextRequest) => {
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   const session = await getServerAuthSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -183,3 +184,5 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

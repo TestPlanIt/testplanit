@@ -55,6 +55,7 @@ import { resolveViewerProjectScope } from "~/lib/authContext";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
 import { getServerSession } from "next-auth";
+import { DRILL_DOWN_MAX_PAGE_SIZE } from "~/lib/types/reportDrillDown";
 import {
   buildJunitResultQuery,
   buildTestExecutionQuery,
@@ -462,6 +463,23 @@ describe("POST /api/report-builder/drill-down", () => {
       expect(junitArgs.skip).toBe(2); // offset 5 - 3 manual rows
     });
 
+    it("caps one request at DRILL_DOWN_MAX_PAGE_SIZE records", async () => {
+      (baseDb as any).testRunResults.count.mockResolvedValue(0);
+      (baseDb as any).jUnitTestResult.count.mockResolvedValue(50000);
+
+      await POST(
+        createRequest({
+          context: elapsedContext,
+          offset: 0,
+          limit: DRILL_DOWN_MAX_PAGE_SIZE + 1,
+        })
+      );
+
+      const junitArgs = (baseDb as any).jUnitTestResult.findMany.mock
+        .calls[0][0];
+      expect(junitArgs.take).toBe(DRILL_DOWN_MAX_PAGE_SIZE);
+    });
+
     it("passes the drill-down context straight to the JUnit builder", async () => {
       const context = {
         ...elapsedContext,
@@ -486,6 +504,117 @@ describe("POST /api/report-builder/drill-down", () => {
       expect((baseDb as any).jUnitTestResult.findMany).not.toHaveBeenCalled();
       expect(data.total).toBe(1);
       expect(data.data).toHaveLength(1);
+    });
+  });
+
+  describe("Result field metric drill-down", () => {
+    const context = {
+      metricId: "resultField_7_avg",
+      reportType: "test-execution",
+      projectId: 1,
+      dimensions: {},
+    };
+    // Newest first, as the query orders them. Result 12 holds text and
+    // result 13 an empty string: neither is part of the cell's figure.
+    const candidates = [
+      { id: 14, resultFieldValues: [{ value: "0.9" }] },
+      { id: 13, resultFieldValues: [{ value: "" }] },
+      { id: 12, resultFieldValues: [{ value: "n/a" }] },
+      { id: 11, resultFieldValues: [{ value: 0.5 }] },
+      { id: 10, resultFieldValues: [{ value: 0 }] },
+    ];
+    const record = (id: number) => ({
+      id,
+      executedAt: "2024-01-01T10:00:00Z",
+      testRunCase: { repositoryCase: { name: `Case ${id}` } },
+    });
+    let findMany: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      (buildTestExecutionQuery as any).mockReturnValue({
+        where: { isDeleted: false, testRun: { projectId: 1 } },
+        include: { testRunCase: true },
+        orderBy: { executedAt: "desc" },
+        skip: 0,
+        take: 50,
+      });
+      findMany = vi.fn(async (args: any) =>
+        args.select
+          ? candidates
+          : // Returned out of order on purpose: the page keeps the
+            // candidates' order.
+            [...(args.where?.id?.in ?? [])].reverse().map(record)
+      );
+      (baseDb as any).testRunResults = { findMany, count: vi.fn() };
+    });
+
+    it("lists the results that hold a number in the field, each with its value", async () => {
+      const response = await POST(createRequest({ context }));
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.total).toBe(3);
+      expect(data.hasMore).toBe(false);
+      expect(
+        data.data.map((row: any) => [row.id, row.resultFieldValue, row.name])
+      ).toEqual([
+        [14, 0.9, "Case 14"],
+        [11, 0.5, "Case 11"],
+        [10, 0, "Case 10"],
+      ]);
+      // The cell's own filter, narrowed to results with a value for field 7.
+      expect(findMany.mock.calls[0][0]).toMatchObject({
+        where: {
+          isDeleted: false,
+          testRun: { projectId: 1 },
+          resultFieldValues: { some: { fieldId: 7 } },
+        },
+        orderBy: { executedAt: "desc" },
+      });
+      // Automated results carry no result fields.
+      expect((baseDb as any).jUnitTestResult.findMany).not.toHaveBeenCalled();
+    });
+
+    it("pages over the results that count", async () => {
+      const response = await POST(
+        createRequest({ context, offset: 1, limit: 1 })
+      );
+      const data = await response.json();
+
+      expect(data.total).toBe(3);
+      expect(data.data.map((row: any) => row.id)).toEqual([11]);
+      expect(data.hasMore).toBe(true);
+      expect(findMany.mock.calls[1][0].where).toEqual({ id: { in: [11] } });
+    });
+
+    it("lists nothing for a cell of automated results", async () => {
+      for (const dimensions of [
+        { resultSource: { id: "AUTOMATED" } },
+        { rootCause: { id: "timeout" } },
+      ]) {
+        findMany.mockClear();
+        const response = await POST(
+          createRequest({ context: { ...context, dimensions } })
+        );
+        const data = await response.json();
+        expect(data.total).toBe(0);
+        expect(data.data).toEqual([]);
+        expect(findMany).not.toHaveBeenCalled();
+      }
+    });
+
+    it("is not offered on a report that has no such metrics", async () => {
+      await POST(
+        createRequest({
+          context: { ...context, reportType: "repository-stats" },
+        })
+      );
+      // Falls through to the generic path, which asks for a query builder.
+      expect(getQueryBuilderForMetric).toHaveBeenCalledWith(
+        "resultField_7_avg",
+        "repository-stats"
+      );
     });
   });
 

@@ -3,7 +3,14 @@
 import { runWithAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { baseDb } from "~/lib/db";
+import { syncService } from "~/lib/integrations/services/SyncService";
 import { isProjectAdminFor } from "~/lib/services/areaPermission";
+import {
+  ensureIntegrationGrant,
+  INTEGRATION_NOT_GRANTED_MESSAGE,
+  integrationGrantScope,
+  switchOffIntegrationProject,
+} from "~/lib/services/connectionGrants";
 import { getServerAuthSession } from "~/server/auth";
 
 /**
@@ -71,68 +78,13 @@ export async function removeIntegrationProjectMapping(
     }
 
     return await auditedTransaction(async (tx) => {
-      // A scope with active mappings must keep a default (tpl_keep_default
-      // rejects the commit otherwise), so hand it to another active mapping
-      // before deactivating this one. The single-default trigger clears the
-      // flag on this row when the successor becomes default.
-      if (mapping.isDefault) {
-        const successor = await tx.integrationProject.findFirst({
-          where: {
-            projectIntegrationId,
-            isActive: true,
-            id: { not: integrationProjectId },
-          },
-          orderBy: { id: "asc" },
-          select: { id: true },
-        });
-        if (successor) {
-          await tx.integrationProject.update({
-            where: { id: successor.id },
-            data: { isDefault: true },
-          });
-        }
-      }
-
-      await tx.integrationProject.update({
-        where: { id: integrationProjectId },
-        data: { isActive: false, isDefault: false },
+      const outcome = await switchOffIntegrationProject(tx, {
+        id: integrationProjectId,
+        projectIntegrationId,
+        projectId,
+        isDefault: mapping.isDefault,
       });
-
-      const remainingActive = await tx.integrationProject.count({
-        where: {
-          projectIntegrationId,
-          isActive: true,
-        },
-      });
-
-      if (remainingActive > 0) {
-        return {
-          success: true,
-          cascadedToParent: false,
-          inboundWebhookDeletedCount: 0,
-        };
-      }
-
-      // Last active mapping removed — also deactivate the parent
-      // ProjectIntegration so the project effectively has no integration.
-      await tx.projectIntegration.update({
-        where: { id: projectIntegrationId },
-        data: { isActive: false },
-      });
-
-      const deleted = await tx.webhookConfig.deleteMany({
-        where: {
-          projectId,
-          direction: "INBOUND",
-          codeRepositoryConfigId: null,
-        },
-      });
-
-      return {
-        success: true,
-        cascadedToParent: true,
-        inboundWebhookDeletedCount: deleted.count,
-      };
+      return { success: true, ...outcome };
     });
   }); // end runWithAuditContext
 }
@@ -234,6 +186,11 @@ export async function switchProjectIntegration(input: {
   error?: string;
   inboundWebhookDeletedCount: number;
   providerChanged: boolean;
+  /**
+   * Issues in the project left without an integration by an earlier delete,
+   * now being checked against this one in the background.
+   */
+  unlinkedIssueCount?: number;
 }> {
   const { projectId, integrationId } = input;
 
@@ -275,7 +232,23 @@ export async function switchProjectIntegration(input: {
       };
     }
 
-    return await auditedTransaction(async (tx) => {
+    // A system administrator's own link puts the project on a limited
+    // integration's list; anyone else needs the project to be on it already.
+    const isAdmin = session.user.access === "ADMIN";
+    if (
+      !isAdmin &&
+      !(await integrationGrantScope(baseDb, integrationId, projectId)).granted
+    ) {
+      return {
+        success: false,
+        error: INTEGRATION_NOT_GRANTED_MESSAGE,
+        inboundWebhookDeletedCount: 0,
+        providerChanged: false,
+      };
+    }
+
+    const switched = await auditedTransaction(async (tx) => {
+      if (isAdmin) await ensureIntegrationGrant(tx, integrationId, projectId);
       const priorActive = await tx.projectIntegration.findFirst({
         where: { projectId, isActive: true },
         include: { integration: { select: { provider: true } } },
@@ -320,5 +293,19 @@ export async function switchProjectIntegration(input: {
         providerChanged,
       };
     });
+
+    // The assignment stands whether or not the check can be queued.
+    let unlinkedIssueCount = 0;
+    try {
+      ({ unlinkedIssueCount } = await syncService.queueUnlinkedIssueReconnect(
+        session.user.id,
+        integrationId,
+        projectId,
+        { dbClient: baseDb }
+      ));
+    } catch (error) {
+      console.error("Failed to queue the unlinked issue check:", error);
+    }
+    return { ...switched, unlinkedIssueCount };
   }); // end runWithAuditContext
 }

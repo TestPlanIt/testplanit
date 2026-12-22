@@ -25,10 +25,12 @@ enum ApplicationArea {
   SessionResults = "SessionResults",
   Tags = "Tags",
   SharedSteps = "SharedSteps",
+  Datasets = "Datasets",
   Issues = "Issues",
   Reporting = "Reporting",
   Settings = "Settings",
   Alerts = "Alerts",
+  ProjectAccessControl = "ProjectAccessControl",
 }
 
 // Mock next-auth/react entirely within the factory
@@ -177,6 +179,11 @@ const mockAllAreaPermissions: AllAreaPermissions = {
     canDelete: true,
     canClose: true,
   },
+  [ApplicationArea.Datasets]: {
+    canAddEdit: true,
+    canDelete: true,
+    canClose: false,
+  },
   [ApplicationArea.Issues]: {
     canAddEdit: true,
     canDelete: false,
@@ -193,6 +200,11 @@ const mockAllAreaPermissions: AllAreaPermissions = {
     canClose: false,
   },
   [ApplicationArea.Alerts]: {
+    canAddEdit: false,
+    canDelete: false,
+    canClose: false,
+  },
+  [ApplicationArea.ProjectAccessControl]: {
     canAddEdit: false,
     canDelete: false,
     canClose: false,

@@ -14,7 +14,7 @@ This report is project-only — it has no cross-project variant because matrix c
 - **Cases** — parameterized test cases in the project
 - **Configurations** — the configurations under which those cases were executed
 - **Parameter rows** — the dataset rows each case was iterated over
-- **Cells** — the worst-of status for that case, configuration, and parameter row
+- **Cells** — the worst-of status for that case, configuration, and parameter row, with counts of the passed, failed and not-run iterations. An iteration with no result and one recorded as Untested both count as not run.
 
 See [Parameterized Test Cases](../parameterized-test-cases.md) for how parameters and configurations are authored.
 
@@ -22,7 +22,7 @@ See [Parameterized Test Cases](../parameterized-test-cases.md) for how parameter
 
 Filters narrow the matrix:
 
-- Status
+- Status. Picking the Untested status also matches iterations that have no result yet.
 - Configuration
 - Dataset
 - The report's date range

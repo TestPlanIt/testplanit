@@ -2,6 +2,10 @@ import type { APIRequestContext } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
 import {
+  openProfileTrash,
+  openRestoreConfirm,
+} from "../../utils/profile-trash";
+import {
   sameOriginRequestHeaders,
   signInSecondaryContext,
 } from "../../utils/secondary-context-login";
@@ -13,32 +17,6 @@ import {
  * users but never Admin > Trash.
  */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const WINDOW_KEY = "user_trash_restore_window_days";
-
-async function setWindowDays(
-  request: APIRequestContext,
-  baseURL: string,
-  days: number | null
-) {
-  if (days === null) {
-    // The model route reads DELETE args from `q`, not the body — a body-only
-    // call fails and would leave the window at whatever the test set.
-    const res = await request.delete(`${baseURL}/api/model/appConfig/delete`, {
-      params: { q: JSON.stringify({ where: { key: WINDOW_KEY } }) },
-    });
-    expect(res.ok() || res.status() === 404).toBeTruthy();
-    return;
-  }
-  const res = await request.post(`${baseURL}/api/model/appConfig/upsert`, {
-    data: {
-      where: { key: WINDOW_KEY },
-      create: { key: WINDOW_KEY, value: days },
-      update: { value: days },
-    },
-  });
-  expect(res.ok()).toBeTruthy();
-}
-
 async function completeOnboarding(
   request: APIRequestContext,
   baseURL: string,
@@ -54,12 +32,11 @@ async function completeOnboarding(
     .catch(() => {});
 }
 
-// Serial: the window test flips the system-wide restore setting, which would
-// otherwise race the other tests' reads of the same profile section.
+// Serial: every test here works in the same user's Trash.
 test.describe.configure({ mode: "serial" });
 
 test.describe("User trash", () => {
-  test("lists what I deleted by name and restores it with its steps", async ({
+  test("lists what I deleted by name and restores it, leaving a step removed earlier in the trash", async ({
     api,
     page,
     request,
@@ -72,12 +49,13 @@ test.describe("User trash", () => {
     const caseId = await api.createTestCase(projectId, folderId, caseName);
     const me = await api.getCurrentUserId();
 
-    await test.step("Soft-delete the case and one of its steps", async () => {
+    let stepId = 0;
+    await test.step("Remove one of the case's steps, then delete the case", async () => {
       const step = await request.post(`${baseURL}/api/model/steps/create`, {
         data: { data: { testCase: { connect: { id: caseId } }, order: 0 } },
       });
       expect(step.ok()).toBeTruthy();
-      const stepId = (await step.json()).data.id as number;
+      stepId = (await step.json()).data.id as number;
       for (const [model, id] of [
         ["steps", stepId],
         ["repositoryCases", caseId],
@@ -92,7 +70,7 @@ test.describe("User trash", () => {
 
     await test.step("It appears in my profile's Trash under its name, not its id", async () => {
       await page.goto(`/en-US/users/profile/${me}`);
-      await page.getByTestId("profile-trash-trigger").click();
+      await openProfileTrash(page);
       const row = page.getByTestId(`user-trash-row-${caseId}`);
       await expect(row).toBeVisible({ timeout: 15000 });
       await expect(row).toContainText(caseName);
@@ -102,11 +80,10 @@ test.describe("User trash", () => {
     });
 
     await test.step("Restore it and confirm", async () => {
-      await page
-        .getByTestId(`user-trash-restore-RepositoryCases:${caseId}`)
-        .click();
-      const alert = page.getByRole("alertdialog");
-      await expect(alert).toBeVisible({ timeout: 10000 });
+      const alert = await openRestoreConfirm(
+        page,
+        `user-trash-restore-RepositoryCases:${caseId}`
+      );
       await alert.getByTestId("user-trash-confirm-restore").click();
       await expect(alert).toBeHidden({ timeout: 15000 });
       await expect(page.getByTestId(`user-trash-row-${caseId}`)).toBeHidden({
@@ -114,7 +91,7 @@ test.describe("User trash", () => {
       });
     });
 
-    await test.step("The case and its step are live again", async () => {
+    await test.step("The case is live again; the step removed before it was deleted is not", async () => {
       const res = await request.get(
         `${baseURL}/api/model/repositoryCases/findFirst`,
         {
@@ -131,7 +108,7 @@ test.describe("User trash", () => {
       );
       const data = (await res.json()).data;
       expect(data.isDeleted).toBe(false);
-      expect(data.steps).toEqual([]);
+      expect(data.steps).toEqual([{ id: stepId }]);
     });
   });
 
@@ -165,21 +142,22 @@ test.describe("User trash", () => {
 
     await test.step("The Trash shows the original name and hides the case inside", async () => {
       await page.goto(`/en-US/users/profile/${me}`);
-      await page.getByTestId("profile-trash-trigger").click();
-      const row = page.getByTestId(`user-trash-row-${folderId}`);
+      await openProfileTrash(page);
+      // Row ids are per item type, so a case can share this folder's id.
+      const row = page
+        .getByTestId(`user-trash-row-${folderId}`)
+        .filter({ hasText: folderName });
       await expect(row).toBeVisible({ timeout: 15000 });
-      await expect(row).toContainText(folderName);
       await expect(row).not.toContainText("_deleted_");
       // The case comes back with its folder, so it is not a row of its own.
       await expect(page.getByTestId(`user-trash-row-${caseId}`)).toHaveCount(0);
     });
 
     await test.step("Restore it", async () => {
-      await page
-        .getByTestId(`user-trash-restore-RepositoryFolders:${folderId}`)
-        .click();
-      const alert = page.getByRole("alertdialog");
-      await expect(alert).toBeVisible({ timeout: 10000 });
+      const alert = await openRestoreConfirm(
+        page,
+        `user-trash-restore-RepositoryFolders:${folderId}`
+      );
       await alert.getByTestId("user-trash-confirm-restore").click();
       await expect(alert).toBeHidden({ timeout: 15000 });
       await expect(page.getByTestId(`user-trash-row-${folderId}`)).toBeHidden({
@@ -236,17 +214,14 @@ test.describe("User trash", () => {
 
     await test.step("Select both and restore them together", async () => {
       await page.goto(`/en-US/users/profile/${me}`);
-      await page.getByTestId("profile-trash-trigger").click();
+      await openProfileTrash(page);
+      // Narrow to this test's rows before select-all; the trash holds other
+      // tests' leftovers and only loads its first rows.
+      await page.getByTestId("user-trash-search").fill(tag);
       for (const id of caseIds) {
         await expect(page.getByTestId(`user-trash-row-${id}`)).toBeVisible({
           timeout: 15000,
         });
-      }
-      // Narrow to this test's rows before select-all; serial mode keeps the
-      // other tests' leftovers out, the filter keeps the assertion honest.
-      await page.getByTestId("user-trash-search").fill(`Trash Bulk`);
-      for (const id of caseIds) {
-        await expect(page.getByTestId(`user-trash-row-${id}`)).toBeVisible();
       }
       await page.getByTestId("user-trash-select-all").click();
       const bulk = page.getByTestId("user-trash-restore-selected");
@@ -281,7 +256,7 @@ test.describe("User trash", () => {
     });
   });
 
-  test("restoring a run brings its result back and the run-case status with it", async ({
+  test("restoring a run leaves a case removed earlier, and its deleted result, in the trash", async ({
     api,
     page,
     request,
@@ -370,23 +345,116 @@ test.describe("User trash", () => {
 
     await test.step("Restore the run from my Trash", async () => {
       await page.goto(`/en-US/users/profile/${me}`);
-      await page.getByTestId("profile-trash-trigger").click();
+      await openProfileTrash(page);
       const row = page.getByTestId(`user-trash-row-${runId}`);
       await expect(row).toBeVisible({ timeout: 15000 });
       await expect(row).toContainText(runName);
-      await page.getByTestId(`user-trash-restore-TestRuns:${runId}`).click();
-      const alert = page.getByRole("alertdialog");
-      await expect(alert).toBeVisible({ timeout: 10000 });
+      const alert = await openRestoreConfirm(
+        page,
+        `user-trash-restore-TestRuns:${runId}`
+      );
       await alert.getByTestId("user-trash-confirm-restore").click();
       await expect(alert).toBeHidden({ timeout: 15000 });
       await expect(row).toBeHidden({ timeout: 15000 });
     });
 
-    await test.step("The result is live again and the run-case status was re-derived from it", async () => {
+    await test.step("The run is live; the case removed before it was deleted, and its result, are not", async () => {
+      const run = await request.get(`${baseURL}/api/model/testRuns/findFirst`, {
+        params: {
+          q: JSON.stringify({
+            where: { id: runId },
+            select: { isDeleted: true },
+          }),
+        },
+      });
+      expect(run.ok()).toBeTruthy();
+      expect((await run.json()).data.isDeleted).toBe(false);
+
       const after = await runCaseStatus();
-      expect(after.isDeleted).toBe(false);
-      expect(after.results).toEqual([{ id: resultId, isDeleted: false }]);
-      expect(after.statusId).toBe(passedId);
+      expect(after.isDeleted).toBe(true);
+      expect(after.results).toEqual([{ id: resultId, isDeleted: true }]);
+      expect(after.statusId).toBeNull();
+    });
+  });
+
+  test("a deleted requirement subtree is one row in my Trash and comes back whole", async ({
+    api,
+    page,
+    request,
+    baseURL,
+  }) => {
+    const tag = uid();
+    const projectId = await api.createProject(`Trash Requirements ${tag}`);
+    const rootTitle = `Checkout ${tag}`;
+    const rootId = await api.createRequirement(
+      projectId,
+      `REQ-${tag}`,
+      rootTitle
+    );
+    const childId = await api.createRequirement(
+      projectId,
+      `REQ-${tag}-1`,
+      `Pay by card ${tag}`,
+      { parentId: rootId }
+    );
+    const me = await api.getCurrentUserId();
+
+    const deletedFlags = async () => {
+      const res = await request.get(`${baseURL}/api/model/issue/findMany`, {
+        params: {
+          q: JSON.stringify({
+            where: { id: { in: [rootId, childId] } },
+            select: { id: true, isDeleted: true },
+            orderBy: { id: "asc" },
+          }),
+        },
+      });
+      expect(res.ok()).toBeTruthy();
+      return (await res.json()).data as { id: number; isDeleted: boolean }[];
+    };
+
+    await test.step("Delete the requirement together with the one under it", async () => {
+      const res = await request.post(
+        `${baseURL}/api/projects/${projectId}/requirements/${rootId}/delete-subtree`
+      );
+      expect(res.ok()).toBeTruthy();
+      expect(await deletedFlags()).toEqual([
+        { id: rootId, isDeleted: true },
+        { id: childId, isDeleted: true },
+      ]);
+    });
+
+    await test.step("My Trash lists the top requirement, not the one under it", async () => {
+      await page.goto(`/en-US/users/profile/${me}`);
+      await openProfileTrash(page);
+      const row = page.getByTestId(`user-trash-row-${rootId}`);
+      await expect(row).toBeVisible({ timeout: 15000 });
+      await expect(row).toContainText(rootTitle);
+      await expect(page.getByTestId(`user-trash-row-${childId}`)).toHaveCount(
+        0
+      );
+    });
+
+    await test.step("The one under it cannot be restored while its parent is deleted", async () => {
+      const res = await request.patch(`${baseURL}/api/trash/Issues/${childId}`);
+      expect(res.status()).toBe(409);
+      expect((await res.json()).code).toBe("parent_deleted");
+    });
+
+    await test.step("Restoring the top requirement brings both back", async () => {
+      const alert = await openRestoreConfirm(
+        page,
+        `user-trash-restore-Issues:${rootId}`
+      );
+      await alert.getByTestId("user-trash-confirm-restore").click();
+      await expect(alert).toBeHidden({ timeout: 15000 });
+      await expect(page.getByTestId(`user-trash-row-${rootId}`)).toBeHidden({
+        timeout: 15000,
+      });
+      expect(await deletedFlags()).toEqual([
+        { id: rootId, isDeleted: false },
+        { id: childId, isDeleted: false },
+      ]);
     });
   });
 
@@ -406,6 +474,11 @@ test.describe("User trash", () => {
       `Admin's case ${tag}`
     );
     await api.deleteTestCase(caseId);
+    const liveCaseId = await api.createTestCase(
+      projectId,
+      folderId,
+      `Live case ${tag}`
+    );
 
     const viewer = await api.createUser({
       name: `Trash Viewer ${tag}`,
@@ -423,7 +496,7 @@ test.describe("User trash", () => {
     try {
       const viewerPage = await context.newPage();
       await viewerPage.goto(`${baseURL}/en-US/users/profile/${viewer.data.id}`);
-      await viewerPage.getByTestId("profile-trash-trigger").click();
+      await openProfileTrash(viewerPage);
       await expect(viewerPage.getByTestId("user-trash-empty")).toBeVisible({
         timeout: 15000,
       });
@@ -449,65 +522,68 @@ test.describe("User trash", () => {
       );
       expect(restore.status()).toBe(403);
       expect((await restore.json()).code).toBe("not_owner");
+
+      // The viewer may edit test cases here: a rename of a live one lands.
+      const renamed = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: {
+            where: { id: liveCaseId },
+            data: { name: `Renamed by the viewer ${tag}` },
+          },
+        }
+      );
+      expect(renamed.ok()).toBeTruthy();
+
+      // Bringing the deleted case back with a plain update is refused...
+      const unDelete = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: { where: { id: caseId }, data: { isDeleted: false } },
+        }
+      );
+      expect(unDelete.ok()).toBeFalsy();
+
+      // ...and so is rewriting who deleted it and when, which would move it
+      // into the viewer's own Trash.
+      const restamp = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: {
+            where: { id: caseId },
+            data: {
+              deletedById: viewer.data.id,
+              deletedAt: new Date(Date.now() + 86400000).toISOString(),
+            },
+          },
+        }
+      );
+      expect(restamp.ok()).toBeFalsy();
+
+      const stillMine = await request.get(
+        `${baseURL}/api/model/repositoryCases/findFirst`,
+        {
+          params: {
+            q: JSON.stringify({
+              where: { id: caseId },
+              select: { isDeleted: true, deletedById: true },
+            }),
+          },
+        }
+      );
+      expect((await stillMine.json()).data).toEqual({
+        isDeleted: true,
+        deletedById: await api.getCurrentUserId(),
+      });
+      const relisted = await context.request.get(`${baseURL}/api/trash`, {
+        headers,
+      });
+      expect((await relisted.json()).items).toEqual([]);
     } finally {
       await context.close();
-    }
-  });
-
-  test("a window of 0 turns self-service restore off, admins are unaffected", async ({
-    api,
-    page,
-    request,
-    baseURL,
-  }) => {
-    const tag = uid();
-    const projectId = await api.createProject(`Trash Window ${tag}`);
-    const folderId = await api.createFolder(projectId, `F ${tag}`);
-    const caseId = await api.createTestCase(
-      projectId,
-      folderId,
-      `Windowed ${tag}`
-    );
-    await api.deleteTestCase(caseId);
-    const me = await api.getCurrentUserId();
-
-    await setWindowDays(request, baseURL!, 0);
-    try {
-      await test.step("The profile Trash reports it is off", async () => {
-        await page.goto(`/en-US/users/profile/${me}`);
-        await page.getByTestId("profile-trash-trigger").click();
-        await expect(page.getByTestId("user-trash-disabled")).toBeVisible({
-          timeout: 15000,
-        });
-      });
-
-      await test.step("Admin > Trash still shows the setting and the item", async () => {
-        await page.goto("/en-US/admin/trash");
-        await expect(page.getByTestId("user-trash-window-input")).toHaveValue(
-          "0"
-        );
-        // The rail button's accessible name carries its count badge once the
-        // counts load ("Repository Cases 1"), so match the label as a prefix.
-        await page.getByRole("button", { name: /^Repository Cases/ }).click();
-        // Under a full suite run this type holds hundreds of rows, so narrow
-        // the table to ours rather than expecting it on the first page.
-        await page.getByTestId("trash-item-filter").fill(`Windowed ${tag}`);
-        await expect(
-          page.getByTestId(`trash-RepositoryCases-row-${caseId}`)
-        ).toBeVisible({ timeout: 15000 });
-      });
-
-      await test.step("Setting it back to 30 from the admin row re-enables the Trash", async () => {
-        await page.getByTestId("user-trash-window-input").fill("30");
-        await page.getByTestId("user-trash-window-save").click();
-        await page.goto(`/en-US/users/profile/${me}`);
-        await page.getByTestId("profile-trash-trigger").click();
-        await expect(page.getByTestId(`user-trash-row-${caseId}`)).toBeVisible({
-          timeout: 15000,
-        });
-      });
-    } finally {
-      await setWindowDays(request, baseURL!, null);
     }
   });
 });

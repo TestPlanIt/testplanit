@@ -25,6 +25,8 @@ import { CaseDisplay } from "~/components/tables/CaseDisplay";
 import { CodeRepositoryName } from "~/components/CodeRepositoryName";
 import { TestRunNameDisplay } from "~/components/TestRunNameDisplay";
 import { WorkflowStateDisplay } from "~/components/WorkflowStateDisplay";
+import { formatNumberMetric } from "~/utils/metricUnits";
+import { isResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { Link } from "~/lib/navigation";
 
 interface UseDrillDownColumnsProps {
@@ -32,6 +34,8 @@ interface UseDrillDownColumnsProps {
   metricId: string;
   /** The report type, for metrics whose domain depends on the report */
   reportType?: string;
+  /** For a result field's figure: the field's name, heading its values. */
+  resultFieldName?: string;
 }
 
 /**
@@ -54,6 +58,7 @@ const READINESS_ISSUE_METRICS = new Set([
 export function useDrillDownColumns({
   metricId,
   reportType,
+  resultFieldName,
 }: UseDrillDownColumnsProps): ColumnDef<DrillDownRecord, any>[] {
   const tCommon = useTranslations("common");
   const tGlobal = useTranslations();
@@ -78,6 +83,7 @@ export function useDrillDownColumns({
       executedBy: tCommon("fields.executedBy"),
       date: tCommon("fields.date"),
       elapsed: tCommon("fields.elapsed"),
+      value: tCommon("fields.value"),
       configuration: tCommon("fields.configuration"),
       steps: tCommon("fields.steps"),
       priority: tCommon("fields.priority"),
@@ -180,7 +186,7 @@ export function useDrillDownColumns({
               // Use a simple badge-like display
               return (
                 <span
-                  className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                  className={`inline-flex items-center rounded px-2 py-1 text-xs font-medium ${
                     row.isCompleted
                       ? "bg-success/10 text-success"
                       : row.isStarted
@@ -275,12 +281,19 @@ export function useDrillDownColumns({
             if (!row.status) {
               // A completed run is locked, so a case with no status there can
               // no longer be executed: it is Untested, not Pending.
+              if (row.testRun?.isCompleted) {
+                return (
+                  <span className="text-muted-foreground">
+                    {translations.statusUntested}
+                  </span>
+                );
+              }
               return (
-                <span className="text-muted-foreground">
-                  {row.testRun?.isCompleted
-                    ? translations.statusUntested
-                    : translations.statusPending}
-                </span>
+                <StatusDisplay
+                  name={translations.statusPending}
+                  nameClassName="text-muted-foreground"
+                  unfilled
+                />
               );
             }
             return (
@@ -302,13 +315,13 @@ export function useDrillDownColumns({
             const value = info.getValue();
             if (value === true) {
               return (
-                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-success/10 text-success">
+                <span className="inline-flex items-center rounded bg-success/10 px-2 py-1 text-xs font-medium text-success">
                   {translations.yes}
                 </span>
               );
             }
             return (
-              <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-muted text-muted-foreground">
+              <span className="inline-flex items-center rounded bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                 {translations.no}
               </span>
             );
@@ -487,26 +500,46 @@ export function useDrillDownColumns({
       ];
     }
 
-    // Average Elapsed Time metric columns
+    // Average Elapsed Time metric columns. A result field's figures list
+    // the same results, with the field's value in place of the duration.
+    const isResultFieldMetric = isResultFieldMetricId(metricId);
     if (
+      isResultFieldMetric ||
       metricId === "avgElapsed" ||
       metricId === "avgElapsedTime" ||
       metricId === "averageElapsed"
     ) {
       return [
-        columnHelper.accessor((row: any) => row.elapsed, {
-          id: "elapsed",
-          header: () => translations.elapsed,
-          cell: (info) => {
-            const value = info.getValue();
-            if (value === null || value === undefined) return <span>-</span>;
-            return <span>{toHumanReadable(value, { isSeconds: true })}</span>;
-          },
-          enableSorting: false,
-          size: 150,
-          minSize: 100,
-          maxSize: 200,
-        }),
+        isResultFieldMetric
+          ? columnHelper.accessor((row: any) => row.resultFieldValue, {
+              id: "resultFieldValue",
+              header: () => resultFieldName ?? translations.value,
+              cell: (info) => (
+                <span data-testid="drill-down-result-field-value">
+                  {formatNumberMetric(info.getValue(), locale)}
+                </span>
+              ),
+              enableSorting: false,
+              size: 150,
+              minSize: 100,
+              maxSize: 200,
+            })
+          : columnHelper.accessor((row: any) => row.elapsed, {
+              id: "elapsed",
+              header: () => translations.elapsed,
+              cell: (info) => {
+                const value = info.getValue();
+                if (value === null || value === undefined)
+                  return <span>-</span>;
+                return (
+                  <span>{toHumanReadable(value, { isSeconds: true })}</span>
+                );
+              },
+              enableSorting: false,
+              size: 150,
+              minSize: 100,
+              maxSize: 200,
+            }),
         columnHelper.accessor(
           (row: any) => row.testRunCase?.repositoryCase?.name,
           {
@@ -1196,7 +1229,7 @@ export function useDrillDownColumns({
               return (
                 <span
                   className={
-                    value ? "text-success font-medium" : "text-muted-foreground"
+                    value ? "font-medium text-success" : "text-muted-foreground"
                   }
                 >
                   {value ? translations.automated : translations.manual}
@@ -1543,7 +1576,7 @@ export function useDrillDownColumns({
           header: () => translations.summary,
           cell: (info) => {
             const value = info.getValue();
-            return <span className="truncate block">{value || "-"}</span>;
+            return <span className="block truncate">{value || "-"}</span>;
           },
           enableSorting: false,
           size: 400,
@@ -1724,7 +1757,7 @@ export function useDrillDownColumns({
             return <span>{info.getValue()}</span>;
           }
           return (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               {info.getValue()}
             </span>
           );
@@ -1738,7 +1771,9 @@ export function useDrillDownColumns({
   }, [
     metricId,
     reportType,
+    resultFieldName,
     translations,
+    locale,
     dateFnsLocale,
     columnHelper,
     tCommon,

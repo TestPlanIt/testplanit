@@ -23,85 +23,50 @@ export interface OverrideParameterSchemaEntry {
   allowedValues?: string[] | null;
 }
 
+const emptyToNull = (value: unknown) =>
+  value === "" || value === undefined ? null : value;
+
 /**
- * Build a Zod object whose keys are parameter names with type-aware
- * validators. `parametersSchema` typically comes from the snapshot's
- * `parametersJson` column.
+ * Validators for the values of an override, by parameter name. Only the
+ * values that are changed are sent, so a name that is left out is fine; one
+ * that is sent has to fit, and cannot be empty when its parameter is required.
  *
- * Behavior:
- *   - STRING  -> `z.string().max(2048)` (optional/nullable when !required)
- *   - INTEGER -> `z.coerce.number().int()` (optional/nullable when !required)
- *   - BOOLEAN -> `z.coerce.boolean()` (always defined; false acts as default)
- *   - SELECT  -> `z.enum([...allowedValues])` (optional/nullable when !required)
- *
- * Empty strings on optional STRING/INTEGER/SELECT are coerced to `null` so
- * the form can submit a "cleared" cell without violating the validator.
+ * `parametersSchema` is the run's snapshot of the parameters.
  */
 export function buildIterationOverrideSchema(
   parametersSchema: OverrideParameterSchemaEntry[]
-): z.ZodObject<Record<string, z.ZodTypeAny>> {
-  const shape: Record<string, z.ZodTypeAny> = {};
-
+): z.ZodObject<Record<string, z.ZodType>> {
+  const shape: Record<string, z.ZodType> = {};
   for (const p of parametersSchema) {
-    let validator: z.ZodTypeAny;
-    const required = p.required !== false;
-
-    switch (p.type) {
-      case "STRING": {
-        const base = z.string().max(2048);
-        validator = required
-          ? base.min(1)
-          : z.preprocess(
-              (v) => (v === "" || v == null ? null : v),
-              base.nullable().optional()
-            );
-        break;
-      }
-      case "INTEGER": {
-        const base = z.coerce.number().int();
-        validator = required
-          ? base
-          : z.preprocess(
-              (v) => (v === "" || v == null ? null : v),
-              base.nullable().optional()
-            );
-        break;
-      }
-      case "BOOLEAN": {
-        validator = z.coerce.boolean();
-        break;
-      }
-      case "SELECT": {
-        const allowed = p.allowedValues ?? [];
-        if (allowed.length === 0) {
-          // No allowed values declared on the snapshot — fall back to a
-          // permissive string validator. Materializer should always supply
-          // a non-empty list for SELECT params, but a missing list must
-          // not crash the form.
-          validator = required
-            ? z.string().min(1)
-            : z.preprocess(
-                (v) => (v === "" || v == null ? null : v),
-                z.string().nullable().optional()
-              );
-        } else {
-          const enumValidator = z.enum(allowed as [string, ...string[]]);
-          validator = required
-            ? enumValidator
-            : z.preprocess(
-                (v) => (v === "" || v == null ? null : v),
-                enumValidator.nullable().optional()
-              );
-        }
-        break;
-      }
-      default: {
-        validator = z.unknown();
-      }
-    }
-
-    shape[p.name] = validator;
+    const value = valueSchema(p);
+    shape[p.name] = z
+      .preprocess(emptyToNull, p.required !== false ? value : value.nullable())
+      .optional();
   }
-
   return z.object(shape);
+}
+
+function valueSchema(p: OverrideParameterSchemaEntry): z.ZodType {
+  switch (p.type) {
+    case "STRING":
+      return z.string().max(2048);
+    case "INTEGER":
+      return z.preprocess(
+        (value) => (typeof value === "string" ? Number(value) : value),
+        z.number().int()
+      );
+    case "BOOLEAN":
+      return z.preprocess(
+        (value) =>
+          value === "true" ? true : value === "false" ? false : value,
+        z.boolean()
+      );
+    case "SELECT":
+      // A run created before its options were recorded takes any text.
+      return p.allowedValues && p.allowedValues.length > 0
+        ? z.enum(p.allowedValues as [string, ...string[]])
+        : z.string();
+    default:
+      return z.unknown();
+  }
 }

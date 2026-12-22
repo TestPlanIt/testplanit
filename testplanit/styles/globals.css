@@ -712,6 +712,14 @@ tbody > tr:last-child.table-row-divider > td {
   );
 }
 
+/* The "working" pointer over the whole page while a long save runs
+   (utils/busyCursor.ts). Outside @layer and !important, so it also wins over
+   the pointers that controls and drag grips set for themselves. */
+html.busy-cursor,
+html.busy-cursor * {
+  cursor: progress !important;
+}
+
 /* Search result highlighting - outside @layer to override browser defaults */
 mark {
   background-color: hsl(var(--warning) / 0.3);

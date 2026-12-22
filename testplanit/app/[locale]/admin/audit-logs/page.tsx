@@ -9,11 +9,16 @@ import { DateRange } from "react-day-picker";
 import { useForm, useWatch } from "react-hook-form";
 import { useRouter } from "~/lib/navigation";
 
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { ColumnSelection } from "@/components/tables/ColumnSelection";
 import { Filter } from "@/components/tables/Filter";
 import { DataTable } from "@/components/tables/DataTable";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import { SectionHeader } from "@/components/ui/typography";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpPopover } from "@/components/ui/help-popover";
@@ -22,7 +27,6 @@ import { Label } from "@/components/ui/label";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
 import { AuditAction } from "~/zenstack/models";
 import { endOfDay, endOfWeek, format, startOfDay, startOfWeek } from "date-fns";
-import { Download } from "lucide-react";
 import type { Session } from "next-auth";
 import { DateRangePickerField } from "~/components/forms/DateRangePickerField";
 import type { AuditLogUserOption } from "~/lib/services/auditLog/searchAuditLogUsers";
@@ -34,6 +38,7 @@ import { logDataExport } from "~/lib/services/auditClient";
 import { AuditLogDetailModal } from "./AuditLogDetailModal";
 import { buildAuditLogOrderBy, ExtendedAuditLog, useColumns } from "./columns";
 import { apiFetch } from "~/lib/basePath";
+import { releaseDownloadUrl } from "~/utils/releaseDownloadUrl";
 
 // Rows fetched per scroll page. Audit rows are cheap (the heavy `changes` /
 // `metadata` Json columns are excluded from the list select), and operationId
@@ -159,6 +164,9 @@ function AuditLogsContent({ session }: { session: Session }) {
   const debouncedSearchString = useDebounce(searchString, 500);
   // Every filter below is additive: an empty selection means "no filter", so
   // the picker placeholder reads "All …".
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [actionFilter, setActionFilter] = useState<AuditAction[]>([]);
   const [entityTypeFilter, setEntityTypeFilter] = useState<string[]>([]);
   const [projectFilter, setProjectFilter] = useState<ProjectFilterOption[]>([]);
@@ -512,7 +520,7 @@ function AuditLogsContent({ session }: { session: Session }) {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      releaseDownloadUrl(url);
 
       // Log the export for audit trail
       await logDataExport({
@@ -607,18 +615,15 @@ function AuditLogsContent({ session }: { session: Session }) {
               </CardTitle>
               <HelpPopover helpKey="auditLogs" />
             </SectionHeader>
-            <Button
+            <ExportButton
               variant="outline"
               onClick={handleExportCsv}
-              disabled={isExporting || !totalCount}
+              isExporting={isExporting}
+              disabled={!totalCount}
               aria-label={t("exportCsv")}
-              className="group gap-0 transition-all duration-200 hover:gap-2"
-            >
-              <Download className="h-4 w-4" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
-                {isExporting ? tCommon("actions.exportingPdf") : t("exportCsv")}
-              </span>
-            </Button>
+              label={t("exportCsv")}
+              labelOnHover
+            />
           </div>
         </CardHeader>
         <CardContent>
@@ -633,7 +638,14 @@ function AuditLogsContent({ session }: { session: Session }) {
             />
 
             {/* Filters */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div
+              ref={filterRowRef}
+              className={
+                isFilterRowNarrow
+                  ? "flex items-center gap-2 [&>:first-child]:min-w-0 [&>:first-child]:flex-1"
+                  : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+              }
+            >
               <div>
                 <Label className="sr-only">{t("timeRange")}</Label>
                 <Form {...dateForm}>
@@ -645,94 +657,105 @@ function AuditLogsContent({ session }: { session: Session }) {
                 </Form>
               </div>
 
-              <div>
-                <Label className="sr-only">{t("filterAction")}</Label>
-                <MultiAsyncCombobox<AuditAction>
-                  value={actionFilter}
-                  onValueChange={setActionFilter}
-                  fetchOptions={fetchActionOptions}
-                  getOptionValue={(action) => action}
-                  getOptionLabel={formatAuditAction}
-                  renderOption={(action) => (
-                    <span className="truncate">
-                      {formatAuditAction(action)}
-                    </span>
-                  )}
-                  placeholder={t("allActions")}
-                  pageSize={FILTER_PAGE_SIZE}
-                />
-              </div>
+              <CollapsibleFilters
+                collapsed={isFilterRowNarrow}
+                active={[
+                  actionFilter.length > 0,
+                  entityTypeFilter.length > 0,
+                  projectFilter.length > 0,
+                  selectedUsers.length > 0,
+                ]}
+                testIdPrefix="audit-logs"
+              >
+                <div>
+                  <Label className="sr-only">{t("filterAction")}</Label>
+                  <MultiAsyncCombobox<AuditAction>
+                    value={actionFilter}
+                    onValueChange={setActionFilter}
+                    fetchOptions={fetchActionOptions}
+                    getOptionValue={(action) => action}
+                    getOptionLabel={formatAuditAction}
+                    renderOption={(action) => (
+                      <span className="truncate">
+                        {formatAuditAction(action)}
+                      </span>
+                    )}
+                    placeholder={t("allActions")}
+                    pageSize={FILTER_PAGE_SIZE}
+                  />
+                </div>
 
-              <div>
-                <Label className="sr-only">{t("filterEntityType")}</Label>
-                <MultiAsyncCombobox<string>
-                  value={entityTypeFilter}
-                  onValueChange={setEntityTypeFilter}
-                  fetchOptions={fetchEntityTypeOptions}
-                  getOptionValue={(entityType) => entityType}
-                  getOptionLabel={(entityType) => entityType}
-                  renderOption={(entityType) => (
-                    <span className="truncate">{entityType}</span>
-                  )}
-                  placeholder={t("allEntityTypes")}
-                  pageSize={FILTER_PAGE_SIZE}
-                />
-              </div>
+                <div>
+                  <Label className="sr-only">{t("filterEntityType")}</Label>
+                  <MultiAsyncCombobox<string>
+                    value={entityTypeFilter}
+                    onValueChange={setEntityTypeFilter}
+                    fetchOptions={fetchEntityTypeOptions}
+                    getOptionValue={(entityType) => entityType}
+                    getOptionLabel={(entityType) => entityType}
+                    renderOption={(entityType) => (
+                      <span className="truncate">{entityType}</span>
+                    )}
+                    placeholder={t("allEntityTypes")}
+                    pageSize={FILTER_PAGE_SIZE}
+                  />
+                </div>
 
-              <div>
-                <Label className="sr-only">{tCommon("fields.project")}</Label>
-                <MultiAsyncCombobox<ProjectFilterOption>
-                  value={projectFilter}
-                  onValueChange={setProjectFilter}
-                  fetchOptions={fetchProjectOptions}
-                  getOptionValue={(project) => project.id}
-                  getOptionLabel={(project) => project.name}
-                  renderOption={(project) => (
-                    <span className="truncate">{project.name}</span>
-                  )}
-                  placeholder={t("allProjects")}
-                  pageSize={FILTER_PAGE_SIZE}
-                />
-              </div>
+                <div>
+                  <Label className="sr-only">{tCommon("fields.project")}</Label>
+                  <MultiAsyncCombobox<ProjectFilterOption>
+                    value={projectFilter}
+                    onValueChange={setProjectFilter}
+                    fetchOptions={fetchProjectOptions}
+                    getOptionValue={(project) => project.id}
+                    getOptionLabel={(project) => project.name}
+                    renderOption={(project) => (
+                      <span className="truncate">{project.name}</span>
+                    )}
+                    placeholder={t("allProjects")}
+                    pageSize={FILTER_PAGE_SIZE}
+                  />
+                </div>
 
-              <div>
-                <Label className="sr-only">{tCommon("access.user")}</Label>
-                <MultiAsyncCombobox<AuditLogUserOption>
-                  value={selectedUsers}
-                  onValueChange={setSelectedUsers}
-                  fetchOptions={fetchUserOptions}
-                  getOptionValue={(u) => u.userId}
-                  getOptionLabel={(u) =>
-                    u.userId === SYSTEM_ACTOR_ID
-                      ? t("systemActor")
-                      : u.userName || u.userEmail || u.userId
-                  }
-                  placeholder={t("allUsers")}
-                  pageSize={FILTER_PAGE_SIZE}
-                  renderOption={(u) => {
-                    const isSystem = u.userId === SYSTEM_ACTOR_ID;
-                    const primary = isSystem
-                      ? t("systemActor")
-                      : u.userName || u.userEmail || u.userId;
-                    const secondary =
-                      !isSystem && u.userName && u.userEmail
-                        ? u.userEmail
-                        : null;
-                    return (
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium">
-                          {primary}
-                        </span>
-                        {secondary && (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {secondary}
+                <div>
+                  <Label className="sr-only">{tCommon("access.user")}</Label>
+                  <MultiAsyncCombobox<AuditLogUserOption>
+                    value={selectedUsers}
+                    onValueChange={setSelectedUsers}
+                    fetchOptions={fetchUserOptions}
+                    getOptionValue={(u) => u.userId}
+                    getOptionLabel={(u) =>
+                      u.userId === SYSTEM_ACTOR_ID
+                        ? t("systemActor")
+                        : u.userName || u.userEmail || u.userId
+                    }
+                    placeholder={t("allUsers")}
+                    pageSize={FILTER_PAGE_SIZE}
+                    renderOption={(u) => {
+                      const isSystem = u.userId === SYSTEM_ACTOR_ID;
+                      const primary = isSystem
+                        ? t("systemActor")
+                        : u.userName || u.userEmail || u.userId;
+                      const secondary =
+                        !isSystem && u.userName && u.userEmail
+                          ? u.userEmail
+                          : null;
+                      return (
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-medium">
+                            {primary}
                           </span>
-                        )}
-                      </div>
-                    );
-                  }}
-                />
-              </div>
+                          {secondary && (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {secondary}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    }}
+                  />
+                </div>
+              </CollapsibleFilters>
             </div>
 
             {/* Table toolbar: column control + result count */}

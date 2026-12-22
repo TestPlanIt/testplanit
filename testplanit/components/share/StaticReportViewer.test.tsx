@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => {
@@ -32,11 +31,18 @@ vi.mock("./FrozenReportBanner", () => ({
   ),
 }));
 vi.mock("@/components/reports/ReportRenderer", () => ({
-  ReportRenderer: ({ results, projectId, reportType, readOnly }: any) => (
+  ReportRenderer: ({
+    results,
+    projectId,
+    reportType,
+    readOnly,
+    grouping,
+  }: any) => (
     <div data-testid="report-renderer">
       <span data-testid="renderer-project-id">{String(projectId)}</span>
       <span data-testid="renderer-report-type">{reportType}</span>
       <span data-testid="renderer-read-only">{String(readOnly)}</span>
+      <span data-testid="renderer-grouping">{grouping.join(",")}</span>
       <span data-testid="renderer-results">
         {results.map((r: any) => r.id).join(",")}
       </span>
@@ -101,6 +107,24 @@ describe("StaticReportViewer", () => {
     expect(screen.getByTestId("renderer-results")).toHaveTextContent("3,1,2");
     expect(screen.getByTestId("renderer-project-id")).toHaveTextContent("7");
     expect(screen.getByTestId("renderer-read-only")).toHaveTextContent("true");
+  });
+
+  it.each([
+    ["issue-test-coverage", "issueId"],
+    ["cross-project-issue-test-coverage", "issueId"],
+    ["repository-stats", ""],
+  ])("groups a shared %s report by '%s'", async (reportType, grouping) => {
+    render(
+      <StaticReportViewer
+        shareData={shareData({ entityConfig: { reportType } })}
+        shareMode="PUBLIC"
+      />
+    );
+
+    expect(await screen.findByTestId("renderer-grouping")).toHaveTextContent(
+      grouping
+    );
+    expect(screen.getByTestId("renderer-grouping").textContent).toBe(grouping);
   });
 
   it("accepts a saved report share", async () => {

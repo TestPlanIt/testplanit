@@ -30,6 +30,7 @@ import {
   useTestRunExecutions,
   type TestRunExecutionRow,
 } from "~/hooks/useTestRunExecutions";
+import { useUrlParamWriter } from "~/hooks/useUrlParamWriter";
 import { useRunDependencyState } from "~/hooks/useRunDependencyState";
 import { RecordId } from "@/components/RecordId";
 import { ReviewStatusBanner } from "@/components/reviews/ReviewStatusBanner";
@@ -134,7 +135,11 @@ import {
 } from "~/utils/modelApiErrorCode";
 import {
   clearSelectedRunCase,
+  ITERATION_PARAM,
+  parseShowResultParam,
+  parseShowResultRef,
   resolveSheetRunId,
+  SHOW_RESULT_PARAM,
 } from "~/utils/runCaseSelection";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -155,12 +160,18 @@ import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useTestRunCaseDetail } from "~/hooks/useTestRunCaseDetail";
 import { PaginationProvider } from "~/lib/contexts/PaginationContext";
 import { RunFailureClusters } from "@/components/triage/RunFailureClusters";
-import { Link, usePathname, useRouter } from "~/lib/navigation";
+import { Link, useRouter } from "~/lib/navigation";
 import { updateTestRunForecast } from "~/services/testRunService";
 import { IconName } from "~/types/globals";
 import { computeRetryMetrics } from "~/utils/automatedRunMetrics";
+import { isBlockedByDependencies } from "~/utils/caseDependencies";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
+import {
+  pickStartCase,
+  scopeRunCasesToFilter,
+} from "~/utils/runExecutionScope";
 import { liveOnly, setKeepingDeleted } from "~/utils/softDeleted";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import { useExportTestRunPdf } from "~/hooks/pdf/useExportTestRunPdf";
 import {
   isAutomatedTestRunType,
@@ -187,6 +198,10 @@ import {
 import { type LinkAttachmentInput } from "@/components/UploadAttachments";
 import TestRunFormControls from "./TestRunFormControls";
 import { apiFetch } from "~/lib/basePath";
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
+import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 
 // Form Values interface
 interface FormValues {
@@ -306,6 +321,7 @@ type TestRunWithRelations = {
     status: {
       id: number;
       name: string;
+      systemName: string;
       color: {
         value: string;
       };
@@ -334,7 +350,11 @@ const AUTOMATED_WAKE_UP_COALESCE_MS = 3000;
 export default function TestRunPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
+  // The cases table writes `page`, `pageSize`, `columns` and `node` to the
+  // URL through this same writer. A write composed here from `searchParams`
+  // and sent with `router.replace` could be dropped by one of those landing
+  // in the same moment, or drop it.
+  const replaceUrlParams = useUrlParamWriter();
   const { projectId, runId } = useParams();
   const safeProjectId = projectId?.toString() || "";
   const numericProjectId = parseInt(safeProjectId, 10);
@@ -370,6 +390,7 @@ export default function TestRunPage() {
   const [isFormLoading] = useState(false);
   const [, setInitialValues] = useState<FormValues | null>(null);
   const [isFormInitialized, setIsFormInitialized] = useState(false);
+  const seededFromRef = useRef<unknown>(null);
   const panelLeftRef = useRef<PanelImperativeHandle>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedLinks, setSelectedLinks] = useState<LinkAttachmentInput[]>([]);
@@ -447,6 +468,7 @@ export default function TestRunPage() {
     ApplicationArea.TestCaseRepository
   );
   const canAddEditCases = caseRepoPermissions?.canAddEdit ?? false;
+  const { canEditIssues } = useCanEditIssues(numericProjectId);
 
   // Automation controls (start, retry, cancel) need results rights plus the
   // Automated Execution permission; run add/edit alone is not enough.
@@ -467,6 +489,7 @@ export default function TestRunPage() {
 
   // Extract permissions
   const canAddEditRun = testRunPermissions?.canAddEdit ?? false;
+  const generateRunIterations = useGenerateRunIterations();
   const canDeleteRun = testRunPermissions?.canDelete ?? false;
   const canCloseRun = testRunPermissions?.canClose ?? false;
   const canAddEditTags = tagsPermissions?.canAddEdit ?? false;
@@ -562,6 +585,7 @@ export default function TestRunPage() {
               select: {
                 id: true,
                 name: true,
+                systemName: true,
                 color: {
                   select: {
                     value: true,
@@ -644,6 +668,7 @@ export default function TestRunPage() {
                 select: {
                   id: true,
                   name: true,
+                  systemName: true,
                   color: { select: { value: true } },
                 },
               },
@@ -826,6 +851,45 @@ export default function TestRunPage() {
     [runSelection, automatedRunCases]
   );
   const [executeDialogOpen, setExecuteDialogOpen] = useState(false);
+
+  // The cases behind the case table's active filters, for the run named with
+  // them: this page's run, or the sibling run whose row is open in the details
+  // Sheet. Starting and stepping through execution stay inside that list.
+  const [filteredRunCases, setFilteredRunCases] = useState<{
+    runId: number;
+    caseIds: number[];
+  } | null>(null);
+  const handleRunFilteredCaseIdsChange = useCallback(
+    (caseIds: number[] | null, filteredRunId?: number) => {
+      setFilteredRunCases(
+        caseIds === null
+          ? null
+          : { runId: filteredRunId ?? Number(runId), caseIds }
+      );
+    },
+    [runId]
+  );
+  // "Start manual testing" works on this page's run only.
+  const filteredRunCaseIds =
+    filteredRunCases?.runId === Number(runId) ? filteredRunCases.caseIds : null;
+  const [runFilterTexts, setRunFilterTexts] = useState<string[]>([]);
+  const runTestCases = testRunData?.testCases;
+  const startCaseId = useMemo(() => {
+    const automated = new Set(automatedCaseIds);
+    return pickStartCase(
+      scopeRunCasesToFilter(runTestCases ?? [], filteredRunCaseIds, null).map(
+        (testCase) => ({
+          repositoryCaseId: testCase.repositoryCaseId,
+          order: testCase.order,
+          isUntested: isUntestedStatus(testCase.status),
+          isAutomated: automated.has(testCase.repositoryCaseId),
+          isBlocked: isBlockedByDependencies(
+            runDependencyState.get(testCase.repositoryCaseId)
+          ),
+        })
+      )
+    );
+  }, [runTestCases, filteredRunCaseIds, automatedCaseIds, runDependencyState]);
 
   // A manually recorded result just gave every case in this run a result:
   // offer to complete the run, but only to someone allowed to close runs.
@@ -1101,7 +1165,12 @@ export default function TestRunPage() {
 
   // Update form initialization
   useEffect(() => {
+    // A live refresh of the run while it is being edited must not replace
+    // what has been typed or picked.
+    if (isEditMode && seededFromRef.current) return;
+    if (seededFromRef.current === testRunData) return;
     if (testRunData && !isSubmitting) {
+      seededFromRef.current = testRunData;
       const initialData = {
         name: testRunData.name,
         configId: testRunData.configId,
@@ -1124,7 +1193,7 @@ export default function TestRunPage() {
       );
       setIsFormInitialized(true);
     }
-  }, [testRunData, liveAttachments, form, isSubmitting]);
+  }, [testRunData, liveAttachments, form, isSubmitting, isEditMode]);
 
   // Handle edit mode changes
   useEffect(() => {
@@ -1215,9 +1284,7 @@ export default function TestRunPage() {
   const handleSheetOpenChange = (open: boolean) => {
     if (!open) {
       // If sheet is closing, remove the selection from URL
-      const params = new URLSearchParams(searchParams.toString());
-      clearSelectedRunCase(params);
-      router.replace(`${pathname}?${params.toString()}`);
+      replaceUrlParams(clearSelectedRunCase);
     }
     // Opening is handled by URL change triggered from TestCasesSection clicking a row
   };
@@ -1333,33 +1400,34 @@ export default function TestRunPage() {
         tags: {
           set: selectedTags.map((tagId) => ({ id: tagId })),
         },
-        issues: {
-          set: selectedIssues.map((issueId) => ({ id: issueId })),
-        },
+        // Left out without Add/Edit on Issues: the list is read-only then,
+        // and replacing it would be refused.
+        ...(canEditIssues
+          ? {
+              issues: {
+                set: selectedIssues.map((issueId) => ({ id: issueId })),
+              },
+            }
+          : {}),
       };
 
       // Check if test cases have changed. A composition-locked run's case set is
       // frozen — never treat cases as changed (the UI disables selection; this
       // also keeps a stray diff from hitting the DB guard trigger).
+      const selectedCaseIdSet = new Set<number>(selectedTestCaseIds);
+      const currentCaseIdSet = new Set<number>(currentTestCaseIds);
+      const removedCaseIds = currentTestCaseIds.filter(
+        (id: number) => !selectedCaseIdSet.has(id)
+      );
+      const addedCaseIds = selectedTestCaseIds.filter(
+        (id: number) => !currentCaseIdSet.has(id)
+      );
       const hasTestCasesChanged =
         !compositionLocked &&
-        (selectedTestCaseIds.length !== currentTestCaseIds.length ||
-          !selectedTestCaseIds.every((id: number) =>
-            currentTestCaseIds.includes(id)
-          ) ||
-          !currentTestCaseIds.every((id: number) =>
-            selectedTestCaseIds.includes(id)
-          ));
+        (removedCaseIds.length > 0 || addedCaseIds.length > 0);
 
       // Handle test case changes
       if (hasTestCasesChanged) {
-        const removedCaseIds = currentTestCaseIds.filter(
-          (id: number) => !selectedTestCaseIds.includes(id)
-        );
-        const addedCaseIds = selectedTestCaseIds.filter(
-          (id: number) => !currentTestCaseIds.includes(id)
-        );
-
         if (removedCaseIds.length > 0) {
           // Results first: a result past its edit window cannot be deleted,
           // nor can any result by a role without Delete for Test Run Results,
@@ -1405,45 +1473,43 @@ export default function TestRunPage() {
           },
           data: {
             ...sharedUpdateData,
-            testCases: {
-              updateMany:
-                removedCaseIds.length > 0
-                  ? {
+            ...(removedCaseIds.length > 0
+              ? {
+                  testCases: {
+                    updateMany: {
                       where: {
                         testRunId: Number(runId),
                         repositoryCaseId: { in: removedCaseIds },
                       },
                       data: { isDeleted: true },
-                    }
-                  : undefined,
-              upsert: addedCaseIds.map((id: number, index: number) => ({
-                where: {
-                  testRunId_repositoryCaseId: {
-                    testRunId: Number(runId),
-                    repositoryCaseId: id,
+                    },
                   },
-                },
-                create: {
-                  repositoryCase: { connect: { id } },
-                  order: currentTestCaseIds.length + index,
-                },
-                update: {
-                  isDeleted: false,
-                  order: currentTestCaseIds.length + index,
-                },
-              })),
-            },
+                }
+              : {}),
           },
         });
+
+        // Added cases go in through the bulk route: a nested write per case
+        // inside the run update took minutes for a few thousand cases.
+        if (addedCaseIds.length > 0) {
+          await addCasesToRun(Number(runId), addedCaseIds);
+          // The route is a plain request, so nothing invalidates on its own.
+          notifyRepositoryCasesChanged();
+          void queryClient.invalidateQueries({
+            queryKey: ["zenstack", "TestRunCases"],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["testRunSummary", Number(runId)],
+          });
+        }
 
         await updateTestRunForecast(Number(runId));
 
         // Data-driven cases added here need their iterations, as on a new
         // run. The route skips cases that already have them.
-        await apiFetch(`/api/test-runs/${runId}/generate-iterations`, {
-          method: "POST",
-        }).catch((fanOutErr) => {
-          console.error("[generate-iterations]", fanOutErr);
+        await generateRunIterations({
+          id: Number(runId),
+          name: testRunData?.name ?? "",
         });
       } else {
         // No test case changes, just update the basic info
@@ -1503,9 +1569,7 @@ export default function TestRunPage() {
       setSelectedLinks([]);
 
       await refetchTestRun();
-      const params = new URLSearchParams(searchParams);
-      params.delete("edit");
-      router.replace(`?${params.toString()}`);
+      replaceUrlParams((params) => params.delete("edit"));
     } catch (err: any) {
       console.error("Save error:", err);
       form.setError("root", {
@@ -1537,15 +1601,15 @@ export default function TestRunPage() {
       // Check if test cases have changed. A composition-locked run's case set is
       // frozen — never treat cases as changed (the UI disables selection; this
       // also keeps a stray diff from hitting the DB guard trigger).
+      const selectedCaseIdSet = new Set<number>(selectedTestCaseIds);
+      const currentCaseIdSet = new Set<number>(currentTestCaseIds);
+      const removedTestCaseIds = currentTestCaseIds.filter(
+        (id: number) => !selectedCaseIdSet.has(id)
+      );
       const hasTestCasesChanged =
         !compositionLocked &&
-        (selectedTestCaseIds.length !== currentTestCaseIds.length ||
-          !selectedTestCaseIds.every((id: number) =>
-            currentTestCaseIds.includes(id)
-          ) ||
-          !currentTestCaseIds.every((id: number) =>
-            selectedTestCaseIds.includes(id)
-          ));
+        (removedTestCaseIds.length > 0 ||
+          selectedTestCaseIds.some((id: number) => !currentCaseIdSet.has(id)));
 
       if (!hasTestCasesChanged) {
         // No changes to test cases, just save the test run
@@ -1553,11 +1617,6 @@ export default function TestRunPage() {
         setIsSubmitting(false); // Reset isSubmitting state after successful save
         return;
       }
-
-      // Check if we're removing any test cases
-      const removedTestCaseIds = currentTestCaseIds.filter(
-        (id: number) => !selectedTestCaseIds.includes(id)
-      );
 
       if (removedTestCaseIds.length > 0) {
         // We're removing test cases, show confirmation dialog
@@ -1628,19 +1687,19 @@ export default function TestRunPage() {
     setValue("configurationGroupId", testRunData?.configurationGroupId ?? null);
     setConfigGroupStampTargetId(null);
     // Exit edit mode
-    const params = new URLSearchParams(searchParams.toString());
-    clearSelectedRunCase(params); // Also close sheet on cancel
-    params.delete("edit");
-    router.replace(`?${params.toString()}`);
+    replaceUrlParams((params) => {
+      clearSelectedRunCase(params); // Also close sheet on cancel
+      params.delete("edit");
+    });
   };
 
   // Handle edit mode toggle
   const handleEditClick = () => {
     // Enter edit mode and remove selectedCase parameter
-    const params = new URLSearchParams(searchParams);
-    params.set("edit", "true");
-    clearSelectedRunCase(params);
-    router.replace(`?${params.toString()}`);
+    replaceUrlParams((params) => {
+      params.set("edit", "true");
+      clearSelectedRunCase(params);
+    });
   };
 
   const handleSelect = (attachments: Attachments[], index: number) => {
@@ -2026,7 +2085,7 @@ export default function TestRunPage() {
     if (!isValidProjectId || testRunData?.isDeleted) {
       router.push(`/projects/runs/${projectId}`);
       return (
-        <div className="text-muted-foreground text-center p-4">
+        <div className="p-4 text-center text-muted-foreground">
           {t("runs.notFound")}
         </div>
       );
@@ -2036,7 +2095,7 @@ export default function TestRunPage() {
     if (!testRunData) {
       router.push(`/projects/runs/${projectId}`);
       return (
-        <div className="text-muted-foreground text-center p-4">
+        <div className="p-4 text-center text-muted-foreground">
           {t("runs.notFound")}
         </div>
       );
@@ -2087,7 +2146,7 @@ export default function TestRunPage() {
                     />
                   </div>
                 ) : (
-                  <div className="h-[150px] flex items-center justify-center bg-muted rounded-md">
+                  <div className="flex h-[150px] items-center justify-center rounded-md bg-muted">
                     <Loading />
                   </div>
                 )}
@@ -2126,7 +2185,7 @@ export default function TestRunPage() {
                     />
                   </div>
                 ) : (
-                  <div className="h-[250px] flex items-center justify-center bg-muted rounded-md">
+                  <div className="flex h-[250px] items-center justify-center rounded-md bg-muted">
                     <Loading />
                   </div>
                 )}
@@ -2147,7 +2206,7 @@ export default function TestRunPage() {
 
   return (
     <Card
-      className={`group-hover:bg-accent/50 transition-colors ${testRunData?.isCompleted ? "bg-muted-foreground/20 border-muted-foreground" : ""}`}
+      className={`transition-colors group-hover:bg-accent/50 ${testRunData?.isCompleted ? "border-muted-foreground bg-muted-foreground/20" : ""}`}
     >
       {isSubmitting && <LoadingSpinnerAlert />}
       {isFormLoading && <LoadingSpinnerAlert />}
@@ -2175,18 +2234,23 @@ export default function TestRunPage() {
           <CardHeader>
             <div
               ref={headerRef}
-              className="flex justify-between items-center gap-2"
+              className="flex items-center justify-between gap-2"
             >
               {!isEditMode && (
                 <div className="me-2">
-                  <Link href={`/projects/runs/${projectId}`}>
-                    <Button type="button" variant="outline" size="icon">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="icon"
+                    aria-label={t("common.actions.back")}
+                  >
+                    <Link href={`/projects/runs/${projectId}`}>
                       <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               )}
-              <CardTitle className="flex-1 pe-4 text-xl md:text-2xl me-4">
+              <CardTitle className="me-4 flex-1 pe-4 text-xl md:text-2xl">
                 {isEditMode ? (
                   <FormField
                     control={form.control}
@@ -2196,7 +2260,7 @@ export default function TestRunPage() {
                         <FormControl>
                           <Textarea
                             {...field}
-                            className="text-xl md:text-2xl me-4"
+                            className="me-4 text-xl md:text-2xl"
                             readOnly={!canAddEditRun}
                           />
                         </FormControl>
@@ -2233,7 +2297,7 @@ export default function TestRunPage() {
                 )}
                 <ActionBar
                   compact={headerCompact}
-                  className="items-end gap-2 flex-wrap"
+                  className="flex-wrap items-end gap-2"
                 >
                   {testRunData?.isCompleted ? (
                     <div className="flex flex-col items-end gap-1">
@@ -2242,7 +2306,7 @@ export default function TestRunPage() {
                           header is narrow. */}
                       <Badge
                         variant="secondary"
-                        className="flex items-center whitespace-nowrap text-xs gap-1 p-2 px-4"
+                        className="flex items-center gap-1 p-2 px-4 text-xs whitespace-nowrap"
                       >
                         <CircleCheckBig className="h-4 w-4 shrink-0" />
                         <span>{t("common.fields.completed")}</span>
@@ -2314,6 +2378,7 @@ export default function TestRunPage() {
                                 : t("common.actions.exportPdf"),
                               onClick: handleExportPdf,
                               disabled: isExportingPdf,
+                              busy: isExportingPdf,
                             },
                             {
                               key: "delete",
@@ -2391,6 +2456,7 @@ export default function TestRunPage() {
                                     : t("common.actions.exportPdf"),
                                   onClick: handleExportPdf,
                                   disabled: isExportingPdf,
+                                  busy: isExportingPdf,
                                 },
                                 {
                                   key: "complete",
@@ -2405,6 +2471,7 @@ export default function TestRunPage() {
                                   label: t("common.actions.assign"),
                                   onClick: () =>
                                     setIsDistributeDialogOpen(true),
+                                  testId: "run-distribute-assignments",
                                   hidden: !(
                                     canAddEditRun &&
                                     !isAutomatedTestRunType(
@@ -2484,7 +2551,7 @@ export default function TestRunPage() {
                                           <LockOpen className="h-4 w-4 shrink-0" />
                                         )}
                                         {!headerCompact && (
-                                          <span className="whitespace-nowrap text-sm">
+                                          <span className="text-sm whitespace-nowrap">
                                             {compositionLocked
                                               ? t("runs.composition.lock")
                                               : t("runs.composition.unlocked")}
@@ -2647,7 +2714,7 @@ export default function TestRunPage() {
                     : ""
                 }
               >
-                <div className="flex flex-col h-full p-4">
+                <div className="flex h-full flex-col p-4">
                   <div className="space-y-4">
                     {isJUnitRun ? (
                       <>
@@ -2692,6 +2759,12 @@ export default function TestRunPage() {
                             setSelectedConfigurations
                           }
                           onRunSelectionChange={setRunSelection}
+                          onRunFilteredCaseIdsChange={
+                            handleRunFilteredCaseIdsChange
+                          }
+                          startCaseId={startCaseId}
+                          runHasAutomatedCases={automatedCaseIds.length > 0}
+                          onRunFilterTextsChange={setRunFilterTexts}
                           headerActions={
                             !isJUnitRun ? (
                               <ExecuteAutomationButton
@@ -2776,9 +2849,14 @@ export default function TestRunPage() {
                       <Button
                         type="button"
                         onClick={toggleCollapseRight}
+                        aria-label={
+                          isCollapsedRight
+                            ? t("common.actions.expandRightPanel")
+                            : t("common.actions.collapseRightPanel")
+                        }
                         variant="secondary"
                         size="sm"
-                        className={`p-0 transform ${isCollapsedRight ? "rounded-s-none" : "rounded-e-none rotate-180"}`}
+                        className={`transform p-0 ${isCollapsedRight ? "rounded-s-none" : "rotate-180 rounded-e-none"}`}
                       >
                         <ChevronLeft />
                       </Button>
@@ -2809,7 +2887,7 @@ export default function TestRunPage() {
                     : ""
                 }
               >
-                <div className="p-4 space-y-4">
+                <div className="space-y-4 p-4">
                   {isJUnitRun ? (
                     <JunitChartsPanel
                       t={t}
@@ -2867,7 +2945,7 @@ export default function TestRunPage() {
                           if (!open) setZoomedChart(null);
                         }}
                       >
-                        <DialogContent className="max-w-[80vw] h-[80vh] flex flex-col p-0 sm:p-6">
+                        <DialogContent className="flex h-[80vh] max-w-[80vw] flex-col p-0 sm:p-6">
                           <DialogHeader className="px-4 pt-4 sm:px-0 sm:pt-0">
                             <DialogTitle>
                               {tCommon("ui.charts.resultsDistribution")}
@@ -2875,10 +2953,10 @@ export default function TestRunPage() {
                           </DialogHeader>
                           <div className="flex-1 overflow-auto p-4 sm:p-0">
                             <div
-                              className="flex-1 w-full h-full"
+                              className="h-full w-full flex-1"
                               style={{ minHeight: 600 }}
                             >
-                              <div className="w-full h-full flex items-center justify-center">
+                              <div className="flex h-full w-full items-center justify-center">
                                 <TestRunResultsDonut
                                   data={donutChartData}
                                   isZoomed
@@ -2985,17 +3063,17 @@ export default function TestRunPage() {
         open={isRemoveCasesDialogOpen}
         onOpenChange={setIsRemoveCasesDialogOpen}
       >
-        <AlertDialogContent className="sm:max-w-[425px] lg:max-w-[400px] border-destructive">
+        <AlertDialogContent className="border-destructive sm:max-w-[425px] lg:max-w-[400px]">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center">
-              <TriangleAlert className="w-6 h-6 me-2" />
+              <TriangleAlert className="me-2 h-6 w-6" />
               {t("runs.removeCasesDialog.title")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("runs.removeCasesDialog.description")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="bg-destructive text-destructive-foreground p-2">
+          <div className="bg-destructive p-2 text-destructive-foreground">
             {t("runs.removeCasesDialog.warning")}
           </div>
           <AlertDialogFooter>
@@ -3021,7 +3099,13 @@ export default function TestRunPage() {
             the repository details view (plain background), so the
             primary-header styling is dropped to keep the X visible. */}
         <SheetContent
-          className={`sm:max-w-4xl w-full p-0 [&>button]:z-30 [&>button]:opacity-100 ${
+          // Focus goes to the panel itself. Left to the default it lands on
+          // whichever control is enabled first while the rest still load.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus();
+          }}
+          className={`w-full p-0 sm:max-w-4xl [&>button]:z-30 [&>button]:opacity-100 ${
             editingSelectedCase
               ? ""
               : "test-run-details-sheet [&>button]:text-primary-foreground"
@@ -3043,6 +3127,23 @@ export default function TestRunPage() {
                 (tc) => tc.repositoryCaseId === selectedTestCaseId
               );
               if (!trc) return null;
+              // The filter's cases in the Sheet's own run: stepping stays in
+              // the configuration whose row was opened.
+              const sheetFilteredCaseIds =
+                filteredRunCases?.runId === sheetRun.id
+                  ? filteredRunCases.caseIds
+                  : null;
+              const pagedCases = scopeRunCasesToFilter(
+                sheetRun.testCases,
+                sheetFilteredCaseIds,
+                selectedTestCaseId
+              );
+              // The list's search box and folder selection narrow it without a
+              // chip, so a shorter list counts as filtered too.
+              const pagingIsFiltered =
+                sheetFilteredCaseIds !== null &&
+                (runFilterTexts.length > 0 ||
+                  pagedCases.length < sheetRun.testCases.length);
               const innerProps = {
                 caseId: selectedTestCaseId,
                 projectId: Number(projectId),
@@ -3052,16 +3153,36 @@ export default function TestRunPage() {
                 onClose: () => handleSheetOpenChange(false),
                 onNextCase: (nextCaseId: number) => {
                   setIsTransitioning(true);
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.set("selectedCase", nextCaseId.toString());
-                  router.replace(`${pathname}?${params.toString()}`);
+                  replaceUrlParams((params) => {
+                    params.set("selectedCase", nextCaseId.toString());
+                    params.delete(ITERATION_PARAM);
+                    // Stepping opens the next case from the top, not at its
+                    // result.
+                    params.delete(SHOW_RESULT_PARAM);
+                  });
                 },
                 isTransitioning,
-                testRunCasesData: sheetRun.testCases.map((tc) => ({
+                showResult: parseShowResultParam(
+                  searchParams.get(SHOW_RESULT_PARAM)
+                ),
+                showResultRef: parseShowResultRef(
+                  searchParams.get(SHOW_RESULT_PARAM)
+                ),
+                onShowResult: () =>
+                  replaceUrlParams((params) =>
+                    params.set(SHOW_RESULT_PARAM, "1")
+                  ),
+                testRunCasesData: pagedCases.map((tc) => ({
                   id: tc.id,
                   order: tc.order,
                   repositoryCaseId: tc.repositoryCaseId,
                 })),
+                pagingFilter: pagingIsFiltered
+                  ? {
+                      totalInRun: sheetRun.testCases.length,
+                      filters: runFilterTexts,
+                    }
+                  : undefined,
                 isCompleted: sheetRun.isCompleted,
                 dependencyState:
                   sheetRunDependencyState.get(selectedTestCaseId),
@@ -3107,6 +3228,15 @@ export default function TestRunPage() {
                   <TestRunCaseDetails
                     key={`${sheetRun.id}-${selectedTestCaseId}`}
                     {...innerProps}
+                    onGenerateIterations={
+                      canAddEditRun && !sheetRun.isCompleted && !trc.status
+                        ? () =>
+                            generateRunIterations({
+                              id: sheetRun.id,
+                              name: testRunData?.name ?? "",
+                            })
+                        : undefined
+                    }
                   />
                 );
               }

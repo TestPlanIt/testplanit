@@ -1,5 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 const mocks = vi.hoisted(() => ({
   getServerAuthSession: vi.fn(),
   userHasAreaPermission: vi.fn(),
@@ -7,6 +23,14 @@ const mocks = vi.hoisted(() => ({
   repositoriesFindFirst: vi.fn(),
   foldersCount: vi.fn(),
   projectIntegrationFindFirst: vi.fn(),
+}));
+
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
 }));
 
 vi.mock("~/server/auth", () => ({
@@ -96,6 +120,40 @@ describe("importGeneratedTestCases", () => {
     expect(mocks.persistGeneratedTestCases).not.toHaveBeenCalled();
   });
 
+  it("asks for Datasets Add/Edit only when a case comes with data rows", async () => {
+    // Without rows the Datasets permission is not looked at.
+    await importGeneratedTestCases(baseInput);
+    expect(mocks.userHasAreaPermission).not.toHaveBeenCalledWith(
+      "u1",
+      1,
+      "Datasets",
+      "canAddEdit"
+    );
+
+    const withRows = {
+      ...baseInput,
+      testCases: [
+        {
+          id: "a",
+          name: "Case",
+          parameters: [{ name: "user" }],
+          datasetRows: [{ rowIndex: 0, valuesJson: { user: "alice" } }],
+        },
+      ],
+    };
+    mocks.persistGeneratedTestCases.mockClear();
+    mocks.userHasAreaPermission.mockImplementation(
+      async (_user: string, _project: number, area: string) =>
+        area !== "Datasets"
+    );
+    const refused = await importGeneratedTestCases(withRows);
+    expect(refused.status).toBe("error");
+    expect(mocks.persistGeneratedTestCases).not.toHaveBeenCalled();
+
+    mocks.userHasAreaPermission.mockResolvedValue(true);
+    expect(await importGeneratedTestCases(withRows)).toEqual(success);
+  });
+
   it("imports for a caller with add/edit on the repository", async () => {
     const result = await importGeneratedTestCases(baseInput);
 
@@ -110,7 +168,41 @@ describe("importGeneratedTestCases", () => {
       userId: "u1",
       userName: "User",
       access: "USER",
+      mayCreateTags: true,
+      mayEditIssues: true,
+      canEditRestrictedFields: true,
     });
+  });
+
+  it("tells the import when the caller may not edit restricted fields", async () => {
+    mocks.userHasAreaPermission.mockImplementation(
+      async (_user: string, _project: number, area: string) =>
+        area !== "TestCaseRestrictedFields"
+    );
+
+    await importGeneratedTestCases(baseInput);
+
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      1,
+      "TestCaseRestrictedFields",
+      "canAddEdit"
+    );
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      baseInput,
+      expect.objectContaining({ canEditRestrictedFields: false })
+    );
+  });
+
+  it("tells the import when the caller may not add or edit issues", async () => {
+    issueAccess.mayEdit = false;
+
+    await importGeneratedTestCases(baseInput);
+
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      baseInput,
+      expect.objectContaining({ mayEditIssues: false })
+    );
   });
 
   it("refuses a repository from another project", async () => {

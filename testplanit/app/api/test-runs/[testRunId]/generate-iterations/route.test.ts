@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   userCanAddEditArea: vi.fn(),
   runFindFirst: vi.fn(),
   runCasesFindMany: vi.fn(),
+  resolveInputs: vi.fn(),
   materializeIterations: vi.fn(),
 }));
 
@@ -19,10 +20,12 @@ vi.mock("~/lib/api-token-auth", () => ({
 vi.mock("~/lib/services/projectPermissions", () => ({
   userCanAddEditArea: mocks.userCanAddEditArea,
 }));
+vi.mock("~/lib/db", () => ({
+  baseDb: { testRunCases: { findMany: mocks.runCasesFindMany } },
+}));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => ({
     testRuns: { findFirst: mocks.runFindFirst },
-    testRunCases: { findMany: mocks.runCasesFindMany },
   })),
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
@@ -30,6 +33,10 @@ vi.mock("~/lib/audit/auditedTransaction", () => ({
 }));
 vi.mock("~/lib/services/iterationFanOut", () => ({
   materializeIterations: mocks.materializeIterations,
+  WITHOUT_ITERATIONS: { iterations: { none: {} } },
+}));
+vi.mock("~/lib/services/preflightCaseInputs", () => ({
+  resolvePreflightCaseInputs: mocks.resolveInputs,
 }));
 vi.mock("~/lib/services/auditLog", () => ({
   captureAuditEvent: vi.fn(async () => undefined),
@@ -57,16 +64,9 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
       projectId: 7,
       configId: null,
     });
-    mocks.runCasesFindMany.mockResolvedValue([
-      {
-        repositoryCaseId: 1,
-        repositoryCase: {
-          id: 1,
-          name: "Login",
-          hasParameters: true,
-          ownedDataSets: [{ _count: { rows: 3 } }],
-        },
-      },
+    mocks.runCasesFindMany.mockResolvedValue([{ repositoryCaseId: 1 }]);
+    mocks.resolveInputs.mockResolvedValue([
+      { caseId: 1, caseTitle: "Login", hasParameters: true, rowCount: 3 },
     ]);
     mocks.materializeIterations.mockResolvedValue({
       iterationCount: 3,
@@ -89,8 +89,28 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
     expect(mocks.runCasesFindMany.mock.calls[0][0].where).toEqual({
       testRunId: 42,
       isDeleted: false,
-      dataSetSnapshot: { is: null },
+      repositoryCase: { hasParameters: true, isDeleted: false },
+      iterations: { none: {} },
     });
+  });
+
+  it("refuses a run whose shared dataset rows go over the cap", async () => {
+    mocks.resolveInputs.mockResolvedValue([
+      {
+        caseId: 1,
+        caseTitle: "Login",
+        hasParameters: true,
+        rowCount: 0,
+        assignedRowCount: 5001,
+      },
+    ]);
+    const res = await call();
+    expect(res.status).toBe(422);
+    expect(mocks.resolveInputs).toHaveBeenCalledWith(expect.anything(), {
+      caseIds: [1],
+      projectId: 7,
+    });
+    expect(mocks.materializeIterations).not.toHaveBeenCalled();
   });
 
   it("requires add/edit on test runs", async () => {

@@ -96,6 +96,14 @@ const prPayload = {
     base: { sha: SHA_A, ref: "main" },
   },
 };
+const NO_SHA = "0".repeat(40);
+/** The push that creates a branch: there is no commit before it. */
+const createdPush = (branch: string) => ({
+  ref: `refs/heads/${branch}`,
+  before: NO_SHA,
+  after: SHA_B,
+  created: true,
+});
 const pushPayload = (branch: string) => ({
   ref: `refs/heads/${branch}`,
   before: SHA_A,
@@ -439,20 +447,159 @@ describe("applyInboundCodeChange", () => {
     );
   });
 
-  it("ignores pushes to other branches, branch creations, and closed pull requests", async () => {
+  it.each([
+    [
+      "GITHUB",
+      "push",
+      {
+        ref: "refs/heads/feature",
+        before: NO_SHA,
+        after: SHA_B,
+        created: true,
+      },
+    ],
+    [
+      "GITEA",
+      "push",
+      { ref: "refs/heads/feature", before: NO_SHA, after: SHA_B },
+    ],
+    [
+      "GITLAB",
+      "Push Hook",
+      {
+        object_kind: "push",
+        ref: "refs/heads/feature",
+        before: NO_SHA,
+        after: SHA_B,
+      },
+    ],
+    [
+      "AZURE_DEVOPS",
+      "git.push",
+      {
+        resource: {
+          refUpdates: [
+            {
+              name: "refs/heads/feature",
+              oldObjectId: NO_SHA,
+              newObjectId: SHA_B,
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "BITBUCKET",
+      "repo:push",
+      {
+        push: {
+          changes: [
+            {
+              created: true,
+              old: null,
+              new: { type: "branch", name: "feature", target: { hash: SHA_B } },
+            },
+          ],
+        },
+      },
+    ],
+  ] as const)(
+    "compares the %s push that creates a branch against the base branch",
+    async (adapterType, eventType, data) => {
+      const result = await applyInboundCodeChange({
+        ...makeInput(eventType, data, ["CODE_PUSH", "CODE_BRANCH_PUSH"]),
+        adapterType,
+      });
+
+      expect(result).toMatchObject({ outcome: "queued" });
+      expect(adapter.getMergeBase).toHaveBeenCalledWith("main", SHA_B);
+      expect((startImpactAnalysis as any).mock.calls[0][3]).toMatchObject({
+        base: SHA_M,
+        head: SHA_B,
+        autoRun: {
+          actions: [
+            {
+              actionId: "act-2",
+              trigger: "CODE_BRANCH_PUSH",
+              branch: "feature",
+            },
+          ],
+        },
+      });
+    }
+  );
+
+  it("starts nothing for a new branch that has no commits of its own", async () => {
+    // The head of such a branch is its merge base, which the analysis
+    // refuses as the same commit.
+    adapter.getMergeBase.mockResolvedValueOnce(SHA_B);
+    (startImpactAnalysis as any).mockResolvedValue({
+      ok: false,
+      code: "same_commit",
+      message: "Base and head resolve to the same commit",
+    });
+
+    const result = await applyInboundCodeChange(
+      makeInput("push", createdPush("feature"), ["CODE_BRANCH_PUSH"])
+    );
+
+    expect((startImpactAnalysis as any).mock.calls[0][3]).toMatchObject({
+      base: SHA_B,
+      head: SHA_B,
+    });
+    expect(result).toMatchObject({ outcome: "ignored", reason: "same_commit" });
+  });
+
+  it("ignores a new branch when branch pushes are off, a new base branch, a deleted branch and a new tag", async () => {
+    expect(
+      await applyInboundCodeChange(
+        makeInput("push", createdPush("feature"), ["CODE_PUSH"])
+      )
+    ).toMatchObject({ outcome: "ignored", reason: "push_other_branch" });
+    // Every push event on, and the base branch itself is created.
+    expect(
+      await applyInboundCodeChange(
+        makeInput("push", createdPush("main"), [
+          "CODE_PUSH",
+          "CODE_BRANCH_PUSH",
+        ])
+      )
+    ).toMatchObject({ outcome: "ignored", reason: "push_no_range" });
+    expect(
+      await applyInboundCodeChange(
+        makeInput(
+          "push",
+          {
+            ref: "refs/heads/feature",
+            before: SHA_A,
+            after: NO_SHA,
+            deleted: true,
+          },
+          ["CODE_PUSH", "CODE_BRANCH_PUSH"]
+        )
+      )
+    ).toMatchObject({ outcome: "ignored", reason: "push_no_range" });
+    expect(
+      await applyInboundCodeChange(
+        makeInput(
+          "push",
+          {
+            ref: "refs/tags/v1.0.0",
+            before: NO_SHA,
+            after: SHA_B,
+            created: true,
+          },
+          ["CODE_PUSH", "CODE_BRANCH_PUSH"]
+        )
+      )
+    ).toMatchObject({ outcome: "ignored", reason: "push_no_range" });
+    expect(startImpactAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("ignores pushes to other branches and closed pull requests", async () => {
     expect(
       await applyInboundCodeChange(makeInput("push", pushPayload("feature")))
     ).toMatchObject({ outcome: "ignored", reason: "push_other_branch" });
-    expect(
-      await applyInboundCodeChange(
-        makeInput("push", {
-          ref: "refs/heads/main",
-          before: "0".repeat(40),
-          after: SHA_B,
-          created: true,
-        })
-      )
-    ).toMatchObject({ outcome: "ignored", reason: "push_no_range" });
     expect(
       await applyInboundCodeChange(
         makeInput("pull_request", { ...prPayload, action: "closed" })

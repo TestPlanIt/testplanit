@@ -6,12 +6,15 @@ import { format } from "date-fns";
 import Papa from "papaparse";
 import { useCallback, useState } from "react";
 import { logDataExport } from "~/lib/services/auditClient";
-import type {
-  DrillDownContext,
-  DrillDownRecord,
+import {
+  DRILL_DOWN_MAX_PAGE_SIZE,
+  type DrillDownContext,
+  type DrillDownRecord,
 } from "~/lib/types/reportDrillDown";
 import { toHumanReadable } from "~/utils/duration";
+import { isResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { apiFetch } from "~/lib/basePath";
+import { releaseDownloadUrl } from "~/utils/releaseDownloadUrl";
 
 interface UseDrillDownExportProps {
   /** The drill-down context */
@@ -43,7 +46,7 @@ export function useDrillDownExport({
     async (ctx: DrillDownContext): Promise<DrillDownRecord[]> => {
       const allRecords: DrillDownRecord[] = [];
       let offset = 0;
-      const limit = 500; // Fetch in batches of 500
+      const limit = DRILL_DOWN_MAX_PAGE_SIZE;
       let hasMore = true;
 
       while (hasMore) {
@@ -78,7 +81,11 @@ export function useDrillDownExport({
    * Transform records to CSV format based on metric type
    */
   const transformRecordsToCSV = useCallback(
-    (records: DrillDownRecord[], metricId: string): Record<string, any>[] => {
+    (
+      records: DrillDownRecord[],
+      metricId: string,
+      resultFieldName?: string
+    ): Record<string, any>[] => {
       // Test execution records
       if (metricId === "testResults" || metricId === "passRate") {
         return records.map((record: any) => ({
@@ -97,6 +104,23 @@ export function useDrillDownExport({
             record.testRun?.configuration?.name || "",
           [t("common.fields.notes")]: record.notes
             ? JSON.stringify(record.notes)
+            : "",
+        }));
+      }
+
+      // A result field's figures: the results behind them, with their value
+      if (isResultFieldMetricId(metricId)) {
+        return records.map((record: any) => ({
+          [resultFieldName ?? t("common.fields.value")]:
+            typeof record.resultFieldValue === "number"
+              ? record.resultFieldValue
+              : "",
+          [t("common.fields.testCases")]:
+            record.testRunCase?.repositoryCase?.name || "",
+          [t("common.fields.testRuns")]: record.testRun?.name || "",
+          [t("common.fields.executedBy")]: record.executedBy?.name || "",
+          [t("common.fields.date")]: record.executedAt
+            ? format(new Date(record.executedAt), "yyyy-MM-dd HH:mm:ss")
             : "",
         }));
       }
@@ -371,7 +395,11 @@ export function useDrillDownExport({
       const allRecords = await fetchAllRecords(context);
 
       // Transform to CSV format
-      const csvData = transformRecordsToCSV(allRecords, context.metricId);
+      const csvData = transformRecordsToCSV(
+        allRecords,
+        context.metricId,
+        context.resultFieldName
+      );
 
       // Generate CSV using papaparse
       const csvString = Papa.unparse(csvData, {
@@ -392,7 +420,7 @@ export function useDrillDownExport({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(link.href);
+      releaseDownloadUrl(link.href);
 
       // Log export for audit trail
       void logDataExport({

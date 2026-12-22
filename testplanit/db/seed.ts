@@ -1,5 +1,6 @@
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
 import type { JsonValue } from "@zenstackhq/orm";
+import { DEFAULT_FIELD_GUIDANCE } from "~/lib/llm/fieldGuidanceDefaults";
 import { createRawDbClient } from "~/lib/rawDbClient";
 import { sql } from "kysely";
 
@@ -13,6 +14,7 @@ import {
   SYSTEM_AUTOMATION_USER_EMAIL,
   SYSTEM_AUTOMATION_USER_ID,
 } from "../lib/automationUser";
+import { moveCounterPast } from "./moveCounterPast";
 import { seedDemoProject } from "./seedDemoProject";
 import { seedFieldIcons } from "./seedFieldIcons";
 import { seedDefaultPromptConfig } from "./seedPromptConfig";
@@ -54,6 +56,8 @@ const userPermissions: {
   [ApplicationArea.ClosedSessions]: { canDelete: false }, // View only closed
   [ApplicationArea.SessionResults]: { canAddEdit: true, canDelete: true }, // Add/edit/delete results
   [ApplicationArea.Tags]: { canAddEdit: true }, // Allow adding tags
+  [ApplicationArea.Issues]: { canAddEdit: true }, // Create and link issues
+  [ApplicationArea.Datasets]: { canAddEdit: true }, // Edit dataset rows of parameterized cases
   [ApplicationArea.Alerts]: { canAddEdit: true }, // Create and manage your own alerts
 };
 
@@ -89,8 +93,19 @@ async function seedCoreData() {
     });
     const areas = Object.values(ApplicationArea);
     for (const area of areas) {
+      // Changing who can access a project is granted by a system admin, role
+      // by role; no seeded role starts with it.
+      const adminAreaPermissions =
+        area === ApplicationArea.ProjectAccessControl
+          ? {
+              canAddEdit: false,
+              canDelete: false,
+              canClose: false,
+              canApprove: false,
+            }
+          : adminPermissions;
       await db.rolePermission.create({
-        data: { roleId: adminRole.id, area, ...adminPermissions },
+        data: { roleId: adminRole.id, area, ...adminAreaPermissions },
       });
       await db.rolePermission.create({
         data: { roleId: userRole.id, area, ...getUserPermissionForArea(area) },
@@ -1125,11 +1140,22 @@ async function seedCaseFields(fieldTypeMap: any) {
   // the pool schedules them, so on a fresh database each field drew a
   // different autoincrement id from one seed run to the next. Seeding them in
   // order makes the ids follow the list above.
+  // Guidance is set only when the field is created: an administrator's own
+  // wording on an existing field is never replaced.
+  const seededGuidance: Record<string, string> = {
+    priority: DEFAULT_FIELD_GUIDANCE.priority,
+    description: DEFAULT_FIELD_GUIDANCE.description,
+  };
   for (const { displayName, systemName, typeName } of caseFieldsData) {
     await db.caseFields.upsert({
       where: { systemName },
       update: { typeId: fieldTypeMap[typeName] },
-      create: { displayName, systemName, typeId: fieldTypeMap[typeName] },
+      create: {
+        displayName,
+        systemName,
+        typeId: fieldTypeMap[typeName],
+        generationGuidance: seededGuidance[systemName] ?? null,
+      },
     });
   }
   console.log("Seeded case fields.");
@@ -1362,6 +1388,20 @@ async function seedWorkflows() {
       scope: "RUNS",
       workflowType: "DONE",
     },
+    // Holds test cases AI drafted that nobody has reviewed. Added switched
+    // off, for an admin to switch on. Existing installs get it from the
+    // ai_generated_state_backfill migration.
+    {
+      order: 0,
+      name: "AI-Generated",
+      icon: "bot",
+      color: "Blue",
+      isEnabled: false,
+      isDefault: false,
+      isAiDraft: true,
+      scope: "CASES",
+      workflowType: "NOT_STARTED",
+    },
     {
       order: 1,
       name: "Draft",
@@ -1459,6 +1499,7 @@ async function seedWorkflows() {
           isEnabled: workflow.isEnabled,
           isDefault: workflow.isDefault,
           requiresReview: false,
+          isAiDraft: "isAiDraft" in workflow && workflow.isAiDraft === true,
           scope: workflow.scope as WorkflowScope,
           workflowType: workflow.workflowType as
             "NOT_STARTED" | "IN_PROGRESS" | "DONE",
@@ -1466,6 +1507,9 @@ async function seedWorkflows() {
       });
     }
   }
+
+  // A workflow that an admin adds takes the next position.
+  await moveCounterPast(db, "Workflows", "order");
 }
 
 async function assignWorkflowsToAllProjects() {
@@ -1473,8 +1517,10 @@ async function assignWorkflowsToAllProjects() {
     where: { isDeleted: false },
     select: { id: true },
   });
+  // The AI draft state is given to projects while switched off, for an admin
+  // to switch on
   const workflows = await db.workflows.findMany({
-    where: { isDeleted: false, isEnabled: true },
+    where: { isDeleted: false, OR: [{ isEnabled: true }, { isAiDraft: true }] },
     select: { id: true, scope: true },
   });
   const assignments = await db.projectWorkflowAssignment.findMany({
@@ -1556,6 +1602,7 @@ async function seedMilestoneTypes() {
   );
 
   await Promise.all(milestoneTypePromises);
+  await moveCounterPast(db, "MilestoneTypes", "id");
 }
 
 // --- Failure classifications (failure triage catalogue) ---

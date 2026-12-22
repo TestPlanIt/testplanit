@@ -52,14 +52,14 @@ export function MatrixCell({
   caseId: number;
 }) {
   const t = useTranslations("projects.matrix");
-  const tCommon = useTranslations("common");
+  const tCoverage = useTranslations("requirements.coverage");
 
   if (!cell || cell.iterationCount === 0) {
     return (
       <div
         className="flex h-full w-full items-center justify-center text-muted-foreground/40"
         data-testid={`matrix-cell-not-run-${caseId}-${configId}-${rowIndex}`}
-        aria-label={tCommon("labels.untested")}
+        aria-label={tCoverage("statusNotRun")}
       >
         {"—"}
       </div>
@@ -81,13 +81,25 @@ export function MatrixCell({
           // use the themed `text-foreground` (default) so they render
           // legibly on both light and dark themes without competing
           // with the primary brand color.
-          className="flex h-full w-full items-center justify-center gap-2 hover:bg-primary/20 text-foreground"
+          className="flex h-full w-full items-center justify-center gap-2 text-foreground hover:bg-primary/20"
           data-testid={`matrix-cell-${caseId}-${cell.configId}-${cell.rowIndex}`}
           aria-label={summary}
         >
           <CountPip color={PIP_COLORS.passed} count={cell.pass} />
           <CountPip color={PIP_COLORS.failed} count={cell.fail} />
           <CountPip color={PIP_COLORS.untested} count={cell.notRun} />
+          {cell.other > 0 && (
+            <CountPip
+              color={
+                // The colour of the first such status in the cell.
+                cell.iterations
+                  .map((it) => (it.statusId ? statusMap[it.statusId] : null))
+                  .find((status) => status && isOtherStatus(status))
+                  ?.colorValue ?? PIP_COLORS.untested
+              }
+              count={cell.other}
+            />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-[28rem] p-0">
@@ -101,6 +113,10 @@ export function MatrixCell({
     </Popover>
   );
 }
+
+/** Neither passed, failed nor untested: Blocked or Skipped, for example. */
+const isOtherStatus = (status: StatusMapEntry) =>
+  !status.isSuccess && !status.isFailure && status.isCompleted;
 
 function CountPip({ color, count }: { color: string; count: number }) {
   return (

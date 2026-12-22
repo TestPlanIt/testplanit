@@ -59,7 +59,7 @@ export function registerRunsGet(
     {
       annotations: READS,
       description:
-        "Fetch a single test run with denormalized header (state/createdBy/configuration/milestone/tags/issues/testRunType), status-count rollup (counts sum to total), and the first 50 test cases inline (each with latestResult, a union of manual TestRunResults and automated JUnit results discriminated by `source`). Rollup source depends on testRunType: REGULAR runs count TestRunCases by execution status (`untested` = cases with no result, `total` = case count); automated runs (testRunType != REGULAR: JUNIT/TESTNG/XUNIT/NUNIT/MSTEST/MOCHA/CUCUMBER) count imported JUnit result ROWS by status — attempts, so retries count once per row and `total` is the attempt count, matching the web UI. Automated results live in JUnit suite tables — list them via testplanit_test_run_results_list({runId}); rows come back with source \"JUnit\". Inline testCases[].status is the junction row's status when set, falling back to latestResult.status (the automated-run junction rows never carry their own status). When the run has more than 50 cases, `testCasesNextCursor` is set; call testplanit_test_runs_cases_list with that cursor to fetch the rest.",
+        "Fetch a single test run with denormalized header (state/createdBy/configuration/milestone/tags/issues/testRunType), status-count rollup (statusCounts + untested sum to total), and the first 50 test cases inline (each with latestResult, a union of manual TestRunResults and automated JUnit results discriminated by `source`). Rollup source depends on testRunType: REGULAR runs count TestRunCases by execution status (`untested` = cases with no result, including the cases recorded with the Untested status, which is never a statusCounts entry; `total` = case count); automated runs (testRunType != REGULAR: JUNIT/TESTNG/XUNIT/NUNIT/MSTEST/MOCHA/CUCUMBER) count imported JUnit result ROWS by status — attempts, so retries count once per row and `total` is the attempt count, matching the web UI. Automated results live in JUnit suite tables — list them via testplanit_test_run_results_list({runId}); rows come back with source \"JUnit\". Inline testCases[].status is the junction row's status when set, falling back to latestResult.status (the automated-run junction rows never carry their own status). When the run has more than 50 cases, `testCasesNextCursor` is set; call testplanit_test_runs_cases_list with that cursor to fetch the rest.",
       inputSchema: {
         runId: z.number().int().positive(),
       },
@@ -97,10 +97,10 @@ export function registerRunsGet(
         // count JUnitTestResult rows (attempts — web-UI semantics; their
         // TestRunCases junction rows never carry a statusId).
         const isAutomated = isAutomatedRunType(raw.testRunType);
-        const { groups, nameById } = isAutomated
+        const { groups, names } = isAutomated
           ? await extractJunitStatusNames(input.runId, deps.env)
           : await extractStatusNames(input.runId, deps.env);
-        const rollup = computeStatusRollup(groups, nameById);
+        const rollup = computeStatusRollup(groups, names);
 
         const testCases = (raw.testCases ?? []).map(mapRunDetailTestCase);
         // if the run has more cases than fit inline AND the inline

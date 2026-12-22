@@ -6,6 +6,7 @@
  * `getAuthOptions()` builder behind the NextAuth route handler.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getRoutingContext } from "~/lib/db/routingContext";
 
 vi.hoisted(() => {
   process.env.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long";
@@ -251,6 +252,32 @@ describe.each(copies)("%s", (_name, load) => {
       userFindUniqueMock.mockResolvedValue(freshRow);
 
       expect((await sessionCallback()).user).toMatchObject({ id: account.id });
+    });
+
+    it("asks the primary before ending a session, so a replica behind on a new account cannot", async () => {
+      const readOnPrimary: boolean[] = [];
+      userFindUniqueMock.mockImplementation(async () => {
+        const onPrimary = getRoutingContext()?.forcePrimary === true;
+        readOnPrimary.push(onPrimary);
+        return onPrimary ? freshRow : null;
+      });
+
+      expect((await sessionCallback()).user).toMatchObject({ id: account.id });
+      expect(readOnPrimary).toEqual([false, true]);
+    });
+
+    it("ends the session when the primary agrees the account is gone", async () => {
+      userFindUniqueMock.mockResolvedValue(null);
+
+      expect(await sessionCallback()).toEqual({});
+      expect(userFindUniqueMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("reads the account once when the session stands", async () => {
+      userFindUniqueMock.mockResolvedValue(freshRow);
+
+      await sessionCallback();
+      expect(userFindUniqueMock).toHaveBeenCalledTimes(1);
     });
   });
 });

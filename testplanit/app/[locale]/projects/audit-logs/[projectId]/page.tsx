@@ -13,8 +13,7 @@ import {
 } from "@/components/ui/card";
 import { PageTitle, SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
-import { Button } from "@/components/ui/button";
-import { Download } from "lucide-react";
+import { ExportButton } from "@/components/ui/export-button";
 import { useTranslations } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -102,8 +101,8 @@ export default function ProjectAuditLogsPage() {
 
   if (!project) {
     return (
-      <Card className="flex flex-col w-full min-w-100 h-full">
-        <CardContent className="flex flex-col items-center justify-center h-full">
+      <Card className="flex h-full w-full min-w-100 flex-col">
+        <CardContent className="flex h-full flex-col items-center justify-center">
           <PageTitle className="mb-2">
             {tCommon("errors.projectNotFound")}
           </PageTitle>
@@ -124,20 +123,15 @@ export default function ProjectAuditLogsPage() {
               <CardTitle>{t("auditLogs")}</CardTitle>
               <HelpPopover helpKey="projectAuditLogs" />
             </SectionHeader>
-            <Button
+            <ExportButton
               variant="outline"
               onClick={() => exportState?.exportCsv()}
-              disabled={!exportState?.canExport || exportState?.isExporting}
+              isExporting={Boolean(exportState?.isExporting)}
+              disabled={!exportState?.canExport}
               aria-label={tAudit("exportCsv")}
-              className="group gap-0 transition-all duration-200 hover:gap-2"
-            >
-              <Download className="h-4 w-4" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
-                {exportState?.isExporting
-                  ? tCommon("actions.exportingPdf")
-                  : tAudit("exportCsv")}
-              </span>
-            </Button>
+              label={tAudit("exportCsv")}
+              labelOnHover
+            />
           </div>
           <CardDescription>
             <span className="flex items-center gap-2">

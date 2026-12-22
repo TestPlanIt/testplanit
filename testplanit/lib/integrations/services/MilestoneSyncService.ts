@@ -2,6 +2,7 @@ import { rawDb as defaultDb } from "@/lib/rawDb";
 import { SYSTEM_ACTOR_ID } from "~/lib/auditContext";
 import { publishMilestoneWakeUp } from "~/lib/live/publish";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { syncMilestoneToElasticsearch } from "~/services/milestoneSearch";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 import valkeyConnection from "../../valkey";
@@ -346,6 +347,54 @@ export class MilestoneSyncService {
   }
 
   /**
+   * Deleting an integration leaves the milestones it synced in place with
+   * no integration. When the same release or iteration is imported again
+   * through another integration, attach that milestone to it so the shell
+   * upsert lands on it instead of adding a second.
+   *
+   * The same artifact means the same project, external id and kind, and the
+   * same URL. A tracker that gives its milestones no URL is matched on the
+   * name instead.
+   */
+  private async _reconnectUnlinkedMilestone(
+    db: DbClient,
+    integrationId: number,
+    projectId: number,
+    ext: ExternalMilestone
+  ): Promise<boolean> {
+    if (
+      typeof db.milestones?.findFirst !== "function" ||
+      typeof db.milestones?.updateMany !== "function"
+    ) {
+      return false;
+    }
+    const candidate = await db.milestones.findFirst({
+      where: {
+        projectId,
+        integrationId: null,
+        externalId: ext.id,
+        externalKind: ext.kind,
+        ...(ext.url
+          ? { externalUrl: ext.url }
+          : { externalUrl: null, name: ext.name }),
+      },
+      orderBy: [{ isDeleted: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (!candidate) return false;
+    try {
+      const { count } = await db.milestones.updateMany({
+        where: { id: candidate.id, integrationId: null },
+        data: { integrationId },
+      });
+      return count > 0;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) return false;
+      throw error;
+    }
+  }
+
+  /**
    * Idempotent shell upsert on `[externalId, integrationId, projectId]` —
    * the ONLY write path through the new `@deny('update', integrationId !=
    * null)` locks (raw db, per Shared Patterns "Raw-db write path bypassing
@@ -370,7 +419,7 @@ export class MilestoneSyncService {
     // `SyncService.upsertIssueFromExternal`'s `db.issue?.findUnique` guard):
     // some db clients/mocks expose `milestones.findFirst`/`upsert` but omit
     // `findUnique` — absence reads as "not found" rather than throwing.
-    const existing =
+    const findExisting = async () =>
       typeof db.milestones?.findUnique === "function"
         ? await db.milestones.findUnique({
             where: {
@@ -383,6 +432,18 @@ export class MilestoneSyncService {
             select: { id: true },
           })
         : null;
+    let existing = await findExisting();
+    if (
+      !existing &&
+      (await this._reconnectUnlinkedMilestone(
+        db,
+        integrationId,
+        projectId,
+        ext
+      ))
+    ) {
+      existing = await findExisting();
+    }
 
     const row = await db.milestones.upsert({
       where: {
@@ -480,8 +541,8 @@ export class MilestoneSyncService {
    *      badge for manual_unlink (D-11). manual_unlink must NEVER collapse
    *      into "deleted".
    *   3. `MilestoneIssue` rows for this milestone with `source: "SYNCED"`
-   *      flip to `source: "MANUAL"` (D-05) — MANUAL-is-sticky semantics
-   *      (Phase 18 D-11) now govern every link.
+   *      flip to `source: "MANUAL"` (D-05): with no tracker to follow, every
+   *      link is the user's to keep or remove.
    *
    * Idempotent: calling this on an already-detached milestone is a clean
    * no-op success, mirroring the existing `isDeleted` tombstone
@@ -619,9 +680,10 @@ export class MilestoneSyncService {
    * milestone-private issue writer) and SYNCED-linking it via the raw db
    * client (D-10 — the enhanced client's `@deny('create,delete', source ==
    * SYNCED)` would block this write, which is the point). Departed SYNCED
-   * members lose their link (Issue row kept); MANUAL links are never
-   * created, deleted, or downgraded (D-11 — the upsert's `update: {}` and
-   * the deleteMany's `source: "SYNCED"` scope both enforce this).
+   * members lose their link (Issue row kept). A MANUAL link whose issue the
+   * tracker lists becomes SYNCED and follows the tracker from then on; a
+   * MANUAL link whose issue the tracker does not list is never created,
+   * changed or deleted here (the deleteMany's `source: "SYNCED"` scope).
    *
    * Callers guard on `adapter.getMilestoneIssues` before calling this — a
    * missing method (non-membership / DC no-op) is a clean skip, not an
@@ -689,9 +751,9 @@ export class MilestoneSyncService {
             milestoneId_issueId: { milestoneId, issueId },
           },
           create: { milestoneId, issueId, source: "SYNCED" },
-          // Never touches an existing row's source — a pre-existing MANUAL
-          // link stays MANUAL (D-11).
-          update: {},
+          // A link made by hand becomes the tracker's once the tracker
+          // lists the issue, so it also leaves with the issue.
+          update: { source: "SYNCED" },
         });
       }
 
@@ -703,8 +765,9 @@ export class MilestoneSyncService {
 
     // 2. Reconcile departures: any currently-SYNCED link whose issue is no
     //    longer among the tracker's current members gets its link removed
-    //    (the Issue row itself is untouched). MANUAL links are structurally
-    //    excluded by the `source: "SYNCED"` filter below (D-11). Guarded
+    //    (the Issue row itself is untouched). MANUAL links, which by now are
+    //    only those of issues the tracker does not list, are structurally
+    //    excluded by the `source: "SYNCED"` filter below. Guarded
     //    the same way as the `findUnique` pre-checks above — some test
     //    doubles omit `findMany` on this model when a test only exercises
     //    the import/link-creation half of the contract, not departures.
@@ -725,9 +788,9 @@ export class MilestoneSyncService {
         : [];
     const departedIds = syncedLinks
       // Defensive re-filter on `source === "SYNCED"` in application code,
-      // not just the query's `where` clause — belt-and-suspenders for
-      // D-11 (MANUAL links must never enter the deleted set even if a
-      // caller-supplied db client's findMany doesn't honor `where`).
+      // not just the query's `where` clause: MANUAL links must never enter
+      // the deleted set even if a caller-supplied db client's findMany
+      // doesn't honor `where`.
       .filter(
         (link: any) =>
           link.source === "SYNCED" &&
@@ -1141,17 +1204,7 @@ export class MilestoneSyncService {
 
       for (const ext of targets) {
         try {
-          const existing = await db.milestones.findUnique({
-            where: {
-              externalId_integrationId_projectId: {
-                externalId: ext.id,
-                integrationId,
-                projectId,
-              },
-            },
-            select: { id: true },
-          });
-          const { id: milestoneId } = await this._upsertMilestoneShell(
+          const { id: milestoneId, created } = await this._upsertMilestoneShell(
             db,
             integrationId,
             projectId,
@@ -1159,10 +1212,10 @@ export class MilestoneSyncService {
             createdById,
             ext
           );
-          if (existing) {
-            updated++;
-          } else {
+          if (created) {
             imported++;
+          } else {
+            updated++;
           }
 
           // First-time (and every subsequent) import links members

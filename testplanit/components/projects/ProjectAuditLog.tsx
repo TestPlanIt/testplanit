@@ -2,6 +2,11 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { ColumnSelection } from "@/components/tables/ColumnSelection";
 import { Filter } from "@/components/tables/Filter";
@@ -30,6 +35,7 @@ import { groupAuditRows } from "~/lib/audit/groupAuditRows";
 import { SYSTEM_ACTOR_ID } from "~/lib/auditContextConstants";
 import { logDataExport } from "~/lib/services/auditClient";
 import { apiFetch } from "~/lib/basePath";
+import { releaseDownloadUrl } from "~/utils/releaseDownloadUrl";
 
 // Rows fetched per scroll page — matches the admin audit-log surface: audit
 // rows are cheap (heavy Json columns excluded) and operationId grouping can
@@ -71,6 +77,9 @@ export function ProjectAuditLog({
   const debouncedSearchString = useDebounce(searchString, 500);
   // Every filter below is additive: an empty selection means "no filter", so
   // the picker placeholder reads "All …".
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [actionFilter, setActionFilter] = useState<AuditAction[]>([]);
   const [entityTypeFilter, setEntityTypeFilter] = useState<string[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<AuditLogUserOption[]>([]);
@@ -370,7 +379,7 @@ export function ProjectAuditLog({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      releaseDownloadUrl(url);
 
       await logDataExport({
         exportType: "CSV",
@@ -466,7 +475,14 @@ export function ProjectAuditLog({
       />
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div
+        ref={filterRowRef}
+        className={
+          isFilterRowNarrow
+            ? "flex items-center gap-2 [&>:first-child]:min-w-0 [&>:first-child]:flex-1"
+            : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+        }
+      >
         <div>
           <Label className="sr-only">{t("timeRange")}</Label>
           <Form {...dateForm}>
@@ -474,78 +490,88 @@ export function ProjectAuditLog({
           </Form>
         </div>
 
-        <div data-testid="project-audit-log-action-filter">
-          <Label className="sr-only">{t("filterAction")}</Label>
-          <MultiAsyncCombobox<AuditAction>
-            value={actionFilter}
-            onValueChange={setActionFilter}
-            fetchOptions={fetchActionOptions}
-            getOptionValue={(action) => action}
-            getOptionLabel={formatAuditAction}
-            renderOption={(action) => (
-              <span className="truncate">{formatAuditAction(action)}</span>
-            )}
-            placeholder={t("allActions")}
-            pageSize={FILTER_PAGE_SIZE}
-          />
-        </div>
+        <CollapsibleFilters
+          collapsed={isFilterRowNarrow}
+          active={[
+            actionFilter.length > 0,
+            entityTypeFilter.length > 0,
+            selectedUsers.length > 0,
+          ]}
+          testIdPrefix="project-audit-log"
+        >
+          <div data-testid="project-audit-log-action-filter">
+            <Label className="sr-only">{t("filterAction")}</Label>
+            <MultiAsyncCombobox<AuditAction>
+              value={actionFilter}
+              onValueChange={setActionFilter}
+              fetchOptions={fetchActionOptions}
+              getOptionValue={(action) => action}
+              getOptionLabel={formatAuditAction}
+              renderOption={(action) => (
+                <span className="truncate">{formatAuditAction(action)}</span>
+              )}
+              placeholder={t("allActions")}
+              pageSize={FILTER_PAGE_SIZE}
+            />
+          </div>
 
-        <div>
-          <Label className="sr-only">{t("filterEntityType")}</Label>
-          <MultiAsyncCombobox<string>
-            value={entityTypeFilter}
-            onValueChange={setEntityTypeFilter}
-            fetchOptions={fetchEntityTypeOptions}
-            getOptionValue={(entityType) => entityType}
-            getOptionLabel={(entityType) => entityType}
-            renderOption={(entityType) => (
-              <span className="truncate">{entityType}</span>
-            )}
-            placeholder={t("allEntityTypes")}
-            pageSize={FILTER_PAGE_SIZE}
-          />
-        </div>
+          <div>
+            <Label className="sr-only">{t("filterEntityType")}</Label>
+            <MultiAsyncCombobox<string>
+              value={entityTypeFilter}
+              onValueChange={setEntityTypeFilter}
+              fetchOptions={fetchEntityTypeOptions}
+              getOptionValue={(entityType) => entityType}
+              getOptionLabel={(entityType) => entityType}
+              renderOption={(entityType) => (
+                <span className="truncate">{entityType}</span>
+              )}
+              placeholder={t("allEntityTypes")}
+              pageSize={FILTER_PAGE_SIZE}
+            />
+          </div>
 
-        <div>
-          <Label className="sr-only">{tCommon("access.user")}</Label>
-          <MultiAsyncCombobox<AuditLogUserOption>
-            value={selectedUsers}
-            onValueChange={setSelectedUsers}
-            fetchOptions={fetchUserOptions}
-            getOptionValue={(u) => u.userId}
-            getOptionLabel={(u) =>
-              u.userId === SYSTEM_ACTOR_ID
-                ? t("systemActor")
-                : u.userName || u.userEmail || u.userId
-            }
-            placeholder={t("allUsers")}
-            pageSize={FILTER_PAGE_SIZE}
-            renderOption={(u) => {
-              const isSystem = u.userId === SYSTEM_ACTOR_ID;
-              const primary = isSystem
-                ? t("systemActor")
-                : u.userName || u.userEmail || u.userId;
-              const secondary =
-                !isSystem && u.userName && u.userEmail ? u.userEmail : null;
-              return (
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    {primary}
-                  </span>
-                  {secondary && (
-                    <span className="truncate text-xs text-muted-foreground">
-                      {secondary}
+          <div>
+            <Label className="sr-only">{tCommon("access.user")}</Label>
+            <MultiAsyncCombobox<AuditLogUserOption>
+              value={selectedUsers}
+              onValueChange={setSelectedUsers}
+              fetchOptions={fetchUserOptions}
+              getOptionValue={(u) => u.userId}
+              getOptionLabel={(u) =>
+                u.userId === SYSTEM_ACTOR_ID
+                  ? t("systemActor")
+                  : u.userName || u.userEmail || u.userId
+              }
+              placeholder={t("allUsers")}
+              pageSize={FILTER_PAGE_SIZE}
+              renderOption={(u) => {
+                const isSystem = u.userId === SYSTEM_ACTOR_ID;
+                const primary = isSystem
+                  ? t("systemActor")
+                  : u.userName || u.userEmail || u.userId;
+                const secondary =
+                  !isSystem && u.userName && u.userEmail ? u.userEmail : null;
+                return (
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {primary}
                     </span>
-                  )}
-                </div>
-              );
-            }}
-          />
-        </div>
+                    {secondary && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {secondary}
+                      </span>
+                    )}
+                  </div>
+                );
+              }}
+            />
+          </div>
+        </CollapsibleFilters>
       </div>
 
       {/* Controls Row */}
-      <div className="flex justify-between items-center">
+      <div className="flex items-center justify-between">
         <ColumnSelection
           key="project-audit-logs-column-selection"
           storageKey="project-audit-logs"

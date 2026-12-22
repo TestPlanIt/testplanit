@@ -26,7 +26,6 @@ export const API_CATEGORIES = {
     description:
       "Authentication, file uploads, imports, and other custom endpoints",
     tags: [
-      "Authentication",
       "File Upload",
       "JUnit Import",
       "Search",

@@ -1,11 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 const mocks = vi.hoisted(() => ({
   session: vi.fn(),
   permission: vi.fn(),
   testRun: vi.fn(),
   testRunResult: vi.fn(),
   testCase: vi.fn(),
+  issue: vi.fn(),
+  integration: vi.fn(),
+  refresh: vi.fn(),
   service: {
     linkTestRunToJiraIssue: vi.fn(),
     unlinkTestRunFromJiraIssue: vi.fn(),
@@ -22,7 +41,12 @@ vi.mock("~/lib/db", () => ({
     testRuns: { findFirst: mocks.testRun },
     testRunResults: { findFirst: mocks.testRunResult },
     repositoryCases: { findFirst: mocks.testCase },
+    issue: { findFirst: mocks.issue },
+    integration: { findUnique: mocks.integration },
   },
+}));
+vi.mock("@/lib/integrations/services/SyncService", () => ({
+  syncService: { performIssueRefresh: mocks.refresh },
 }));
 vi.mock("~/lib/services/areaPermission", () => ({
   userHasAreaPermission: mocks.permission,
@@ -52,6 +76,59 @@ describe("/api/integrations/jira/link-issue", () => {
       testRun: { projectId: 7, isCompleted: false },
     });
     mocks.testCase.mockResolvedValue({ projectId: 7 });
+    mocks.issue.mockResolvedValue(null);
+    mocks.integration.mockResolvedValue({ provider: "GITLAB" });
+    mocks.refresh.mockResolvedValue({ success: true });
+    issueAccess.mayEdit = true;
+  });
+
+  describe("an issue linked for the first time", () => {
+    // The sync is started without being awaited.
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it("is synced once, so its type and status show without waiting for a hover", async () => {
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.refresh).toHaveBeenCalledTimes(1);
+      expect(mocks.refresh).toHaveBeenCalledWith("user-1", 3, "10001", {
+        minFreshnessSeconds: Number.POSITIVE_INFINITY,
+      });
+    });
+
+    it("is not synced for a Simple URL integration, which has no tracker", async () => {
+      mocks.integration.mockResolvedValue({ provider: "SIMPLE_URL" });
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
+    it("stays linked when the sync fails", async () => {
+      mocks.refresh.mockRejectedValue(new Error("tracker down"));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.service.linkTestRunToJiraIssue).toHaveBeenCalled();
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
+    });
+
+    it("is not synced when the link is refused", async () => {
+      mocks.permission.mockResolvedValue(false);
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(403);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
   });
 
   // The service writes through the unrestricted client, so the route decides
@@ -87,6 +164,58 @@ describe("/api/integrations/jira/link-issue", () => {
       "canAddEdit"
     );
     expect(mocks.service.unlinkTestCaseFromJiraIssue).not.toHaveBeenCalled();
+  });
+
+  describe("without Add/Edit on Issues", () => {
+    beforeEach(() => {
+      issueAccess.mayEdit = false;
+    });
+
+    it("refuses to link an issue", async () => {
+      const response = await call(POST, { ...link, testRunId: 42 });
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error:
+          "You do not have permission to add or edit issues in this project.",
+      });
+      expect(mocks.service.linkTestRunToJiraIssue).not.toHaveBeenCalled();
+    });
+
+    it("refuses to unlink an issue", async () => {
+      const response = await call(DELETE, {
+        jiraIssueId: "10001",
+        testCaseId: 5,
+      });
+
+      expect(response.status).toBe(403);
+      expect(mocks.service.unlinkTestCaseFromJiraIssue).not.toHaveBeenCalled();
+    });
+
+    it("still links an issue kept as a requirement", async () => {
+      mocks.issue.mockResolvedValue({ isRequirement: true });
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+
+      expect(response.status).toBe(200);
+      expect(mocks.issue).toHaveBeenCalledWith({
+        where: { externalId: "10001", integrationId: 3 },
+        select: { isRequirement: true },
+      });
+      expect(mocks.service.linkTestRunToJiraIssue).toHaveBeenCalled();
+    });
+
+    it("still unlinks a requirement", async () => {
+      mocks.issue.mockResolvedValue({ isRequirement: true });
+
+      const response = await call(DELETE, {
+        jiraIssueId: "10001",
+        testCaseId: 5,
+      });
+
+      expect(response.status).toBe(200);
+      expect(mocks.service.unlinkTestCaseFromJiraIssue).toHaveBeenCalled();
+    });
   });
 
   it("answers 404 for a record that does not exist or is in the trash", async () => {

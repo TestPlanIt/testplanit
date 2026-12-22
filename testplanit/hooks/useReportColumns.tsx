@@ -15,7 +15,12 @@ import {
 import { hasMessage, metricLabelKey } from "~/lib/constants/reportLabelKeys";
 import { toHumanReadable } from "~/utils/duration";
 import { getDateFnsLocale } from "~/utils/locales";
-import { metricUnit } from "~/utils/metricUnits";
+import {
+  formatNumberMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
+import { parseResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { getUserIdFromRow } from "~/utils/reportUtils";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
 import type { DateGrouping } from "~/lib/reports/dateGrouping";
@@ -178,6 +183,31 @@ export function useReportColumns(
           }}
         />
       );
+    };
+
+    const renderOutcomeValue = (value: any) => (
+      <span>
+        {value?.id === "true"
+          ? t("common.fields.success")
+          : value?.id === "false"
+            ? t("reports.metrics.failed")
+            : value?.name || tCommon("labels.unknown")}
+      </span>
+    );
+    // Dimensions with no display of their own show the name on the row; the
+    // accessor only exposes the id.
+    const renderNamedValue = (value: any) => {
+      if (value && typeof value === "object") {
+        const isNone = value.id === null && value.name === "None";
+        return (
+          <span>
+            {isNone
+              ? tCommon("access.none")
+              : value.name || value.title || tCommon("labels.unknown")}
+          </span>
+        );
+      }
+      return <span>{value || tCommon("labels.unknown")}</span>;
     };
 
     const columns: any[] = [];
@@ -561,16 +591,10 @@ export function useReportColumns(
                   <span>{repoData?.name || tCommon("labels.unknown")}</span>
                 );
               }
+              case "outcome":
+                return renderOutcomeValue(info.row.original[dimensionId]);
               default:
-                // Generic display for other dimension types
-                return (
-                  <span>
-                    {value?.name ||
-                      value?.title ||
-                      value ||
-                      tCommon("labels.unknown")}
-                  </span>
-                );
+                return renderNamedValue(info.row.original[dimensionId]);
             }
           },
           aggregatedCell: (info) => {
@@ -735,6 +759,14 @@ export function useReportColumns(
                 multipleValuesLabel
               );
             }
+            if (dimensionId === "outcome") {
+              return getAggregatedDimensionDisplay(
+                info.row.subRows,
+                (subRow) => subRow.original[dimensionId],
+                renderOutcomeValue,
+                multipleValuesLabel
+              );
+            }
             if (dimensionId === "rootCause") {
               return getAggregatedDimensionDisplay(
                 info.row.subRows,
@@ -861,17 +893,7 @@ export function useReportColumns(
             return getAggregatedDimensionDisplay(
               info.row.subRows,
               (subRow) => subRow.original[dimensionId],
-              (value) => {
-                // Generic display for other dimension types
-                return (
-                  <span>
-                    {value?.name ||
-                      value?.title ||
-                      value ||
-                      tCommon("labels.unknown")}
-                  </span>
-                );
-              },
+              renderNamedValue,
               multipleValuesLabel
             );
           },
@@ -911,9 +933,18 @@ export function useReportColumns(
     metrics.forEach((metricId) => {
       // Get translated metric label
       // Some metric labels live on shared keys (see METRIC_LABEL_KEYS).
-      const metricLabel = hasMessage(t, metricLabelKey(metricId))
-        ? t(metricLabelKey(metricId) as any)
-        : tReportsMetrics(metricId as any) || metricId;
+      // Find the metric option to get the apiLabel
+      const metricOption = metricOptions?.find((m) => m.value === metricId);
+      const apiLabel = metricOption?.apiLabel;
+
+      // A result field metric has no message of its own: its label is built
+      // from the field's name when the options are loaded.
+      const resultFieldMetric = parseResultFieldMetricId(metricId);
+      const metricLabel = resultFieldMetric
+        ? (metricOption?.label ?? metricId)
+        : hasMessage(t, metricLabelKey(metricId))
+          ? t(metricLabelKey(metricId) as any)
+          : tReportsMetrics(metricId as any) || metricId;
 
       // Unit metadata wins; the id/label heuristics only classify metrics
       // that aren't in the units map (custom presets), so renaming a metric
@@ -947,6 +978,8 @@ export function useReportColumns(
           : metricId === "lastActiveDate" || metricLabel.includes("Date");
       // Currency has no label heuristic — only the units map classifies it.
       const isCurrencyMetric = unit === "currency";
+      // A plain number with decimals (a result field's figure).
+      const isNumberMetric = unit === "number";
       const formatCurrency = (amount: number) =>
         amount.toLocaleString(locale, {
           style: "currency",
@@ -959,10 +992,6 @@ export function useReportColumns(
 
       // Get help key for this metric using the helper function
       const helpKey = getMetricHelpKey(metricId);
-
-      // Find the metric option to get the apiLabel
-      const metricOption = metricOptions?.find((m) => m.value === metricId);
-      const apiLabel = metricOption?.apiLabel;
 
       // Map specific metric IDs to their labels used in the data
       // Use apiLabel if available, otherwise fall back to the hardcoded mapping
@@ -997,36 +1026,102 @@ export function useReportColumns(
           enableGrouping: false, // Metrics should not be groupable
           aggregationFn: "sum", // Default to sum for metrics
           aggregatedCell: (info) => {
-            // For aggregated rows, sum up the values from subRows
             const subRows = info.row.subRows;
             if (!subRows || subRows.length === 0) {
               return info.getValue();
             }
 
-            const total = subRows.reduce((sum: number, subRow: any) => {
-              const value = subRow.getValue(metricId);
-              return sum + (typeof value === "number" ? value : 0);
-            }, 0);
+            // The server sends a group's total where its rows do not add up
+            // to it, such as a test run counted in two of them. Otherwise
+            // the total is their sum.
+            const exactTotal =
+              subRows[0].original?.groupTotals?.[metricAccessor];
+            const total: number =
+              typeof exactTotal === "number"
+                ? exactTotal
+                : subRows.reduce((sum: number, subRow: any) => {
+                    const value = subRow.getValue(metricId);
+                    return sum + (typeof value === "number" ? value : 0);
+                  }, 0);
 
-            // For percentages, average the sub-rows that have a rate; a
-            // null rate means "no population", so it neither counts as 0%
-            // nor dilutes the average, and an all-null group shows "—".
+            // The earliest "first" and the latest "last" of the group.
+            if (isDateMetric) {
+              const times = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter(Boolean)
+                .map((value: any) => new Date(value).getTime());
+              if (times.length === 0) return <span>-</span>;
+              const time =
+                metricId === "firstCaseCreated"
+                  ? Math.min(...times)
+                  : Math.max(...times);
+              return (
+                <RelativeTimeTooltip
+                  date={new Date(time).toISOString()}
+                  dateFnsLocale={dateFnsLocale}
+                />
+              );
+            }
+
+            // Spans overlap, so only the server can tell the group's span.
+            // A report saved without it shows "—".
+            if (SPAN_METRICS.has(metricId)) {
+              const spans = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter((v: unknown): v is number => typeof v === "number");
+              const span = exactTotal ?? (spans.length === 1 ? spans[0] : null);
+              return (
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
+                  {span ?? "\u2014"}
+                </span>
+              );
+            }
+
+            // A group's minimum and maximum follow from its rows. Its
+            // average, median and percentile do not (the rows rest on
+            // different numbers of results), so those show "—".
+            if (isNumberMetric) {
+              const values = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter((v: unknown): v is number => typeof v === "number");
+              const figure = resultFieldMetric?.aggregate;
+              const grouped =
+                values.length === 0
+                  ? null
+                  : figure === "min"
+                    ? Math.min(...values)
+                    : figure === "max"
+                      ? Math.max(...values)
+                      : null;
+              return (
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
+                  {formatNumberMetric(grouped, locale)}
+                </span>
+              );
+            }
+
+            // The server sends a group's own rate. A report saved without it
+            // averages the sub-rows that have one; a null rate means "no
+            // population", so it neither counts as 0% nor dilutes the
+            // average, and an all-null group shows "—".
             if (isPercentMetric) {
               const rates = subRows
                 .map((subRow: any) => subRow.getValue(metricId))
                 .filter((v: unknown): v is number => typeof v === "number");
               if (rates.length === 0) {
                 return (
-                  <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full">
+                  <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                     {"\u2014"}
                   </span>
                 );
               }
               const avg =
-                rates.reduce((sum: number, v: number) => sum + v, 0) /
-                rates.length;
+                typeof exactTotal === "number"
+                  ? exactTotal
+                  : rates.reduce((sum: number, v: number) => sum + v, 0) /
+                    rates.length;
               return (
-                <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full">
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                   {avg.toFixed(1)}
                   {"%"}
                 </span>
@@ -1047,7 +1142,7 @@ export function useReportColumns(
 
               if (total === 0) {
                 return (
-                  <span className="inline-flex items-center px-2 py-1 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
                     -
                   </span>
                 );
@@ -1061,7 +1156,7 @@ export function useReportColumns(
               });
               if (!isAverage) {
                 return (
-                  <span className="inline-flex items-center px-2 py-1 text-xs bg-primary/10 text-primary rounded-full font-bold">
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
                     {humanReadableDuration}
                   </span>
                 );
@@ -1070,7 +1165,7 @@ export function useReportColumns(
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span
-                      className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-primary/10 text-primary rounded-full font-bold"
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary"
                       data-testid="grouped-duration-total"
                     >
                       <span aria-hidden="true">{"Σ"}</span>
@@ -1084,16 +1179,20 @@ export function useReportColumns(
               );
             }
 
-            // Format averageSteps to 2 decimal places (calculate average for aggregated rows)
+            // Average steps, to 2 decimal places: the group's own average, or
+            // the average of its rows for a report saved without one.
             if (
               metricId === "averageSteps" ||
               metricId === "avgStepsPerCase" ||
               metricLabel.includes("Average Steps per Case") ||
               metricLabel.includes("Avg. Steps per Case")
             ) {
-              const avg = subRows.length > 0 ? total / subRows.length : 0;
+              const avg =
+                typeof exactTotal === "number"
+                  ? exactTotal
+                  : total / subRows.length;
               return (
-                <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full">
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                   {avg.toFixed(2)}
                 </span>
               );
@@ -1101,7 +1200,7 @@ export function useReportColumns(
 
             if (isCurrencyMetric) {
               return (
-                <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full">
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                   {formatCurrency(total)}
                 </span>
               );
@@ -1109,7 +1208,7 @@ export function useReportColumns(
 
             // Default numeric display - show sum
             return (
-              <span className="inline-flex items-center px-2 py-1 text-xs font-bold rounded-full">
+              <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                 {total}
               </span>
             );
@@ -1136,7 +1235,7 @@ export function useReportColumns(
               // can't be mistaken for an all-failed 0%.
               if (value === null || value === undefined) {
                 return (
-                  <span className="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full">
+                  <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                     {"\u2014"}
                   </span>
                 );
@@ -1146,9 +1245,9 @@ export function useReportColumns(
 
               return (
                 <span
-                  className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${
+                  className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
                     isClickable
-                      ? "text-primary hover:underline cursor-pointer"
+                      ? "cursor-pointer text-primary hover:underline"
                       : ""
                   }`}
                   onClick={isClickable ? handleClick : undefined}
@@ -1165,7 +1264,7 @@ export function useReportColumns(
               // Display "-" for zero duration values
               if (timeValue === 0) {
                 return (
-                  <span className="inline-flex items-center px-2 py-1 text-xs font-medium bg-primary/10 text-primary rounded-full">
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
                     -
                   </span>
                 );
@@ -1182,14 +1281,42 @@ export function useReportColumns(
 
               return (
                 <span
-                  className={`inline-flex items-center px-2 py-1 text-xs font-medium bg-primary/10 rounded-full ${
+                  className={`inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-medium ${
                     isClickable
-                      ? "text-primary hover:underline cursor-pointer"
+                      ? "cursor-pointer text-primary hover:underline"
                       : "text-primary"
                   }`}
                   onClick={isClickable ? handleClick : undefined}
                 >
                   {humanReadableDuration}
+                </span>
+              );
+            }
+
+            if (isNumberMetric) {
+              // Null means no result in the group has a value.
+              const hasValue = typeof value === "number";
+              const isClickable = onMetricClick && hasValue;
+              return (
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                    isClickable
+                      ? "cursor-pointer text-primary hover:underline"
+                      : ""
+                  }`}
+                  onClick={
+                    isClickable
+                      ? () =>
+                          onMetricClick({
+                            metricId,
+                            metricLabel,
+                            metricValue: value as number,
+                            row: info.row.original,
+                          })
+                      : undefined
+                  }
+                >
+                  {formatNumberMetric(value, locale)}
                 </span>
               );
             }
@@ -1209,9 +1336,9 @@ export function useReportColumns(
               const isClickable = onMetricClick && numericValue > 0;
               return (
                 <span
-                  className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${
+                  className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
                     isClickable
-                      ? "text-primary hover:underline cursor-pointer"
+                      ? "cursor-pointer text-primary hover:underline"
                       : ""
                   }`}
                   onClick={isClickable ? handleClick : undefined}
@@ -1231,9 +1358,9 @@ export function useReportColumns(
               const isClickable = onMetricClick && numericValue > 0;
               return (
                 <span
-                  className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${
+                  className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
                     isClickable
-                      ? "text-primary hover:underline cursor-pointer"
+                      ? "cursor-pointer text-primary hover:underline"
                       : ""
                   }`}
                   onClick={isClickable ? handleClick : undefined}
@@ -1247,9 +1374,9 @@ export function useReportColumns(
             const isClickable = onMetricClick && numericValue > 0;
             return (
               <span
-                className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${
+                className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
                   isClickable
-                    ? "text-primary hover:underline cursor-pointer"
+                    ? "cursor-pointer text-primary hover:underline"
                     : ""
                 }`}
                 onClick={isClickable ? handleClick : undefined}

@@ -250,7 +250,10 @@ export async function syncProjectTestRunsToElasticsearch(
   }
 
   try {
-    const bulkResponse = await client.bulk({ body: bulkBody, refresh: true });
+    const bulkResponse = await client.bulk({
+      operations: bulkBody,
+      refresh: true,
+    });
 
     if (bulkResponse.errors) {
       const errorItems = bulkResponse.items.filter(

@@ -1,4 +1,8 @@
 import { DateFormatter } from "@/components/DateFormatter";
+import {
+  ConnectionAvailabilityDisplay,
+  ConnectionAvailabilityHeader,
+} from "@/components/tables/ConnectionAvailabilityDisplay";
 import { ProjectListDisplay } from "@/components/tables/ProjectListDisplay";
 import { Badge } from "@/components/ui/badge";
 import type { Integration } from "~/zenstack/models";
@@ -8,7 +12,14 @@ import { MantisBTIcon } from "@/components/shared/mantisbt-icon";
 import { Link, Plug } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
-import { siClickup, siGithub, siGitlab, siJira, siRedmine } from "simple-icons";
+import {
+  siClickup,
+  siGithub,
+  siGitlab,
+  siJira,
+  siOpenproject,
+  siRedmine,
+} from "simple-icons";
 import { AuthorizeIntegrationButton } from "./AuthorizeIntegrationButton";
 import { DeleteIntegrationButton } from "./DeleteIntegrationButton";
 import { EditIntegrationButton } from "./EditIntegrationButton";
@@ -22,7 +33,7 @@ const providerIcons: Record<string, React.ReactNode> = {
     </svg>
   ),
   GITHUB: (
-    <div className="h-4 w-4 rounded bg-gray-900 dark:bg-gray-700 flex items-center justify-center">
+    <div className="flex h-4 w-4 items-center justify-center rounded bg-gray-900 dark:bg-gray-700">
       <svg viewBox="0 0 24 24" className="h-3 w-3" fill="white">
         <path d={siGithub.path} />
       </svg>
@@ -54,10 +65,21 @@ const providerIcons: Record<string, React.ReactNode> = {
       <path d={siClickup.path} />
     </svg>
   ),
+  OPENPROJECT: (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 text-[#0770B8]"
+      fill="currentColor"
+    >
+      <path d={siOpenproject.path} />
+    </svg>
+  ),
 };
 
 export interface ExtendedIntegration extends Integration {
   projectIntegrations?: { projectId: number }[];
+  /** The projects on the integration's list, when it is limited. */
+  grants?: { projectId: number }[];
 }
 
 export const useColumns = (
@@ -98,7 +120,7 @@ export const useColumns = (
               ? String((settings as Record<string, unknown>).platform)
               : undefined;
           return (
-            <div className="bg-primary-foreground flex items-center gap-2">
+            <div className="flex items-center gap-2 bg-primary-foreground">
               {provider === "GITEA" ? (
                 <GiteaPlatformIcon platform={platform} className="h-4 w-4" />
               ) : (
@@ -117,9 +139,11 @@ export const useColumns = (
         enableResizing: true,
         size: 200,
         cell: ({ row }) => (
-          <div className="flex items-center gap-1">
-            <Plug className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">{row.original.name}</span>
+          <div className="flex min-w-0 items-center gap-1">
+            <Plug className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="truncate font-medium" title={row.original.name}>
+              {row.original.name}
+            </span>
           </div>
         ),
       },
@@ -180,6 +204,19 @@ export const useColumns = (
 
           return <ProjectListDisplay projects={projects} usePopover={true} />;
         },
+      },
+      {
+        id: "availableTo",
+        header: () => <ConnectionAvailabilityHeader />,
+        enableSorting: false,
+        enableResizing: true,
+        size: 170,
+        cell: ({ row }) => (
+          <ConnectionAvailabilityDisplay
+            limitToProjects={row.original.limitToProjects}
+            grants={row.original.grants}
+          />
+        ),
       },
       {
         id: "lastSyncAt",
@@ -257,7 +294,7 @@ export const useColumns = (
         size: 200,
         meta: { isPinned: "right" },
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             {/* Always render the Authorize slot. Rows that aren't an
                 unauthorized OAuth integration get an invisible, same-size
                 placeholder so the remaining action icons stay aligned. */}

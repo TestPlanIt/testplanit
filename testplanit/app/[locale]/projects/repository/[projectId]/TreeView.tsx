@@ -42,6 +42,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -51,11 +52,14 @@ import { useDragLayer, useDrop } from "react-dnd";
 import { toast } from "sonner";
 import { useCopyMoveJob } from "~/components/copy-move/useCopyMoveJob";
 import { isMacPlatform, useDragModifier } from "~/hooks/useDragModifier";
+import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
+import { moveCasesToFolder } from "~/lib/repository/moveCasesToFolder";
 import type { CopyDropHandler } from "@/components/dnd/CopyIntoFolderDropTarget";
 import { useDragTargetKind } from "~/hooks/useDragTargetKind";
 import { ItemTypes } from "~/types/dndTypes";
 import { DeleteFolderModal } from "./DeleteFolderModal";
 import { EditFolderModal } from "./EditFolder";
+import { withBusyCursor } from "~/utils/busyCursor";
 import { syncNodeUrlParam } from "./nodeUrlParam";
 
 interface ArboristNode {
@@ -156,7 +160,7 @@ export const FolderChevron = React.memo(function FolderChevron({
     <Button
       variant="ghost"
       size="sm"
-      className={`p-0 h-6 w-6 ${hasChildren ? "" : "invisible"}`}
+      className={`h-6 w-6 p-0 ${hasChildren ? "" : "invisible"}`}
       aria-label={
         hasChildren
           ? isOpen
@@ -176,7 +180,7 @@ export const FolderChevron = React.memo(function FolderChevron({
       onClick={onClick}
     >
       <ChevronRight
-        className={`w-4 h-4 transition-transform ${isOpen ? "rotate-90" : ""}`}
+        className={`h-4 w-4 transition-transform ${isOpen ? "rotate-90" : ""}`}
       />
     </Button>
   );
@@ -226,7 +230,7 @@ export const FolderChevron = React.memo(function FolderChevron({
         >
           <p className="text-xs">{action}</p>
           {!altHeld && (
-            <p className="text-xs text-primary-foreground/65 mt-1">{hint}</p>
+            <p className="mt-1 text-xs text-primary-foreground/65">{hint}</p>
           )}
         </TooltipContent>
       </Tooltip>
@@ -650,8 +654,6 @@ const TreeView: React.FC<{
 
   const { mutateAsync: updateFolder } =
     useClientQueries(schema).repositoryFolders.useUpdate();
-  const { mutateAsync: updateCase } =
-    useClientQueries(schema).repositoryCases.useUpdate();
 
   const copyMoveJob = useCopyMoveJob();
   const [pendingCopyTargets, setPendingCopyTargets] = useState<
@@ -708,19 +710,20 @@ const TreeView: React.FC<{
       targetFolderId: number
     ) => {
       try {
-        const updatePromises = itemsToUpdate.map((draggedItem) =>
-          updateCase({
-            where: { id: Number(draggedItem.id) },
-            data: { folderId: targetFolderId },
-          })
+        const moved = await withBusyCursor(() =>
+          moveCasesToFolder(
+            numericProjectId,
+            itemsToUpdate.map((draggedItem) => Number(draggedItem.id)),
+            targetFolderId
+          )
         );
-        await Promise.all(updatePromises);
 
         toast.success(t("common.fields.success"), {
           description: t("common.messages.updateSuccessCount", {
-            count: itemsToUpdate.length,
+            count: moved,
           }),
         });
+        notifyRepositoryCasesChanged();
         void refetchCases();
         void refetchFolders();
         onRefetchStats?.();
@@ -731,7 +734,7 @@ const TreeView: React.FC<{
         });
       }
     },
-    [updateCase, refetchCases, refetchFolders, onRefetchStats, t]
+    [numericProjectId, refetchCases, refetchFolders, onRefetchStats, t]
   );
 
   const handleCopyDrop = useCallback(
@@ -873,6 +876,20 @@ const TreeView: React.FC<{
     return buildTree(null);
   }, [buildTree, folders]);
 
+  // The tree library selects the node named by its `selection` prop whenever
+  // that prop changes, and the effect further down moves the tree to the
+  // folder the parent holds. Neither is a choice made in the tree, so neither
+  // is reported back or written to the URL: doing so answers a change with
+  // the value it came from, and when a click and the default-folder
+  // selection land together the two then swap places in the URL and the
+  // parent's state without end.
+  const selectionProp = selectedId || selectedFolderId?.toString() || undefined;
+  const selectionPropRef = useRef(selectionProp);
+  useLayoutEffect(() => {
+    selectionPropRef.current = selectionProp;
+  }, [selectionProp]);
+  const mirroringParentRef = useRef(false);
+
   // Handle folder selection
   const handleSelect = useCallback(
     (nodes: NodeApi<ArboristNode>[]) => {
@@ -881,6 +898,12 @@ const TreeView: React.FC<{
         const folderId = node.data?.data?.folderId;
         if (folderId) {
           setSelectedId(node.id);
+          if (
+            mirroringParentRef.current ||
+            node.id === selectionPropRef.current
+          ) {
+            return;
+          }
           onSelectFolder(folderId);
           syncNodeUrlParam(folderId);
         }
@@ -1021,7 +1044,12 @@ const TreeView: React.FC<{
         if (node) {
           // Selecting on load must not take keyboard focus: focus moving to
           // the tree closes any menu the user has just opened.
-          node.tree.select(node, { focus: false });
+          mirroringParentRef.current = true;
+          try {
+            node.tree.select(node, { focus: false });
+          } finally {
+            mirroringParentRef.current = false;
+          }
           setSelectedId(nodeId);
 
           // Also ensure parent nodes are open
@@ -1444,7 +1472,6 @@ const TreeView: React.FC<{
         canAddEdit,
         canDelete,
         filteredFolders,
-        updateCase,
         refetchCases,
         refetchFolders,
         onRefetchStats,
@@ -1482,7 +1509,7 @@ const TreeView: React.FC<{
       <div
         ref={setCombinedRef}
         style={style}
-        className={`group flex items-center rounded-md ${backgroundColor} ${textColor} hover:bg-secondary/80 hover:text-secondary-foreground [&:hover_.text-muted-foreground]:text-secondary-foreground cursor-pointer ps-2 pe-0 py-1`}
+        className={`group flex items-center rounded-md ${backgroundColor} ${textColor} cursor-pointer py-1 ps-2 pe-0 hover:bg-secondary/80 hover:text-secondary-foreground [&:hover_.text-muted-foreground]:text-secondary-foreground`}
         onClick={async () => {
           node.select();
           // Toggle expand/collapse when clicking anywhere on the folder row
@@ -1554,12 +1581,12 @@ const TreeView: React.FC<{
           }}
         />
         <IconComponent
-          className={`w-4 h-4 ms-1 shrink-0 ${
+          className={`ms-1 h-4 w-4 shrink-0 ${
             isSelected ? "text-secondary-foreground" : "text-muted-foreground"
           }`}
         />
         <span
-          className="ms-2 truncate flex-1 min-w-0 text-sm"
+          className="ms-2 min-w-0 flex-1 truncate text-sm"
           title={
             data && (data.directCaseCount > 0 || data.totalCaseCount > 0)
               ? `${node.data.name} (${data.directCaseCount}/${data.totalCaseCount})`
@@ -1575,7 +1602,7 @@ const TreeView: React.FC<{
 
         {pendingCopyTargets.has(data?.folderId ?? -1) && (
           <Loader2
-            className="ms-2 h-3 w-3 animate-spin text-primary shrink-0"
+            className="ms-2 h-3 w-3 shrink-0 animate-spin text-primary"
             data-testid={`folder-row-copy-progress-${data?.folderId}`}
             aria-label={t("repository.dragDrop.copying")}
           />
@@ -1583,7 +1610,7 @@ const TreeView: React.FC<{
 
         {data && (data.directCaseCount > 0 || data.totalCaseCount > 0) && (
           <span
-            className={`ms-2 pe-px text-xs shrink-0 ${isSelected ? "text-secondary-foreground" : "text-muted-foreground"}`}
+            className={`ms-2 shrink-0 pe-px text-xs ${isSelected ? "text-secondary-foreground" : "text-muted-foreground"}`}
           >
             {`(${data.directCaseCount}/${data.totalCaseCount})`}
           </span>
@@ -1592,7 +1619,7 @@ const TreeView: React.FC<{
         {(canAddEdit || canDelete) &&
           !filteredFolders &&
           data?.folderId !== 0 && (
-            <div className="ms-1 flex items-center h-7 invisible group-hover:visible shrink-0">
+            <div className="invisible ms-1 flex h-7 shrink-0 items-center group-hover:visible">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -1726,8 +1753,8 @@ const TreeView: React.FC<{
   return (
     <>
       {showFilterInput && (
-        <div className="relative mb-2 ms-1 me-2">
-          <Search className="absolute start-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+        <div className="relative ms-1 me-2 mb-2">
+          <Search className="pointer-events-none absolute inset-s-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="text"
             value={filterQuery}
@@ -1750,7 +1777,7 @@ const TreeView: React.FC<{
             <Button
               variant="ghost"
               size="icon"
-              className="absolute end-0.5 top-1/2 -translate-y-1/2 h-6 w-6"
+              className="absolute inset-e-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
               aria-label={t("common.aria.clearFilter")}
               data-testid="folder-filter-clear"
               onClick={() => setFilterQuery("")}
@@ -1791,7 +1818,7 @@ const TreeView: React.FC<{
             rowHeight={32}
             overscanCount={8}
             rowClassName="min-w-0!"
-            selection={selectedId || selectedFolderId?.toString() || undefined}
+            selection={selectionProp}
             onSelect={handleSelect}
             onToggle={async (id) => {
               const folderId = Number(id);
@@ -1826,12 +1853,12 @@ const TreeView: React.FC<{
             ref={(el) => {
               bottomDropRef(el);
             }}
-            className="h-16 w-full relative shrink-0"
+            className="relative h-16 w-full shrink-0"
             data-testid="folder-tree-end"
           >
             {/* Drop indicator line with circle - matches react-arborist cursor style */}
             {isOverBottom && (
-              <div className="absolute top-0 start-0 end-6 flex items-center z-10 pointer-events-none">
+              <div className="pointer-events-none absolute inset-s-0 inset-e-6 top-0 z-10 flex items-center">
                 <div
                   className="rounded-full"
                   style={{
@@ -1949,7 +1976,7 @@ const TreeView: React.FC<{
             <CopyPlus className="h-4 w-4" />
             {t("common.actions.copy")}
           </Button>
-          <p className="text-xs text-muted-foreground pt-1 border-t">
+          <p className="border-t pt-1 text-xs text-muted-foreground">
             {t(
               isMac
                 ? "repository.dragDrop.modifierHintMac"

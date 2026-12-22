@@ -180,3 +180,97 @@ test.describe("Project AI Models - Clear Per-Feature Override", () => {
     });
   });
 });
+
+test.describe("Project AI Models - AI features switch", () => {
+  test("turns AI off for the project and back on, keeping its model", async ({
+    page,
+    api,
+    request,
+    baseURL,
+  }) => {
+    const ts = Date.now();
+    const llmName = `E2E AI Switch ${ts}`;
+    let projectId = 0;
+
+    const readProject = async () => {
+      const response = await request.get(
+        `${baseURL}/api/model/projects/findFirst`,
+        {
+          params: {
+            q: JSON.stringify({
+              where: { id: projectId },
+              select: {
+                aiEnabled: true,
+                aiUseSystemDefault: true,
+                projectLlmIntegrations: {
+                  select: { llmIntegration: { select: { name: true } } },
+                },
+              },
+            }),
+          },
+        }
+      );
+      expect(response.ok()).toBe(true);
+      return (await response.json()).data;
+    };
+
+    const aiSwitch = page.getByTestId("project-ai-enabled-switch");
+    const modelSelect = page.getByTestId("project-ai-model-select");
+    const overrides = page.locator("table").last();
+
+    await test.step("Open the AI Models page for a project with its own model", async () => {
+      projectId = await api.createProject(`E2E AI Switch ${ts}`);
+      const llmId = await api.createLlmIntegration(llmName);
+      await api.linkLlmToProject(projectId, llmId);
+
+      await page.goto(`/en-US/projects/settings/${projectId}/ai-models`);
+      await page.waitForLoadState("networkidle");
+      await expect(aiSwitch).toHaveAttribute("data-state", "checked", {
+        timeout: 15000,
+      });
+      await expect(modelSelect).toContainText(llmName);
+    });
+
+    await test.step("Switching AI off disables the model and every override", async () => {
+      await aiSwitch.click();
+      await expect(aiSwitch).toHaveAttribute("data-state", "unchecked");
+      await expect(modelSelect).toBeDisabled();
+      const firstRow = overrides.locator("tbody tr").first();
+      await expect(firstRow.getByRole("combobox")).toBeDisabled();
+      await expect(firstRow.getByText("AI is off").first()).toBeVisible();
+      await expect
+        .poll(async () => (await readProject()).aiEnabled)
+        .toBe(false);
+    });
+
+    await test.step("The model is kept while AI is off", async () => {
+      const project = await readProject();
+      expect(project.projectLlmIntegrations).toEqual([
+        { llmIntegration: { name: llmName } },
+      ]);
+    });
+
+    await test.step("Switching AI back on brings the model back", async () => {
+      await aiSwitch.click();
+      await expect(aiSwitch).toHaveAttribute("data-state", "checked");
+      await expect(modelSelect).toBeEnabled();
+      await expect(modelSelect).toContainText(llmName);
+      await expect.poll(async () => (await readProject()).aiEnabled).toBe(true);
+    });
+
+    await test.step("Choosing Use System Default drops the project's own model", async () => {
+      await modelSelect.click();
+      await page.getByTestId("project-ai-model-select-system-default").click();
+      await expect(modelSelect).toContainText("Use System Default");
+      await expect
+        .poll(async () => {
+          const project = await readProject();
+          return {
+            usesDefault: project.aiUseSystemDefault,
+            ownModels: project.projectLlmIntegrations.length,
+          };
+        })
+        .toEqual({ usesDefault: true, ownModels: 0 });
+    });
+  });
+});

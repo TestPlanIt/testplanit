@@ -5,14 +5,13 @@ import type {
 } from "~/zenstack/input";
 import type { DbClient } from "~/lib/zenstack";
 import { isNotFoundError } from "~/lib/utils/errors";
-import { hash } from "bcrypt";
 import type {
   Adapter,
   AdapterAccount,
   AdapterUser,
   VerificationToken,
 } from "next-auth/adapters";
-import { NotificationService } from "~/lib/services/notificationService";
+import { createSelfRegisteredUser } from "~/lib/auth/createSelfRegisteredUser";
 
 /**
  * The provider's OAuth tokens are left out: sign-in only needs the account
@@ -226,84 +225,12 @@ export function createCustomDbAdapter(db: DbClient): Adapter {
         };
       }
 
-      // Generate a random password for OAuth users (they won't use it)
-      const randomPassword = await hash(
-        Math.random().toString(36).slice(-8) +
-          Math.random().toString(36).slice(-8),
-        10
-      );
-
-      // Get the system default access level from registration settings
-      const registrationSettings = await db.registrationSettings.findFirst();
-      const defaultAccess = registrationSettings?.defaultAccess || "USER";
-
-      // Get the default role from database
-      const defaultRole =
-        (await db.roles.findFirst({
-          where: { isDefault: true, isDeleted: false },
-        })) ??
-        (await db.roles.findFirst({
-          where: { name: "user", isDeleted: false },
-        }));
-
-      if (!defaultRole) {
-        throw new Error(
-          "No default role found. Please ensure a default role exists."
-        );
-      }
-
-      // Create user with default preferences
-      const newUser = await db.user.create({
-        data: {
-          email: user.email!,
-          name: user.name || user.email!.split("@")[0], // Use email prefix if no name
-          image: user.image,
-          emailVerified: new Date(), // OAuth users have verified emails
-          password: randomPassword, // Required field, but won't be used for OAuth
-          authMethod: "SSO", // Mark OAuth users as SSO
-          access: defaultAccess, // Use system default access from registration settings
-          roleId: defaultRole.id,
-          userPreferences: {
-            create: {
-              // Default preferences matching the schema
-              theme: "Purple",
-              itemsPerPage: "P10",
-              locale: "en_US",
-              dateFormat: "MM_DD_YYYY_DASH",
-              timeFormat: "HH_MM_A",
-              timezone: "Etc/UTC",
-              notificationMode: "USE_GLOBAL",
-            },
-          },
-        },
-        include: {
-          userPreferences: true,
-        },
+      return createSelfRegisteredUser(db, {
+        email: user.email!,
+        name: user.name,
+        image: user.image,
+        source: "sso",
       });
-
-      // Notify system administrators about the new user registration via OAuth
-      try {
-        await NotificationService.createUserRegistrationNotification(
-          newUser.name,
-          newUser.email,
-          newUser.id,
-          "sso"
-        );
-      } catch (error) {
-        console.error(
-          "Failed to send OAuth user registration notifications:",
-          error
-        );
-        // Don't fail the OAuth process if notifications fail
-      }
-
-      return {
-        id: newUser.id,
-        email: newUser.email,
-        name: newUser.name,
-        image: newUser.image,
-        emailVerified: newUser.emailVerified,
-      };
     },
   };
 }

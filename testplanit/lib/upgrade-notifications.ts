@@ -526,6 +526,67 @@ export const upgradeNotifications: Record<
       `,
     },
   ],
+  "1.3.0": [
+    {
+      title: "What's New in TestPlanIt 1.3",
+      message: `
+        <p>TestPlanIt <strong>1.3</strong> keeps test cases in line with the issues they were written from and adds passkey sign-in.</p>
+        <h4>Ready to use</h4>
+        <ul>
+          <li><strong>Save and Report Issue</strong> — record a failure and open the tracker's create form filled in from it, with the failed steps and a link to the result.</li>
+          <li><strong>Automatic execution time</strong> — opening a test case in a run starts a clock, and its time is saved with the result. You can pause or correct it.</li>
+          <li><strong>Passkeys</strong> — sign in with your fingerprint, face or device PIN. If you sign in with a password, you can add a passkey in the <strong>Account</strong> section of your profile, unless your administrator has turned passkeys off.</li>
+        </ul>
+        <h4>When your administrator has set it up</h4>
+        <ul>
+          <li><strong>AI updates when an issue changes</strong> — when an issue's title or description is edited, AI compares it with the linked test cases. It rewrites its own unconfirmed drafts and suggests changes to everything else. A suggestion appears at the top of the test case as a diff, for you to apply or dismiss.</li>
+        </ul>
+        <p>Some report figures can differ from before the upgrade, because earlier versions miscounted in some grouped reports. Read the <a href="https://docs.testplanit.com/blog/v1.3-release" target="_blank">1.3 release announcement</a> for the complete list of what's new.</p>
+      `,
+    },
+    {
+      title: "New in 1.3 for administrators to set up",
+      access: [Access.ADMIN],
+      message: `
+        <p>These need to be set up before anyone can use them. A project's webhooks can also be set up by its project administrators; the rest takes a system administrator.</p>
+        <ul>
+          <li><strong>AI updates when an issue changes</strong> — in <strong>Project Settings &rarr; Webhooks</strong>, give the project's issue tracker webhook an <strong>Issue text changes</strong> trigger with the <strong>Update Test Cases with AI</strong> action. The project needs an AI model. See <a href="https://docs.testplanit.com/docs/user-guide/webhooks#keeping-test-cases-current" target="_blank">Keeping test cases current</a>.</li>
+          <li><strong>OpenProject and GitHub Apps</strong> — connect them under <strong>Administration &rarr; Integrations</strong>.</li>
+          <li><strong>Qase import</strong> — under <strong>Administration &rarr; Data Imports</strong>, bring in projects, test cases, runs and results through Qase's API.</li>
+          <li><strong>LDAP sign-in</strong> — add your Active Directory or OpenLDAP directory under <strong>Administration &rarr; Authentication</strong>.</li>
+        </ul>
+      `,
+    },
+    {
+      title: "Review your roles after upgrading to 1.3",
+      access: [Access.ADMIN],
+      message: `
+        <p>Some actions now need a permission that a role may not have yet. Review your roles at <strong>Administration &rarr; Roles</strong>.</p>
+        <ul>
+          <li><strong>Datasets</strong> is new and starts off for every existing role. Until you grant it, only system and project administrators can create or edit datasets, including the data rows of a test case.</li>
+          <li><strong>Issues</strong> Add/Edit is now needed to create, link or unlink an issue. Roles keep the setting they have, and the built-in <code>user</code> role has it off.</li>
+          <li><strong>Project Access Control</strong> is new and starts off for every role. It lets a role add users to a project, change their roles and remove them. Project administrators need it too.</li>
+          <li>Creating a tag, and changing restricted fields on results and sessions, now follow each role's own setting for them.</li>
+          <li>Deleting a role that is still assigned now asks which role takes its place.</li>
+        </ul>
+        <p>See the <a href="https://docs.testplanit.com/docs/user-guide/roles" target="_blank">Roles documentation</a> for details.</p>
+      `,
+    },
+    {
+      title: "Check your integrations and scripts after upgrading to 1.3",
+      access: [Access.ADMIN],
+      message: `
+        <ul>
+          <li><strong>Issue search needs a linked external project.</strong> With an integration that connects through one account, such as an API key, a project can only search the external projects linked to it. Add them under <strong>Project Settings &rarr; Issue Integrations &rarr; Linked External Projects</strong>.</li>
+          <li><strong>The Content Security Policy is now enforced.</strong> If something on a page no longer loads, add its host to <code>CSP_ALLOWED_ORIGINS</code>.</li>
+          <li><strong>GitHub, GitLab and Gitea issue ids now include the repository</strong> in webhook payloads and API responses: <code>&lt;repository path&gt;#&lt;number&gt;</code>.</li>
+          <li><strong>Leasing a row of a dataset with sensitive columns</strong> needs <strong>Read Sensitive</strong> on <strong>Test Case Restricted Fields</strong>. Check the account behind your CI token.</li>
+          <li><strong>Deleted items are restored from Trash.</strong> The API refuses to restore them with an update, except for system administrators.</li>
+        </ul>
+        <p>See <a href="https://docs.testplanit.com/blog/v1.3-release#upgrading" target="_blank">Upgrading in the 1.3 release announcement</a> for every change to check.</p>
+      `,
+    },
+  ],
 };
 
 /**

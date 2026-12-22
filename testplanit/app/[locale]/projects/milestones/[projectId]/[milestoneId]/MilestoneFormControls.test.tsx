@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,9 +124,11 @@ import MilestoneFormControls from "./MilestoneFormControls";
 function Harness({
   milestone,
   isEditMode = true,
+  canComplete = true,
 }: {
   milestone: any;
   isEditMode?: boolean;
+  canComplete?: boolean;
 }) {
   const methods = useForm({
     defaultValues: {
@@ -153,6 +154,7 @@ function Harness({
         milestone={milestone}
         projectId="42"
         milestoneId="1"
+        canComplete={canComplete}
       />
     </FormProvider>
   );
@@ -194,6 +196,22 @@ describe("MilestoneFormControls", () => {
     vi.clearAllMocks();
   });
 
+  it("locks the Completed switch, and only that one, for a user who may not complete", () => {
+    render(
+      <Harness milestone={localMilestone} isEditMode canComplete={false} />
+    );
+
+    const [startedSwitch, completedSwitch] = screen.getAllByRole("switch");
+    expect(startedSwitch).not.toBeDisabled();
+    expect(completedSwitch).toBeDisabled();
+  });
+
+  it("leaves the Completed switch open to a user who may complete", () => {
+    render(<Harness milestone={localMilestone} isEditMode />);
+
+    expect(screen.getAllByRole("switch")[1]).not.toBeDisabled();
+  });
+
   describe("synced milestone (integrationId set)", () => {
     it("disables tracker-owned fields and shows the managed-by-Jira alert", () => {
       render(<Harness milestone={syncedMilestone} isEditMode />);
@@ -230,6 +248,32 @@ describe("MilestoneFormControls", () => {
       selects.forEach((select) => {
         expect(select).toHaveAttribute("data-disabled", "false");
       });
+    });
+  });
+
+  describe("milestone converted to local (integrationId kept, detachedAt set)", () => {
+    const convertedMilestone = {
+      ...syncedMilestone,
+      externalState: "deleted",
+      detachedAt: new Date("2026-11-27T17:20:21.000Z"),
+    };
+
+    it("is editable again and no longer says a tracker manages it", () => {
+      render(<Harness milestone={convertedMilestone} isEditMode />);
+
+      expect(
+        screen.queryByTestId("milestone-sync-locked-alert")
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole("switch")[0]).not.toBeDisabled();
+      expect(screen.getByTestId("datepicker-startedAt")).not.toBeDisabled();
+      expect(screen.getByTestId("datepicker-completedAt")).not.toBeDisabled();
+      expect(screen.getByTestId("tiptap-note")).toHaveAttribute(
+        "data-readonly",
+        "false"
+      );
+      expect(
+        screen.getByText("milestones.fields.automaticCompletion")
+      ).toBeInTheDocument();
     });
   });
 

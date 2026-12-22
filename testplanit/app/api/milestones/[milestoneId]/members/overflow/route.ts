@@ -7,6 +7,7 @@ import { authorizeProjectMilestoneSyncAdmin } from "~/lib/integrations/importAut
 import { milestoneSyncService } from "~/lib/integrations/services/MilestoneSyncService";
 import { IMPORT_MAX_CAP } from "~/lib/integrations/services/SyncService";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * GET /api/milestones/[milestoneId]/members/overflow
@@ -39,15 +40,18 @@ export type MemberOverflowResponse = {
   linkedCount: number;
   cap: number;
   overflowTotal: number;
+  /** The tracker the milestone is synced from, so the panel can name it. */
+  provider: string | null;
 };
 
-const EMPTY_ENVELOPE: Omit<MemberOverflowResponse, "linkedCount"> = {
-  members: [],
-  cap: IMPORT_MAX_CAP,
-  overflowTotal: 0,
-};
+const EMPTY_ENVELOPE: Omit<MemberOverflowResponse, "linkedCount" | "provider"> =
+  {
+    members: [],
+    cap: IMPORT_MAX_CAP,
+    overflowTotal: 0,
+  };
 
-export async function GET(
+async function handleGET(
   _req: NextRequest,
   context: { params: Promise<{ milestoneId: string }> }
 ) {
@@ -88,6 +92,7 @@ export async function GET(
         externalId: true,
         externalKind: true,
         integrationId: true,
+        integration: { select: { provider: true } },
       },
     });
 
@@ -111,6 +116,7 @@ export async function GET(
       },
     });
     const linkedCount = links.length;
+    const provider = milestone.integration?.provider ?? null;
     const linkedExternalIds = new Set(
       links
         .map((link) => link.issue.externalId)
@@ -119,7 +125,7 @@ export async function GET(
 
     // Not synced (no externalId/integrationId) — nothing to diff against.
     if (!milestone.externalId || !milestone.integrationId) {
-      return NextResponse.json({ ...EMPTY_ENVELOPE, linkedCount });
+      return NextResponse.json({ ...EMPTY_ENVELOPE, linkedCount, provider });
     }
 
     const adapter = await integrationManager.getAdapter(
@@ -129,7 +135,7 @@ export async function GET(
 
     // DC/non-membership adapters: clean empty envelope, no throw.
     if (!adapter || !adapter.getMilestoneIssues) {
-      return NextResponse.json({ ...EMPTY_ENVELOPE, linkedCount });
+      return NextResponse.json({ ...EMPTY_ENVELOPE, linkedCount, provider });
     }
 
     const kind =
@@ -171,6 +177,7 @@ export async function GET(
       linkedCount,
       cap: IMPORT_MAX_CAP,
       overflowTotal,
+      provider,
     };
 
     return NextResponse.json(response);
@@ -182,6 +189,8 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);
 
 /**
  * POST /api/milestones/[milestoneId]/members/overflow
@@ -196,7 +205,7 @@ export async function GET(
  * specific set of issues to be linked; it can only ask "sync this milestone
  * now" and the server decides what's actually a member.
  */
-export async function POST(
+async function handlePOST(
   _req: NextRequest,
   context: { params: Promise<{ milestoneId: string }> }
 ) {
@@ -294,3 +303,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

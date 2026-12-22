@@ -400,38 +400,62 @@ describeIntegration("runMatrixAggregation (live DB)", () => {
   });
 
   // -------------------------------------------------------------------
-  // Cell-cap refusal at the 50001-cell boundary.
+  // Cell-cap refusal above 50,000 cells.
   // -------------------------------------------------------------------
   it("cell-cap refusal: throws MatrixCellCapExceededError above 50,000 cells", async () => {
-    const { baseDb, runMatrixAggregation, MatrixCellCapExceededError } =
-      await importDeps();
-    await withRollback(baseDb, async (tx) => {
-      const sc = await seedProjectScaffold(tx, "matrix-cap");
-      // One parameterized case with 50,001 dataset rows × 1 config = 50,001 cells.
-      const caseA = await createParamCase(tx, sc, "Big", [{ name: "n" }]);
-      const rows = Array.from({ length: 50001 }, (_, i) => ({
-        label: `r${i}`,
-        values: { n: `v${i}` },
-      }));
-      await attachOwnerDataset(tx, sc, caseA, rows);
-      const r = await createRunWithCase(tx, sc, caseA, sc.chromeConfigId);
-      await (
-        await import("~/lib/services/iterationFanOut")
-      ).materializeForOneCase(sc.projectId, r.testRunCaseId, caseA, tx);
+    const {
+      baseDb,
+      runMatrixAggregation,
+      MatrixCellCapExceededError,
+      materializeForOneCase,
+    } = await importDeps();
+    // 11 cases of 5,000 rows on one configuration: 55,000 cells. One case
+    // with all of them would not fit in a single insert.
+    const CASES = 11;
+    const ROWS_PER_CASE = 5000;
+    const rows = Array.from({ length: ROWS_PER_CASE }, (_, i) => ({
+      label: `r${i}`,
+      values: { n: `v${i}` },
+    }));
+    await withRollback(
+      baseDb,
+      async (tx) => {
+        const sc = await seedProjectScaffold(tx, "matrix-cap");
+        for (let i = 0; i < CASES; i++) {
+          const caseId = await createParamCase(tx, sc, `Big ${i}`, [
+            { name: "n" },
+          ]);
+          await attachOwnerDataset(tx, sc, caseId, rows);
+          const r = await createRunWithCase(
+            tx,
+            sc,
+            caseId,
+            sc.chromeConfigId,
+            `Cap run ${i}`
+          );
+          await materializeForOneCase(
+            sc.projectId,
+            r.testRunCaseId,
+            caseId,
+            tx
+          );
+        }
 
-      let thrown: unknown = null;
-      try {
-        await runMatrixAggregation(tx, sc.projectId, {}, true);
-      } catch (err) {
-        thrown = err;
-      }
-      expect(thrown).toBeInstanceOf(MatrixCellCapExceededError);
-      const err = thrown as InstanceType<typeof MatrixCellCapExceededError>;
-      expect(err.result.willRefuse).toBe(true);
-      expect(err.result.cellCount).toBeGreaterThanOrEqual(50001);
-      expect(err.result.threshold).toBe(50000);
-    });
-  });
+        let thrown: unknown = null;
+        try {
+          await runMatrixAggregation(tx, sc.projectId, {}, true);
+        } catch (err) {
+          thrown = err;
+        }
+        expect(thrown).toBeInstanceOf(MatrixCellCapExceededError);
+        const err = thrown as InstanceType<typeof MatrixCellCapExceededError>;
+        expect(err.result.willRefuse).toBe(true);
+        expect(err.result.cellCount).toBe(CASES * ROWS_PER_CASE);
+        expect(err.result.threshold).toBe(50000);
+      },
+      180_000
+    );
+  }, 200_000);
 
   // -------------------------------------------------------------------
   // Sensitive parameter redaction: viewerCanReadSensitive=false hides
@@ -551,6 +575,58 @@ describeIntegration("runMatrixAggregation (live DB)", () => {
       }
       expect(totalPass).toBe(5);
       expect(totalNotRun).toBe(5);
+    });
+  });
+
+  it("counts an iteration holding the Untested status as not run, and the Untested filter matches no-status iterations too", async () => {
+    const { baseDb, runMatrixAggregation, materializeForOneCase, cellKey } =
+      await importDeps();
+    await withRollback(baseDb, async (tx) => {
+      const sc = await seedProjectScaffold(tx, "matrix-untested");
+      const untested = await tx.status.findFirst({
+        where: { systemName: "untested" },
+        select: { id: true },
+      });
+      if (!untested) throw new Error("No untested Status row — seed first");
+      const caseA = await createParamCase(tx, sc, "A", [{ name: "n" }]);
+      await attachOwnerDataset(tx, sc, caseA, [
+        { label: "r0", values: { n: "0" } },
+        { label: "r1", values: { n: "1" } },
+        { label: "r2", values: { n: "2" } },
+      ]);
+      const r = await createRunWithCase(tx, sc, caseA, sc.chromeConfigId);
+      await materializeForOneCase(sc.projectId, r.testRunCaseId, caseA, tx);
+      await setIterationStatuses(tx, r.testRunCaseId, [
+        { statusId: sc.passedStatusId, completedAt: new Date() },
+        { statusId: untested.id, completedAt: null },
+        null,
+      ]);
+
+      const all = await runMatrixAggregation(tx, sc.projectId, {}, true);
+      const cell = (axes: typeof all, row: number) =>
+        axes.cells.get(cellKey(caseA, sc.chromeConfigId, row));
+      expect(cell(all, 1)).toMatchObject({ notRun: 1, other: 0, pass: 0 });
+      expect(cell(all, 2)).toMatchObject({ notRun: 1, other: 0, pass: 0 });
+
+      const filtered = await runMatrixAggregation(
+        tx,
+        sc.projectId,
+        { statusIds: [untested.id] },
+        true
+      );
+      expect(cell(filtered, 0)).toBeUndefined();
+      expect(cell(filtered, 1)?.iterationCount).toBe(1);
+      expect(cell(filtered, 2)?.iterationCount).toBe(1);
+
+      const passedOnly = await runMatrixAggregation(
+        tx,
+        sc.projectId,
+        { statusIds: [sc.passedStatusId] },
+        true
+      );
+      expect(cell(passedOnly, 0)?.iterationCount).toBe(1);
+      expect(cell(passedOnly, 1)).toBeUndefined();
+      expect(cell(passedOnly, 2)).toBeUndefined();
     });
   });
 

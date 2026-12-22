@@ -206,7 +206,7 @@ export function PathPatternsCard({
                         <FormLabel className="flex items-center">
                           {tRepo("pathPatterns.patternLabel")}
                           <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
+                            <Asterisk className="h-3 w-3 text-destructive" />
                           </sup>
                         </FormLabel>
                       )}

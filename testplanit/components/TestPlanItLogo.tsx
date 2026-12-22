@@ -122,7 +122,7 @@ export function TestPlanItAnimatedMark({ className }: { className?: string }) {
         aria-hidden="true"
         style={animatedMarkImages}
         className={cn(
-          "aspect-[82/53] w-[41px] shrink-0 bg-contain bg-no-repeat bg-[image:var(--tpi-loader-light)] dark:bg-[image:var(--tpi-loader-dark)] motion-reduce:hidden",
+          "aspect-[82/53] w-[41px] shrink-0 bg-[image:var(--tpi-loader-light)] bg-contain bg-no-repeat motion-reduce:hidden dark:bg-[image:var(--tpi-loader-dark)]",
           className
         )}
       />

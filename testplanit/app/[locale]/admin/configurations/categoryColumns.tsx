@@ -1,22 +1,11 @@
-import { Badge } from "@/components/ui/badge";
+import { ConfigVariantListDisplay } from "@/components/tables/ConfigVariantListDisplay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import type { ConfigCategories } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
-import {
-  CircleCheckBig,
-  CircleSlash2,
-  Component,
-  PlusCircle,
-  SquarePen,
-  Trash,
-} from "lucide-react";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
+import { PlusCircle, SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -187,7 +176,7 @@ export const useColumns = (
                   onCheckedChange={() =>
                     onToggleVariant(data.id, data.isEnabled)
                   }
-                  className="w-8 h-4"
+                  className="h-4 w-8"
                   aria-label={data.name}
                 />
                 <span className={data.isEnabled ? "" : "text-muted-foreground"}>
@@ -215,13 +204,13 @@ export const useColumns = (
             return (
               <Button
                 variant="link"
-                className="ps-6 h-auto p-0 text-sm"
+                className="h-auto p-0 text-sm"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAddVariantClick(data.categoryId);
                 }}
               >
-                <PlusCircle className="w-4 h-4" />
+                <PlusCircle className="h-4 w-4" />
                 {tCommon("fields.placeholders.addVariant")}
               </Button>
             );
@@ -252,30 +241,8 @@ export const useColumns = (
             return null;
           }
           return (
-            <div className="text-center">
-              <Popover>
-                <PopoverTrigger
-                  className="cursor-default"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Badge>
-                    <Component className="w-4 h-4 me-1" />
-                    {data.variants.length}
-                  </Badge>
-                </PopoverTrigger>
-                <PopoverContent>
-                  {data.variants.map((variant) => (
-                    <Badge key={variant.id}>
-                      {variant.isEnabled ? (
-                        <CircleCheckBig className="w-4 h-4" />
-                      ) : (
-                        <CircleSlash2 className="w-4 h-4 text-destructive" />
-                      )}
-                      <span className="ms-1">{variant.name}</span>
-                    </Badge>
-                  ))}
-                </PopoverContent>
-              </Popover>
+            <div className="text-center" onClick={(e) => e.stopPropagation()}>
+              <ConfigVariantListDisplay variants={data.variants} />
             </div>
           );
         },
@@ -287,7 +254,7 @@ export const useColumns = (
         enableResizing: true,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => {
           const data = row.original;
           if (data.rowKind === "add") return null;
@@ -303,7 +270,7 @@ export const useColumns = (
 
           return (
             <div
-              className="whitespace-nowrap flex justify-center gap-1"
+              className="flex justify-center gap-1 whitespace-nowrap"
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -311,7 +278,7 @@ export const useColumns = (
             >
               <Button
                 variant="ghost"
-                className="px-2 py-1 h-auto"
+                className="h-auto px-2 py-1"
                 onClick={onEdit}
                 aria-label={tCommon("actions.edit")}
               >
@@ -319,7 +286,7 @@ export const useColumns = (
               </Button>
               <Button
                 variant="destructive"
-                className="px-2 py-1 h-auto"
+                className="h-auto px-2 py-1"
                 onClick={onDelete}
                 aria-label={tCommon("actions.delete")}
               >

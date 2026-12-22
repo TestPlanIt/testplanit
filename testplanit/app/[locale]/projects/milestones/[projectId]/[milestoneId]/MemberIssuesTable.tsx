@@ -3,8 +3,22 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { ApplicationArea } from "~/zenstack/models";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
+import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
+import {
+  DEFAULT_ISSUE_LABEL_MATCH,
+  distinctIssueLabels,
+  issueLabelColorsAcross,
+  matchesIssueLabels,
+  type IssueLabelMatch,
+} from "~/lib/issues/issueLabels";
 import { DataTable } from "@/components/tables/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { CardContent } from "@/components/ui/card";
@@ -43,6 +57,7 @@ import {
   MemberIssueRowActions,
   MilestoneIssueManager,
 } from "@/components/issues/MilestoneIssueManager";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 // Lazy-load the (large) generation wizard so it's only fetched when a user
 // actually launches it — keeps it out of the milestone page's initial bundle.
@@ -69,6 +84,7 @@ import {
 import { MemberIssuesOverflowPanel } from "./MemberIssuesOverflowPanel";
 import type { MemberCoverageResponse } from "~/app/api/milestones/[milestoneId]/members/coverage/route";
 import { aggregateMilestoneReadiness } from "./milestoneReadiness";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { apiFetch } from "~/lib/basePath";
 
@@ -136,10 +152,16 @@ export function MemberIssuesTable({
     ApplicationArea.Milestones
   );
   const canAddEdit = milestonePermissions?.canAddEdit ?? false;
+  // Linking an issue to the milestone, or unlinking one, also takes Add/Edit
+  // on Issues. A requirement's link follows the milestone permission alone.
+  const { canEditIssues } = useCanEditIssues(projectId);
+  const canLinkIssues = canAddEdit && canEditIssues;
 
   // "Generate Test Cases" eligibility: the viewer can add/edit the Test Case
   // Repository AND the project is connected to an LLM. Independent of the
-  // milestone add/edit permission that gates unlink.
+  // milestone add/edit permission that gates unlink. The generated cases are
+  // linked to the row's issue, so a row also needs Add/Edit on Issues unless
+  // its issue is a requirement.
   const { permissions: tcRepoPermissions } = useProjectPermissions(
     projectId,
     ApplicationArea.TestCaseRepository
@@ -147,12 +169,7 @@ export function MemberIssuesTable({
   const tcRepoCanAddEdit = tcRepoPermissions?.canAddEdit ?? false;
   // Same lightweight project-default LLM check the Generate wizard uses, so the
   // icon and the wizard never disagree about availability.
-  const { data: projectLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany({
-    where: { projectId, isActive: true },
-  });
-  const hasLlm = (projectLlmIntegrations?.length ?? 0) > 0;
+  const hasLlm = useProjectAi(projectId).model !== null;
   const canGenerateCases = tcRepoCanAddEdit && hasLlm;
 
   const [generateSeed, setGenerateSeed] =
@@ -160,9 +177,16 @@ export function MemberIssuesTable({
 
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 300);
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [coverageFilter, setCoverageFilter] = useState<CoverageStateFilter>("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("");
   const [issueTypeFilter, setIssueTypeFilter] = useState<string>("");
+  const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [labelMatch, setLabelMatch] = useState<IssueLabelMatch>(
+    DEFAULT_ISSUE_LABEL_MATCH
+  );
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [sortConfig, setSortConfig] = useState<{
     column: string;
@@ -328,6 +352,23 @@ export function MemberIssuesTable({
     );
   }, [rows]);
 
+  const labelOptions = useMemo(
+    () => distinctIssueLabels(rows.map((row) => row.issue?.data)),
+    [rows]
+  );
+
+  // The Labels column shows once a member issue carries a label; the user's
+  // own column choices still win.
+  const hasLabels = labelOptions.length > 0;
+  const labelColors = useMemo(
+    () => issueLabelColorsAcross(rows.map((row) => row.issue?.data)),
+    [rows]
+  );
+  const effectiveColumnVisibility = useMemo<VisibilityState>(
+    () => ({ labels: hasLabels, ...columnVisibility }),
+    [hasLabels, columnVisibility]
+  );
+
   const filteredRows = useMemo(() => {
     const search = debouncedSearchString.trim().toLowerCase();
     return rows.filter((row) => {
@@ -340,6 +381,8 @@ export function MemberIssuesTable({
       if (issueTypeFilter && row.issue?.issueTypeName !== issueTypeFilter)
         return false;
       if (!matchesCoverageState(coverageFilter, row.coverage)) return false;
+      if (!matchesIssueLabels(row.issue?.data, labelFilter, labelMatch))
+        return false;
       return true;
     });
   }, [
@@ -348,6 +391,8 @@ export function MemberIssuesTable({
     sourceFilter,
     issueTypeFilter,
     coverageFilter,
+    labelFilter,
+    labelMatch,
   ]);
 
   const sortedRows = useMemo(() => {
@@ -404,8 +449,10 @@ export function MemberIssuesTable({
         issueId={row.issueId}
         source={row.source}
         onUnlinked={handleRefresh}
-        canUnlink={canAddEdit}
-        canGenerate={canGenerateCases}
+        canUnlink={canAddEdit && (canEditIssues || row.issue.isRequirement)}
+        canGenerate={
+          canGenerateCases && (canEditIssues || row.issue.isRequirement)
+        }
         onGenerate={() =>
           setGenerateSeed({
             issueId: row.issueId,
@@ -421,7 +468,7 @@ export function MemberIssuesTable({
         }
       />
     ),
-    [milestoneId, handleRefresh, canAddEdit, canGenerateCases]
+    [milestoneId, handleRefresh, canAddEdit, canEditIssues, canGenerateCases]
   );
   // Show the Actions column when the user can unlink (milestone add/edit) OR
   // generate test cases — the two actions have independent permissions.
@@ -624,6 +671,7 @@ export function MemberIssuesTable({
       key: tCommon("name"),
       description: tCommon("fields.description"),
       status: tCommon("actions.status"),
+      labels: tCommon("fields.labels"),
       cases: tCommon("fields.testCases"),
       coverage: t("columnCoverage"),
       source: t("columnSource"),
@@ -685,8 +733,8 @@ export function MemberIssuesTable({
     <div data-testid="member-issues-section">
       <Collapsible open={!isCollapsed} onOpenChange={handleCollapsedChange}>
         <div className="flex flex-col space-y-1.5 px-6 py-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 font-semibold leading-none tracking-tight">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 leading-none font-semibold tracking-tight">
               <CollapsibleTrigger asChild>
                 <Button
                   type="button"
@@ -704,7 +752,7 @@ export function MemberIssuesTable({
                   />
                 </Button>
               </CollapsibleTrigger>
-              <Target className="h-4 w-4 text-muted-foreground shrink-0" />
+              <Target className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="flex items-center gap-1.5">
                 {!isLoadingMembers && (
                   <span data-testid="member-issues-count">{rows.length}</span>
@@ -753,7 +801,7 @@ export function MemberIssuesTable({
                     : tGlobal("repository.cases.createTestRun")}
                 </Button>
               )}
-              {canAddEdit && (
+              {canLinkIssues && (
                 <MilestoneIssueManager
                   milestoneId={milestoneId}
                   projectId={projectId}
@@ -770,6 +818,7 @@ export function MemberIssuesTable({
                 disabled={isManualRefreshing}
                 className="text-muted-foreground"
                 data-testid="member-issues-refresh"
+                aria-label={t("refresh")}
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${isManualRefreshing ? "animate-spin" : ""}`}
@@ -783,7 +832,7 @@ export function MemberIssuesTable({
               coverageTotals.untested > 0 ||
               coverageTotals.uncoveredIssues > 0) && (
               <div
-                className="flex items-center justify-end gap-3 flex-wrap text-xs font-medium pt-1"
+                className="flex flex-wrap items-center justify-end gap-3 pt-1 text-xs font-medium"
                 data-testid="member-issues-coverage-totals"
               >
                 {coverageTotals.statuses.map((entry) => (
@@ -828,107 +877,135 @@ export function MemberIssuesTable({
               </div>
             )}
         </div>
-        <CollapsibleContent className="overflow-hidden data-[state=open]:animate-slide-down data-[state=closed]:animate-slide-up">
+        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-slide-up data-[state=open]:animate-slide-down">
           <CardContent className="pt-1">
             {rows.length > 0 && (
-              <div className="flex items-center gap-2 text-muted-foreground w-full flex-wrap mb-4">
+              <div
+                ref={filterRowRef}
+                className="mb-4 flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="member-issues-filter"
                   placeholder={tGlobal("admin.issues.filterPlaceholder")}
                   initialSearchString={searchString}
                   onSearchChange={setSearchString}
                   dataTestId="member-issues-search"
-                  className="grow shrink basis-[120px] min-w-[120px] max-w-lg"
+                  className="max-w-lg min-w-[120px] shrink grow basis-[120px]"
                 />
-                <Select
-                  value={issueTypeFilter || "all"}
-                  onValueChange={(value) =>
-                    setIssueTypeFilter(value === "all" ? "" : value)
-                  }
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    issueTypeFilter !== "",
+                    coverageFilter !== "",
+                    sourceFilter !== "",
+                    labelFilter.length > 0,
+                  ]}
+                  testIdPrefix="member-issues"
                 >
-                  <SelectTrigger
-                    className="w-[140px] shrink-0"
-                    data-testid="member-issues-type-filter"
+                  <Select
+                    value={issueTypeFilter || "all"}
+                    onValueChange={(value) =>
+                      setIssueTypeFilter(value === "all" ? "" : value)
+                    }
                   >
-                    <SelectValue placeholder={t("filterAllTypes")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("filterAllTypes")}</SelectItem>
-                    {issueTypes.map((typeName) => (
-                      <SelectItem key={typeName} value={typeName}>
-                        {typeName}
+                    <SelectTrigger
+                      className="w-[140px] shrink-0"
+                      data-testid="member-issues-type-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllTypes")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("filterAllTypes")}</SelectItem>
+                      {issueTypes.map((typeName) => (
+                        <SelectItem key={typeName} value={typeName}>
+                          {typeName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={coverageFilter || "all"}
+                    onValueChange={(value) =>
+                      setCoverageFilter(
+                        value === "all" ? "" : (value as CoverageStateFilter)
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      className="w-[160px] shrink-0"
+                      data-testid="member-issues-coverage-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllCoverage")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {t("filterAllCoverage")}
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={coverageFilter || "all"}
-                  onValueChange={(value) =>
-                    setCoverageFilter(
-                      value === "all" ? "" : (value as CoverageStateFilter)
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[160px] shrink-0"
-                    data-testid="member-issues-coverage-filter"
-                  >
-                    <SelectValue placeholder={t("filterAllCoverage")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      {t("filterAllCoverage")}
-                    </SelectItem>
-                    <SelectItem value="UNCOVERED">
-                      {t("coverageUncovered")}
-                    </SelectItem>
-                    <SelectItem value="UNTESTED">
-                      {t("filterHasUntested")}
-                    </SelectItem>
-                    {coverageTotals.statuses.map((entry) => (
-                      <SelectItem
-                        key={`filter-status-${entry.statusId}`}
-                        value={`status:${entry.statusId}`}
-                      >
-                        {entry.name}
+                      <SelectItem value="UNCOVERED">
+                        {t("coverageUncovered")}
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={sourceFilter || "all"}
-                  onValueChange={(value) =>
-                    setSourceFilter(
-                      value === "all" ? "" : (value as SourceFilter)
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[140px] shrink-0"
-                    data-testid="member-issues-source-filter"
+                      <SelectItem value="UNTESTED">
+                        {t("filterHasUntested")}
+                      </SelectItem>
+                      {coverageTotals.statuses.map((entry) => (
+                        <SelectItem
+                          key={`filter-status-${entry.statusId}`}
+                          value={`status:${entry.statusId}`}
+                        >
+                          {entry.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={sourceFilter || "all"}
+                    onValueChange={(value) =>
+                      setSourceFilter(
+                        value === "all" ? "" : (value as SourceFilter)
+                      )
+                    }
                   >
-                    <SelectValue placeholder={t("filterAllSources")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("filterAllSources")}</SelectItem>
-                    <SelectItem value="SYNCED">{t("sourceSynced")}</SelectItem>
-                    <SelectItem value="MANUAL">
-                      {tCommon("fields.manual")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                    <SelectTrigger
+                      className="w-[140px] shrink-0"
+                      data-testid="member-issues-source-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllSources")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {t("filterAllSources")}
+                      </SelectItem>
+                      <SelectItem value="SYNCED">
+                        {t("sourceSynced")}
+                      </SelectItem>
+                      <SelectItem value="MANUAL">
+                        {tCommon("fields.manual")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <IssueLabelFilter
+                    labels={labelOptions}
+                    colors={labelColors}
+                    selected={labelFilter}
+                    onChange={setLabelFilter}
+                    match={labelMatch}
+                    onMatchChange={setLabelMatch}
+                    compact
+                    testIdPrefix="member-issues"
+                  />
+                </CollapsibleFilters>
               </div>
             )}
 
             {!isLoading && sortedRows.length === 0 ? (
               <div
-                className="text-sm text-muted-foreground py-8 text-center"
+                className="py-8 text-center text-sm text-muted-foreground"
                 data-testid="member-issues-empty"
               >
                 {rows.length === 0 ? (
                   <div className="flex flex-col items-center gap-3">
                     <span>{t("empty")}</span>
-                    {canAddEdit && (
+                    {canLinkIssues && (
                       <MilestoneIssueManager
                         milestoneId={milestoneId}
                         projectId={projectId}
@@ -943,36 +1020,38 @@ export function MemberIssuesTable({
                 )}
               </div>
             ) : (
-              <DataTable
-                virtualized
-                columns={columns as any}
-                data={sortedRows as any}
-                onSortChange={handleSortChange}
-                onSortColumn={handleSortColumn}
-                sortConfig={sortConfig}
-                isLoading={isLoading}
-                columnVisibility={columnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                enableColumnPinning
-                pinnedColumnStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_STYLE
-                    : undefined
-                }
-                pinnedHeaderStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_HEADER_STYLE
-                    : undefined
-                }
-                hasMore={false}
-                rowSelection={rowSelection}
-                onRowSelectionChange={setRowSelection}
-                getRowId={(row) => String(row.issueId)}
-                estimateSize={56}
-                resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${sortConfig.column}|${sortConfig.direction}`}
-                testIdPrefix="member-issues-table"
-                rowTestIdPrefix="member-issue-row"
-              />
+              <IssueLabelColorsContext.Provider value={labelColors}>
+                <DataTable
+                  virtualized
+                  columns={columns as any}
+                  data={sortedRows as any}
+                  onSortChange={handleSortChange}
+                  onSortColumn={handleSortColumn}
+                  sortConfig={sortConfig}
+                  isLoading={isLoading}
+                  columnVisibility={effectiveColumnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  enableColumnPinning
+                  pinnedColumnStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_STYLE
+                      : undefined
+                  }
+                  pinnedHeaderStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_HEADER_STYLE
+                      : undefined
+                  }
+                  hasMore={false}
+                  rowSelection={rowSelection}
+                  onRowSelectionChange={setRowSelection}
+                  getRowId={(row) => String(row.issueId)}
+                  estimateSize={56}
+                  resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                  testIdPrefix="member-issues-table"
+                  rowTestIdPrefix="member-issue-row"
+                />
+              </IssueLabelColorsContext.Provider>
             )}
 
             {!isLoading && (

@@ -1,3 +1,4 @@
+import { moveRunInProgress } from "~/lib/services/runInProgress";
 import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
@@ -9,8 +10,19 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import {
+  findRefusedRestrictedResultField,
+  restrictedResultFieldMessage,
+  type RestrictedResultFieldReader,
+} from "~/lib/restrictedFieldGuard";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayLinkIssues } from "~/lib/services/issueAccess";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import {
@@ -19,15 +31,11 @@ import {
   userCanMutateResults,
   isOutcomeFlip,
 } from "~/lib/services/resultGuards";
-import {
-  redactValues,
-  type ParameterSchemaEntry,
-} from "~/lib/services/parameterRedaction";
+import { redactValues } from "~/lib/services/parameterRedaction";
 import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
-import { assertReviewGatePasses } from "~/lib/services/reviewGate";
 import { evaluateRunReadiness } from "~/lib/services/runReadyCheck";
 import {
   assertDependencyGateOpen,
@@ -38,11 +46,14 @@ import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
 import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
 import {
+  emitHeldTestRunResultAdded,
+  holdTestRunResultAdded,
+} from "~/lib/webhooks/event-emitters/testRunEvents";
+import {
   isAlreadyPendingError,
   isDependencyGateError,
   isNotFoundError,
   isReviewGateError,
-  ReviewGateError,
 } from "~/lib/utils/errors";
 import {
   createStepResults,
@@ -54,6 +65,8 @@ import {
 import { authOptions } from "~/server/auth";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
+import { completionStamp } from "~/utils/untestedStatus";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const submitResultSchema = z.object({
   testRunId: z.number().int().positive(),
@@ -104,62 +117,7 @@ class IterationNotFoundError extends Error {
   }
 }
 
-/**
- * Resolves whether the authenticated user can see sensitive parameter
- * values on iteration audit payloads. Iteration values surface as run
- * results, so the gate is the `TestRunResultRestrictedFields`
- * ApplicationArea's `canReadSensitive` grant — matching the gates already
- * used by the iteration-matrix, iteration-values, and issue-body routes.
- * System admins always pass.
- */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
-  });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
-}
-
-/**
- * Coerces the snapshot's `parametersJson` into the narrow
- * ParameterSchemaEntry[] shape consumed by `redactValues`. The snapshot
- * column is `Json` so we accept a few defensive shapes:
- *   - array of `{ name, sensitive }` (the materializer's normal output)
- *   - any non-array / null → empty schema (redactor passes values through
- *     unchanged when no entries are sensitive)
- */
-function parseParameterSchema(
-  value: JsonValue | null | undefined
-): ParameterSchemaEntry[] {
-  if (!Array.isArray(value)) return [];
-  const out: ParameterSchemaEntry[] = [];
-  for (const entry of value) {
-    if (
-      entry &&
-      typeof entry === "object" &&
-      !Array.isArray(entry) &&
-      typeof (entry as Record<string, unknown>).name === "string"
-    ) {
-      const e = entry as Record<string, unknown>;
-      out.push({
-        name: String(e.name),
-        sensitive: e.sensitive === true,
-      });
-    }
-  }
-  return out;
-}
-
-export const POST = withAuditContext(async (req: NextRequest) => {
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     const auth = await authenticateRequest(req, session);
@@ -218,6 +176,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       },
       select: {
         id: true,
+        totalIterations: true,
         assignedToId: true,
         repositoryCaseId: true,
         // Pre-write state: isSuccess so the handoff below fires only on a
@@ -285,6 +244,19 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           code: "RUN_COMPLETED",
         },
         { status: 409 }
+      );
+    }
+
+    // A case with iterations takes its results on them; its own status is the
+    // roll-up of theirs.
+    if (input.iterationId === undefined && runCase.totalIterations > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This test case runs once per dataset row. Record the result on one of its iterations.",
+          code: "ITERATION_REQUIRED",
+        },
+        { status: 422 }
       );
     }
 
@@ -358,6 +330,42 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       );
     }
 
+    // Restricted result fields take their own permission. The form disables
+    // those inputs; the API has to refuse them too.
+    const refusedRestrictedField = await findRefusedRestrictedResultField({
+      reader: baseDb as unknown as RestrictedResultFieldReader,
+      actor: { id: user.id, access: user.access },
+      projectId: runCase.testRun.projectId,
+      area: ApplicationArea.TestRunResultRestrictedFields,
+      submitted: input.fieldValues ?? [],
+    });
+    if (refusedRestrictedField) {
+      return NextResponse.json(
+        {
+          error: restrictedResultFieldMessage(refusedRestrictedField),
+          code: "RESTRICTED_FIELD",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Linking an issue to the result or to one of its steps takes Add/Edit
+    // on Issues.
+    const linksIssues = await userMayLinkIssues(
+      user.id,
+      runCase.testRun.projectId,
+      [
+        ...(input.issueIds ?? []),
+        ...(input.stepResults ?? []).flatMap((entry) => entry.issueIds ?? []),
+      ]
+    );
+    if (!linksIssues) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
+        { status: 403 }
+      );
+    }
+
     const invalidStepResults = await findInvalidNewStepResults(
       baseDb,
       runCase.repositoryCaseId,
@@ -419,16 +427,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         ? {}
         : (input.evidence as JsonValue);
 
-    // Resolve `canReadSensitive` once per request — used at the audit
-    // boundary to redact iteration parameter values for viewers who lack the
-    // permission. Mirrors the `resolveCanReadSensitive` helper in
-    // `app/api/repository/cases/[caseId]/dataset/route.ts`: a single boolean
-    // covering the user across all RolePermission rows. Skipped entirely on
-    // the legacy (non-iteration) path to avoid an unnecessary DB hit.
-    const viewerCanReadSensitive: boolean = input.iterationId
-      ? await resolveCanReadSensitive(authenticatedUserId)
-      : false;
-
     // HYBRID counts as manual here: a tester recording a result on a manual
     // case in a hybrid run must not flip that case to automated.
     const isAutomatedRun = isAutomatedTestRunType(runCase.testRun.testRunType);
@@ -458,6 +456,9 @@ export const POST = withAuditContext(async (req: NextRequest) => {
 
     const txOutcome = await auditedTransaction(async (tx) => {
       let auditPayload: AuditPayload | null = null;
+      // The result's issue links and step results are written after its row;
+      // its event is emitted once they are, at the end of this transaction.
+      holdTestRunResultAdded(tx);
 
       // Dependency gate (opt-in per project). Inside the transaction and
       // before the result row exists, so a blocked case never gets a result
@@ -528,45 +529,8 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           );
         }
 
-        // 2. Mark the iteration as completed. The submitted status is the
-        //    iteration's new statusId; isCompleted is forced true regardless
-        //    of the Status row's own `isCompleted` flag — submission is the
-        //    completion signal at the iteration level (per PLAN.md Task 6
-        //    step 3, completedAt = now()).
-        await tx.testRunCaseIteration.update({
-          where: { id: input.iterationId },
-          data: {
-            statusId: input.statusId,
-            isCompleted: true,
-            completedAt: new Date(),
-          },
-        });
-
-        // 3. Reload all live iterations (post-update) plus their statuses
-        //    so we can compute the rollup against the freshest data.
-        const iterations = await tx.testRunCaseIteration.findMany({
-          where: {
-            testRunCaseId: input.testRunCaseId,
-            isDeleted: false,
-          },
-          select: {
-            statusId: true,
-            status: {
-              select: {
-                id: true,
-                systemName: true,
-                isSuccess: true,
-                isFailure: true,
-                isCompleted: true,
-              },
-            },
-          },
-        });
-
-        // Build the lookup map for the rollup helper. Add the seeded
-        // `untested` row up-front so iterations with statusId=null still
-        // resolve cleanly. Using findMany on Status with a small set is
-        // cheap (Status table has < 10 rows).
+        // 2. Load the statuses once: the stamp below needs the submitted
+        //    one, the rollup needs them all (the table has < 10 rows).
         const allStatuses = await tx.status.findMany({
           where: { isDeleted: false },
           select: {
@@ -591,6 +555,38 @@ export const POST = withAuditContext(async (req: NextRequest) => {
             },
           ])
         );
+
+        // 3. Stamp the iteration with the submitted status. Any status but
+        //    the Untested one completes it, whatever that Status row's own
+        //    `isCompleted` flag says.
+        await tx.testRunCaseIteration.update({
+          where: { id: input.iterationId },
+          data: {
+            statusId: input.statusId,
+            ...completionStamp(statusMap.get(input.statusId)),
+          },
+        });
+
+        // Reload all live iterations (post-update) so the rollup runs
+        // against the freshest data.
+        const iterations = await tx.testRunCaseIteration.findMany({
+          where: {
+            testRunCaseId: input.testRunCaseId,
+            isDeleted: false,
+          },
+          select: {
+            statusId: true,
+            status: {
+              select: {
+                id: true,
+                systemName: true,
+                isSuccess: true,
+                isFailure: true,
+                isCompleted: true,
+              },
+            },
+          },
+        });
 
         const rollupStatusId = computeWorstOfStatus(
           iterations.map((it) => ({ statusId: it.statusId })),
@@ -634,26 +630,25 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           where: { testRunCaseId: input.testRunCaseId },
           select: { parametersJson: true },
         });
-        const paramSchema = parseParameterSchema(snapshot?.parametersJson);
+        const sensitive = (
+          await sensitiveNamesByRunCase(tx as never, [input.testRunCaseId])
+        ).get(input.testRunCaseId);
+        const paramSchema = withSensitiveNames(
+          snapshot?.parametersJson,
+          sensitive ?? new Set()
+        );
         const iterValues = (iter.valuesJson ?? {}) as Record<string, unknown>;
         auditPayload = {
           iterationId: input.iterationId,
           rowIndex: iter.rowIndex,
-          redactedValues: redactValues(
-            iterValues,
-            paramSchema,
-            viewerCanReadSensitive
-          ),
+          // Masked whoever submitted: the entry is read later by people
+          // without the grant.
+          redactedValues: redactValues(iterValues, paramSchema, false),
           statusId: input.statusId,
           projectId: runCase.testRun.projectId,
         };
 
-        // INT-04 / D-13 — separately compute the webhook redaction with
-        // `viewerCanReadSensitive=false`. NEVER reuse `auditPayload.redactedValues`:
-        // the audit uses the SUBMITTING user's permission (potentially `true`)
-        // and reusing it would leak sensitive cleartext to webhook
-        // subscribers. The two redactions are computed independently from
-        // the same `iterValues + paramSchema` inputs.
+        // Webhook subscribers get the same masked values as the audit entry.
         const webhookRedactedValues = redactValues(
           iterValues,
           paramSchema,
@@ -682,16 +677,19 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         // same, or a later manual result leaves isCompleted/completedAt
         // describing the earlier automated one.
         const isHybridRun = runCase.testRun.testRunType === "HYBRID";
+        const completion = isHybridRun
+          ? completionStamp(
+              await tx.status.findUnique({
+                where: { id: input.statusId },
+                select: { systemName: true },
+              })
+            )
+          : {};
         await tx.testRunCases.update({
           where: {
             id: input.testRunCaseId,
           },
-          data: {
-            statusId: input.statusId,
-            ...(isHybridRun
-              ? { isCompleted: true, completedAt: new Date() }
-              : {}),
-          },
+          data: { statusId: input.statusId, ...completion },
         });
       }
 
@@ -715,66 +713,12 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       }
 
       if (input.inProgressStateId) {
-        const previousResult = await tx.testRunResults.findFirst({
-          where: {
-            testRunId: input.testRunId,
-            isDeleted: false,
-            id: {
-              not: createdResult.id,
-            },
-          },
-          select: {
-            id: true,
-          },
+        await moveRunInProgress(tx, {
+          testRunId: input.testRunId,
+          stateId: input.inProgressStateId,
+          newResultIds: [createdResult.id],
+          userAccess: user?.access,
         });
-
-        if (!previousResult) {
-          // Review & Approval preflight (Plan 01-04). The auto-flip to
-          // in-progress on first result submission is a stateId update
-          // path; the schema @@deny rule from Plan 01 covers it via the
-          // ZenStack runtime, but this route uses raw baseDb so we call
-          // the app preflight explicitly. System admins bypass the gate, so
-          // an admin's first result never stalls the auto-flip.
-          const gateApprovals = await assertReviewGatePasses(
-            tx,
-            "RUN",
-            input.testRunId,
-            input.inProgressStateId,
-            user?.access
-          );
-
-          await tx.testRuns.update({
-            where: {
-              id: input.testRunId,
-            },
-            data: {
-              stateId: input.inProgressStateId,
-            },
-          });
-
-          // Stamp consumedAt on every approval the gate consumed. Strict
-          // transitive gates can return multiple ids when one transition
-          // crosses several gated states; a short stamp count means another
-          // caller raced us — surface as REVIEW_REQUIRED so the whole
-          // transaction rolls back.
-          if (gateApprovals && gateApprovals.approvedRequestIds.length > 0) {
-            const stamp = await tx.reviewRequest.updateMany({
-              where: {
-                id: { in: gateApprovals.approvedRequestIds },
-                consumedAt: null,
-              },
-              data: { consumedAt: new Date() },
-            });
-            if (stamp.count !== gateApprovals.approvedRequestIds.length) {
-              throw new ReviewGateError(
-                "REVIEW_REQUIRED",
-                "RUN",
-                input.testRunId,
-                input.inProgressStateId
-              );
-            }
-          }
-        }
       }
 
       // Handoff: when this result moves the case from not-passed to passed,
@@ -794,6 +738,8 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           });
         }
       }
+
+      await emitHeldTestRunResultAdded(tx);
 
       return { createdResult, auditPayload, unblockedDependants };
     });
@@ -945,3 +891,5 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

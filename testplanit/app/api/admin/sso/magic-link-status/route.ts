@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { isPasswordlessDeviceBoundEnabled } from "~/lib/passwordless";
 
-export async function GET() {
+async function handleGET() {
   const session = await getServerAuthSession();
 
   // Only allow admins to check configuration status
@@ -17,5 +19,11 @@ export async function GET() {
     !!process.env.EMAIL_SERVER_PASSWORD &&
     !!process.env.EMAIL_FROM;
 
-  return NextResponse.json({ configured: isConfigured });
+  return NextResponse.json({
+    configured: isConfigured,
+    // Magic Link registration needs the device-bound sign-in code flow.
+    deviceBound: isPasswordlessDeviceBoundEnabled(),
+  });
 }
+
+export const GET = withRequestRouting(handleGET);

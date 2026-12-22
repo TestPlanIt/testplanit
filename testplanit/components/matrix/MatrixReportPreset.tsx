@@ -1,12 +1,12 @@
 "use client";
 
-import { Download, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { MatrixCellCapNotice } from "@/components/matrix/MatrixCellCapNotice";
 import { MatrixGrid } from "@/components/matrix/MatrixGrid";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import { useMatrixAggregation } from "~/hooks/useMatrixAggregation";
 import { useMatrixCsvExport } from "~/hooks/useMatrixCsvExport";
 import { useMatrixFilters } from "~/hooks/useMatrixFilters";
@@ -95,21 +95,18 @@ export function MatrixReportPreset({
       {showTopBar && (
         <div className="flex items-center justify-end gap-2 border-b p-2">
           {!readOnly && (
-            <Button
+            <ExportButton
               variant="ghost"
               size="sm"
+              isExporting={false}
               disabled={!hasData}
               onClick={() => {
                 if (axes) exportCsv(axes, String(projectId));
               }}
-              className="group gap-0 overflow-hidden transition-all hover:gap-2"
+              label={t("exportCsv")}
+              labelOnHover
               data-testid="matrix-preset-export-csv"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all group-hover:max-w-xs">
-                {t("exportCsv")}
-              </span>
-            </Button>
+            />
           )}
           {headerActions}
         </div>
@@ -170,7 +167,7 @@ const LEGEND_COLORS = {
  */
 function MatrixCellLegend() {
   const t = useTranslations("projects.matrix");
-  const tCommon = useTranslations("common");
+  const tCoverage = useTranslations("requirements.coverage");
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground"
@@ -180,8 +177,9 @@ function MatrixCellLegend() {
       <span aria-hidden="true">|</span>
       <LegendColumn name={t("legendFailedName")} color={LEGEND_COLORS.failed} />
       <span aria-hidden="true">|</span>
+      {/* Counts iterations with no result and ones recorded as Untested. */}
       <LegendColumn
-        name={tCommon("labels.untested")}
+        name={tCoverage("statusNotRun")}
         color={LEGEND_COLORS.untested}
       />
       <span className="ms-auto italic">{t("legendClickHint")}</span>

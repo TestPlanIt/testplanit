@@ -15,9 +15,10 @@ import { getEnhancedDb } from "~/lib/auth/utils";
 import { resolveViewerProjectScope } from "~/lib/authContext";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
-import type {
-  DrillDownRequest,
-  DrillDownResponse,
+import {
+  DRILL_DOWN_MAX_PAGE_SIZE,
+  type DrillDownRequest,
+  type DrillDownResponse,
 } from "~/lib/types/reportDrillDown";
 import { authOptions } from "~/server/auth";
 import {
@@ -28,6 +29,10 @@ import {
   getQueryBuilderForMetric,
 } from "~/utils/drillDownQueryBuilders";
 import { getFolderSubtreeIds } from "~/utils/reportGrouping";
+import {
+  parseResultFieldMetricId,
+  parseResultFieldNumber,
+} from "~/utils/resultFieldMetrics";
 import { withReplicaRoute } from "~/lib/db/replicaRoute";
 
 /**
@@ -214,6 +219,78 @@ async function handleDualSourceDrillDown(
 }
 
 /**
+ * The results behind a result field's figure: the hand-recorded results of
+ * the cell's group that hold a number in that field, each with its value.
+ * Automated results carry no result fields, so a cell that names that
+ * source (or a classified root cause, which only automated results have)
+ * lists nothing.
+ *
+ * A stored value that is not a number is not part of the figure, and that
+ * can only be told after reading it. The ids and values of the group are
+ * read first, so the list and its total match the cell.
+ */
+async function handleResultFieldDrillDown(
+  context: DrillDownRequest["context"],
+  fieldId: number,
+  offset: number,
+  limit: number
+) {
+  const query = buildTestExecutionQuery(context, offset, limit);
+  const rootCauseId = context.dimensions?.rootCause?.id;
+  const manualOnly =
+    context.dimensions?.resultSource?.id !== "AUTOMATED" &&
+    (rootCauseId === undefined || rootCauseId === null || rootCauseId === "");
+
+  const candidates = manualOnly
+    ? await baseDb.testRunResults.findMany({
+        where: { ...query.where, resultFieldValues: { some: { fieldId } } },
+        select: {
+          id: true,
+          resultFieldValues: { where: { fieldId }, select: { value: true } },
+        },
+        orderBy: query.orderBy,
+      })
+    : [];
+  const valueById = new Map<number, number>();
+  for (const candidate of candidates) {
+    for (const stored of candidate.resultFieldValues) {
+      const value = parseResultFieldNumber(stored.value);
+      if (value !== null) {
+        valueById.set(candidate.id, value);
+        break;
+      }
+    }
+  }
+  const ids = [...valueById.keys()];
+  const pageIds = ids.slice(offset, offset + limit);
+
+  const rows =
+    pageIds.length > 0
+      ? await baseDb.testRunResults.findMany({
+          where: { id: { in: pageIds } },
+          include: query.include,
+        })
+      : [];
+  const rowById = new Map(rows.map((row: any) => [row.id, row]));
+  const data = pageIds
+    .map((id) => rowById.get(id))
+    .filter((row) => row !== undefined)
+    .map((record: any) => ({
+      ...record,
+      name: record.testRunCase?.repositoryCase?.name || "Unknown Test Case",
+      resultFieldValue: valueById.get(record.id),
+    }));
+
+  const response: DrillDownResponse = {
+    data,
+    total: ids.length,
+    hasMore: offset + data.length < ids.length,
+    context,
+  };
+  return Response.json(response);
+}
+
+/**
  * Milestone-readiness metrics count member ISSUES per readiness state, so a
  * cell drills into the matching member-issue list — computed from the same
  * coverage rollup the report aggregates, never from a result-table query.
@@ -265,7 +342,7 @@ async function handleMilestoneReadinessDrillDown(
             project: { select: { id: true, name: true } },
             createdBy: true,
           },
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: offset,
           take: limit,
         })
@@ -313,7 +390,11 @@ async function reportPost(req: NextRequest) {
 
     // Parse request body
     const body: DrillDownRequest = await req.json();
-    const { context, offset = 0, limit = 50 } = body;
+    const { context, offset = 0 } = body;
+    const limit = Math.min(
+      Math.max(Number(body.limit) || 50, 1),
+      DRILL_DOWN_MAX_PAGE_SIZE
+    );
 
     // Validate required fields
     if (!context || !context.metricId || !context.reportType) {
@@ -398,6 +479,20 @@ async function reportPost(req: NextRequest) {
         offset,
         limit,
         session
+      );
+    }
+
+    // A result field's figure, on the test execution report.
+    const resultFieldMetric = parseResultFieldMetricId(context.metricId);
+    if (
+      resultFieldMetric &&
+      context.reportType.replace(/^cross-project-/, "") === "test-execution"
+    ) {
+      return await handleResultFieldDrillDown(
+        context,
+        resultFieldMetric.fieldId,
+        offset,
+        limit
       );
     }
 

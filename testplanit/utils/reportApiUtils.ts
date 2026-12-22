@@ -15,6 +15,13 @@ import {
   type DateGrouping,
 } from "~/lib/reports/dateGrouping";
 import { authOptions } from "~/server/auth";
+import {
+  isRatioMetric,
+  isTotalMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
+import { distinctTotal } from "~/utils/reportGroupTotals";
 import { sortReportRows } from "~/utils/reportRowSort";
 
 // Type for Prisma client
@@ -89,6 +96,25 @@ interface MetricConfig {
     dims?: string[]
   ) => Promise<Record<string, unknown>[] | unknown[]>;
   hidden?: boolean;
+  /** An absent value is null ("—"), never 0: averages, like rates. */
+  nullWhenAbsent?: boolean;
+  /** Set on a metric generated from a result field (see resultFieldMetrics). */
+  resultField?: { id: number; name: string };
+  figure?: string;
+}
+
+/**
+ * Metrics that are not a fixed list, such as those generated from result
+ * fields. One source is made per request.
+ */
+interface DynamicMetricSource {
+  /** What the metric picker offers besides the fixed registry. */
+  list: (
+    baseDb: Prisma,
+    projectId: number | undefined
+  ) => Promise<MetricConfig[]>;
+  /** The metrics behind a run's ids, keyed by id; unknown ids are left out. */
+  resolve: (baseDb: Prisma, metricIds: string[]) => Promise<MetricRegistry>;
 }
 
 // Report row type - dynamic object with dimension and metric values
@@ -105,7 +131,33 @@ interface ReportConfig {
   requiresAdmin?: boolean;
   createDimensionRegistry: (isProjectSpecific: boolean) => DimensionRegistry;
   createMetricRegistry: (isProjectSpecific: boolean) => MetricRegistry;
+  createDynamicMetricSource?: (
+    isProjectSpecific: boolean
+  ) => DynamicMetricSource;
 }
+
+/**
+ * The generated metrics of a run, echoed with the rows. A reader that has
+ * only the run (a shared or frozen report) can label a column from this even
+ * after the field left the metric picker.
+ */
+const generatedMetricsMeta = (metricConfigs: MetricConfig[]) => {
+  const generated = metricConfigs.filter((metric) => metric.resultField);
+  return generated.length > 0
+    ? {
+        generatedMetrics: generated.map((metric) => ({
+          id: metric.id,
+          label: metric.label,
+          resultField: metric.resultField,
+          figure: metric.figure,
+        })),
+      }
+    : {};
+};
+
+/** Whether a row with no value for the metric shows "—" and not 0. */
+const absentIsNull = (metric: MetricConfig) =>
+  RATE_METRIC_IDS.has(metric.id) || metric.nullWhenAbsent === true;
 
 /**
  * Authorization for every report endpoint (shared handlers, custom report
@@ -432,12 +484,26 @@ export async function handleReportGET(req: NextRequest, config: ReportConfig) {
       // Don't include values on initial metadata fetch to avoid expensive queries
     }));
 
-    const metrics = validMetrics
-      .filter((metric: MetricConfig) => !metric.hidden) // Filter out hidden metrics
-      .map((metric: MetricConfig) => ({
+    const dynamicMetrics = config.createDynamicMetricSource
+      ? await config
+          .createDynamicMetricSource(!config.requiresAdmin)
+          .list(baseDb, projectId)
+      : [];
+
+    const metrics = [
+      ...validMetrics
+        .filter((metric: MetricConfig) => !metric.hidden) // Filter out hidden metrics
+        .map((metric: MetricConfig) => ({
+          id: metric.id,
+          label: metric.label,
+        })),
+      ...dynamicMetrics.map((metric: MetricConfig) => ({
         id: metric.id,
         label: metric.label,
-      }));
+        resultField: metric.resultField,
+        figure: metric.figure,
+      })),
+    ];
 
     return Response.json({ dimensions, metrics });
   } catch (e: unknown) {
@@ -519,7 +585,18 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
         ([, value]) => value !== undefined
       )
     );
-    const validMetricRegistry = metricRegistry;
+    // Generated metrics (result fields) are resolved from the ids of this
+    // run; an id that resolves to nothing fails validation below.
+    const dynamicMetricIds = mets.filter((m) => !(m in metricRegistry));
+    const validMetricRegistry: MetricRegistry =
+      config.createDynamicMetricSource && dynamicMetricIds.length > 0
+        ? {
+            ...metricRegistry,
+            ...(await config
+              .createDynamicMetricSource(!config.requiresAdmin)
+              .resolve(baseDb, dynamicMetricIds)),
+          }
+        : metricRegistry;
 
     // Validate dimensions
     for (const d of dims) {
@@ -633,6 +710,107 @@ async function handleDimensionValueLookupPOST(
       pageSize: ids.length,
     })
   );
+}
+
+/** The key of an aggregated row on one dimension. */
+function dimensionKeyOf(
+  config: DimensionConfig,
+  result: Record<string, unknown>,
+  dateGrouping: DateGrouping
+): string {
+  const value = result[config.groupBy];
+  if (config.groupBy === "executedAt" || config.groupBy === "createdAt") {
+    return value ? bucketDateIso(value as string, dateGrouping) : "unknown";
+  }
+  return String(value ?? "unknown");
+}
+
+/**
+ * Puts a group's exact totals on its rows where adding the rows up gives
+ * another number, keyed by metric label like the row's own values:
+ * `groupTotals` for the first dimension, which the table groups by,
+ * `dateTotals` for a date dimension in a later position, which the chart's
+ * total line runs along, and `reportTotals` for the whole report, which the
+ * chart of a single metric shows at its centre. A count or sum with no entry
+ * is the sum of the rows.
+ */
+function attachGroupTotals({
+  dimensionConfigs,
+  metricConfigs,
+  metricResults,
+  resultMap,
+  dateGrouping,
+}: {
+  dimensionConfigs: DimensionConfig[];
+  metricConfigs: MetricConfig[];
+  metricResults: Record<string, unknown>[][];
+  resultMap: Map<string, ReportRow>;
+  dateGrouping: DateGrouping;
+}) {
+  const attach = (grouping: DimensionConfig | null, property: string) => {
+    const groups = new Map<
+      string,
+      { rows: Set<ReportRow>; totals: Record<string, number> }
+    >();
+    metricResults.forEach((results, metricIndex) => {
+      const metric = metricConfigs[metricIndex];
+      const resultsByGroup = new Map<string, Record<string, unknown>[]>();
+      for (const result of results) {
+        const rowKey = dimensionConfigs
+          .map((config) => dimensionKeyOf(config, result, dateGrouping))
+          .join("|");
+        const row = resultMap.get(rowKey);
+        // The table groups rows by the id they carry, and two values can
+        // share one: issue types of different trackers, for instance.
+        const shown = grouping
+          ? (row?.[grouping.id] as { id?: unknown } | undefined)
+          : undefined;
+        const groupKey = grouping
+          ? String(shown?.id ?? dimensionKeyOf(grouping, result, dateGrouping))
+          : "";
+        let group = groups.get(groupKey);
+        if (!group) {
+          group = { rows: new Set(), totals: {} };
+          groups.set(groupKey, group);
+        }
+        if (row) group.rows.add(row);
+        const members = resultsByGroup.get(groupKey);
+        if (members) members.push(result);
+        else resultsByGroup.set(groupKey, [result]);
+      }
+
+      // Neither a span nor a rate is ever the sum of the rows.
+      const neverAddsUp =
+        SPAN_METRICS.has(metric.id) || isRatioMetric(metric.id);
+      if (!neverAddsUp && !isTotalMetric(metric.id)) return;
+      for (const [groupKey, members] of resultsByGroup) {
+        const total = distinctTotal(members, metric.id);
+        if (total === undefined) continue;
+        const sum = members.reduce(
+          (acc, member) => acc + (Number(member[metric.id]) || 0),
+          0
+        );
+        if (neverAddsUp || total !== sum) {
+          groups.get(groupKey)!.totals[metric.label] = total;
+        }
+      }
+    });
+
+    for (const { rows, totals } of groups.values()) {
+      if (Object.keys(totals).length === 0) continue;
+      for (const row of rows) row[property] = totals;
+    }
+  };
+
+  if (dimensionConfigs.length === 0) return;
+  const charted = metricConfigs.filter(
+    (metric) => metricUnit(metric.id) !== "date"
+  );
+  if (charted.length === 1) attach(null, "reportTotals");
+  if (dimensionConfigs.length === 1) return;
+  attach(dimensionConfigs[0], "groupTotals");
+  const date = dimensionConfigs.slice(1).find((config) => config.id === "date");
+  if (date) attach(date, "dateTotals");
 }
 
 async function handleCrossProjectAggregation({
@@ -758,21 +936,9 @@ async function handleCrossProjectAggregation({
     typedResults.forEach((result: Record<string, unknown>) => {
       // Create a key for this result
       const resultKey = dimensionConfigs
-        .map((config: DimensionConfig) => {
-          const resultObj = result as Record<string, unknown>;
-          if (config.groupBy === "executedAt") {
-            if (!resultObj.executedAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.executedAt as string, dateGrouping);
-          } else if (config.groupBy === "createdAt") {
-            if (!resultObj.createdAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.createdAt as string, dateGrouping);
-          }
-          return String(resultObj[config.groupBy] ?? "unknown");
-        })
+        .map((config: DimensionConfig) =>
+          dimensionKeyOf(config, result, dateGrouping)
+        )
         .join("|");
 
       // Get or create the row for this key
@@ -840,7 +1006,7 @@ async function handleCrossProjectAggregation({
         // every metric even when a metric has no data for it. Rates
         // initialize to null ("—" on screen): an absent rate is not 0%.
         metricConfigs.forEach((mc: MetricConfig) => {
-          row[mc.label] = RATE_METRIC_IDS.has(mc.id) ? null : 0;
+          row[mc.label] = absentIsNull(mc) ? null : 0;
         });
 
         resultMap.set(resultKey, row);
@@ -862,6 +1028,14 @@ async function handleCrossProjectAggregation({
     });
     return Response.json({ results: [defaultResult] });
   }
+
+  attachGroupTotals({
+    dimensionConfigs,
+    metricConfigs,
+    metricResults,
+    resultMap,
+    dateGrouping,
+  });
 
   // Convert result map to array
   const results = Array.from(resultMap.values());
@@ -916,6 +1090,7 @@ async function handleCrossProjectAggregation({
     // Echoed so the table, chart, CSV and shares label each date row by
     // the period it covers.
     ...(dimensions.includes("date") ? { dateGrouping } : {}),
+    ...generatedMetricsMeta(metricConfigs),
   });
 }
 
@@ -1044,21 +1219,9 @@ async function handleProjectSpecificAggregation({
     typedResults.forEach((result: Record<string, unknown>) => {
       // Create a key for this result
       const resultKey = dimensionConfigs
-        .map((config: DimensionConfig) => {
-          const resultObj = result as Record<string, unknown>;
-          if (config.groupBy === "executedAt") {
-            if (!resultObj.executedAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.executedAt as string, dateGrouping);
-          } else if (config.groupBy === "createdAt") {
-            if (!resultObj.createdAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.createdAt as string, dateGrouping);
-          }
-          return String(resultObj[config.groupBy] ?? "unknown");
-        })
+        .map((config: DimensionConfig) =>
+          dimensionKeyOf(config, result, dateGrouping)
+        )
         .join("|");
 
       // Get or create the row for this key
@@ -1126,7 +1289,7 @@ async function handleProjectSpecificAggregation({
         // every metric even when a metric has no data for it. Rates
         // initialize to null ("—" on screen): an absent rate is not 0%.
         metricConfigs.forEach((mc: MetricConfig) => {
-          row[mc.label] = RATE_METRIC_IDS.has(mc.id) ? null : 0;
+          row[mc.label] = absentIsNull(mc) ? null : 0;
         });
 
         resultMap.set(resultKey, row);
@@ -1148,6 +1311,14 @@ async function handleProjectSpecificAggregation({
     });
     return Response.json({ results: [defaultResult] });
   }
+
+  attachGroupTotals({
+    dimensionConfigs,
+    metricConfigs,
+    metricResults,
+    resultMap,
+    dateGrouping,
+  });
 
   // Convert result map to array
   const results = Array.from(resultMap.values());
@@ -1202,5 +1373,6 @@ async function handleProjectSpecificAggregation({
     // Echoed so the table, chart, CSV and shares label each date row by
     // the period it covers.
     ...(dimensions.includes("date") ? { dateGrouping } : {}),
+    ...generatedMetricsMeta(metricConfigs),
   });
 }

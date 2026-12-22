@@ -2,9 +2,12 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { Roles } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { GroupListDisplay } from "~/components/tables/GroupListDisplay";
+import { ProjectListDisplay } from "~/components/tables/ProjectListDisplay";
 import { RoleNameCell } from "~/components/tables/RoleNameCell";
 import { UserListDisplay } from "~/components/tables/UserListDisplay";
 
@@ -14,6 +17,25 @@ export interface ExtendedRoles extends Roles {
     id: string;
     image: string;
   }[];
+  /** Groups that hold the role in a project. */
+  groupProjectPermissions: { groupId: number; projectId: number }[];
+  /** Users that hold the role in a project. */
+  userProjectPermissions: { projectId: number }[];
+  /** Projects whose default role it is. */
+  defaultForProjects: { id: number }[];
+}
+
+/**
+ * The projects a role is used in: as the default role, or as the role of a
+ * user or a group there.
+ */
+export function roleProjects(role: ExtendedRoles): { projectId: number }[] {
+  const ids = new Set<number>([
+    ...role.defaultForProjects.map((project) => project.id),
+    ...role.userProjectPermissions.map((grant) => grant.projectId),
+    ...role.groupProjectPermissions.map((grant) => grant.projectId),
+  ]);
+  return Array.from(ids, (projectId) => ({ projectId }));
 }
 
 export const useColumns = (
@@ -66,18 +88,38 @@ export const useColumns = (
         ),
       },
       {
+        id: "assignedGroups",
+        header: tCommon("fields.groups"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 110,
+        cell: ({ row }) => (
+          <GroupListDisplay groups={row.original.groupProjectPermissions} />
+        ),
+      },
+      {
+        id: "assignedProjects",
+        header: tCommon("fields.projects"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 110,
+        cell: ({ row }) => (
+          <ProjectListDisplay projects={roleProjects(row.original)} />
+        ),
+      },
+      {
         id: "actions",
         header: tCommon("actions.actionsLabel"),
         enableResizing: true,
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onEditRole?.(row.original)}
               aria-label={tCommon("actions.edit")}
             >
@@ -86,7 +128,7 @@ export const useColumns = (
             {row.original.isDefault ? (
               <Button
                 variant="ghost"
-                className="px-2 py-1 h-auto text-muted-foreground cursor-not-allowed"
+                className="h-auto cursor-not-allowed px-2 py-1 text-muted-foreground"
                 disabled
                 aria-label={tCommon("actions.delete")}
               >
@@ -95,7 +137,7 @@ export const useColumns = (
             ) : (
               <Button
                 variant="destructive"
-                className="px-2 py-1 h-auto"
+                className="h-auto px-2 py-1"
                 onClick={() => onDeleteRole?.(row.original)}
                 aria-label={tCommon("actions.delete")}
               >

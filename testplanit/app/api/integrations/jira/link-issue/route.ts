@@ -1,10 +1,14 @@
+import { syncService } from "@/lib/integrations/services/SyncService";
 import { JiraLinkService } from "@/lib/services/jira-link-service";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 interface LinkTargetIds {
@@ -115,12 +119,29 @@ async function resolveLinkTargets(
 }
 
 /**
+ * Whether the tracker issue the request names is kept here as a requirement.
+ * A requirement's links follow the permission of the record alone.
+ */
+async function namesRequirement(where: {
+  externalId: string;
+  integrationId?: number;
+}): Promise<boolean> {
+  const issue = await baseDb.issue.findFirst({
+    where,
+    select: { isRequirement: true },
+  });
+  return issue?.isRequirement === true;
+}
+
+/**
  * The response that refuses the request, or null when the signed-in user may
- * change the issue links of every record it names.
+ * change the issue links of every record it names: Add/Edit where the record
+ * lives and, unless the issue is a requirement, Add/Edit on Issues.
  */
 async function refuseUnlessPermitted(
   userId: string,
-  targets: LinkTarget[] | null
+  targets: LinkTarget[] | null,
+  issueIsRequirement: boolean
 ): Promise<NextResponse | null> {
   if (!targets) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -136,8 +157,47 @@ async function refuseUnlessPermitted(
     ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    if (
+      !issueIsRequirement &&
+      !(await userMayEditIssues(userId, target.projectId))
+    ) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE },
+        { status: 403 }
+      );
+    }
   }
   return null;
+}
+
+/**
+ * Fills in an issue that has just been linked for the first time. The link
+ * stores its key, title and URL only; its type, status, priority and
+ * description come with its first sync, and until then the issue shows the
+ * default type icon and is missing from the type and status filters.
+ *
+ * An issue synced before is left alone. Not awaited: the link is saved
+ * either way, and a later sync fills the row if this one fails.
+ */
+function syncNewlyLinkedIssue(
+  userId: string,
+  integrationId: number,
+  externalId: string
+): void {
+  void (async () => {
+    const integration = await baseDb.integration.findUnique({
+      where: { id: integrationId },
+      select: { provider: true },
+    });
+    // A Simple URL integration has no tracker to ask.
+    if (!integration || integration.provider === "SIMPLE_URL") return;
+    await syncService.performIssueRefresh(userId, integrationId, externalId, {
+      // Any earlier sync is fresh enough.
+      minFreshnessSeconds: Number.POSITIVE_INFINITY,
+    });
+  })().catch((error) =>
+    console.error("Failed to sync a newly linked issue:", error)
+  );
 }
 
 const linkIssueSchema = z
@@ -168,7 +228,7 @@ const linkIssueSchema = z
     }
   );
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -183,7 +243,11 @@ export async function POST(request: NextRequest) {
     // the links are add-only there.
     const refusal = await refuseUnlessPermitted(
       session.user.id,
-      await resolveLinkTargets(linkData)
+      await resolveLinkTargets(linkData),
+      await namesRequirement({
+        externalId: linkData.jiraIssueId,
+        integrationId: linkData.integrationId,
+      })
     );
     if (refusal) return refusal;
 
@@ -253,6 +317,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    syncNewlyLinkedIssue(
+      session.user.id,
+      linkData.integrationId,
+      linkData.jiraIssueId
+    );
+
     // Fetch the linked issues to return the created issue with its database ID
     let linkedIssues = [];
     if (linkData.testCaseId) {
@@ -298,6 +368,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export const POST = withRequestRouting(handlePOST);
+
 const unlinkIssueSchema = z
   .object({
     testCaseId: z.number().optional(),
@@ -322,7 +394,7 @@ const unlinkIssueSchema = z
     }
   );
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -334,7 +406,11 @@ export async function DELETE(request: NextRequest) {
     const unlinkData = unlinkIssueSchema.parse(body);
 
     const targets = await resolveLinkTargets(unlinkData);
-    const refusal = await refuseUnlessPermitted(session.user.id, targets);
+    const refusal = await refuseUnlessPermitted(
+      session.user.id,
+      targets,
+      await namesRequirement({ externalId: unlinkData.jiraIssueId })
+    );
     if (refusal) return refusal;
     // The issue links of a completed run, and of its results, are add-only.
     if (targets?.some((target) => target.runCompleted)) {
@@ -396,6 +472,8 @@ export async function DELETE(request: NextRequest) {
   }
 }
 
+export const DELETE = withRequestRouting(handleDELETE);
+
 const getLinkedIssuesSchema = z
   .object({
     testCaseId: z.string().transform(Number).optional(),
@@ -419,7 +497,7 @@ const getLinkedIssuesSchema = z
     }
   );
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -482,3 +560,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

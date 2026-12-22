@@ -40,6 +40,9 @@ const mockDb = {
     createMany: vi.fn(),
     updateMany: vi.fn(),
   },
+  repositoryCases: {
+    findMany: vi.fn(),
+  },
   testRuns: {
     findUnique: vi.fn(),
   },
@@ -61,16 +64,19 @@ vi.mock("../lib/llm/services/llm-manager.service", () => ({
   },
 }));
 
+const mockResolvePrompt = vi.hoisted(() => vi.fn());
+const DEFAULT_PROMPT = {
+  systemPrompt: "Derive readable steps.",
+  userPrompt:
+    "Test: {{TEST_NAME}} / {{CLASS_NAME}} / {{FAILURE}} / {{SYSTEM_OUT}} / Commands:\n{{COMMANDS}}",
+  temperature: 0.3,
+  maxOutputTokens: 1024,
+  source: "fallback" as const,
+};
+
 vi.mock("../lib/llm/services/prompt-resolver.service", () => ({
   PromptResolver: class {
-    resolve = vi.fn(async () => ({
-      systemPrompt: "Derive readable steps.",
-      userPrompt:
-        "Test: {{TEST_NAME}} / {{CLASS_NAME}} / {{FAILURE}} / {{SYSTEM_OUT}} / Commands:\n{{COMMANDS}}",
-      temperature: 0.3,
-      maxOutputTokens: 1024,
-      source: "fallback" as const,
-    }));
+    resolve = mockResolvePrompt;
   },
 }));
 
@@ -130,7 +136,50 @@ describe("deriveCaseStepsWorker", () => {
     mockDb.steps.createMany.mockResolvedValue({ count: 2 });
     mockDb.steps.updateMany.mockResolvedValue({ count: 3 });
     mockDb.testRuns.findUnique.mockResolvedValue({ name: "CI Run 42" });
+    mockDb.repositoryCases.findMany.mockResolvedValue([
+      { id: 1, templateId: 5 },
+      { id: 2, templateId: 5 },
+      { id: 3, templateId: 6 },
+    ]);
+    mockResolvePrompt.mockResolvedValue(DEFAULT_PROMPT);
     mockTipTapDoc.mockImplementation((t: string) => `tiptap:${t}`);
+  });
+
+  it("uses each case's template for the prompt, asking once per template", async () => {
+    mockResolveIntegration.mockResolvedValue({ integrationId: 1 });
+    mockResolvePrompt.mockImplementation(
+      async (_feature: string, _projectId: number, options: any) => ({
+        ...DEFAULT_PROMPT,
+        systemPrompt: `Prompt of template ${options?.templateId}`,
+      })
+    );
+    mockChat.mockResolvedValue({ content: STEPS_JSON });
+
+    const { processor } = await loadWorker();
+    await processor(
+      makeJob({
+        cases: [
+          { ...baseCase, testCaseId: 1 },
+          { ...baseCase, testCaseId: 2 },
+          { ...baseCase, testCaseId: 3 },
+        ],
+      })
+    );
+
+    expect(mockDb.repositoryCases.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [1, 2, 3] } },
+      select: { id: true, templateId: true },
+    });
+    expect(
+      mockResolvePrompt.mock.calls.map((call) => call[2]?.templateId)
+    ).toEqual([5, 6]);
+    expect(
+      mockChat.mock.calls.map((call) => call[1].messages[0].content)
+    ).toEqual([
+      "Prompt of template 5",
+      "Prompt of template 5",
+      "Prompt of template 6",
+    ]);
   });
 
   it("is inert when no LLM provider is configured (LLM-01)", async () => {

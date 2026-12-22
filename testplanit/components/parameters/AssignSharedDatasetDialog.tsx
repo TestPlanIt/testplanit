@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "~/lib/navigation";
 import { SKIP_SENTINEL } from "~/lib/utils/datasetMapping";
@@ -48,6 +48,7 @@ export interface AssignSharedDatasetDialogProps {
   currentAssignment?: {
     sharedDataSetId: number;
     pinnedVersionId: number | null;
+    pinnedVersion?: { id: number; version: number } | null;
     mappingJson: Record<string, string>;
   } | null;
   onSaved?: () => void;
@@ -123,6 +124,9 @@ export function AssignSharedDatasetDialog({
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
 
+  const [submitting, setSubmitting] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
   // ---------- Section 1 — Choose dataset ----------
   const { data: datasetsRaw, isLoading: datasetsLoading } = useClientQueries(
     schema
@@ -159,10 +163,15 @@ export function AssignSharedDatasetDialog({
   );
   const [mappingValid, setMappingValid] = useState(false);
 
-  // Reset state whenever the dialog re-opens with potentially different
-  // currentAssignment props. Avoids stale state bleeding between cases.
+  // Starts from the stored assignment each time the dialog opens. Changes of
+  // the prop while it is open are ignored, as they would undo what was picked.
+  const assignmentRef = useRef(currentAssignment);
+  useEffect(() => {
+    assignmentRef.current = currentAssignment;
+  }, [currentAssignment]);
   useEffect(() => {
     if (!open) return;
+    const currentAssignment = assignmentRef.current;
     setSelectedDataSetId(currentAssignment?.sharedDataSetId ?? null);
     setPinMode(
       currentAssignment
@@ -171,12 +180,22 @@ export function AssignSharedDatasetDialog({
           : "specific"
         : "current"
     );
-    setSpecificVersion(null);
+    setSpecificVersion(currentAssignment?.pinnedVersion ?? null);
     setMapping(currentAssignment?.mappingJson ?? {});
     setMappingValid(false);
     setErrorBanner(null);
     setSubmitting(false);
-  }, [open, currentAssignment]);
+  }, [open]);
+
+  // Versions and columns belong to one dataset.
+  const selectDataset = (dataSetId: number) => {
+    if (dataSetId === selectedDataSetId) return;
+    setSelectedDataSetId(dataSetId);
+    setSpecificVersion(null);
+    setMapping({});
+    setMappingValid(false);
+    setErrorBanner(null);
+  };
 
   // Resolve the version whose columns we should map against:
   //   - "current" / "follow-latest" → latest version of the selected dataset
@@ -251,8 +270,6 @@ export function AssignSharedDatasetDialog({
   );
 
   // ---------- Save ----------
-  const [submitting, setSubmitting] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const handleSave = async () => {
     if (!selectedDataSetId) {
@@ -325,6 +342,8 @@ export function AssignSharedDatasetDialog({
       });
       onSaved?.();
       onOpenChange(false);
+    } catch {
+      setErrorBanner(t("assignSharedSaveError"));
     } finally {
       setSubmitting(false);
     }
@@ -335,7 +354,7 @@ export function AssignSharedDatasetDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
         data-testid="assign-shared-dataset-dialog"
       >
         <DialogHeader>
@@ -360,7 +379,7 @@ export function AssignSharedDatasetDialog({
                 {tCommon("loading")}
               </div>
             ) : datasets.length === 0 ? (
-              <div className="rounded-md border p-4 space-y-2">
+              <div className="space-y-2 rounded-md border p-4">
                 <p className="text-sm text-muted-foreground">
                   {t("assignSharedNoDatasets")}
                 </p>
@@ -378,7 +397,7 @@ export function AssignSharedDatasetDialog({
                 value={
                   selectedDataSetId !== null ? String(selectedDataSetId) : ""
                 }
-                onValueChange={(v) => setSelectedDataSetId(Number(v))}
+                onValueChange={(v) => selectDataset(Number(v))}
               >
                 <SelectTrigger
                   className="w-full"
@@ -417,7 +436,7 @@ export function AssignSharedDatasetDialog({
                   />
                   <label
                     htmlFor="assign-shared-pin-current"
-                    className="text-sm cursor-pointer"
+                    className="cursor-pointer text-sm"
                   >
                     {latestVersionNumber !== null
                       ? t("assignSharedPinCurrent", {
@@ -434,7 +453,7 @@ export function AssignSharedDatasetDialog({
                   />
                   <label
                     htmlFor="assign-shared-pin-follow-latest"
-                    className="text-sm cursor-pointer"
+                    className="cursor-pointer text-sm"
                   >
                     {t("assignSharedPinFollowLatest")}
                   </label>
@@ -449,7 +468,7 @@ export function AssignSharedDatasetDialog({
                   <div className="flex-1 space-y-2">
                     <label
                       htmlFor="assign-shared-pin-specific"
-                      className="text-sm cursor-pointer"
+                      className="cursor-pointer text-sm"
                     >
                       {t("assignSharedPinSpecific")}
                     </label>
@@ -489,6 +508,7 @@ export function AssignSharedDatasetDialog({
                 {t("assignSharedSection3")}
               </h4>
               <SharedDatasetMappingFields
+                key={selectedDataSetId}
                 datasetColumns={datasetColumns}
                 parameters={caseParameters}
                 mapping={mapping}

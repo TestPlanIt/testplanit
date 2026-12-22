@@ -2,7 +2,8 @@
  * Live-DB proof that an inbound tracker event finds the issue the sync
  * stored even when the payload writes its key differently: GitHub sends
  * "owner/repo#42" while the sync stores "#42", so the receiver also matches
- * on the tracker's own id — but only within that tracker's integrations.
+ * on the id the sync stores ("owner/repo#42", path in lower case) — but only
+ * within that tracker's integrations.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -107,7 +108,7 @@ describeIntegration("Inbound issue match by tracker id (live DB)", () => {
       data: {
         name: "#42",
         title: `GitHub 42 ${STAMP}`,
-        externalId: "42",
+        externalId: "octo/repo#42",
         externalKey: "#42",
         integrationId: fx.githubIntegrationId,
         projectId: fx.projectId,
@@ -155,7 +156,7 @@ describeIntegration("Inbound issue match by tracker id (live DB)", () => {
       .catch(() => {});
   });
 
-  it("finds a GitHub issue stored as #42 from an owner/repo#42 event", async () => {
+  it("finds a GitHub issue keyed #42 from an owner/repo#42 event", async () => {
     const result = await receive(42);
     expect(result).toMatchObject({
       outcome: "updated",
@@ -163,7 +164,7 @@ describeIntegration("Inbound issue match by tracker id (live DB)", () => {
     });
   });
 
-  it("doesn't take another tracker's issue that shares the id", async () => {
+  it("doesn't take another tracker's issue that shares the number", async () => {
     // Jira issue 7 has externalId "7"; a GitHub event for #7 must not match it.
     const result = await receive(7);
     expect(result.outcome).toBe("updated");

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +50,7 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     workflows: { useFindFirst: mockUseFindFirstWorkflows },
     status: { useFindMany: mockUseFindManyStatus },
     templateResultAssignment: { useFindMany: () => ({ data: [] }) },
+    testCaseParameter: { useFindMany: () => ({ data: [] }) },
     testRunCases: { useUpdate: mockUseUpdateTestRunCases },
     testRuns: { useUpdate: mockUseUpdateTestRuns },
     templates: { useFindMany: mockUseFindManyTemplates },
@@ -106,8 +107,22 @@ vi.mock("~/app/actions/searchProjectMembers", () => ({
 }));
 
 vi.mock("@/components/TestResultHistory", () => ({
-  default: ({ caseId }: { caseId: number }) => (
-    <div data-testid="test-result-history">History for case {caseId}</div>
+  default: ({
+    caseId,
+    focusCurrentRunResult,
+    focusResultId,
+  }: {
+    caseId: number;
+    focusCurrentRunResult?: number;
+    focusResultId?: string | null;
+  }) => (
+    <div
+      data-testid="test-result-history"
+      data-focus-request={focusCurrentRunResult}
+      data-focus-result={focusResultId ?? ""}
+    >
+      History for case {caseId}
+    </div>
   ),
 }));
 
@@ -264,6 +279,12 @@ const defaultProps = {
 
 // --- Import Component Under Test (after mocks) ---
 import { TestRunCaseDetails } from "./TestRunCaseDetails";
+import {
+  executionTimerKey,
+  readExecutionTimer,
+  resetExecutionTimersForTest,
+  setExecutionTimer,
+} from "~/hooks/useExecutionTimer";
 
 // --- Test Setup ---
 
@@ -340,6 +361,19 @@ describe("TestRunCaseDetails", () => {
     });
     expect(addResultBtn).toBeInTheDocument();
     expect(addResultBtn).not.toBeDisabled();
+  });
+
+  it("keeps the result buttons disabled until the statuses have loaded", () => {
+    mockUseFindManyStatus.mockReturnValue({ data: undefined, isLoading: true });
+
+    renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+
+    expect(
+      screen.getByRole("button", { name: /actions\.addResult/i })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /actions\.passAndNext/i })
+    ).toBeDisabled();
   });
 
   it("hides Add Result button when canAddEditResults is false", () => {
@@ -500,11 +534,252 @@ describe("TestRunCaseDetails", () => {
     expect(onEditCase).toHaveBeenCalledTimes(1);
   });
 
+  describe("view result", () => {
+    const caseWithResult = {
+      ...mockTestCase,
+      testRunCases: [{ id: 101, assignedTo: null, results: [{ id: 7 }] }],
+    };
+    const focusRequest = () =>
+      screen.getByTestId("test-result-history").dataset.focusRequest;
+
+    it("offers no result to view on a case without one in the run", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails {...defaultProps} showResult />
+      );
+
+      expect(
+        screen.queryByTestId("run-case-view-result")
+      ).not.toBeInTheDocument();
+      expect(focusRequest()).toBe("0");
+    });
+
+    it("sends the reader to the result and records it in the URL", async () => {
+      const user = userEvent.setup();
+      const onShowResult = vi.fn();
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails {...defaultProps} onShowResult={onShowResult} />
+      );
+      expect(focusRequest()).toBe("0");
+
+      await user.click(screen.getByTestId("run-case-view-result"));
+
+      expect(focusRequest()).toBe("1");
+      expect(onShowResult).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers the result of a case that only automation ran", () => {
+      mockUseFindManyJUnitTestResult.mockReturnValue({
+        data: [{ status: mockSuccessStatus }],
+      });
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+
+      expect(screen.getByTestId("run-case-view-result")).toBeInTheDocument();
+    });
+
+    it("opens at the result when the URL asks for it", () => {
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails {...defaultProps} showResult />
+      );
+
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("goes to the result again when the URL asks while the case is open", () => {
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      const queryClient = new QueryClient();
+      const panel = (showResult: boolean) => (
+        <QueryClientProvider client={queryClient}>
+          <TestRunCaseDetails {...defaultProps} showResult={showResult} />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(panel(false));
+      expect(focusRequest()).toBe("0");
+
+      rerender(panel(true));
+
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("opens at the one result the URL names", () => {
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+        />
+      );
+
+      expect(focusRequest()).toBe("1");
+      expect(
+        screen.getByTestId("test-result-history").dataset.focusResult
+      ).toBe("manual-7");
+    });
+
+    it("asks for a named result even before the case's results have loaded", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+        />
+      );
+
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("leaves a named result for the run's latest one through the URL", async () => {
+      const user = userEvent.setup();
+      const onShowResult = vi.fn();
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+          onShowResult={onShowResult}
+        />
+      );
+
+      await user.click(screen.getByTestId("run-case-view-result"));
+
+      expect(onShowResult).toHaveBeenCalledTimes(1);
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("stays available on a completed run", () => {
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails {...defaultProps} isCompleted={true} />
+      );
+
+      expect(screen.getByTestId("run-case-view-result")).toBeEnabled();
+    });
+  });
+
+  describe("status as the latest result", () => {
+    const result = (overrides: Record<string, unknown>) => ({
+      id: 7,
+      statusId: mockSuccessStatus.id,
+      iterationId: null,
+      executedAt: "2026-01-02T10:00:00.000Z",
+      ...overrides,
+    });
+    const withResults = (results: unknown[]) =>
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: {
+          ...mockTestCase,
+          testRunCases: [{ id: 101, assignedTo: null, results }],
+        },
+        isLoading: false,
+      });
+    const statusControl = () => screen.getByTestId("run-case-status");
+    const passed = { ...defaultProps, currentStatus: mockSuccessStatus };
+
+    it("says so when the status is the newest result's", () => {
+      withResults([
+        result({ id: 6, statusId: 99, executedAt: "2026-01-01T10:00:00.000Z" }),
+        result({}),
+      ]);
+      renderWithQueryClient(<TestRunCaseDetails {...passed} />);
+
+      expect(statusControl()).toHaveAttribute("data-latest-result", "true");
+    });
+
+    it("says nothing when the status is not the newest result's", () => {
+      withResults([result({ statusId: 99 })]);
+      renderWithQueryClient(<TestRunCaseDetails {...passed} />);
+
+      expect(statusControl()).not.toHaveAttribute("data-latest-result");
+    });
+
+    it("says nothing for a status recorded without a result", () => {
+      renderWithQueryClient(<TestRunCaseDetails {...passed} />);
+
+      expect(statusControl()).not.toHaveAttribute("data-latest-result");
+    });
+
+    it("says nothing for a parameterized case, whose status is a rollup", () => {
+      withResults([result({ iterationId: 4 })]);
+      renderWithQueryClient(<TestRunCaseDetails {...passed} />);
+
+      expect(statusControl()).not.toHaveAttribute("data-latest-result");
+    });
+
+    it("counts an automated result imported after the tester's", () => {
+      withResults([result({ statusId: 99 })]);
+      mockUseFindManyJUnitTestResult.mockReturnValue({
+        data: [
+          { createdAt: "2026-01-03T10:00:00.000Z", status: mockSuccessStatus },
+        ],
+      });
+      renderWithQueryClient(<TestRunCaseDetails {...passed} />);
+
+      expect(statusControl()).toHaveAttribute("data-latest-result", "true");
+    });
+  });
+
   it("shows case position indicator (1 of N)", () => {
     renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
     // caseId=42 is index 0, so "1 of 3"
     expect(screen.getByText(/1/)).toBeInTheDocument();
     expect(screen.getByTitle(/Index: 0/i)).toBeInTheDocument();
+  });
+
+  describe("filtered paging", () => {
+    it("shows no filter icon when the run case list is not filtered", () => {
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+      expect(screen.queryByTestId("run-paging-filtered")).toBeNull();
+    });
+
+    it("says how many of the run's cases are paged through", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          pagingFilter={{ totalInRun: 9, filters: ["Assigned To: Is me"] }}
+        />
+      );
+      expect(screen.getByTestId("run-paging-filtered")).toHaveAttribute(
+        "aria-label",
+        "runs.pagingFiltered.some"
+      );
+    });
+
+    it("says all cases when the filter leaves none out", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          pagingFilter={{
+            totalInRun: mockTestRunCasesData.length,
+            filters: ["Status: Is Pending"],
+          }}
+        />
+      );
+      expect(screen.getByTestId("run-paging-filtered")).toHaveAttribute(
+        "aria-label",
+        "runs.pagingFiltered.all"
+      );
+    });
   });
 
   it("shows transitioning overlay when isTransitioning is true", () => {
@@ -600,6 +875,95 @@ describe("TestRunCaseDetails", () => {
     expect(screen.getByTestId("add-result-modal")).toBeInTheDocument();
   });
 
+  describe("execution time", () => {
+    const timerKey = executionTimerKey(10, 101);
+
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      resetExecutionTimersForTest();
+    });
+
+    it("times the case while a result can be recorded on it", () => {
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+      expect(screen.getByTestId("time-tracker")).toHaveAttribute(
+        "data-running",
+        "true"
+      );
+    });
+
+    it("times nothing on a completed run", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails {...defaultProps} isCompleted={true} />
+      );
+      expect(screen.queryByTestId("time-tracker")).not.toBeInTheDocument();
+    });
+
+    it("times nothing for a user who cannot add results", () => {
+      mockUseProjectPermissions.mockReturnValue({
+        permissions: { canAddEdit: false, canView: true, canDelete: false },
+        isLoading: false,
+      });
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+      expect(screen.queryByTestId("time-tracker")).not.toBeInTheDocument();
+    });
+
+    it("leaves an iteration to its own result panel", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          hasIterations
+          activeIterationId={5}
+        />
+      );
+      expect(screen.queryByTestId("time-tracker")).not.toBeInTheDocument();
+    });
+
+    it("saves the tracked time with Pass & Next and starts the clock over", async () => {
+      setExecutionTimer(timerKey, 95);
+      global.fetch = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ result: { id: 1 } }),
+        })
+      ) as any;
+      const user = userEvent.setup();
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+
+      await user.click(
+        screen.getByRole("button", { name: /actions\.passAndNext/i })
+      );
+
+      await waitFor(() => {
+        const submit = vi
+          .mocked(global.fetch)
+          .mock.calls.find(([url]) => String(url).includes("submit-result"));
+        expect(submit).toBeDefined();
+        expect(JSON.parse(submit![1]!.body as string).elapsed).toBe(95);
+      });
+      await waitFor(() => expect(readExecutionTimer(timerKey)).toBeLessThan(5));
+    });
+
+    it("keeps the tracked time when the result is not saved", async () => {
+      setExecutionTimer(timerKey, 95);
+      global.fetch = vi.fn(() =>
+        Promise.resolve({
+          ok: false,
+          status: 500,
+          json: () => Promise.resolve({ error: "nope" }),
+        })
+      ) as any;
+      const user = userEvent.setup();
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+
+      await user.click(
+        screen.getByRole("button", { name: /actions\.passAndNext/i })
+      );
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      expect(readExecutionTimer(timerKey)).toBe(95);
+    });
+  });
+
   it("renders status dropdown with available statuses", () => {
     renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
     // Status selector shows current status name
@@ -631,14 +995,37 @@ describe("TestRunCaseDetails", () => {
       expect(screen.queryByText("Untested")).not.toBeInTheDocument();
     });
 
-    it("falls back to Untested when the case has no result in either source", () => {
+    it("reads Pending when an open run's case has no result in either source", () => {
       mockUseFindManyJUnitTestResult.mockReturnValue({ data: [] });
 
       renderWithQueryClient(
         <TestRunCaseDetails {...defaultProps} currentStatus={null} />
       );
 
-      expect(screen.getByText("Untested")).toBeInTheDocument();
+      // The label is its own, not the Untested status's stored name.
+      expect(screen.getByText("common.status.pending")).toBeInTheDocument();
+      expect(screen.queryByText("Untested")).not.toBeInTheDocument();
+      expect(
+        document.querySelector("[data-status-unfilled]")
+      ).toBeInTheDocument();
+    });
+
+    it("reads Untested for the same case once the run is completed", () => {
+      mockUseFindManyJUnitTestResult.mockReturnValue({ data: [] });
+
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          currentStatus={null}
+          isCompleted={true}
+        />
+      );
+
+      expect(screen.getByText("common.labels.untested")).toBeInTheDocument();
+      expect(
+        screen.queryByText("common.status.pending")
+      ).not.toBeInTheDocument();
+      expect(document.querySelector("[data-status-unfilled]")).toBeNull();
     });
 
     it("prefers the run-case's own status over an automated result", () => {

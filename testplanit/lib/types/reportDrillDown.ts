@@ -39,6 +39,8 @@ export interface DrillDownContext {
   metricId: string;
   /** The label of the metric for display */
   metricLabel: string;
+  /** For a result field's figure: the field's name, heading its values. */
+  resultFieldName?: string;
   /** The numeric value that was clicked */
   metricValue: number;
   /** The type of report (e.g., 'test-execution', 'user-engagement') */
@@ -74,6 +76,12 @@ export interface DrillDownRequest {
   /** Number of records to fetch */
   limit: number;
 }
+
+/**
+ * The most records one drill-down request returns, and the page size the
+ * CSV export asks for.
+ */
+export const DRILL_DOWN_MAX_PAGE_SIZE = 10000;
 
 /**
  * Base type for drill-down records

@@ -29,6 +29,27 @@ describe("buildSyncedIssueData", () => {
     });
   });
 
+  it("keeps label colours when the adapter supplies them, and no key otherwise", () => {
+    const base = {
+      id: "7",
+      title: "Coloured",
+      status: "open",
+      updatedAt: new Date(),
+      labels: ["bug", "P1"],
+    } as any;
+    expect(
+      buildSyncedIssueData({ ...base, labelColors: { P1: "#ff0000" } })
+    ).toEqual({
+      labels: ["bug", "P1"],
+      labelColors: { P1: "#ff0000" },
+      components: [],
+    });
+    expect(buildSyncedIssueData({ ...base, labelColors: {} })).toEqual({
+      labels: ["bug", "P1"],
+      components: [],
+    });
+  });
+
   it("omits createdAt when the adapter supplied none or an invalid date", () => {
     const base = {
       id: "10001",

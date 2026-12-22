@@ -66,7 +66,10 @@ describe("<MatrixCell />", () => {
         caseId={1}
       />
     );
-    expect(screen.getByTestId("matrix-cell-not-run-1-2-0")).toBeInTheDocument();
+    expect(screen.getByTestId("matrix-cell-not-run-1-2-0")).toHaveAttribute(
+      "aria-label",
+      "requirements.coverage.statusNotRun"
+    );
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
@@ -185,5 +188,48 @@ describe("<MatrixCell />", () => {
     // After clicking, popover stub still renders (no real open/close
     // semantics); the assertion is that the click does not throw.
     expect(screen.getByTestId("matrix-cell-popover")).toBeInTheDocument();
+  });
+
+  it("calls a no-status iteration Pending on an open run and Untested on a completed one", () => {
+    const iteration = (id: number, runIsCompleted: boolean) => ({
+      id,
+      rowIndex: 0,
+      label: null,
+      statusId: null,
+      runId: id,
+      runName: `Run ${id}`,
+      runIsCompleted,
+      completedAt: null,
+    });
+    render(
+      <MatrixCell
+        cell={{
+          caseId: 1,
+          configId: 2,
+          rowIndex: 0,
+          iterationCount: 2,
+          pass: 0,
+          fail: 0,
+          notRun: 2,
+          other: 0,
+          worstOfStatusId: null,
+          mostRecentCompletedAt: null,
+          iterations: [iteration(101, false), iteration(102, true)],
+        }}
+        configId={2}
+        rowIndex={0}
+        statusMap={baseStatusMap}
+        projectId={42}
+        caseId={1}
+      />
+    );
+
+    const openRow = screen.getByTestId("matrix-popover-row-101");
+    expect(openRow).toHaveTextContent("Pending");
+    expect(openRow.querySelector("[data-status-unfilled]")).not.toBeNull();
+
+    const completedRow = screen.getByTestId("matrix-popover-row-102");
+    expect(completedRow).toHaveTextContent("Untested");
+    expect(completedRow.querySelector("[data-status-unfilled]")).toBeNull();
   });
 });

@@ -136,33 +136,42 @@ export async function getProjectReadiness(
   client: GenerationDb = baseDb
 ): Promise<ProjectReadiness> {
   const db = client;
-  const [repository, defaultWorkflow, projectLlmCount, globalLlmCount] =
-    await Promise.all([
-      db.repositories.findFirst({
-        where: { projectId, isDeleted: false },
-        select: { id: true },
-      }),
-      db.workflows.findFirst({
-        where: {
-          projects: { some: { projectId } },
-          isDefault: true,
-          isEnabled: true,
-          isDeleted: false,
-          scope: WorkflowScope.CASES,
-        },
-        select: { id: true },
-      }),
-      db.projectLlmIntegration.count({
-        where: {
-          projectId,
-          isActive: true,
-          llmIntegration: { status: "ACTIVE", isDeleted: false },
-        },
-      }),
-      db.llmIntegration.count({
-        where: { status: "ACTIVE", isDeleted: false },
-      }),
-    ]);
+  const [
+    repository,
+    defaultWorkflow,
+    projectLlmCount,
+    globalLlmCount,
+    project,
+  ] = await Promise.all([
+    db.repositories.findFirst({
+      where: { projectId, isDeleted: false },
+      select: { id: true },
+    }),
+    db.workflows.findFirst({
+      where: {
+        projects: { some: { projectId } },
+        isDefault: true,
+        isEnabled: true,
+        isDeleted: false,
+        scope: WorkflowScope.CASES,
+      },
+      select: { id: true },
+    }),
+    db.projectLlmIntegration.count({
+      where: {
+        projectId,
+        isActive: true,
+        llmIntegration: { status: "ACTIVE", isDeleted: false },
+      },
+    }),
+    db.llmIntegration.count({
+      where: { status: "ACTIVE", isDeleted: false },
+    }),
+    db.projects.findUnique({
+      where: { id: projectId },
+      select: { aiEnabled: true },
+    }),
+  ]);
 
   return {
     hasRepository: !!repository,
@@ -170,7 +179,9 @@ export async function getProjectReadiness(
     // A project-scoped integration OR any active global integration can serve
     // generation (the resolver's 3-tier chain falls back to global). The
     // generate core re-resolves authoritatively and errors if none applies.
-    hasActiveLlm: projectLlmCount > 0 || globalLlmCount > 0,
+    hasActiveLlm:
+      project?.aiEnabled !== false &&
+      (projectLlmCount > 0 || globalLlmCount > 0),
   };
 }
 

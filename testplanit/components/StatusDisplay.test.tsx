@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import StatusDisplay from "./StatusDisplay";
+import StatusDisplay, { StatusDot } from "./StatusDisplay";
 
 describe("StatusDisplay", () => {
   it("renders the dot variant by default", () => {
@@ -19,6 +19,63 @@ describe("StatusDisplay", () => {
 
     const dot = container.querySelector("div[style]");
     expect(dot).toHaveStyle({ backgroundColor: "#B1B2B3" });
+  });
+
+  describe("unfilled", () => {
+    it("draws the dot as a dashed ring with no status colour", () => {
+      const { container } = render(
+        <StatusDisplay name="Pending" color="#2A843F" unfilled />
+      );
+
+      const dot = container.querySelector("[data-status-unfilled]");
+      expect(dot).toHaveClass("border-dashed");
+      expect((dot as HTMLElement).style.backgroundColor).toBe("");
+      expect(screen.getByText("Pending")).toBeInTheDocument();
+    });
+
+    it("draws the filled variant as an outline badge, not a status surface", () => {
+      const { container } = render(
+        <StatusDisplay
+          variant="filled"
+          name="Pending"
+          color="#2A843F"
+          unfilled
+        />
+      );
+
+      const badge = container.querySelector("[data-status-unfilled]");
+      expect(badge).toHaveTextContent("Pending");
+      expect(badge).toHaveClass("border-dashed");
+      expect((badge as HTMLElement).style.backgroundColor).toBe("");
+      expect(container.querySelector("[data-status-surface]")).toBeNull();
+    });
+
+    it("leaves a recorded status filled", () => {
+      const { container } = render(
+        <StatusDisplay name="Untested" color="#B1B2B3" />
+      );
+
+      expect(container.querySelector("[data-status-unfilled]")).toBeNull();
+    });
+  });
+
+  describe("StatusDot", () => {
+    it("paints the status colour", () => {
+      const { container } = render(<StatusDot color="#2A843F" />);
+
+      expect(container.firstElementChild).toHaveStyle({
+        backgroundColor: "#2A843F",
+      });
+      expect(container.querySelector("[data-status-unfilled]")).toBeNull();
+    });
+
+    it("draws a dashed ring when unfilled", () => {
+      const { container } = render(<StatusDot color="#2A843F" unfilled />);
+
+      const dot = container.querySelector("[data-status-unfilled]");
+      expect(dot).toHaveClass("border-dashed");
+      expect((dot as HTMLElement).style.backgroundColor).toBe("");
+    });
   });
 
   describe("filled variant", () => {

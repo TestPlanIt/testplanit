@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 import { filenameForEditorMediaSrc } from "~/lib/tiptap/editorMediaSrcs";
 
 /**
@@ -20,6 +21,9 @@ export const extractTextFromNode = (node: any): string => {
     }
     return node;
   }
+
+  const reference = parameterReferenceText(node);
+  if (reference !== null) return reference;
 
   // If the node has a direct text property, return it
   if (node.text && typeof node.text === "string") return node.text;
@@ -55,6 +59,8 @@ export const extractTextWithImageMarkers = (doc: unknown): string => {
       imageIndex++;
       return `[image ${imageIndex}: ${label}]`;
     }
+    const reference = parameterReferenceText(node);
+    if (reference !== null) return reference;
     if (typeof node.text === "string") return node.text;
     if (Array.isArray(node.content)) {
       const isBlockContainer =
@@ -117,6 +123,8 @@ export const extractTextWithLineBreaks = (doc: unknown): string => {
     if (!node || typeof node !== "object") return "";
     if (node.type === "hardBreak") return "\n";
     if (node.type === "table") return walkTable(node);
+    const reference = parameterReferenceText(node);
+    if (reference !== null) return reference;
     if (typeof node.text === "string") return node.text;
     if (!Array.isArray(node.content)) return "";
 

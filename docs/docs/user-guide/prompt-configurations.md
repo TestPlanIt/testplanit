@@ -24,14 +24,21 @@ Each prompt configuration contains prompts for the following AI features:
 - **AI Step Derivation** — Controls how AI derives test steps for automated cases in [AI Step Derivation](./llm-step-derivation.md)
 - **Impact: Affected Test Selection** — Controls how AI selects the test cases a code change affects in [Impact Analysis](./impact.md)
 - **Failure Patterns: Root Cause** — Controls how AI suggests the root cause of a [failure pattern](./failure-patterns.md)
+- **Test Case Updates from Issue Changes** — Controls how AI decides what a changed issue means for the test cases linked to it in [Keeping test cases current](./webhooks.md#keeping-test-cases-current)
 
 ## Prompt Resolution
 
 When an AI feature is invoked, TestPlanIt resolves which prompt to use in the following order:
 
-1. **Project-specific** — If the project has a prompt configuration assigned, that configuration's prompt is used
-2. **System default** — If no project-specific configuration exists, the system default prompt configuration is used
-3. **Hard-coded fallback** — If no database configurations exist, built-in fallback prompts are used as a safety net
+1. **Webhook action** — A **Generate Test Cases with AI** or **Update Test Cases with AI** [webhook action](./webhooks.md#issue-tracker-actions) that names its own configuration uses that configuration's prompt
+2. **Template** — If the template of the test case has a prompt configuration assigned, that configuration's prompt is used
+3. **Project-specific** — If the project has a prompt configuration assigned, that configuration's prompt is used
+4. **System default** — If none of the above applies, the system default prompt configuration is used
+5. **Hard-coded fallback** — If no database configurations exist, built-in fallback prompts are used as a safety net
+
+The lookup is made for each AI feature separately. A configuration that has no prompt for the feature is skipped, and so is one that is inactive or deleted; the next level is used.
+
+The template level applies where AI creates or updates test cases of a known template: the Generate wizard, generation from the Jira panel, the two webhook actions, and step derivation for imported automated results. Features that work without a template (Markdown import, auto-tagging, the editor assistant and code export) use the project's configuration.
 
 This resolution chain ensures AI features always work, even before any prompt configurations are created.
 
@@ -75,7 +82,7 @@ The default configuration cannot be deleted.
 
 ### Deleting a Configuration
 
-Click the delete icon to remove a configuration. Deletion is a soft delete — the configuration is marked as deleted but retained in the database. Any projects using a deleted configuration will fall back to the system default.
+Click the delete icon to remove a configuration. Deletion is a soft delete — the configuration is marked as deleted but retained in the database. Any projects using a deleted configuration will fall back to the system default, and any templates using it will fall back to the project's configuration.
 
 ## Per-Prompt LLM Assignment
 
@@ -112,18 +119,31 @@ Prompt configurations can be assigned to individual projects:
 
 This allows different projects to use different AI behaviors — for example, a security-focused project might use prompts that emphasize security test scenarios.
 
+When one of the project's templates has a prompt configuration of its own, the section names it, because AI work on that template's test cases uses the template's configuration.
+
+## Template Assignment
+
+A prompt configuration can also be assigned to a template, so test cases of that template are generated and updated with their own prompts in every project that uses the template:
+
+1. Go to **Administration** → **Templates & Fields**
+2. Add or edit a template
+3. In **Prompt Configuration**, select the configuration, or **None (use the project's)**
+
+The Templates table shows each template's configuration in the **Prompt Configuration** column. The Prompt Configurations table lists the templates using each configuration in its **Templates** column.
+
 ## Prompt Variables
 
 User prompts can include `{{variable}}` placeholders that are replaced at runtime with actual values. The available variables depend on the feature:
 
 | Feature                                                                                                                   | Common Variables                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test Case Generation                                                                                                      | `{{EXAMPLE_STRUCTURE}}`, `{{REQUIRED_FIELDS_LIST}}`, `{{OPTIONAL_FIELDS_LIST}}`, `{{EXCLUDED_FIELDS_LIST}}`, `{{QUANTITY_GUIDANCE}}`, `{{STEPS_INSTRUCTION}}`, `{{PRIORITY_INSTRUCTION}}`, `{{TAG_INSTRUCTIONS}}`, `{{ISSUE_KEY}}`, `{{ISSUE_TITLE}}`, `{{ISSUE_DESCRIPTION}}`, `{{ISSUE_STATUS}}`, `{{ISSUE_PRIORITY}}`, `{{COMMENTS_SECTION}}`, `{{LINKED_ISSUES_SECTION}}`, `{{USER_NOTES_SECTION}}`, `{{EXISTING_CASES_SECTION}}` |
+| Test Case Generation                                                                                                      | `{{EXAMPLE_STRUCTURE}}`, `{{REQUIRED_FIELDS_LIST}}`, `{{OPTIONAL_FIELDS_LIST}}`, `{{EXCLUDED_FIELDS_LIST}}`, `{{QUANTITY_GUIDANCE}}`, `{{STEPS_INSTRUCTION}}`, `{{TAG_INSTRUCTIONS}}`, `{{ISSUE_KEY}}`, `{{ISSUE_TITLE}}`, `{{ISSUE_DESCRIPTION}}`, `{{ISSUE_STATUS}}`, `{{ISSUE_PRIORITY}}`, `{{COMMENTS_SECTION}}`, `{{LINKED_ISSUES_SECTION}}`, `{{USER_NOTES_SECTION}}`, `{{EXISTING_CASES_SECTION}}` |
 | Automation Candidates Report                                                                                              | `{{PROJECT_NAME}}`, `{{CASE_COUNT}}`, `{{CASES_JSON}}`                                                                                                                                                                                                                                                                                                                                                                                |
 | Export Code Generation                                                                                                    | `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{CASE_NAME}}`, `{{CASE_ID}}`, `{{STEPS_TEXT}}`, `{{CODE_CONTEXT}}`                                                                                                                                                                                                                                                                                                                                 |
 | AI Step Derivation                                                                                                        | `{{TEST_NAME}}`, `{{CLASS_NAME}}`, `{{FAILURE}}`, `{{SYSTEM_OUT}}`, `{{COMMANDS}}`                                                                                                                                                                                                                                                                                                                                                    |
 | Impact: Affected Test Selection                                                                                           | `{{BASE_SHA}}`, `{{HEAD_SHA}}`, `{{USER_NOTES_SECTION}}`, `{{CHANGED_FILE_COUNT}}`, `{{EXCLUDED_FILE_NOTE}}`, `{{DIFF_SUMMARY}}`, `{{PINNED_CASES_NOTE}}`, `{{CANDIDATE_COUNT}}`, `{{BATCH_NOTE}}`, `{{CANDIDATE_CASES}}`                                                                                                                                                                                                             |
 | Failure Patterns: Root Cause                                                                                              | `{{CLASSIFICATIONS}}`, `{{EXCEPTION_TYPE}}`, `{{FAILURE_MESSAGE}}`, `{{STACK_TRACE}}`, `{{SYSTEM_ERR}}`, `{{OCCURRENCE_COUNT}}`, `{{CASE_COUNT}}`, `{{RUN_COUNT}}`, `{{FIRST_SEEN}}`, `{{LAST_SEEN}}`, `{{FLAKY_CANDIDATE}}`, `{{AFFECTED_CASES}}`                                                                                                                                                                                    |
+| Test Case Updates from Issue Changes                                                                                      | `{{FIELDS}}`, `{{ISSUE}}`, `{{ISSUE_CHANGES}}`, `{{OTHER_ISSUES}}`, `{{CASES}}` |
 | Generate from URL (Requirements and Application Testing)                                                                  | The same variables as Test Case Generation; the crawled page stands in for the issue                                                                                                                                                                                                                                                                                                                                                  |
 | Markdown Parsing, Smart Test Case Selection, Editor Writing Assistant, Auto Tag, Duplicate Detection, LLM Connection Test | None — the content being worked on is sent as the user message                                                                                                                                                                                                                                                                                                                                                                        |
 

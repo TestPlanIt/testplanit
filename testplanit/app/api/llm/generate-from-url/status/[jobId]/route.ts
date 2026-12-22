@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { finishedJob } from "~/lib/finishedJob";
 
 /**
  * The job, when the user started it, or the response that refuses it. The
@@ -38,7 +40,7 @@ async function findOwnJob(
   return job;
 }
 
-export async function GET(
+async function handleGET(
   _request: Request,
   { params }: { params: Promise<{ jobId: string }> }
 ) {
@@ -62,15 +64,16 @@ export async function GET(
     if (job instanceof NextResponse) return job;
 
     const state = await job.getState();
+    const current = await finishedJob(queue, job, state);
 
     // BullMQ may return returnvalue as a JSON string or parsed object
     // depending on how it was stored/retrieved. Ensure it's always an object.
     let result = null;
-    if (state === "completed" && job.returnvalue != null) {
+    if (state === "completed" && current.returnvalue != null) {
       result =
-        typeof job.returnvalue === "string"
-          ? JSON.parse(job.returnvalue)
-          : job.returnvalue;
+        typeof current.returnvalue === "string"
+          ? JSON.parse(current.returnvalue)
+          : current.returnvalue;
     }
 
     // For crawl-only jobs, check for saved generated test cases first,
@@ -99,15 +102,15 @@ export async function GET(
     }
 
     return NextResponse.json({
-      jobId: job.id,
+      jobId: current.id,
       state,
-      progress: job.progress,
+      progress: current.progress,
       result,
       generatedTestCases,
-      failedReason: state === "failed" ? job.failedReason : null,
-      timestamp: job.timestamp,
-      processedOn: job.processedOn,
-      finishedOn: job.finishedOn,
+      failedReason: state === "failed" ? current.failedReason : null,
+      timestamp: current.timestamp,
+      processedOn: current.processedOn,
+      finishedOn: current.finishedOn,
     });
   } catch (error) {
     console.error("Generate from URL status error:", error);
@@ -118,11 +121,13 @@ export async function GET(
   }
 }
 
+export const GET = withRequestRouting(handleGET);
+
 /**
  * PUT: Save generated test cases to Redis so the notification link
  * can restore them without re-running LLM generation.
  */
-export async function PUT(
+async function handlePUT(
   request: Request,
   { params }: { params: Promise<{ jobId: string }> }
 ) {
@@ -163,11 +168,13 @@ export async function PUT(
   }
 }
 
+export const PUT = withRequestRouting(handlePUT);
+
 /**
  * DELETE: Clean up crawled page content and generated results from Redis after import.
  * Prevents the notification link from re-triggering generation.
  */
-export async function DELETE(
+async function handleDELETE(
   _request: Request,
   { params }: { params: Promise<{ jobId: string }> }
 ) {
@@ -204,3 +211,5 @@ export async function DELETE(
     );
   }
 }
+
+export const DELETE = withRequestRouting(handleDELETE);

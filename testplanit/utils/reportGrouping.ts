@@ -19,6 +19,7 @@
 
 import { bucketDateIso, type DateGrouping } from "~/lib/reports/dateGrouping";
 import type { DbClient } from "~/lib/zenstack";
+import { keepRowRecords } from "~/utils/reportGroupTotals";
 
 type RawResult = Record<string, any>;
 
@@ -46,6 +47,11 @@ export interface GroupAccumulator<A> {
   create: () => A;
   add: (acc: A, result: RawResult) => void;
   finalize: (acc: A) => Record<string, unknown>;
+  /**
+   * The value is not a sum over results (unique runs, a time span, a rate),
+   * so the rows of a group do not add up to the group's value.
+   */
+  distinct?: boolean;
 }
 
 /**
@@ -166,7 +172,17 @@ export function groupResults<A>(
   accumulator: GroupAccumulator<A>,
   options: GroupingOptions = {}
 ): Record<string, unknown>[] {
-  const groups = new Map<string, { dims: Record<string, unknown>; acc: A }>();
+  const groups = new Map<
+    string,
+    { dims: Record<string, unknown>; acc: A; records: RawResult[] }
+  >();
+  // A result can be in two rows of one group only through a multi-valued
+  // dimension, or when the metric counts something results share.
+  const keepRecords =
+    accumulator.distinct === true ||
+    groupBy.includes("tagId") ||
+    groupBy.includes("issueId") ||
+    (groupBy.includes("folderId") && options.folderAncestors !== undefined);
 
   for (const result of results) {
     const valueLists = groupBy.map((field) =>
@@ -181,17 +197,25 @@ export function groupResults<A>(
         groupBy.forEach((field, index) => {
           dims[field] = combo[index].value;
         });
-        entry = { dims, acc: accumulator.create() };
+        entry = { dims, acc: accumulator.create(), records: [] };
         groups.set(key, entry);
       }
       accumulator.add(entry.acc, result);
+      if (keepRecords) entry.records.push(result);
     }
   }
 
-  return Array.from(groups.values()).map((entry) => ({
-    ...entry.dims,
-    ...accumulator.finalize(entry.acc),
-  }));
+  const totalOf = (records: Iterable<RawResult>) => {
+    const acc = accumulator.create();
+    for (const record of records) accumulator.add(acc, record);
+    return accumulator.finalize(acc);
+  };
+
+  return Array.from(groups.values()).map((entry) => {
+    const row = { ...entry.dims, ...accumulator.finalize(entry.acc) };
+    if (keepRecords) keepRowRecords(row, entry.records, totalOf);
+    return row;
+  });
 }
 
 /**

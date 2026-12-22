@@ -11,6 +11,9 @@ function createMockDb() {
     projects: {
       findUnique: vi.fn(),
     },
+    templates: {
+      findUnique: vi.fn(),
+    },
     promptConfig: {
       findFirst: vi.fn(),
     },
@@ -317,10 +320,163 @@ describe("PromptResolver", () => {
         },
         include: {
           promptConfig: {
-            select: { id: true, name: true },
+            select: { id: true, name: true, isActive: true, isDeleted: true },
           },
         },
       });
+    });
+  });
+
+  describe("Template and webhook action levels", () => {
+    const templatePrompt = {
+      ...projectPrompt,
+      systemPrompt: "Template system prompt",
+      promptConfig: {
+        id: "template-config-id",
+        name: "Template Config",
+        isActive: true,
+        isDeleted: false,
+      },
+    };
+    const actionPrompt = {
+      ...projectPrompt,
+      systemPrompt: "Action system prompt",
+      promptConfig: {
+        id: "action-config-id",
+        name: "Action Config",
+        isActive: true,
+        isDeleted: false,
+      },
+    };
+    /** Each configuration's prompt for the feature, by configuration id. */
+    const prompts = (byConfig: Record<string, unknown>) =>
+      mockDb.promptConfigPrompt.findUnique.mockImplementation(
+        async ({ where }: any) =>
+          byConfig[where.promptConfigId_feature.promptConfigId] ?? null
+      );
+
+    beforeEach(() => {
+      mockDb.templates.findUnique.mockResolvedValue({
+        promptConfigId: "template-config-id",
+      });
+      mockDb.projects.findUnique.mockResolvedValue({
+        promptConfigId: "project-config-id",
+      });
+      mockDb.promptConfig.findFirst.mockResolvedValue(null);
+    });
+
+    it("uses the template's configuration ahead of the project's", async () => {
+      prompts({
+        "template-config-id": templatePrompt,
+        "project-config-id": projectPrompt,
+      });
+
+      const result = await resolver.resolve(
+        LLM_FEATURES.TEST_CASE_GENERATION,
+        1,
+        { templateId: 9 }
+      );
+
+      expect(result.source).toBe("template");
+      expect(result.systemPrompt).toBe("Template system prompt");
+      expect(result.promptConfigName).toBe("Template Config");
+      expect(mockDb.templates.findUnique).toHaveBeenCalledWith({
+        where: { id: 9 },
+        select: { promptConfigId: true },
+      });
+      expect(mockDb.projects.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("uses the configuration a webhook action names ahead of the template's", async () => {
+      prompts({
+        "action-config-id": actionPrompt,
+        "template-config-id": templatePrompt,
+        "project-config-id": projectPrompt,
+      });
+
+      const result = await resolver.resolve(LLM_FEATURES.CASE_UPKEEP, 1, {
+        templateId: 9,
+        promptConfigId: "action-config-id",
+      });
+
+      expect(result.source).toBe("webhook_action");
+      expect(result.systemPrompt).toBe("Action system prompt");
+      expect(mockDb.templates.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("falls through to the project when the template names no configuration", async () => {
+      mockDb.templates.findUnique.mockResolvedValue({ promptConfigId: null });
+      prompts({ "project-config-id": projectPrompt });
+
+      const result = await resolver.resolve(
+        LLM_FEATURES.TEST_CASE_GENERATION,
+        1,
+        { templateId: 9 }
+      );
+
+      expect(result.source).toBe("project");
+    });
+
+    it("falls through level by level when a configuration has no prompt for the feature", async () => {
+      prompts({ "project-config-id": projectPrompt });
+
+      const result = await resolver.resolve(
+        LLM_FEATURES.TEST_CASE_GENERATION,
+        1,
+        { templateId: 9, promptConfigId: "action-config-id" }
+      );
+
+      expect(result.source).toBe("project");
+    });
+
+    it.each([
+      ["inactive", { isActive: false, isDeleted: false }],
+      ["deleted", { isActive: true, isDeleted: true }],
+    ])(
+      "skips a configuration that is %s, at every level",
+      async (_label, state) => {
+        const off = (prompt: typeof projectPrompt) => ({
+          ...prompt,
+          promptConfig: { ...prompt.promptConfig, ...state },
+        });
+        prompts({
+          "action-config-id": off(actionPrompt),
+          "template-config-id": off(templatePrompt),
+          "project-config-id": off(projectPrompt),
+        });
+
+        const result = await resolver.resolve(
+          LLM_FEATURES.TEST_CASE_GENERATION,
+          1,
+          { templateId: 9, promptConfigId: "action-config-id" }
+        );
+
+        expect(result.source).toBe("fallback");
+      }
+    );
+
+    it("does not look for a template when none is given", async () => {
+      prompts({ "project-config-id": projectPrompt });
+
+      const result = await resolver.resolve(
+        LLM_FEATURES.TEST_CASE_GENERATION,
+        1
+      );
+
+      expect(result.source).toBe("project");
+      expect(mockDb.templates.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("uses the template's configuration without a project", async () => {
+      prompts({ "template-config-id": templatePrompt });
+
+      const result = await resolver.resolve(
+        LLM_FEATURES.DERIVE_CASE_STEPS,
+        undefined,
+        { templateId: 9 }
+      );
+
+      expect(result.source).toBe("template");
     });
   });
 

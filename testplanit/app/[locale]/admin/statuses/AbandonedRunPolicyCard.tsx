@@ -109,11 +109,11 @@ export function AbandonedRunPolicyCard() {
             <div className="flex items-center gap-2 text-sm">
               <Label
                 htmlFor="abandoned-run-policy-minutes"
-                className="flex items-center whitespace-nowrap font-normal"
+                className="flex items-center font-normal whitespace-nowrap"
               >
                 {t("minutesBefore")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Input

@@ -6,6 +6,7 @@ import {
   type GitRepoAdapter,
 } from "~/lib/integrations/adapters/GitRepoAdapter";
 import { resolveStoredCredentials } from "~/lib/integrations/credentials";
+import { codeRepositoryGranted } from "~/lib/services/connectionGrants";
 
 export type RepoConfigPurpose = "QUICKSCRIPT" | "IMPACT";
 
@@ -97,6 +98,11 @@ type ConfigRow = {
 
 async function toLoadedRepo(row: ConfigRow | null): Promise<LoadedRepo | null> {
   if (!row || row.repository.isDeleted) return null;
+  // A connection limited to selected projects serves only those: a project
+  // that left the list keeps its configuration, and cannot use it.
+  if (!(await codeRepositoryGranted(baseDb, row.repositoryId, row.projectId))) {
+    return null;
+  }
   const adapter = await buildAdapter(
     row.repositoryId,
     row.repository.provider,
@@ -123,7 +129,8 @@ async function toLoadedRepo(row: ConfigRow | null): Promise<LoadedRepo | null> {
  * Load a project repo config the caller is allowed to see (ZenStack policy on
  * the enhanced client is the authorization) and build its git adapter.
  * Returns null when the config is not visible, does not belong to
- * `repositoryId` (when given), or its repository is gone.
+ * `repositoryId` (when given), its repository is gone, or the repository is
+ * limited to other projects.
  */
 export async function loadRepoConfigForUser(
   session: Session | null,

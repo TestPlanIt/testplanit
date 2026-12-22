@@ -126,6 +126,7 @@ const sidebars: SidebarsConfig = {
                 'user-guide/passwordless-sign-in', // Device-bound magic link + relay code (scanner-proof)
                 'user-guide/security-settings', // Sign-in enforcement, password policy, lockout, enforcement
                 'user-guide/two-factor-authentication', // Two-factor authentication
+                'user-guide/passkeys', // Passkey sign-in
                 'api-tokens', // API tokens
                 'user-guide/scim', // SCIM 2.0 provisioning from external IdP
               ],
@@ -205,8 +206,9 @@ const sidebars: SidebarsConfig = {
               items: [
                 'user-guide/app-config', // Corresponds to app-config.md
                 'user-guide/record-keys', // Project-prefixed record keys (cosmetic IDs)
-                'user-guide/data-imports', // Data Imports (Testmo JSON wizard)
+                'user-guide/data-imports', // Data Imports (Testmo and Qase)
                 'import-testmo', // Testmo import guide
+                'import-qase', // Qase import guide
                 'user-guide/search-engine', // Elasticsearch status, replicas, reindex
                 'user-guide/queues', // Background job queue management
                 'user-guide/audit-logs', // Audit logs for compliance and security
@@ -282,6 +284,8 @@ const sidebars: SidebarsConfig = {
                     'user-guide/projects/step-duplicate-detection', // Step sequence duplicate detection
                     'import-export', // Add import-export.md
                     'import-markdown', // Markdown test case import
+                    'import-testrail', // TestRail suite XML import
+                    'import-testlink', // TestLink XML import
                     'copy-move-test-cases', // Copy/Move test cases between projects
                     'user-guide/projects/duplicate-detection', // Duplicate test case detection
                     'user-guide/projects/quickscript', // QuickScript from repository

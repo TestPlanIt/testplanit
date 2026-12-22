@@ -16,6 +16,7 @@ import {
   MilestoneSelect,
   transformMilestones,
 } from "@/components/forms/MilestoneSelect";
+import { AiModelSelect } from "@/components/AiModelSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -253,7 +254,7 @@ export function AlertRuleDialog({
     {
       where: { isDeleted: false },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, provider: true },
     },
     { enabled: open && scopeType === AlertScopeType.LLM_INTEGRATION }
   );
@@ -550,7 +551,7 @@ export function AlertRuleDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-[640px] lg:max-w-[880px] max-h-[90vh] overflow-y-auto"
+        className="max-h-[90vh] overflow-y-auto sm:max-w-[640px] lg:max-w-[880px]"
         data-testid="alert-rule-dialog"
       >
         <DialogHeader>
@@ -573,7 +574,7 @@ export function AlertRuleDialog({
                     >
                       {tForm("project")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     </Label>
                     <Select
@@ -658,7 +659,7 @@ export function AlertRuleDialog({
                       <FormLabel className="flex items-center">
                         {tForm("name")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       </FormLabel>
                       <FormControl>
@@ -680,7 +681,7 @@ export function AlertRuleDialog({
                       <FormLabel className="flex items-center">
                         {tForm("metric")}
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       </FormLabel>
                       <FormControl>
@@ -757,7 +758,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm(`thresholdLabels.${metric}` as never)}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <FormControl>
@@ -799,7 +800,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("direction")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -832,7 +833,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("baselineType")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -865,7 +866,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {fieldLabel("windowLabels", "baselineWindow")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <FormControl>
@@ -895,7 +896,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {fieldLabel("minSamplesLabels", "minSamples")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <FormControl>
@@ -925,7 +926,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {fieldLabel("secondaryLabels", "daysRemaining")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <FormControl>
@@ -955,7 +956,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("coverageBasis")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -992,7 +993,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("resultSource")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -1025,7 +1026,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("evaluateOn")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -1078,7 +1079,7 @@ export function AlertRuleDialog({
                           <FormLabel className="flex items-center">
                             {tForm("scopeType")}
                             <sup>
-                              <Asterisk className="w-3 h-3 text-destructive" />
+                              <Asterisk className="h-3 w-3 text-destructive" />
                             </sup>
                           </FormLabel>
                           <Select
@@ -1114,7 +1115,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeFolder")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <FormControl>
@@ -1143,7 +1144,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeTag")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <FormControl>
@@ -1173,7 +1174,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeCase")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <FormControl>
@@ -1204,7 +1205,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeMilestone")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <FormControl>
@@ -1234,7 +1235,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeWebhook")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <Select
@@ -1270,33 +1271,18 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeLlmIntegration")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
-                            <Select
-                              value={field.value || ""}
-                              onValueChange={field.onChange}
-                            >
-                              <FormControl>
-                                <SelectTrigger data-testid="alert-rule-scope-llm-integration">
-                                  <SelectValue
-                                    placeholder={tForm(
-                                      "scopePickLlmIntegration"
-                                    )}
-                                  />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {(llmIntegrations ?? []).map((integration) => (
-                                  <SelectItem
-                                    key={integration.id}
-                                    value={String(integration.id)}
-                                  >
-                                    {integration.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <FormControl>
+                              <AiModelSelect
+                                data-testid="alert-rule-scope-llm-integration"
+                                value={field.value || ""}
+                                onValueChange={field.onChange}
+                                models={llmIntegrations ?? []}
+                                placeholder={tForm("scopePickLlmIntegration")}
+                              />
+                            </FormControl>
                             <FieldError name="scopeId" />
                           </FormItem>
                         )}
@@ -1311,7 +1297,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeCodeRepository")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <Select
@@ -1352,7 +1338,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeIntegration")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <Select
@@ -1391,7 +1377,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeQueue")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <Select
@@ -1427,7 +1413,7 @@ export function AlertRuleDialog({
                             <FormLabel className="flex items-center">
                               {tForm("scopeRunName")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
                             <FormControl>
@@ -1461,7 +1447,7 @@ export function AlertRuleDialog({
                         <FormLabel className="flex items-center gap-1">
                           {tForm("cooldown")}
                           <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
+                            <Asterisk className="h-3 w-3 text-destructive" />
                           </sup>
                           <HelpPopover
                             helpKey={`## ${tForm("cooldown")}\n${tForm("cooldownHelp")}`}

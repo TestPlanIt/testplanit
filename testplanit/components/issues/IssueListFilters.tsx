@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import type { AsyncOptionsFetcher } from "~/hooks/useAsyncComboboxOptions";
 import type { IssueFacetOptions } from "~/hooks/useIssueFilterOptions";
 import type { IssueFacetValue } from "~/lib/issues/issueFacetConditions";
+import { formatIssueStatus } from "~/utils/issueDisplayText";
 
 /**
  * Stands in for `null` where the combobox needs a string key. It never reaches
@@ -78,7 +79,7 @@ function IssueFacetCombobox({
           <span
             className={
               option.value === null
-                ? "min-w-0 flex-1 truncate italic text-muted-foreground"
+                ? "min-w-0 flex-1 truncate text-muted-foreground italic"
                 : "min-w-0 flex-1 truncate"
             }
           >
@@ -88,7 +89,7 @@ function IssueFacetCombobox({
         renderSelectedOption={(option) => option.label}
         placeholder={placeholder}
         ariaLabel={label}
-        className="w-auto min-w-40 max-w-72"
+        className="w-auto max-w-72 min-w-40"
         dropdownClassName="p-0 min-w-[240px] max-w-[400px]"
       />
     </div>
@@ -135,7 +136,11 @@ export function IssueListFilters({
   const t = useTranslations();
 
   const statusOptions = useMemo(
-    () => toOptions(statuses.values),
+    () =>
+      statuses.values.map((value) => ({
+        value,
+        label: formatIssueStatus(value),
+      })),
     [statuses.values]
   );
 

@@ -1,4 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
 import { issueDescriptionText } from "~/utils/issueDescription";
@@ -24,7 +26,7 @@ import type {
   Issue,
   MilestoneIssue as MilestoneIssueRow,
 } from "~/zenstack/models";
-import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 import {
   CoverageBreakdown,
   CoverageChip,
@@ -130,32 +132,12 @@ function OtherProjectCasesTotal({
   );
 }
 
-/**
- * Same external-URL resolution the project Issues page uses: SIMPLE_URL
- * issues build their link from the integration's baseUrl; tracker issues
- * use the stored externalUrl.
- */
-function resolveMemberIssueUrl(
-  issue: ExtendedMemberIssue["issue"]
-): string | null {
-  if (issue.integration?.provider === "SIMPLE_URL") {
-    const settings =
-      issue.integration.settings &&
-      typeof issue.integration.settings === "object"
-        ? (issue.integration.settings as Record<string, unknown>)
-        : null;
-    const baseUrl =
-      typeof settings?.baseUrl === "string" ? settings.baseUrl : undefined;
-    return buildSimpleUrlLink(baseUrl, issue.externalId);
-  }
-  return issue.externalUrl ?? null;
-}
-
 export interface MemberIssuesColumnsTranslations {
   selectRow: string;
   key: string;
   description: string;
   status: string;
+  labels: string;
   cases: string;
   coverage: string;
   source: string;
@@ -195,6 +177,7 @@ export function useMemberIssueColumns({
     key: tKey,
     description: tDescription,
     status: tStatus,
+    labels: tLabels,
     cases: tCases,
     coverage: tCoverage,
     source: tSource,
@@ -276,7 +259,7 @@ export function useMemberIssueColumns({
                 id={issue.id}
                 name={issue.name}
                 externalId={issue.externalId}
-                externalUrl={resolveMemberIssueUrl(issue)}
+                externalUrl={resolveIssueExternalUrl(issue)}
                 title={issue.title}
                 description={issue.description}
                 status={issue.externalStatus}
@@ -319,17 +302,20 @@ export function useMemberIssueColumns({
           return (
             <Popover>
               <PopoverTrigger asChild>
-                <div
-                  className="line-clamp-2 overflow-hidden text-ellipsis text-sm cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 py-0.5 transition-colors"
+                <button
+                  type="button"
+                  className="-mx-1 block w-full cursor-pointer rounded px-1 py-0.5 text-start text-sm transition-colors hover:bg-accent/50"
                   style={{ maxWidth: column.getSize() }}
                   title={plainText}
                 >
-                  {plainText}
-                </div>
+                  <span className="line-clamp-2 text-ellipsis">
+                    {plainText}
+                  </span>
+                </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
+              <PopoverContent className="max-h-[400px] w-[500px] overflow-auto">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">{tDescription}</h4>
+                  <h4 className="text-sm font-semibold">{tDescription}</h4>
                   <IssueDescription
                     description={description}
                     provider={provider}
@@ -359,6 +345,22 @@ export function useMemberIssueColumns({
           const status = issue?.externalStatus ?? issue?.status ?? null;
           return <IssueStatusDisplay status={status} className="capitalize" />;
         },
+      },
+      {
+        id: "labels",
+        accessorFn: (row) => issueLabelsOf(row.issue?.data).join(", "),
+        header: tLabels,
+        enableSorting: false,
+        enableResizing: true,
+        size: 240,
+        minSize: 100,
+        maxSize: 500,
+        cell: ({ row }) => (
+          <IssueLabelsDisplay
+            labels={issueLabelsOf(row.original.issue?.data)}
+            colors={issueLabelColorsOf(row.original.issue?.data)}
+          />
+        ),
       },
       {
         id: "cases",
@@ -467,6 +469,7 @@ export function useMemberIssueColumns({
     tKey,
     tDescription,
     tStatus,
+    tLabels,
     tCases,
     tCoverage,
     tSource,

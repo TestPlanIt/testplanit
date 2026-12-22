@@ -7,7 +7,13 @@ import {
 import { FIXED_TRACKER_STATUSES } from "@/lib/integrations/fixedTrackerStatuses";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * The statuses an issue tracker uses, from its adapter: a project's workflow
@@ -15,7 +21,7 @@ import { authOptions } from "~/server/auth";
  * global list, or the fixed states of trackers that only open and close.
  * A tracker that can't list statuses returns an empty list.
  */
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -40,6 +46,16 @@ export async function GET(
       where: { id: integrationId, status: "ACTIVE" },
     });
     if (!integration) {
+      return NextResponse.json(
+        { error: "Integration not found or inactive" },
+        { status: 404 }
+      );
+    }
+
+    // The lookup runs on the integration's connection, so the caller has to
+    // be someone who can open a project that uses it.
+    const scope = await externalProjectScope(session.user, integrationId);
+    if (!scope) {
       return NextResponse.json(
         { error: "Integration not found or inactive" },
         { status: 404 }
@@ -71,6 +87,21 @@ export async function GET(
       }
     }
 
+    // On the integration's own credentials only a linked external project's
+    // statuses are read. Without a project the tracker's own list is.
+    let projectKey =
+      new URL(request.url).searchParams.get("projectKey") || undefined;
+    if (projectKey && integration.authType !== "OAUTH2") {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectKey = linkedProject;
+    }
+
     const adapter = await IntegrationManager.getInstance().getAdapter(
       String(integrationId),
       undefined,
@@ -86,8 +117,6 @@ export async function GET(
       return NextResponse.json({ statuses: [] });
     }
 
-    const projectKey =
-      new URL(request.url).searchParams.get("projectKey") || undefined;
     const statuses = await adapter.getStatuses(projectKey);
     return NextResponse.json({ statuses });
   } catch (error) {
@@ -102,3 +131,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

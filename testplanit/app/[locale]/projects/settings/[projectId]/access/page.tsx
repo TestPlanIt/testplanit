@@ -24,7 +24,7 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useProjectAccessRoster } from "~/hooks/useProjectAccessRoster";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
-import { useRouter } from "~/lib/navigation";
+import { ManageAccessDialog } from "./ManageAccessDialog";
 import {
   ACCESS_SORT_COLUMNS,
   sortAccessRows,
@@ -37,7 +37,6 @@ export default function ProjectAccessPage() {
   const params = useParams();
   const projectId = parseInt(params.projectId as string);
   const { session, status, isLoading: isAuthLoading } = useRequireAuth();
-  const router = useRouter();
   const locale = useLocale();
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
@@ -55,15 +54,26 @@ export default function ProjectAccessPage() {
   // Project-admin authority, resolved server-side the same way the settings
   // APIs gate: system ADMIN, the project's creator, a holder of the
   // per-project role with Settings canAddEdit, or a system PROJECTADMIN assigned here.
-  const { isProjectAdmin, isLoading: permissionsLoading } =
-    useProjectPermissions(projectId, ApplicationArea.Settings);
+  const { isProjectAdmin, isLoading: adminLoading } = useProjectPermissions(
+    projectId,
+    ApplicationArea.Settings
+  );
+  // Changing access takes its own permission: a system ADMIN, or a role in
+  // this project that grants Project Access Control. Project-admin authority
+  // alone shows the page read-only.
+  const { permissions: accessControl, isLoading: accessControlLoading } =
+    useProjectPermissions(projectId, ApplicationArea.ProjectAccessControl);
+  const canManageAccess = accessControl?.canAddEdit === true;
+  const canViewAccess = isProjectAdmin || canManageAccess;
+  const permissionsLoading = adminLoading || accessControlLoading;
+  const [isEditing, setIsEditing] = useState(false);
 
   const {
     data: roster,
     isLoading: rosterLoading,
     error: rosterError,
   } = useProjectAccessRoster(projectId, {
-    enabled: status === "authenticated" && isProjectAdmin,
+    enabled: status === "authenticated" && canViewAccess,
   });
 
   const [sortConfig, setSortConfig] = useState<{
@@ -95,10 +105,10 @@ export default function ProjectAccessPage() {
 
   useEffect(() => {
     if (projectLoading || permissionsLoading || !session?.user) return;
-    if (!project || !isProjectAdmin) {
+    if (!project || !canViewAccess) {
       notFound();
     }
-  }, [project, projectLoading, permissionsLoading, isProjectAdmin, session]);
+  }, [project, projectLoading, permissionsLoading, canViewAccess, session]);
 
   if (isAuthLoading || projectLoading || permissionsLoading) {
     return <Loading />;
@@ -106,8 +116,8 @@ export default function ProjectAccessPage() {
 
   if (!project) {
     return (
-      <Card className="flex flex-col w-full min-w-100 h-full">
-        <CardContent className="flex flex-col items-center justify-center h-full">
+      <Card className="flex h-full w-full min-w-100 flex-col">
+        <CardContent className="flex h-full flex-col items-center justify-center">
           <PageTitle className="mb-2">
             {tCommon("errors.projectNotFound")}
           </PageTitle>
@@ -144,10 +154,6 @@ export default function ProjectAccessPage() {
     }
   };
 
-  // Only system ADMINs can reach Administration → Projects, so the edit
-  // button is offered to them alone; everyone else with settings access is
-  // told who can change access.
-  const isSystemAdmin = session?.user?.access === "ADMIN";
   const editButtonLabel = tGlobal("projects.settings.access.editButton");
 
   return (
@@ -161,11 +167,9 @@ export default function ProjectAccessPage() {
               </CardTitle>
               <HelpPopover helpKey="projectAccess" />
             </SectionHeader>
-            {isSystemAdmin && (
+            {canManageAccess && (
               <Button
-                onClick={() =>
-                  router.push(`/admin/projects?edit=${projectId}&tab=users`)
-                }
+                onClick={() => setIsEditing(true)}
                 aria-label={editButtonLabel}
                 className="group gap-0 transition-all duration-200 hover:gap-2"
                 data-testid="project-access-edit-button"
@@ -185,7 +189,7 @@ export default function ProjectAccessPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!isSystemAdmin && (
+          {!canManageAccess && (
             <p
               className="flex items-center gap-1.5 text-sm text-muted-foreground"
               data-testid="project-access-admin-note"
@@ -202,7 +206,7 @@ export default function ProjectAccessPage() {
           ) : (
             <div>
               <div className="flex flex-row items-start justify-between gap-4">
-                <div className="flex flex-col grow w-full sm:w-1/3 min-w-[150px]">
+                <div className="flex w-full min-w-[150px] grow flex-col sm:w-1/3">
                   <Filter
                     key="project-access-filter"
                     placeholder={tGlobal("users.filter")}
@@ -212,7 +216,7 @@ export default function ProjectAccessPage() {
                   />
                 </div>
                 {roster && roster.length > 0 && (
-                  <p className="text-sm text-muted-foreground shrink-0">
+                  <p className="shrink-0 text-sm text-muted-foreground">
                     {tGlobal("admin.auditLogs.showing", {
                       loaded: rows.length.toLocaleString(locale),
                       total: roster.length.toLocaleString(locale),
@@ -241,6 +245,13 @@ export default function ProjectAccessPage() {
           )}
         </CardContent>
       </Card>
+      {isEditing && (
+        <ManageAccessDialog
+          projectId={projectId}
+          isSystemAdmin={session?.user?.access === "ADMIN"}
+          onClose={() => setIsEditing(false)}
+        />
+      )}
     </main>
   );
 }

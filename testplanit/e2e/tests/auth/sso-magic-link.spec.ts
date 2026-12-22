@@ -1,3 +1,4 @@
+import { uniqueEmail } from "../../utils/unique-email";
 import { createHash, randomBytes } from "crypto";
 import { expect, test } from "../../fixtures";
 import { SigninPage } from "../../page-objects/signin.page";
@@ -95,7 +96,9 @@ async function signInAsAdmin(
   // sends a signed-in visitor away from /signin — start from a clean slate.
   await page.context().clearCookies();
   const signinPage = new SigninPage(page);
-  await signinPage.goto();
+  await expect(async () => {
+    await signinPage.goto();
+  }).toPass({ timeout: 30_000 });
   await signinPage.fillCredentials(ADMIN_EMAIL, ADMIN_PASSWORD);
   await signinPage.submit();
   await page.waitForURL((url) => !url.pathname.includes("/signin"), {
@@ -129,7 +132,7 @@ test.describe("SSO and Magic Link", () => {
     baseURL,
   }) => {
     const timestamp = Date.now();
-    const testEmail = `sso-google-${timestamp}@${TEST_EMAIL_DOMAIN}`;
+    const testEmail = uniqueEmail("sso-google", TEST_EMAIL_DOMAIN);
     const testPassword = "Password123!";
 
     let userId: string | undefined;
@@ -249,7 +252,7 @@ test.describe("SSO and Magic Link", () => {
     baseURL,
   }) => {
     const timestamp = Date.now();
-    const testEmail = `sso-ms-${timestamp}@${TEST_EMAIL_DOMAIN}`;
+    const testEmail = uniqueEmail("sso-ms", TEST_EMAIL_DOMAIN);
     const testPassword = "Password123!";
 
     let userId: string | undefined;
@@ -367,7 +370,7 @@ test.describe("SSO and Magic Link", () => {
     baseURL,
   }) => {
     const timestamp = Date.now();
-    const testEmail = `sso-saml-${timestamp}@${TEST_EMAIL_DOMAIN}`;
+    const testEmail = uniqueEmail("sso-saml", TEST_EMAIL_DOMAIN);
     const testPassword = "Password123!";
 
     // Sign in as admin for provider setup
@@ -458,18 +461,14 @@ test.describe("SSO and Magic Link", () => {
           const sessionCookies = savedCookies.filter((c) =>
             c.name.includes("session-token")
           );
-          const setCookieHeaders = sessionCookies.map(
-            (c) =>
-              `${c.name}=${c.value}; Path=${c.path ?? "/"}; ${c.secure ? "Secure; " : ""}${c.httpOnly ? "HttpOnly; " : ""}SameSite=Lax`
-          );
+          // A page that redirects, not a 302: WebKit cannot fulfil a mocked
+          // redirect. The session cookies go straight into the context,
+          // since a Set-Cookie on this response would belong to the IdP host.
+          await page.context().addCookies(sessionCookies);
           await route.fulfill({
-            status: 302,
-            headers: {
-              Location: `${baseURL}/en-US`,
-              ...(setCookieHeaders.length > 0
-                ? { "Set-Cookie": setCookieHeaders[0] }
-                : {}),
-            },
+            status: 200,
+            contentType: "text/html",
+            body: `<script>location.replace(${JSON.stringify(`${baseURL}/en-US`)})</script>`,
           });
         });
       });
@@ -521,7 +520,7 @@ test.describe("SSO and Magic Link", () => {
     baseURL,
   }) => {
     const timestamp = Date.now();
-    const testEmail = `magic-link-${timestamp}@${TEST_EMAIL_DOMAIN}`;
+    const testEmail = uniqueEmail("magic-link", TEST_EMAIL_DOMAIN);
     const testPassword = "Password123!";
 
     // Read NEXTAUTH_SECRET from the environment (available in Node.js test runner context)
@@ -640,8 +639,6 @@ test.describe("SSO and Magic Link", () => {
     request,
     baseURL,
   }) => {
-    const timestamp = Date.now();
-
     const providerResult: { id: string; created: boolean } | null =
       await test.step("Sign in as admin, create Magic Link provider, then sign out", async () => {
         // Sign in as admin to create the Magic Link SSO provider
@@ -684,7 +681,7 @@ test.describe("SSO and Magic Link", () => {
         const emailInput = dialog
           .locator('input[type="email"], input[name="email"]')
           .first();
-        await emailInput.fill(`test-magic-${timestamp}@${TEST_EMAIL_DOMAIN}`);
+        await emailInput.fill(uniqueEmail("test-magic", TEST_EMAIL_DOMAIN));
 
         // Click the send button
         const sendButton = dialog

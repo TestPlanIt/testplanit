@@ -139,7 +139,7 @@ export function PasswordDialog({
               <Label htmlFor="password" className="flex items-center">
                 {tCommon("fields.password")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <div className="relative">
@@ -158,7 +158,7 @@ export function PasswordDialog({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute end-0 top-0 h-full px-3 hover:bg-transparent"
+                  className="absolute inset-e-0 top-0 h-full px-3 hover:bg-transparent"
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}
                 >

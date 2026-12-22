@@ -1,3 +1,4 @@
+import { uniqueEmail } from "../../utils/unique-email";
 import type {
   APIRequestContext,
   Browser,
@@ -34,7 +35,7 @@ export async function signInGateActor(
   projectId?: number
 ): Promise<{ context: BrowserContext; userId: string }> {
   const ts = Date.now();
-  const email = `gate-actor-${ts}@example.com`;
+  const email = uniqueEmail("gate-actor");
   const password = "S3cure!password";
   // Pin the seeded "user" role explicitly instead of trusting the signup-time
   // default: role-management.spec.ts flips which role is isDefault mid-suite,

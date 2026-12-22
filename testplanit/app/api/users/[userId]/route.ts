@@ -19,6 +19,7 @@ import { baseDb } from "~/lib/db";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { getServerAuthSession } from "~/server/auth";
 import { invalidateSessionUserCache } from "~/lib/session-cache";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Dedicated user update API endpoint that bypasses ZenStack access control.
@@ -36,8 +37,8 @@ import { invalidateSessionUserCache } from "~/lib/session-cache";
 
 const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
-  emailVerified: z.date().or(z.string().datetime()).optional(),
+  email: z.email().optional(),
+  emailVerified: z.date().or(z.iso.datetime()).optional(),
   isActive: z.boolean().optional(),
   isApi: z.boolean().optional(),
   isDeleted: z.boolean().optional(),
@@ -60,7 +61,7 @@ const updateUserSchema = z.object({
     .optional(),
 });
 
-export const PATCH = withAuditContext(
+const handlePATCH = withAuditContext(
   async (
     req: NextRequest,
     context: { params: Promise<{ userId: string }> }
@@ -266,3 +267,5 @@ export const PATCH = withAuditContext(
     }
   }
 );
+
+export const PATCH = withRequestRouting(handlePATCH);

@@ -29,41 +29,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { replayWebhookDelivery } from "~/app/actions/webhook-config";
-
-const EVENT_LABEL_KEYS: Record<string, string> = {
-  "test_run.created": "events.testRunCreated",
-  "test_run.state_changed": "events.testRunStateChanged",
-  "test_run.completed": "events.testRunCompleted",
-  "test_run.duplicated": "events.testRunDuplicated",
-  "test_run.result_added": "events.testRunResultAdded",
-  "session.created": "events.sessionCreated",
-  "session.state_changed": "events.sessionStateChanged",
-  "session.completed": "events.sessionCompleted",
-  "session.duplicated": "events.sessionDuplicated",
-  "session.result_added": "events.sessionResultAdded",
-  "issue.created": "events.issueCreated",
-  "issue.updated": "events.issueUpdated",
-  "issue.deleted": "events.issueDeleted",
-  "case.created": "events.caseCreated",
-  "case.updated": "events.caseUpdated",
-  "case.deleted": "events.caseDeleted",
-  "jira:issue_created": "events.jiraIssueCreated",
-  "jira:issue_updated": "events.jiraIssueUpdated",
-  "jira:issue_deleted": "events.jiraIssueDeleted",
-  issues: "events.githubIssues",
-  pull_request: "events.githubPullRequest",
-  push: "events.githubPush",
-  issue_comment: "events.githubIssueComment",
-  "workitem.created": "events.adoWorkitemCreated",
-  "workitem.updated": "events.adoWorkitemUpdated",
-  "workitem.deleted": "events.adoWorkitemDeleted",
-  "webhook.test": "events.webhookTest",
-};
-
-function eventLabelKey(eventType: string | null | undefined): string | null {
-  if (!eventType) return null;
-  return EVENT_LABEL_KEYS[eventType] ?? null;
-}
+import { eventLabelKey } from "./webhook-event-labels";
 
 interface WebhookDeliveryDrawerProps {
   deliveryId: string | null;
@@ -157,7 +123,7 @@ export function WebhookDeliveryDrawer({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="max-w-3xl max-h-[80vh] overflow-hidden"
+          className="max-h-[80vh] max-w-3xl overflow-hidden"
           data-testid="webhook-delivery-drawer"
         >
           <DialogHeader>
@@ -176,17 +142,20 @@ export function WebhookDeliveryDrawer({
           ) : (
             <div className="max-h-[60vh] overflow-y-auto pe-4">
               <div className="space-y-4 py-2 text-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="overflow-hidden">
                     <label className="text-sm font-medium text-muted-foreground">
                       {t("drawerLabelEvent")}
                     </label>
                     <p
-                      className="text-sm font-mono truncate"
+                      className="truncate font-mono text-sm"
                       data-testid="webhook-drawer-event-type"
                     >
                       {(() => {
-                        const k = eventLabelKey(delivery.eventType);
+                        const k = eventLabelKey(
+                          delivery.eventType,
+                          delivery.adapterType
+                        );
                         return k
                           ? (t as unknown as (key: string) => string)(k)
                           : (delivery.eventType ?? "—");
@@ -198,7 +167,7 @@ export function WebhookDeliveryDrawer({
                       {t("drawerLabelSubjectRef")}
                     </label>
                     <p
-                      className="text-sm font-mono truncate"
+                      className="truncate font-mono text-sm"
                       data-testid="webhook-drawer-subject-ref"
                     >
                       {delivery.subjectRef ?? "—"}
@@ -288,7 +257,7 @@ export function WebhookDeliveryDrawer({
                     </label>
                     <code
                       data-testid="webhook-drawer-event-id"
-                      className="block break-all font-mono text-xs"
+                      className="block font-mono text-xs break-all"
                     >
                       {delivery.eventId ?? "—"}
                     </code>
@@ -303,7 +272,7 @@ export function WebhookDeliveryDrawer({
                       </label>
                       <code
                         data-testid="webhook-drawer-payload-digest"
-                        className="block break-all font-mono text-xs"
+                        className="block font-mono text-xs break-all"
                       >
                         {delivery.payloadDigest ?? "—"}
                       </code>

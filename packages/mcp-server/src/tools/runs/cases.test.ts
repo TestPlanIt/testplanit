@@ -45,7 +45,8 @@ function makeRawCase(id = 1, overrides: Record<string, unknown> = {}) {
 async function setupClient() {
   const server = new McpServer({ name: "test", version: "0.0.0" });
   registerRunsCasesList(server, deps);
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -117,6 +118,27 @@ describe("registerRunsCasesList", () => {
     });
     const where = getLastCallBody()?.where as Record<string, unknown>;
     expect(where.statusId).toBe(5);
+  });
+
+  it("filter: untested lists cases with no status and cases recorded as Untested", async () => {
+    const { client } = await setupClient();
+    mockZenstack.mockResolvedValueOnce([]);
+    await client.callTool({
+      name: "testplanit_test_runs_cases_list",
+      arguments: { runId: 50, untested: true },
+    });
+    expect(getLastCallBody()?.where).toMatchObject({
+      OR: [{ statusId: null }, { status: { systemName: "untested" } }],
+    });
+
+    mockZenstack.mockResolvedValueOnce([]);
+    await client.callTool({
+      name: "testplanit_test_runs_cases_list",
+      arguments: { runId: 50, untested: false },
+    });
+    expect(getLastCallBody()?.where).toMatchObject({
+      status: { systemName: { not: "untested" } },
+    });
   });
 
   it("filter: assignedToId is a string (User PK is string in TestPlanIt)", async () => {
@@ -195,6 +217,7 @@ describe("registerRunsCasesList", () => {
     };
     expect(include.repositoryCase.select.junitResults.where).toEqual({
       testSuite: { testRunId: 50 },
+      NOT: { status: { systemName: "untested" } },
     });
   });
 
@@ -210,7 +233,10 @@ describe("registerRunsCasesList", () => {
 
   it("error path: zenstack throws -> mapHttpErrorToToolResult", async () => {
     mockZenstack.mockRejectedValueOnce(
-      new TestPlanItHttpError("denied", { statusCode: 422, code: "POLICY_DENIAL" }),
+      new TestPlanItHttpError("denied", {
+        statusCode: 422,
+        code: "POLICY_DENIAL",
+      })
     );
     const { client } = await setupClient();
     const result = await client.callTool({
@@ -218,7 +244,8 @@ describe("registerRunsCasesList", () => {
       arguments: { runId: 50 },
     });
     expect(result.isError).toBe(true);
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+    const text = (result.content as Array<{ type: string; text: string }>)[0]
+      .text;
     expect(text).toMatch(/422|Request failed/);
   });
 
@@ -226,14 +253,15 @@ describe("registerRunsCasesList", () => {
     mockZenstack.mockRejectedValueOnce(
       new TestPlanItHttpError("internal: tpi_secret_token leaked", {
         statusCode: 500,
-      }),
+      })
     );
     const { client } = await setupClient();
     const result = await client.callTool({
       name: "testplanit_test_runs_cases_list",
       arguments: { runId: 50 },
     });
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+    const text = (result.content as Array<{ type: string; text: string }>)[0]
+      .text;
     expect(text).not.toContain("tpi_secret");
   });
 
@@ -246,9 +274,11 @@ describe("registerRunsCasesList", () => {
     await client.connect(ct);
     const tools = await client.listTools();
     const tool = tools.tools.find(
-      (t) => t.name === "testplanit_test_runs_cases_list",
+      (t) => t.name === "testplanit_test_runs_cases_list"
     );
     expect(tool).toBeDefined();
-    expect(tool?.description).toMatch(/^List the test cases assigned to a specific run/);
+    expect(tool?.description).toMatch(
+      /^List the test cases assigned to a specific run/
+    );
   });
 });

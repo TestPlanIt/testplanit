@@ -200,7 +200,7 @@ describe("DELETE /api/projects/[projectId]/datasets/[dataSetId]", () => {
     );
   });
 
-  it("returns 403 and changes nothing without Delete on Shared Steps", async () => {
+  it("returns 403 and changes nothing without Delete on Datasets", async () => {
     (getServerSession as any).mockResolvedValue(mockSession);
     mocks.dataSetFindFirst.mockResolvedValue({ id: 7, name: "Test users" });
     mocks.assignmentCount.mockResolvedValue(2);
@@ -212,7 +212,7 @@ describe("DELETE /api/projects/[projectId]/datasets/[dataSetId]", () => {
     expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
       "user-1",
       1,
-      "SharedSteps",
+      "Datasets",
       "canDelete"
     );
     expect(mocks.txDataSetUpdate).not.toHaveBeenCalled();

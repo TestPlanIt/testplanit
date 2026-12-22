@@ -34,6 +34,10 @@ import {
   createScimUser,
   listScimUsers,
 } from "~/lib/scim/services/users";
+import {
+  withPrimaryRequestRouting,
+  withRequestRouting,
+} from "~/lib/db/requestRouting";
 
 /**
  * Defense-in-depth cap on the raw filter string. The filter translator already
@@ -43,7 +47,7 @@ import {
 const MAX_FILTER_LENGTH = 1024;
 
 /**
- * SCIM User create / replace body. `.passthrough()` on the top-level object
+ * SCIM User create / replace body. `.loose()` on the top-level object
  * preserves URN-keyed enterprise extension blobs so the service mapper can
  * round-trip them. The nested `name` and `emails` shapes also passthrough so
  * IdPs sending extra attributes (e.g. `name.honorificPrefix`) do not get
@@ -60,7 +64,7 @@ const scimUserBodySchema = z
         givenName: z.string().optional(),
         familyName: z.string().optional(),
       })
-      .passthrough()
+      .loose()
       .optional(),
     emails: z
       .array(
@@ -70,15 +74,15 @@ const scimUserBodySchema = z
             primary: z.boolean().optional(),
             type: z.string().optional(),
           })
-          .passthrough()
+          .loose()
       )
       .optional(),
     active: z.boolean().optional(),
     password: z.string().optional(),
   })
-  .passthrough();
+  .loose();
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function handlePOST(request: NextRequest): Promise<NextResponse> {
   let ctx;
   try {
     ctx = await requireScimBearer(request);
@@ -126,7 +130,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const POST = withRequestRouting(handlePOST);
+
+async function handleGET(request: NextRequest): Promise<NextResponse> {
   let ctx;
   try {
     ctx = await requireScimBearer(request);
@@ -180,14 +186,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 }
 
-export async function PUT(): Promise<NextResponse> {
+export const GET = withPrimaryRequestRouting(handleGET);
+
+async function handlePUT(): Promise<NextResponse> {
   return scimError(405, null, "Method not supported");
 }
 
-export async function PATCH(): Promise<NextResponse> {
+export const PUT = withRequestRouting(handlePUT);
+
+async function handlePATCH(): Promise<NextResponse> {
   return scimError(405, null, "Method not supported");
 }
 
-export async function DELETE(): Promise<NextResponse> {
+export const PATCH = withRequestRouting(handlePATCH);
+
+async function handleDELETE(): Promise<NextResponse> {
   return scimError(405, null, "Method not supported");
 }
+
+export const DELETE = withRequestRouting(handleDELETE);

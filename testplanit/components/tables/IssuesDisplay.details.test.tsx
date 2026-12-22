@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -36,6 +35,7 @@ vi.mock("@/hooks/useIssueColors", () => ({
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     issue: { useFindUnique: () => ({ data: undefined }) },
+    integration: { useFindUnique: () => ({ data: undefined }) },
   }),
 }));
 
@@ -179,8 +179,49 @@ describe("IssuesDisplay — tracker details popover", () => {
     hover("#8: Flaky");
 
     await waitFor(() => expect(detailsCalls()).toHaveLength(1));
-    expect(await screen.findByText("closed")).toBeInTheDocument();
+    expect(await screen.findByText("Closed")).toBeInTheDocument();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+  });
+
+  it("shows a GitLab issue's labels in their colours once the tracker answers", async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      String(url).includes("/issue-details")
+        ? {
+            ok: true,
+            json: async () => ({
+              ...githubDetails,
+              key: "acme/app#12",
+              url: "https://gitlab.com/acme/app/-/issues/12",
+              labels: ["bug", "P1"],
+              labelColors: { P1: "#ff0000" },
+              milestone: null,
+            }),
+          }
+        : { ok: true, json: async () => ({}) }
+    );
+
+    render(
+      <IssuesDisplay
+        id={8}
+        name="acme/app#12"
+        externalUrl="https://gitlab.com/acme/app/-/issues/12"
+        title="Settings do not save"
+        description="Steps"
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+      />
+    );
+    hover("acme/app#12: Settings do not save");
+
+    const colored = await screen.findByText("P1");
+    expect(detailsCalls()).toEqual([
+      "/api/integrations/issue-details?issueKey=acme%2Fapp%2312&integrationId=7",
+    ]);
+    expect(colored).toHaveStyle({ borderColor: "rgb(255, 0, 0)" });
+    expect(screen.getByText("bug").style.borderColor).toBe("");
   });
 
   it("shows the labels the last sync stored before the tracker answers", async () => {
@@ -196,21 +237,23 @@ describe("IssuesDisplay — tracker details popover", () => {
     render(
       <IssuesDisplay
         id={9}
-        name="#13"
-        externalUrl="https://github.com/acme/app/issues/13"
+        name="acme/app#13"
+        externalUrl="https://gitlab.com/acme/app/-/issues/13"
         title="Export is empty"
         description="Steps"
-        status="open"
-        integrationProvider="GITHUB"
-        integrationId={3}
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
         projectIds={[1]}
         lastSyncedAt={new Date()}
-        data={{ labels: ["bug", "P1"] }}
+        data={{ labels: ["bug", "P1"], labelColors: { P1: "#ff0000" } }}
       />
     );
-    hover("#13: Export is empty");
+    hover("acme/app#13: Export is empty");
 
-    expect(await screen.findByText("P1")).toBeInTheDocument();
+    expect(await screen.findByText("P1")).toHaveStyle({
+      borderColor: "rgb(255, 0, 0)",
+    });
     expect(screen.getByText("bug")).toBeInTheDocument();
     await waitFor(() => expect(detailsCalls()).toHaveLength(1));
 
@@ -218,8 +261,8 @@ describe("IssuesDisplay — tracker details popover", () => {
       ok: true,
       json: async () => ({
         ...githubDetails,
-        key: "#13",
-        url: "https://github.com/acme/app/issues/13",
+        key: "acme/app#13",
+        url: "https://gitlab.com/acme/app/-/issues/13",
         labels: ["bug", "regression"],
         labelColors: { regression: "#00ff00" },
         milestone: null,
@@ -234,6 +277,11 @@ describe("IssuesDisplay — tracker details popover", () => {
   });
 
   it("renders a GitLab description's Markdown in the hover preview", async () => {
+    mockFetch.mockImplementation(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: "Issue not found" }),
+    }));
     render(
       <IssuesDisplay
         id={6}
@@ -262,25 +310,24 @@ describe("IssuesDisplay — tracker details popover", () => {
     ).toEqual(["Settings", "Save"]);
     expect(preview.textContent).not.toContain("**");
     expect(preview.textContent).not.toContain("##");
-    expect(detailsCalls()).toEqual([]);
   });
 
   it("lists no stored labels for a tracker that is not asked for details", async () => {
     render(
       <IssuesDisplay
         id={10}
-        name="acme/app#12"
-        externalUrl="https://gitlab.com/acme/app/-/issues/12"
+        name="#4521"
+        externalUrl="https://redmine.example/issues/4521"
         title="Printing fails"
-        status="opened"
-        integrationProvider="GITLAB"
-        integrationId={7}
+        status="New"
+        integrationProvider="REDMINE"
+        integrationId={11}
         projectIds={[1]}
         lastSyncedAt={new Date()}
         data={{ labels: ["printer"] }}
       />
     );
-    hover("acme/app#12: Printing fails");
+    hover("#4521: Printing fails");
 
     expect(
       await screen.findByText("common.ui.issues.openInExternalSystem")

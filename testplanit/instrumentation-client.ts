@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { installBasePathFetch } from "~/lib/basePath";
 import { installBrowserTranslationGuard } from "~/lib/browserTranslationGuard";
+import { notePendingNavigation } from "~/utils/pendingNavigation";
 
 installBasePathFetch(globalThis);
 installBrowserTranslationGuard(globalThis);
@@ -14,3 +15,7 @@ installBrowserTranslationGuard(globalThis);
 // caught and Zod falls back by itself, but every page load would report a
 // violation. Skip the JIT in the browser, before any schema runs.
 z.config({ jitless: true });
+
+export function onRouterTransitionStart(url: string) {
+  notePendingNavigation(url);
+}

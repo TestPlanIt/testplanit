@@ -411,6 +411,94 @@ describe("reportUtils", () => {
         { createdAt: "2026-04-01T00:00:00.000Z", issueCount: 1 },
       ]);
     });
+
+    it.each([
+      ["issueTypeName", "Bug", "Task"],
+      ["status", "Open", "Closed"],
+    ])(
+      "issueCount keeps %s on the rows of a date report",
+      async (field, first, second) => {
+        const db = {
+          issue: {
+            findMany: vi.fn().mockResolvedValue([
+              { id: 11, createdAt: "2026-02-10T09:00:00.000Z", [field]: first },
+              {
+                id: 12,
+                createdAt: "2026-02-11T09:00:00.000Z",
+                [field]: second,
+              },
+              {
+                id: 13,
+                createdAt: "2026-02-12T09:00:00.000Z",
+                [field]: second,
+              },
+              { id: 14, createdAt: "2026-02-13T09:00:00.000Z", [field]: null },
+            ]),
+          },
+        };
+        const registry = createIssueTrackingMetricRegistry(true);
+        const month = "2026-02-01T00:00:00.000Z";
+
+        const rows = await registry.issueCount.aggregate(
+          db as unknown as DbClient,
+          5,
+          [field, "createdAt"],
+          { dateGrouping: "monthly" }
+        );
+
+        expect(rows).toEqual([
+          { [field]: first, createdAt: month, issueCount: 1 },
+          { [field]: second, createdAt: month, issueCount: 2 },
+          { [field]: null, createdAt: month, issueCount: 1 },
+        ]);
+      }
+    );
+
+    it("testRunCount counts every run of the period, not one day's", async () => {
+      const run = (id: number, createdAt: string, configId: number) => ({
+        id,
+        createdAt: new Date(createdAt),
+        createdById: "u1",
+        projectId: 370,
+        configId,
+        milestoneId: null,
+      });
+      const db = {
+        testRuns: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              run(1, "2026-05-04T09:00:00.000Z", 1),
+              run(2, "2026-05-05T09:00:00.000Z", 1),
+              run(3, "2026-05-06T09:00:00.000Z", 2),
+              run(4, "2026-05-12T09:00:00.000Z", 1),
+            ]),
+        },
+      };
+      const registry = createTestExecutionMetricRegistry(true) as any;
+      const count = (groupBy: string[], filters: object) =>
+        registry.testRunCount.aggregate(db, 370, groupBy, filters);
+
+      expect(await count(["executedAt"], { dateGrouping: "weekly" })).toEqual([
+        { executedAt: "2026-05-04T00:00:00.000Z", testRunCount: 3 },
+        { executedAt: "2026-05-11T00:00:00.000Z", testRunCount: 1 },
+      ]);
+      expect(
+        await count(["configId", "executedAt"], { dateGrouping: "monthly" })
+      ).toEqual([
+        {
+          configId: 1,
+          executedAt: "2026-05-01T00:00:00.000Z",
+          testRunCount: 3,
+        },
+        {
+          configId: 2,
+          executedAt: "2026-05-01T00:00:00.000Z",
+          testRunCount: 1,
+        },
+      ]);
+      expect(await count(["executedAt"], {})).toHaveLength(4);
+    });
   });
 
   describe("elapsed metrics combine manual and JUnit durations", () => {
@@ -1162,6 +1250,47 @@ describe("reportUtils", () => {
       expect(user2?.lastActiveDate).toEqual(new Date("2026-02-01T00:00:00Z"));
     });
 
+    describe("created cases and session results by role or group, with date", () => {
+      const people = [
+        { userId: "u1", roleId: 1, groups: [{ groupId: 7 }, { groupId: 8 }] },
+        { userId: "u2", roleId: 4, groups: [{ groupId: 7 }] },
+        { userId: "u3", roleId: 4, groups: [] },
+      ];
+      const db = engagementDb({
+        sessionRows: people.map(({ userId, roleId, groups }) => ({
+          createdAt: JAN1,
+          createdById: userId,
+          createdBy: { roleId, groups },
+          session: { projectId: 370 },
+        })),
+        caseRows: people.map(({ userId, roleId, groups }) => ({
+          createdAt: JAN1,
+          creatorId: userId,
+          creator: { roleId, groups },
+          projectId: 370,
+        })),
+      });
+      const day = "2026-01-01T00:00:00.000Z";
+
+      it.each(["createdCaseCount", "sessionResultCount"] as const)(
+        "%s keeps the role, and counts a user in each of their groups",
+        async (id) => {
+          expect(
+            await registry[id].aggregate(db, 370, ["roleId", "executedAt"], {})
+          ).toEqual([
+            { roleId: 1, executedAt: day, [id]: 1 },
+            { roleId: 4, executedAt: day, [id]: 2 },
+          ]);
+          expect(
+            await registry[id].aggregate(db, 370, ["groupId", "executedAt"], {})
+          ).toEqual([
+            { groupId: 7, executedAt: day, [id]: 2 },
+            { groupId: 8, executedAt: day, [id]: 1 },
+          ]);
+        }
+      );
+    });
+
     it("sessionResultCount excludes deleted session results", async () => {
       const db = engagementDb();
 
@@ -1505,6 +1634,19 @@ describe("reportUtils", () => {
         db.impactAnalysis.findMany.mock.calls.at(-1)![0].select.testRun.select
           .testCases
       ).toBeDefined();
+    });
+
+    it.each([
+      ["impactAnalysisCount", 3],
+      ["affectedCasesSelected", 10],
+      ["selectionPrecision", 25],
+    ])("%s covers the whole period of a date report", async (id, value) => {
+      const rows = await metrics[id].aggregate(db, 370, ["executedAt"], {
+        dateGrouping: "monthly",
+      });
+      expect(rows).toEqual([
+        { executedAt: "2026-09-01T00:00:00.000Z", [id]: value },
+      ]);
     });
   });
 

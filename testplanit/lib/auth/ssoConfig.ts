@@ -1,4 +1,5 @@
 import { resolveStoredCredentials } from "~/lib/integrations/credentials";
+import type { LdapConfigSummary } from "./ldapSignIn";
 
 export interface SsoConfigSummary {
   clientId?: string;
@@ -7,6 +8,8 @@ export interface SsoConfigSummary {
   keyId?: string;
   hasClientSecret: boolean;
   hasPrivateKey: boolean;
+  /** An LDAP directory's settings, without its bind password. */
+  ldap?: LdapConfigSummary;
 }
 
 /**

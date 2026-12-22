@@ -18,6 +18,7 @@ import {
   SharedReportLoading,
 } from "./SharedReportLoading";
 import { useReportCsvExport } from "~/hooks/useReportCsvExport";
+import { localizeResultFieldMetricOption } from "~/utils/resultFieldMetrics";
 import { Link } from "~/lib/navigation";
 import { sortSharedReportRows } from "~/lib/reports/sortSharedReportRows";
 import { useRelativeDateRangeLabel } from "~/hooks/useRelativeDateRangeLabel";
@@ -26,6 +27,7 @@ import {
   resolveRequestDateRange,
 } from "~/lib/reports/dateRangePresets";
 import { formatDateRange } from "~/utils/dateFormat";
+import { getBaseReportType } from "~/utils/reportCsvUtils";
 import { apiFetch, withBasePath } from "~/lib/basePath";
 
 interface StaticReportViewerProps {
@@ -49,10 +51,18 @@ export function StaticReportViewer({
     direction: "asc" | "desc";
   } | null>(null);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
-  const [grouping, setGrouping] = useState<string[]>([]);
+  // Issue test coverage is always grouped by issue: its Test Results and Pass
+  // Rate columns have a value only on the issue rows.
+  const [grouping, setGrouping] = useState<string[]>(() =>
+    getBaseReportType(shareData.entityConfig?.reportType ?? "") ===
+    "issue-test-coverage"
+      ? ["issueId"]
+      : []
+  );
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
   const t = useTranslations("reports.sharedReport");
+  const tGlobal = useTranslations();
   const locale = useLocale();
 
   // Extract config from shareData
@@ -125,6 +135,16 @@ export function StaticReportViewer({
     []
   );
 
+  // A result field's metric arrives with its English label; show it in the
+  // viewer's language and keep the English one for reading the rows.
+  const displayMetrics = useMemo(
+    () =>
+      (reportData?.metrics ?? []).map((metric: any) =>
+        localizeResultFieldMetricOption(metric, tGlobal)
+      ),
+    [reportData?.metrics, tGlobal]
+  );
+
   // CSV export — the shared payload holds the full result set in memory.
   const { isExporting: isExportingCsv, exportCsv } = useReportCsvExport();
   const handleExportCsv = useCallback(() => {
@@ -133,12 +153,12 @@ export function StaticReportViewer({
       isCrossProject: config?.mode === "cross-project",
       getRows: () => reportData?.results ?? [],
       dimensions: reportData?.dimensions ?? [],
-      metrics: reportData?.metrics ?? [],
+      metrics: displayMetrics,
       projects: reportData?.projects ?? [],
       dateGrouping: reportData?.dateGrouping || config?.dateGrouping,
       projectId,
     });
-  }, [exportCsv, config, reportData, projectId]);
+  }, [exportCsv, config, reportData, displayMetrics, projectId]);
 
   const fetchReportData = useCallback(async () => {
     if (
@@ -234,7 +254,7 @@ export function StaticReportViewer({
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
+              <div className="mb-2 flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-muted-foreground" />
                 <Badge variant="outline">
                   {shareData.entityType === "SAVED_REPORT"
@@ -244,7 +264,7 @@ export function StaticReportViewer({
               </div>
               <h1
                 data-testid="shared-report-title"
-                className="text-2xl font-bold mb-1"
+                className="mb-1 text-2xl font-bold"
               >
                 {shareData.title || t("defaultTitle")}
               </h1>
@@ -322,7 +342,7 @@ export function StaticReportViewer({
           showChartTotals={config.includeTotals === true}
           reportType={config.reportType}
           dimensions={reportData.dimensions || []}
-          metrics={reportData.metrics || []}
+          metrics={displayMetrics}
           projectId={projectId}
           mode={config.mode}
           projects={reportData.projects || []}
@@ -364,7 +384,7 @@ export function StaticReportViewer({
           onExpandedChange={setExpanded}
           readOnly={true}
         />
-        <p className="text-center text-sm text-muted-foreground mt-6">
+        <p className="mt-6 text-center text-sm text-muted-foreground">
           {t("readOnlyNotice")}
         </p>
       </div>

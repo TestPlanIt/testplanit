@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildJiraFieldsSchema,
+  isJiraContentField,
   isJiraSprintField,
   isJiraTeamField,
   jiraDefaultFormValue,
   jiraIdRef,
+  jiraMilestoneFormValue,
 } from "./jira-field-types";
 
 const sprintField = {
@@ -107,6 +109,79 @@ describe("jiraDefaultFormValue", () => {
   });
 });
 
+describe("jiraMilestoneFormValue", () => {
+  const fixVersionsField = {
+    key: "fixVersions",
+    name: "Fix versions",
+    required: false,
+    schema: { type: "array", items: "version", system: "fixVersions" },
+    allowedValues: [
+      { id: "10000", name: "1.0" },
+      { id: "10001", name: "1.1" },
+    ],
+  };
+  const affectsVersionsField = {
+    ...fixVersionsField,
+    key: "versions",
+    name: "Affects versions",
+    schema: { type: "array", items: "version", system: "versions" },
+  };
+
+  it("puts a release in Fix versions when the field offers it", () => {
+    expect(
+      jiraMilestoneFormValue(fixVersionsField, {
+        externalId: "10001",
+        kind: "RELEASE",
+      })
+    ).toEqual(["10001"]);
+  });
+
+  it("leaves Fix versions alone for a release the field does not offer", () => {
+    expect(
+      jiraMilestoneFormValue(fixVersionsField, {
+        externalId: "20000",
+        kind: "RELEASE",
+      })
+    ).toBeUndefined();
+  });
+
+  it("puts a sprint in the Sprint field as its id", () => {
+    expect(
+      jiraMilestoneFormValue(sprintField, {
+        externalId: "42",
+        kind: "ITERATION",
+      })
+    ).toBe("42");
+  });
+
+  it("never fills a field of the other kind, or any other field", () => {
+    expect(
+      jiraMilestoneFormValue(sprintField, {
+        externalId: "10001",
+        kind: "RELEASE",
+      })
+    ).toBeUndefined();
+    expect(
+      jiraMilestoneFormValue(fixVersionsField, {
+        externalId: "10001",
+        kind: "ITERATION",
+      })
+    ).toBeUndefined();
+    expect(
+      jiraMilestoneFormValue(affectsVersionsField, {
+        externalId: "10001",
+        kind: "RELEASE",
+      })
+    ).toBeUndefined();
+    expect(
+      jiraMilestoneFormValue(fixVersionsField, {
+        externalId: "10001",
+        kind: null,
+      })
+    ).toBeUndefined();
+  });
+});
+
 describe("jiraIdRef", () => {
   it("wraps a picked id or an option object as { id }", () => {
     expect(jiraIdRef("10020")).toEqual({ id: "10020" });
@@ -143,5 +218,38 @@ describe("buildJiraFieldsSchema", () => {
 
     expect(schema.safeParse({ labels: ["a"] }).success).toBe(true);
     expect(schema.safeParse({ labels: "a" }).success).toBe(false);
+  });
+});
+
+describe("isJiraContentField", () => {
+  const field = (key: string, schema: Record<string, string>) => ({
+    key,
+    name: key,
+    required: false,
+    schema: { type: "string", ...schema },
+  });
+
+  it("counts the summary, the description and other long text", () => {
+    expect(isJiraContentField(field("summary", {}))).toBe(true);
+    expect(isJiraContentField(field("description", {}))).toBe(true);
+    expect(
+      isJiraContentField(field("customfield_1", { type: "richtext" }))
+    ).toBe(true);
+    expect(
+      isJiraContentField(
+        field("customfield_2", {
+          custom: "com.atlassian.jira.plugin.system.customfieldtypes:textarea",
+        })
+      )
+    ).toBe(true);
+  });
+
+  it("leaves pickers, dates and single-line fields out", () => {
+    expect(isJiraContentField(field("priority", { type: "priority" }))).toBe(
+      false
+    );
+    expect(isJiraContentField(field("duedate", { type: "date" }))).toBe(false);
+    expect(isJiraContentField(field("customfield_3", {}))).toBe(false);
+    expect(isJiraContentField(sprintField)).toBe(false);
   });
 });

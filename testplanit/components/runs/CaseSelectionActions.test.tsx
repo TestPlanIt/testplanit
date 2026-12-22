@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mockUseFindFirstProjects,
+  mockUseProjectAi,
   mockActionOverflow,
   mockMagicDialog,
   mockImpactDialog,
   mockRiskDialog,
 } = vi.hoisted(() => ({
   mockUseFindFirstProjects: vi.fn(),
+  mockUseProjectAi: vi.fn(),
   mockActionOverflow: vi.fn(),
   mockMagicDialog: vi.fn(),
   mockImpactDialog: vi.fn(),
@@ -22,6 +24,8 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     projects: { useFindFirst: mockUseFindFirstProjects },
   }),
 }));
+
+vi.mock("~/hooks/useProjectAi", () => ({ useProjectAi: mockUseProjectAi }));
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -88,13 +92,17 @@ describe("CaseSelectionActions", () => {
     mockMagicDialog.mockImplementation(() => <div data-testid="magic" />);
     mockImpactDialog.mockImplementation(() => <div data-testid="impact" />);
     mockRiskDialog.mockImplementation(() => <div data-testid="risk" />);
+    mockUseProjectAi.mockReturnValue({
+      isLoading: false,
+      enabled: true,
+      model: { id: 1, name: "GPT-4o", provider: "OPENAI" },
+    });
   });
 
   const fullyEnabled = {
     data: {
       impactEnabled: true,
       riskScoringEnabled: true,
-      projectLlmIntegrations: [{ id: "llm-1" }],
       codeRepositoryConfigs: [
         {
           id: 7,
@@ -152,9 +160,13 @@ describe("CaseSelectionActions", () => {
       ...fullyEnabled,
       data: {
         ...fullyEnabled.data,
-        projectLlmIntegrations: [],
         codeRepositoryConfigs: [],
       },
+    });
+    mockUseProjectAi.mockReturnValue({
+      isLoading: false,
+      enabled: true,
+      model: null,
     });
     renderActions();
 

@@ -22,7 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { SectionHeader } from "@/components/ui/typography";
 import { DeleteProject } from "./DeleteProject";
-import { EditProjectModal, type EditProjectTab } from "./EditProject";
+import { EditProjectModal, editProjectSectionForTab } from "./EditProject";
 
 import {
   AlertDialog,
@@ -150,17 +150,15 @@ function ProjectAdmin() {
     []
   );
 
-  // `?edit=<projectId>[&tab=users|groups]` opens that project's edit dialog
-  // on arrival, so other pages (the project's Access settings page) can
-  // deep-link straight to it. Closing the dialog drops the params so a reload
-  // does not reopen it.
+  // `?edit=<projectId>[&tab=<section>]` opens that project's edit dialog on
+  // arrival, on the named section when asked (`users` and `groups`, the tabs
+  // the Access section replaced, still lead there). Closing the dialog drops
+  // the params so a reload does not reopen it.
   const searchParams = useSearchParams();
   const deepLinkEditId = Number.parseInt(searchParams.get("edit") ?? "", 10);
   const hasDeepLinkEdit =
     Number.isInteger(deepLinkEditId) && deepLinkEditId > 0;
-  const tabParam = searchParams.get("tab");
-  const deepLinkTab: EditProjectTab =
-    tabParam === "users" || tabParam === "groups" ? tabParam : "details";
+  const deepLinkSection = editProjectSectionForTab(searchParams.get("tab"));
 
   const handleOpenEditModal = useCallback((project: ExtendedProjects) => {
     setEditingProject(project);
@@ -189,6 +187,9 @@ function ProjectAdmin() {
     "milestoneTypes",
     "milestones",
     "integration",
+    "repositoryCases",
+    "testRuns",
+    "sessions",
   ]);
   const isCountSort = clientSortColumns.has(sortConfig.column);
   const debouncedSearchString = useDebounce(searchString, 500);
@@ -297,6 +298,13 @@ function ProjectAdmin() {
           name: true,
         },
       },
+      _count: {
+        select: {
+          repositoryCases: { where: { isDeleted: false } },
+          testRuns: { where: { isDeleted: false } },
+          sessions: { where: { isDeleted: false } },
+        },
+      },
     }),
     []
   );
@@ -397,6 +405,12 @@ function ProjectAdmin() {
         case "integration":
           aValue = a.projectIntegrations?.length ?? 0;
           bValue = b.projectIntegrations?.length ?? 0;
+          break;
+        case "repositoryCases":
+        case "testRuns":
+        case "sessions":
+          aValue = a._count?.[sortConfig.column] ?? 0;
+          bValue = b._count?.[sortConfig.column] ?? 0;
           break;
         default:
           return 0;
@@ -500,7 +514,7 @@ function ProjectAdmin() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full sm:w-1/3 min-w-[150px]">
+            <div className="flex w-full min-w-[150px] grow flex-col sm:w-1/3">
               <div className="">
                 <Filter
                   key="project-filter"
@@ -520,7 +534,7 @@ function ProjectAdmin() {
               </div>
             </div>
             {tableData.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {tGlobal("admin.auditLogs.showing", {
                   loaded: tableData.length.toLocaleString(locale),
                   total: (totalCount ?? tableData.length).toLocaleString(
@@ -554,7 +568,7 @@ function ProjectAdmin() {
       </Card>
 
       <AlertDialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-        <AlertDialogContent className="sm:max-w-[425px] lg:max-w-[400px] border-destructive">
+        <AlertDialogContent className="border-destructive sm:max-w-[425px] lg:max-w-[400px]">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center">
               {t("complete.title")}
@@ -617,9 +631,9 @@ function ProjectAdmin() {
           project={editingProject}
           isOpen={!!editingProject}
           onClose={handleCloseEditModal}
-          initialTab={
+          initialSection={
             hasDeepLinkEdit && editingProject.id === deepLinkEditId
-              ? deepLinkTab
+              ? deepLinkSection
               : "details"
           }
         />

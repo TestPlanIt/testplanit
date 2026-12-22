@@ -22,7 +22,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseDb } from "~/lib/db";
 import { createRawDbClient } from "~/lib/rawDbClient";
 import { persistGeneratedTestCases } from "~/lib/services/testCaseImport";
-import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
+import {
+  createTestCaseVersionInTransaction,
+  createTestCaseVersionsInTransaction,
+} from "~/lib/services/testCaseVersionService";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
 const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
@@ -459,5 +462,38 @@ describeIntegration("case version writers (live DB)", () => {
     expect(copied.version).toBe(2);
     // Same keys, same jsonb shapes, same values as the AddCase-authored rows.
     expect(copied.fieldValues).toEqual(reference.fieldValues);
+  });
+  // A bulk copy snapshots its cases through the many-case writer. It has to
+  // leave exactly what the single writer leaves, for each case.
+  it("the many-case writer records the single writer's snapshot for each case", async () => {
+    const singleCaseId = await addCaseWrite();
+    const manyCaseIds = [await addCaseWrite(), await addCaseWrite()];
+    await baseDb.repositoryCases.updateMany({
+      where: { id: { in: [singleCaseId, ...manyCaseIds] } },
+      data: { currentVersion: 2 },
+    });
+
+    await createTestCaseVersionInTransaction(baseDb, singleCaseId, {
+      creatorId: userId,
+      copyFieldValues: true,
+    });
+    const versionIds = await createTestCaseVersionsInTransaction(
+      baseDb,
+      manyCaseIds,
+      { creatorId: userId, copyFieldValues: true }
+    );
+
+    const { versionId: _singleVersionId, ...expected } =
+      await readSnapshot(singleCaseId);
+    expect(expected.version).toBe(2);
+    expect(expected.fieldValues.map((f) => f.field)).toEqual([
+      "Description",
+      "Priority",
+    ]);
+    for (const caseId of manyCaseIds) {
+      const { versionId, ...snapshot } = await readSnapshot(caseId);
+      expect(versionId).toBe(versionIds.get(caseId));
+      expect(snapshot).toEqual(expected);
+    }
   });
 });

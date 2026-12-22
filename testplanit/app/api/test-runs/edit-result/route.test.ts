@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 import { POST } from "./route";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
@@ -15,6 +31,15 @@ vi.mock("~/lib/db", () => ({
     steps: { findMany: vi.fn() },
     sharedStepItem: { findMany: vi.fn() },
   },
+}));
+
+// Restricted result fields: nothing is refused unless a test says so.
+const restrictedMocks = vi.hoisted(() => ({
+  findRefused: vi.fn(async (): Promise<string | null> => null),
+}));
+vi.mock("~/lib/restrictedFieldGuard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/restrictedFieldGuard")>()),
+  findRefusedRestrictedResultField: restrictedMocks.findRefused,
 }));
 
 vi.mock("~/lib/services/editWindow", async (importOriginal) => {
@@ -38,13 +63,44 @@ vi.mock("~/lib/services/resultGuards", async (importOriginal) => {
 const { txMock } = vi.hoisted(() => ({
   txMock: {
     testRunResults: { update: vi.fn(), findFirst: vi.fn() },
+    jUnitTestResult: { findFirst: vi.fn() },
     testRunCases: { update: vi.fn(), findUnique: vi.fn() },
-    testRunCaseIteration: { update: vi.fn(), findMany: vi.fn() },
+    testRunCaseIteration: {
+      update: vi.fn(),
+      findMany: vi.fn(),
+    },
     resultFieldValues: { update: vi.fn(), create: vi.fn() },
     testRunStepResults: { update: vi.fn(), create: vi.fn() },
     status: { findMany: vi.fn() },
   },
 }));
+/**
+ * The edited result as the sync reads it, and the run case as both the sync
+ * and the dependency handoff read it (told apart by what they select).
+ */
+const latestResult = (id: number, statusId: number) => ({
+  id,
+  statusId,
+  status: { systemName: statusId === 2 ? "passed" : "failed" },
+  executedAt: new Date("2026-11-30T10:00:00Z"),
+});
+function mockRunCase(statusIsSuccess?: boolean) {
+  txMock.testRunCases.findUnique.mockImplementation(
+    async (args: { select?: Record<string, unknown> }) =>
+      args.select && "status" in args.select
+        ? { status: { isSuccess: statusIsSuccess } }
+        : {
+            testRunId: 1,
+            repositoryCaseId: 55,
+            testRun: { testRunType: "REGULAR" },
+          }
+  );
+}
+const handoffStatusReads = () =>
+  txMock.testRunCases.findUnique.mock.calls.filter(
+    ([args]) => args?.select && "status" in args.select
+  );
+
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedTransaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) =>
     fn(txMock)
@@ -133,6 +189,33 @@ describe("Edit Result API Route — run-case status sync", () => {
     dependencyMocks.notifyUnblockedDependants.mockResolvedValue(undefined);
   });
 
+  it("refuses a restricted field the user may not change, comparing with what is stored", async () => {
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue({
+      ...baseExisting,
+      resultFieldValues: [{ id: 31, fieldId: 100, value: "High" }],
+    } as never);
+    restrictedMocks.findRefused.mockResolvedValueOnce("Severity");
+
+    const res = await POST(
+      createRequest({
+        resultId: 468927,
+        statusId: 2,
+        fieldValues: [{ fieldId: 100, value: "Low" }],
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("RESTRICTED_FIELD");
+    const params = restrictedMocks.findRefused.mock.calls[0] as unknown as [
+      { area: string; projectId: number; stored: Map<number, unknown> },
+    ];
+    expect(params[0].area).toBe("TestRunResultRestrictedFields");
+    expect(params[0].projectId).toBe(2);
+    expect([...params[0].stored]).toEqual([[100, "High"]]);
+    expect(txMock.resultFieldValues.update).not.toHaveBeenCalled();
+    expect(txMock.resultFieldValues.create).not.toHaveBeenCalled();
+  });
+
   describe("dependency handoff", () => {
     const enforcingExisting = (priorPassed: boolean) => ({
       ...baseExisting,
@@ -157,10 +240,10 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(false) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
-      txMock.testRunCases.findUnique.mockResolvedValue({
-        status: { isSuccess: true },
-      });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase(true);
       const dependants = [
         {
           testRunCaseId: 20,
@@ -193,12 +276,15 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(true) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase();
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 2 }));
 
       expect(res.status).toBe(200);
-      expect(txMock.testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(handoffStatusReads()).toHaveLength(0);
       expect(dependencyMocks.notifyUnblockedDependants).not.toHaveBeenCalled();
     });
 
@@ -206,10 +292,10 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(false) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
-      txMock.testRunCases.findUnique.mockResolvedValue({
-        status: { isSuccess: false },
-      });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 3)
+      );
+      mockRunCase(false);
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 3 }));
 
@@ -231,12 +317,15 @@ describe("Edit Result API Route — run-case status sync", () => {
           },
         },
       } as never);
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase();
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 2 }));
 
       expect(res.status).toBe(200);
-      expect(txMock.testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(handoffStatusReads()).toHaveLength(0);
       expect(dependencyMocks.findUnblockedDependants).not.toHaveBeenCalled();
     });
   });
@@ -246,7 +335,8 @@ describe("Edit Result API Route — run-case status sync", () => {
       baseExisting as never
     );
     // The sync's "is this still the latest result?" probe.
-    txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468927, 3));
+    mockRunCase();
 
     const res = await POST(
       createRequest({ resultId: 468927, statusId: 3 }) // Passed -> Failed
@@ -264,7 +354,8 @@ describe("Edit Result API Route — run-case status sync", () => {
       baseExisting as never
     );
     // A newer attempt exists — it, not the edited row, speaks for the case.
-    txMock.testRunResults.findFirst.mockResolvedValue({ id: 468999 });
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468999, 2));
+    mockRunCase();
 
     const res = await POST(createRequest({ resultId: 468927, statusId: 3 }));
 
@@ -277,6 +368,7 @@ describe("Edit Result API Route — run-case status sync", () => {
       ...baseExisting,
       iterationId: 500,
     } as never);
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468927, 3));
     txMock.testRunCaseIteration.findMany.mockResolvedValue([
       {
         statusId: 3,
@@ -323,7 +415,11 @@ describe("Edit Result API Route — run-case status sync", () => {
     expect(res.status).toBe(200);
     expect(txMock.testRunCaseIteration.update).toHaveBeenCalledWith({
       where: { id: 500 },
-      data: { statusId: 3 },
+      data: {
+        statusId: 3,
+        isCompleted: true,
+        completedAt: new Date("2026-11-30T10:00:00Z"),
+      },
     });
     expect(txMock.testRunCases.update).toHaveBeenCalledWith({
       where: { id: 850743 },
@@ -358,8 +454,20 @@ describe("Edit Result API Route — run-case status sync", () => {
     const withSteps = (project: Record<string, unknown> = {}) => ({
       ...baseExisting,
       stepResults: [
-        { id: 71, stepId: 501, sharedStepItemId: null, _count: { issues: 1 } },
-        { id: 72, stepId: 502, sharedStepItemId: 61, _count: { issues: 2 } },
+        {
+          id: 71,
+          stepId: 501,
+          sharedStepItemId: null,
+          issues: [{ id: 9 }],
+          _count: { issues: 1 },
+        },
+        {
+          id: 72,
+          stepId: 502,
+          sharedStepItemId: 61,
+          issues: [{ id: 8 }, { id: 9 }],
+          _count: { issues: 2 },
+        },
       ],
       testRunCase: {
         ...baseExisting.testRunCase,
@@ -412,6 +520,58 @@ describe("Edit Result API Route — run-case status sync", () => {
       });
     });
 
+    describe("without Add/Edit on Issues", () => {
+      beforeEach(() => {
+        issueAccess.mayEdit = false;
+      });
+
+      it.each([
+        ["links an issue to the result", { issueIds: [9] }],
+        [
+          "links another issue to a step result",
+          { stepResults: [{ id: 71, stepId: 501, issueIds: [9, 10] }] },
+        ],
+        [
+          "unlinks an issue from a step result",
+          { stepResults: [{ id: 72, stepId: 502, issueIds: [8] }] },
+        ],
+        [
+          "adds a step result with an issue",
+          { stepResults: [{ stepId: 503, statusId: 2, issueIds: [9] }] },
+        ],
+      ])("refuses an edit that %s", async (_label, change) => {
+        const res = await POST(
+          createRequest({ resultId: 468927, statusId: 3, ...change })
+        );
+
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({
+          error:
+            "You do not have permission to add or edit issues in this project.",
+          code: "ISSUES_NOT_PERMITTED",
+        });
+        expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.create).not.toHaveBeenCalled();
+      });
+
+      it("passes an edit that sends the issue links as they are stored", async () => {
+        const res = await POST(
+          createRequest({
+            resultId: 468927,
+            statusId: 3,
+            issueIds: [],
+            stepResults: [
+              { id: 71, stepId: 501, statusId: 3, issueIds: [9] },
+              { id: 72, stepId: 502, issueIds: [9, 8] },
+            ],
+          })
+        );
+
+        expect(res.status).toBe(200);
+      });
+    });
+
     it.each([
       ["a step result of another result", [{ id: 99, stepId: 501 }]],
       ["a second result for a step", [{ stepId: 501, statusId: 2 }]],
@@ -460,6 +620,7 @@ describe("Edit Result API Route — run-case status sync", () => {
             id: 71,
             stepId: 501,
             sharedStepItemId: null,
+            issues: [{ id: 9 }],
             _count: { issues: 1 },
           },
         ],

@@ -4,8 +4,10 @@ import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 import {
   QUARANTINED_COLOR,
   QUARANTINED_STATUS_NAME,
+  unexecutedStatusName,
 } from "~/lib/services/testRunSummary-shared";
 import { AUTOMATED_TEST_RUN_TYPES } from "~/utils/testResultTypes";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 export type MilestoneSegment = {
   id: string;
@@ -20,6 +22,12 @@ export type MilestoneSegment = {
   isPending: boolean;
   itemCount?: number; // For test runs, number of cases
   statusOrder: number | null;
+  /**
+   * Manual-run segments only: whether the run is completed. A segment with no
+   * status is Pending on an open run and Untested on a completed one;
+   * `statusName` carries the English word and the UI re-labels from this.
+   */
+  runIsCompleted?: boolean;
 };
 
 export type MilestoneIssue = {
@@ -124,12 +132,18 @@ async function getManualTestRunSegments(
 ): Promise<MilestoneSegment[]> {
   if (runIds.length === 0) return [];
 
-  // Get test runs with aggregated case data (manual runs only)
+  // Get test runs with aggregated case data (manual runs only). A case with
+  // no status is Pending on an open run and Untested on a completed one, when
+  // a case holding the Untested status joins it (the join leaves that row
+  // out); on an open run that status keeps its own segment. Either way those
+  // cases are still to be executed, so their segment is pending and carries
+  // their estimates. Results are summed per case first, so a case counts once.
   const testRuns = await baseDb.$queryRaw<
     Array<{
       testRunId: number;
       testRunName: string;
       testRunType: string;
+      runIsCompleted: boolean;
       totalCases: bigint;
       totalElapsed: number | null;
       totalEstimate: number | null;
@@ -146,47 +160,67 @@ async function getManualTestRunSegments(
         tr.id as "testRunId",
         tr.name as "testRunName",
         tr."testRunType",
-        trc."statusId",
+        tr."isCompleted" as "runIsCompleted",
+        s.id as "statusId",
         s.name as "statusName",
         COALESCE(c.value, '#9ca3af') as "colorValue",
         s.order as "statusOrder",
         COUNT(trc.id) as "statusCaseCount",
+        SUM(res.elapsed) as "caseElapsed",
+        BOOL_OR(
+          res."resultCount" = 0
+          OR s.id IS NULL
+          OR s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME}
+        ) as "hasPendingCases",
         SUM(
-          COALESCE(trr.elapsed, 0) +
-          COALESCE((
-            SELECT SUM(COALESCE(trsr.elapsed, 0))
-            FROM "TestRunStepResults" trsr
-            WHERE trsr."testRunResultId" = trr.id
-          ), 0)
-        ) as "caseElapsed",
-        BOOL_OR(trr.id IS NULL) as "hasPendingCases",
-        SUM(CASE WHEN trr.id IS NULL THEN COALESCE(rc.estimate, 0) ELSE 0 END) as "caseEstimate"
+          CASE
+            WHEN s.id IS NULL OR s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME}
+            THEN COALESCE(rc.estimate, 0)
+            ELSE 0
+          END
+        ) as "caseEstimate"
       FROM "TestRuns" tr
       JOIN "TestRunCases" trc ON trc."testRunId" = tr.id
       JOIN "RepositoryCases" rc ON trc."repositoryCaseId" = rc.id
-      LEFT JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
+      LEFT JOIN LATERAL (
+        SELECT
+          COUNT(*) as "resultCount",
+          COALESCE(SUM(
+            COALESCE(trr.elapsed, 0) +
+            COALESCE((
+              SELECT SUM(COALESCE(trsr.elapsed, 0))
+              FROM "TestRunStepResults" trsr
+              WHERE trsr."testRunResultId" = trr.id
+            ), 0)
+          ), 0) as elapsed
+        FROM "TestRunResults" trr
+        WHERE trr."testRunCaseId" = trc.id
+          AND trr."isDeleted" = false
+      ) res ON true
       LEFT JOIN "Status" s ON trc."statusId" = s.id
+        AND NOT (tr."isCompleted" AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
       LEFT JOIN "Color" c ON s."colorId" = c.id
       WHERE tr.id = ANY(${runIds}::int[])
         AND tr."isDeleted" = false
         AND trc."isDeleted" = false
-      GROUP BY tr.id, tr.name, tr."testRunType", trc."statusId", s.name, c.value, s.order
+      GROUP BY tr.id, tr.name, tr."testRunType", tr."isCompleted", s.id, s.name, c.value, s.order
     )
     SELECT
       "testRunId",
       "testRunName",
       "testRunType",
+      "runIsCompleted",
       COUNT(*) as "totalCases",
       SUM("caseElapsed") as "totalElapsed",
       SUM("caseEstimate") as "totalEstimate",
       BOOL_OR("hasPendingCases") as "hasPendingCases",
       "statusId",
-      COALESCE("statusName", 'Untested') as "statusName",
+      "statusName",
       "colorValue",
       "statusOrder",
       SUM("statusCaseCount") as "statusCaseCount"
     FROM test_run_data
-    GROUP BY "testRunId", "testRunName", "testRunType", "statusId", "statusName", "colorValue", "statusOrder"
+    GROUP BY "testRunId", "testRunName", "testRunType", "runIsCompleted", "statusId", "statusName", "colorValue", "statusOrder"
     ORDER BY "testRunId", "statusId" ASC NULLS LAST
   `;
 
@@ -197,6 +231,7 @@ async function getManualTestRunSegments(
     {
       name: string;
       type: string;
+      runIsCompleted: boolean;
       cases: Array<{
         statusId: number | null;
         statusName: string;
@@ -215,13 +250,14 @@ async function getManualTestRunSegments(
       testRunMap.set(run.testRunId, {
         name: run.testRunName,
         type: run.testRunType,
+        runIsCompleted: run.runIsCompleted,
         cases: [],
       });
     }
     const testRunData = testRunMap.get(run.testRunId)!;
     testRunData.cases.push({
       statusId: run.statusId,
-      statusName: run.statusName || "Untested",
+      statusName: run.statusName ?? unexecutedStatusName(run.runIsCompleted),
       colorValue: run.colorValue || "#9ca3af",
       count: Number(run.statusCaseCount),
       elapsed: Number(run.totalElapsed || 0),
@@ -247,6 +283,7 @@ async function getManualTestRunSegments(
         isPending: caseData.hasPending,
         itemCount: caseData.count,
         statusOrder: caseData.statusOrder,
+        runIsCompleted: runData.runIsCompleted,
       });
     });
   });

@@ -1,4 +1,4 @@
-import { useDirection } from "@radix-ui/react-direction";
+import { Direction } from "radix-ui";
 import { ArrowLeftIcon, ArrowRightIcon } from "@radix-ui/react-icons";
 import useEmblaCarousel, {
   type UseEmblaCarouselType,
@@ -58,7 +58,7 @@ const Carousel = React.forwardRef<
     },
     ref
   ) => {
-    const dir = useDirection();
+    const dir = Direction.useDirection();
     const [carouselRef, api] = useEmblaCarousel(
       {
         direction: dir,
@@ -225,7 +225,7 @@ const CarouselPrevious = React.forwardRef<
       className={cn(
         "absolute  h-8 w-8 rounded-full",
         orientation === "horizontal"
-          ? "-start-12 top-1/2 -translate-y-1/2"
+          ? "-inset-s-12 top-1/2 -translate-y-1/2"
           : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
         className
       )}
@@ -256,7 +256,7 @@ const CarouselNext = React.forwardRef<
       className={cn(
         "absolute h-8 w-8 rounded-full",
         orientation === "horizontal"
-          ? "-end-12 top-1/2 -translate-y-1/2"
+          ? "-inset-e-12 top-1/2 -translate-y-1/2"
           : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
         className
       )}

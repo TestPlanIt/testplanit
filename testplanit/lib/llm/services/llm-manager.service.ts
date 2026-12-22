@@ -18,6 +18,7 @@ import type {
   LlmRequest,
   LlmResponse,
   LlmStreamResponse,
+  LlmStreamUsage,
 } from "../types";
 import { loadLlmCredentials } from "../credentials";
 import { modelSupportsVision } from "../model-capabilities";
@@ -222,26 +223,37 @@ export class LlmManager {
     const adapter = await this.getAdapter(llmIntegrationId);
 
     const chunks: string[] = [];
+    let reportedUsage: LlmStreamUsage | undefined;
 
     try {
       for await (const chunk of adapter.chatStream(request)) {
-        chunks.push(chunk.delta);
-        yield chunk;
+        // Usage is accounting for this method; callers get the chunk without
+        // it, and a chunk that carried nothing else is not passed on at all.
+        const { usage, ...content } = chunk;
+        if (usage) {
+          reportedUsage = usage;
+          if (!content.delta && !content.finishReason) {
+            continue;
+          }
+        }
+        chunks.push(content.delta);
+        yield content;
       }
 
-      const fullContent = chunks.join("");
-      const estimatedCompletionTokens = Math.ceil(fullContent.length / 4);
-      // Streaming responses aren't parsed for provider usage blocks, so the
-      // prompt side is estimated too (chars/4 + flat per-image charge) —
-      // previously recorded as 0, which hid the entire input cost of every
-      // streaming feature from the usage report.
-      const estimatedPromptTokens = estimatePromptTokens(request.messages);
+      // Providers that report usage on the stream are recorded exactly. The
+      // rest are estimated (chars/4, plus a flat per-image charge on the
+      // prompt side) so their cost still reaches the usage report.
+      const completionTokens =
+        reportedUsage?.completionTokens ??
+        Math.ceil(chunks.join("").length / 4);
+      const promptTokens =
+        reportedUsage?.promptTokens ?? estimatePromptTokens(request.messages);
 
       await this.trackStreamUsage(
         llmIntegrationId,
         request,
-        estimatedCompletionTokens,
-        estimatedPromptTokens,
+        completionTokens,
+        promptTokens,
         Date.now() - startedAt
       );
     } catch (error) {
@@ -270,6 +282,37 @@ export class LlmManager {
     });
 
     return config?.llmIntegrationId || null;
+  }
+
+  /** False only when the project's AI switch is off. */
+  async isProjectAiEnabled(projectId: number): Promise<boolean> {
+    const project = await this.db.projects.findUnique({
+      where: { id: projectId },
+      select: { aiEnabled: true },
+    });
+    return project?.aiEnabled !== false;
+  }
+
+  /**
+   * What decides whether a project's screens may offer AI, beyond the
+   * project's own model: the project's AI switch, and the system default
+   * model when the project uses it.
+   */
+  async getProjectAiGate(
+    projectId: number
+  ): Promise<{ enabled: boolean; systemDefaultModelId: number | null }> {
+    const project = await this.db.projects.findUnique({
+      where: { id: projectId },
+      select: { aiEnabled: true, aiUseSystemDefault: true },
+    });
+    const enabled = project?.aiEnabled !== false;
+    return {
+      enabled,
+      systemDefaultModelId:
+        enabled && project?.aiUseSystemDefault
+          ? await this.getDefaultIntegration()
+          : null,
+    };
   }
 
   /**
@@ -302,8 +345,8 @@ export class LlmManager {
   }
 
   /**
-   * Resolve which LLM integration to use for a feature call.
-   * Three-level resolution chain:
+   * Resolve which LLM integration to use for a feature call. A project with
+   * AI switched off resolves to nothing. Otherwise a three-level chain:
    *   1. Project LlmFeatureConfig override (highest priority)
    *   2. Per-prompt PromptConfigPrompt.llmIntegrationId
    *   3. Project default integration (getProjectIntegration)
@@ -315,6 +358,8 @@ export class LlmManager {
     projectId: number,
     resolvedPrompt?: { llmIntegrationId?: number; modelOverride?: string }
   ): Promise<{ integrationId: number; model?: string } | null> {
+    if (!(await this.isProjectAiEnabled(projectId))) return null;
+
     // Level 1: Project LlmFeatureConfig override
     const featureConfig = await this.db.llmFeatureConfig.findUnique({
       where: {
@@ -489,8 +534,8 @@ export class LlmManager {
   private async trackStreamUsage(
     llmIntegrationId: number,
     request: LlmRequest,
-    estimatedCompletionTokens: number,
-    estimatedPromptTokens: number,
+    completionTokens: number,
+    promptTokens: number,
     latencyMs: number
   ): Promise<void> {
     const config = await this.db.llmProviderConfig.findUnique({
@@ -500,10 +545,9 @@ export class LlmManager {
     if (!config) return;
 
     const outputCost =
-      (estimatedCompletionTokens / 1_000_000) *
-      Number(config.costPerOutputToken);
+      (completionTokens / 1_000_000) * Number(config.costPerOutputToken);
     const inputCost =
-      (estimatedPromptTokens / 1_000_000) * Number(config.costPerInputToken);
+      (promptTokens / 1_000_000) * Number(config.costPerInputToken);
 
     await this.db.llmUsage.create({
       data: {
@@ -512,9 +556,9 @@ export class LlmManager {
         ...usageProjectConnect(request),
         feature: request.feature,
         model: request.model || config.defaultModel,
-        promptTokens: estimatedPromptTokens,
-        completionTokens: estimatedCompletionTokens,
-        totalTokens: estimatedPromptTokens + estimatedCompletionTokens,
+        promptTokens,
+        completionTokens,
+        totalTokens: promptTokens + completionTokens,
         inputCost: asDecimal(inputCost),
         outputCost: asDecimal(outputCost),
         totalCost: asDecimal(inputCost + outputCost),

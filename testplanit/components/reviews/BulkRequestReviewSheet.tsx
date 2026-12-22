@@ -231,7 +231,7 @@ export function BulkRequestReviewSheet({
             >
               {t("common.ui.issues.assignee")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </label>
             <div id="bulk-request-review-assignee">

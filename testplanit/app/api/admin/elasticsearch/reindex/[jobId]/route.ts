@@ -5,6 +5,8 @@ import { BULLMQ_PREFIX } from "@/lib/bullPrefix";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiToken } from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { finishedJob } from "~/lib/finishedJob";
 
 // Helper to check admin authentication (session or API token)
 async function checkAdminAuth(
@@ -54,7 +56,7 @@ async function checkAdminAuth(
   return { userId };
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ jobId: string }> }
 ) {
@@ -98,7 +100,8 @@ export async function GET(
     }
 
     const state = await job.getState();
-    const progress = job.progress;
+    const current = await finishedJob(elasticsearchReindexQueue, job, state);
+    const progress = current.progress;
 
     // Get job logs from Redis
     const logsKey = `${BULLMQ_PREFIX}:${elasticsearchReindexQueue.name}:${jobId}:logs`;
@@ -109,21 +112,21 @@ export async function GET(
     let failedReason = null;
 
     if (state === "completed") {
-      result = job.returnvalue;
+      result = current.returnvalue;
     } else if (state === "failed") {
-      failedReason = job.failedReason;
+      failedReason = current.failedReason;
     }
 
     return NextResponse.json({
-      jobId: job.id,
+      jobId: current.id,
       state,
       progress,
       logs: logs || [],
       result,
       failedReason,
-      timestamp: job.timestamp,
-      processedOn: job.processedOn,
-      finishedOn: job.finishedOn,
+      timestamp: current.timestamp,
+      processedOn: current.processedOn,
+      finishedOn: current.finishedOn,
     });
   } catch (error: any) {
     console.error("Job status error:", error);
@@ -133,3 +136,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

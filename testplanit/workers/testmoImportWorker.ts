@@ -61,6 +61,7 @@ import type {
   TestmoMappingConfiguration,
 } from "../services/imports/testmo/types";
 import { generateRandomPassword } from "../utils/randomPassword";
+import { isUntestedStatus } from "../utils/untestedStatus";
 import type { ReindexJobData } from "./elasticsearchReindexWorker";
 import {
   clearAutomationImportCaches,
@@ -4450,7 +4451,7 @@ const importTestRuns = async (
   return { summary, testRunIdMap };
 };
 
-const importTestRunCases = async (
+export const importTestRunCases = async (
   db: DbClient,
   datasetRows: Map<string, any[]>,
   testRunIdMap: Map<number, number>,
@@ -4524,12 +4525,18 @@ const importTestRunCases = async (
   };
 
   const completedStatusRecords = await db.status.findMany({
-    select: { id: true, isCompleted: true },
+    select: { id: true, isCompleted: true, systemName: true },
   });
   const completedStatusIds = new Set<number>();
+  // Testmo's Untested is its state before anything runs. A run case mapped
+  // to it gets no status, so it reads as Pending like one never run here.
+  const untestedStatusIds = new Set<number>();
   for (const record of completedStatusRecords) {
     if (record.isCompleted) {
       completedStatusIds.add(record.id);
+    }
+    if (isUntestedStatus(record)) {
+      untestedStatusIds.add(record.id);
     }
   }
 
@@ -4651,10 +4658,14 @@ const importTestRunCases = async (
       }
 
       const statusSourceId = toNumberValue(record.status_id);
-      const statusId =
+      const mappedStatusId =
         statusSourceId !== null
           ? (statusIdMap.get(statusSourceId) ?? null)
           : null;
+      const statusId =
+        mappedStatusId !== null && untestedStatusIds.has(mappedStatusId)
+          ? null
+          : mappedStatusId;
       const assignedSourceId = toNumberValue(record.assignee_id);
       const assignedToId =
         assignedSourceId !== null

@@ -4,9 +4,10 @@ import { getAllQueues } from "@/lib/queues";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiToken } from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 // GET: Get all queues with their stats
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     // Check authentication - try session first, then API token
     const session = await getServerAuthSession();
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
       emails: 3,
       "issue-sync": 2,
       "testmo-imports": 1,
+      "qase-imports": 1,
       "elasticsearch-reindex": 2,
       "audit-logs": 5,
       "budget-alerts": 3,
@@ -98,6 +100,11 @@ export async function GET(request: NextRequest) {
       "testmo-imports": parseInt(
         process.env.TESTMO_IMPORT_CONCURRENCY ||
           String(defaultConcurrency["testmo-imports"]),
+        10
+      ),
+      "qase-imports": parseInt(
+        process.env.QASE_IMPORT_CONCURRENCY ||
+          String(defaultConcurrency["qase-imports"]),
         10
       ),
       "elasticsearch-reindex": parseInt(
@@ -283,3 +290,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

@@ -11,6 +11,7 @@ import {
 } from "@/components/parameters/InlineDatasetEditor";
 import {
   inlineParameterChips,
+  lacksAllowedValues,
   pickInlinePayload,
   templateHasStepsField,
 } from "~/lib/services/inlineParamsGate";
@@ -204,8 +205,8 @@ const mapFieldToZodType = (field: any, t: (key: any) => string) => {
       return isRequired ? numberBaseSchema : numberBaseSchema.optional();
     case "Link":
       return isRequired
-        ? z.string().url()
-        : z.union([z.string().url(), z.literal("")]).optional();
+        ? z.url()
+        : z.union([z.url(), z.literal("")]).optional();
     case "Text String":
       return isRequired ? z.string() : z.string().optional();
     case "Text Long":
@@ -293,7 +294,7 @@ export const createFormSchema = (fields: any[], t: (key: any) => string) => {
       schema[field.caseField.id.toString()] = mapFieldToZodType(field, t);
       return schema;
     },
-    {} as Record<string, z.ZodTypeAny>
+    {} as Record<string, z.ZodType>
   );
 
   return z.object({
@@ -619,6 +620,13 @@ export function AddCase({
     ApplicationArea.TestCaseRestrictedFields
   );
   const canEditRestricted = restrictedFieldsPermissions?.canAddEdit ?? false;
+
+  // A new case's data rows are a dataset, which takes the Datasets permission.
+  const { permissions: datasetPermissions } = useProjectPermissions(
+    numericProjectId,
+    ApplicationArea.Datasets
+  );
+  const canEditDatasets = datasetPermissions?.canAddEdit ?? false;
 
   const isSuperAdmin = session?.user?.access === "ADMIN";
   const showAddEditTagsPerm = canAddEditTags || isSuperAdmin;
@@ -1065,6 +1073,14 @@ export function AddCase({
   };
 
   async function onSubmit(data: FormValues) {
+    if (inlineParameters.some(lacksAllowedValues)) {
+      form.setError("root", {
+        type: "custom",
+        message: t("automation.settings.errors.paramValuesRequired"),
+      });
+      setInlineParamsSheetOpen(true);
+      return;
+    }
     setIsSubmitting(true);
 
     // Manual validation for required date fields (since we excluded them from Zod schema)
@@ -1340,7 +1356,10 @@ export function AddCase({
               // array signals authored draft columns. Trimming +
               // undefined-when-empty live in `pickInlinePayload` so the
               // edge cases get unit-test coverage.
-              ...pickInlinePayload(inlineParameters, inlineDatasetRows),
+              ...pickInlinePayload(
+                inlineParameters,
+                canEditDatasets ? inlineDatasetRows : []
+              ),
             },
           ],
           fieldMappings: [],
@@ -1424,7 +1443,7 @@ export function AddCase({
           BulkEditModal; `overflow-y-hidden` and `flex` override DialogContent's
           own `overflow-y-auto grid` through tailwind-merge. */}
       <DialogContent
-        className="sm:max-w-[600px] lg:max-w-[1400px] max-h-[90vh] flex flex-col overflow-y-hidden"
+        className="flex max-h-[90vh] flex-col overflow-y-hidden sm:max-w-[600px] lg:max-w-[1400px]"
         data-testid="add-case-dialog"
       >
         <Form {...form}>
@@ -1444,7 +1463,7 @@ export function AddCase({
                         <FormLabel className="flex items-center">
                           {t("common.fields.template")}
                           <sup>
-                            <Asterisk className="w-3 h-3 text-destructive" />
+                            <Asterisk className="h-3 w-3 text-destructive" />
                           </sup>
                           <HelpPopover helpKey="case.template" />
                         </FormLabel>
@@ -1522,13 +1541,13 @@ export function AddCase({
                     collapsedSize={0}
                     minSize={0}
                     collapsible
-                    className={`p-0 m-0 me-4 ${
+                    className={`m-0 me-4 p-0 ${
                       isTransitioning
                         ? "transition-all duration-300 ease-in-out"
                         : ""
                     }`}
                   >
-                    <div className="mb-4 min-w-[300px] mx-1">
+                    <div className="mx-1 mb-4 min-w-[300px]">
                       <FormField
                         control={control}
                         name="name"
@@ -1537,7 +1556,7 @@ export function AddCase({
                             <FormLabel className="flex items-center">
                               {t("repository.addCase.name")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                               <HelpPopover helpKey="case.name" />
                             </FormLabel>
@@ -1556,7 +1575,7 @@ export function AddCase({
                         )}
                       />
                     </div>
-                    <div className="my-4 mx-1 min-w-[100px] w-fit">
+                    <div className="mx-1 my-4 w-fit min-w-[100px]">
                       <FormField
                         control={control}
                         name="workflowId"
@@ -1565,7 +1584,7 @@ export function AddCase({
                             <FormLabel className="flex items-center">
                               {t("common.fields.state")}
                               <sup>
-                                <Asterisk className="w-3 h-3 text-destructive" />
+                                <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                               <HelpPopover helpKey="case.state" />
                             </FormLabel>
@@ -1675,7 +1694,7 @@ export function AddCase({
                     <Button
                       onClick={toggleCollapse}
                       variant="secondary"
-                      className="p-0 -ms-1 rounded-s-none"
+                      className="-ms-1 rounded-s-none p-0"
                       type="button"
                     >
                       {isCollapsed ? <ChevronRight /> : <ChevronLeft />}
@@ -1687,13 +1706,13 @@ export function AddCase({
                     collapsedSize={0}
                     minSize={0}
                     collapsible
-                    className="p-0 m-0 min-w-0 ms-4"
+                    className="m-0 ms-4 min-w-0 p-0"
                   >
                     <FormField
                       control={control}
                       name="estimate"
                       render={({ field }) => (
-                        <div className="min-w-[50px] mx-1">
+                        <div className="mx-1 min-w-[50px]">
                           <FormItem>
                             <FormLabel className="flex items-center">
                               {t("common.fields.estimate")}
@@ -1783,7 +1802,7 @@ export function AddCase({
               >
                 <SheetContent
                   side="right"
-                  className="sm:max-w-2xl overflow-y-auto"
+                  className="overflow-y-auto sm:max-w-2xl"
                   data-testid="addcase-inline-params-sheet"
                 >
                   <SheetHeader>
@@ -1801,6 +1820,7 @@ export function AddCase({
                         setInlineDatasetRows(rows);
                       }}
                       testIdPrefix="addcase-inline-dataset"
+                      canEditRows={canEditDatasets}
                     />
                   </div>
                 </SheetContent>
@@ -1809,7 +1829,7 @@ export function AddCase({
             <DialogFooter className="shrink-0 border-t border-primary/20 pt-4">
               {errors.root && (
                 <div
-                  className="bg-destructive text-destructive-foreground text-sm p-2"
+                  className="bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                 >
                   {errors.root.message}

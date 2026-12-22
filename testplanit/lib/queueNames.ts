@@ -4,6 +4,7 @@ export const NOTIFICATION_QUEUE_NAME = "notifications";
 export const EMAIL_QUEUE_NAME = "emails";
 export const SYNC_QUEUE_NAME = "issue-sync";
 export const TESTMO_IMPORT_QUEUE_NAME = "testmo-imports";
+export const QASE_IMPORT_QUEUE_NAME = "qase-imports";
 export const ELASTICSEARCH_REINDEX_QUEUE_NAME = "elasticsearch-reindex";
 export const AUDIT_LOG_QUEUE_NAME = "audit-logs";
 export const BUDGET_ALERT_QUEUE_NAME = "budget-alerts";
@@ -21,6 +22,7 @@ export const JOB_CHECK_STALE_PINS = "check-stale-code-pins";
 export const COPY_MOVE_QUEUE_NAME = "copy-move";
 export const DUPLICATE_SCAN_QUEUE_NAME = "duplicate-scan";
 export const STEP_SCAN_QUEUE_NAME = "step-scan";
+export const STORAGE_SCAN_QUEUE_NAME = "storage-scan";
 export const MAGIC_SELECT_QUEUE_NAME = "magic-select";
 export const IMPACT_ANALYSIS_QUEUE_NAME = "impact-analysis";
 export const GENERATE_FROM_URL_QUEUE_NAME = "generate-from-url";
@@ -48,6 +50,7 @@ export const JOB_TRIAGE_RUN = "triage-run";
 export const JOB_TRIAGE_BACKFILL = "triage-backfill";
 export const JOB_CLASSIFY_SIGNATURES = "classify-signatures";
 export const JOB_DRAFT_CASES = "draft-cases";
+export const JOB_UPDATE_CASES = "update-cases";
 export const JOB_EVALUATE_ALERT_RESULT = "evaluate-alert-result";
 export const JOB_EVALUATE_ALERT_JUNIT_RESULT = "evaluate-alert-junit-result";
 export const JOB_EVALUATE_ALERT_RUN = "evaluate-alert-run";
@@ -76,6 +79,9 @@ export const JOB_REVIEW_REMINDERS = "review-reminders";
 export const JOB_SWEEP_ABANDONED_RUNS = "sweep-abandoned-runs";
 export const JOB_PURGE_STALE_CASE_DRAFTS = "purge-stale-case-drafts";
 export const JOB_SWEEP_REPORT_BUILDER_STATES = "sweep-report-builder-states";
+export const JOB_CHECK_FOR_RELEASES = "check-for-releases";
+/** Post a completed run's results on the tracker issues it covers. */
+export const JOB_POST_RESULT_COMMENTS = "post-result-comments";
 
 /** Every queue the workers serve, for the queue alerts' scope picker. */
 export const ALL_QUEUE_NAMES = [
@@ -84,6 +90,7 @@ export const ALL_QUEUE_NAMES = [
   EMAIL_QUEUE_NAME,
   SYNC_QUEUE_NAME,
   TESTMO_IMPORT_QUEUE_NAME,
+  QASE_IMPORT_QUEUE_NAME,
   ELASTICSEARCH_REINDEX_QUEUE_NAME,
   AUDIT_LOG_QUEUE_NAME,
   BUDGET_ALERT_QUEUE_NAME,
@@ -93,6 +100,7 @@ export const ALL_QUEUE_NAMES = [
   COPY_MOVE_QUEUE_NAME,
   DUPLICATE_SCAN_QUEUE_NAME,
   STEP_SCAN_QUEUE_NAME,
+  STORAGE_SCAN_QUEUE_NAME,
   MAGIC_SELECT_QUEUE_NAME,
   IMPACT_ANALYSIS_QUEUE_NAME,
   GENERATE_FROM_URL_QUEUE_NAME,

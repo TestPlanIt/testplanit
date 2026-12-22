@@ -21,7 +21,8 @@ export interface SubmitTestRunResultInput {
   notes?: unknown;
   evidence?: unknown;
   elapsed?: number | null;
-  attempt: number;
+  /** Left out, the server takes the case's next free number. */
+  attempt?: number;
   testRunCaseVersion: number;
   issueIds?: number[];
   inProgressStateId?: number | null;

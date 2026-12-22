@@ -3,7 +3,6 @@ import { ButtonHTMLAttributes, forwardRef, HTMLProps } from "react";
 import { cn } from "~/utils";
 import { Button, ButtonProps } from "./Button";
 import { Surface } from "./Surface";
-import Tooltip from "./Tooltip";
 
 export type ToolbarWrapperProps = {
   shouldShowContent?: boolean;
@@ -22,8 +21,8 @@ const ToolbarWrapper = forwardRef<HTMLDivElement, ToolbarWrapperProps>(
     ref
   ) => {
     const toolbarClassName = cn(
-      "text-black dark:text-white inline-flex h-full leading-none gap-0.5",
-      isVertical ? "flex-col p-2" : "flex-row p-1 items-center",
+      "inline-flex h-full gap-0.5 leading-none text-black dark:text-white",
+      isVertical ? "flex-col p-2" : "flex-row items-center p-1",
       className
     );
 
@@ -48,8 +47,8 @@ const ToolbarDivider = forwardRef<HTMLDivElement, ToolbarDividerProps>(
     const dividerClassName = cn(
       "bg-neutral-200 dark:bg-neutral-800",
       horizontal
-        ? "w-full min-w-[1.5rem] h-[1px] my-1 first:mt-0 last:mt-0"
-        : "h-full min-h-[1.5rem] w-[1px] mx-1 first:ms-0 last:me-0",
+        ? "my-1 h-[1px] w-full min-w-[1.5rem] first:mt-0 last:mt-0"
+        : "mx-1 h-full min-h-[1.5rem] w-[1px] first:ms-0 last:me-0",
       className
     );
 
@@ -62,8 +61,6 @@ ToolbarDivider.displayName = "Toolbar.Divider";
 export type ToolbarButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   active?: boolean;
   activeClassname?: string;
-  tooltip?: string;
-  tooltipShortcut?: string[];
   buttonSize?: ButtonProps["buttonSize"];
   variant?: ButtonProps["variant"];
 };
@@ -75,16 +72,14 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       buttonSize = "icon",
       variant = "ghost",
       className,
-      tooltip,
-      tooltipShortcut,
       activeClassname,
       ...rest
     },
     ref
   ) => {
-    const buttonClass = cn("gap-1 min-w-[2rem] px-2 w-auto", className);
+    const buttonClass = cn("w-auto min-w-[2rem] gap-1 px-2", className);
 
-    const content = (
+    return (
       <Button
         activeClassname={activeClassname}
         className={buttonClass}
@@ -96,16 +91,6 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         {children}
       </Button>
     );
-
-    if (tooltip) {
-      return (
-        <Tooltip title={tooltip} shortcut={tooltipShortcut}>
-          {content}
-        </Tooltip>
-      );
-    }
-
-    return content;
   }
 );
 

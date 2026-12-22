@@ -39,6 +39,15 @@ vi.mock("~/lib/matrix/matrixAggregation", async () => {
   };
 });
 
+// Whether the viewer may read sensitive values in the project is one shared
+// check; the route only passes its answer on.
+const sensitiveMocks = vi.hoisted(() => ({
+  canRead: vi.fn(async (_params: unknown) => false),
+}));
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: sensitiveMocks.canRead,
+}));
+
 vi.mock("~/lib/db", () => ({
   baseDb: { __marker: "rawDb" },
 }));
@@ -67,6 +76,7 @@ const buildPost = (
 describe("POST /api/projects/[projectId]/matrix/aggregate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sensitiveMocks.canRead.mockResolvedValue(false);
     // Default: user has no special role permissions (sensitive read denied).
     userFindUniqueMock.mockResolvedValue({
       id: "u1",
@@ -190,14 +200,9 @@ describe("POST /api/projects/[projectId]/matrix/aggregate", () => {
     expect(json.cellCount).toBe(1);
   });
 
-  it("derives viewerCanReadSensitive=false for a USER without canReadSensitive permission", async () => {
+  it("passes on the answer for the viewer's role in THIS project", async () => {
     (getServerSession as any).mockResolvedValue(mockSession);
     projectsFindFirstMock.mockResolvedValue({ id: 42 });
-    userFindUniqueMock.mockResolvedValue({
-      id: "u1",
-      access: "USER",
-      role: { rolePermissions: [{ canReadSensitive: false }] },
-    });
     runMatrixAggregationMock.mockResolvedValue({
       caseAxis: [],
       configAxis: [],
@@ -206,65 +211,19 @@ describe("POST /api/projects/[projectId]/matrix/aggregate", () => {
       statusMap: {},
     });
 
-    const [req, ctx] = buildPost("42", { filters: {} });
-    await POST(req, ctx);
-    const args = runMatrixAggregationMock.mock.calls[0];
-    expect(args[3]).toBe(false);
-  });
-
-  it("derives viewerCanReadSensitive=true for an ADMIN even without role permission row", async () => {
-    (getServerSession as any).mockResolvedValue(mockSession);
-    projectsFindFirstMock.mockResolvedValue({ id: 42 });
-    userFindUniqueMock.mockResolvedValue({
-      id: "u1",
-      access: "ADMIN",
-      role: null,
-    });
-    runMatrixAggregationMock.mockResolvedValue({
-      caseAxis: [],
-      configAxis: [],
-      cells: new Map(),
-      cellCount: 0,
-      statusMap: {},
+    const [denied, deniedCtx] = buildPost("42", { filters: {} });
+    await POST(denied, deniedCtx);
+    expect(runMatrixAggregationMock.mock.calls[0][3]).toBe(false);
+    expect(sensitiveMocks.canRead).toHaveBeenCalledWith({
+      userId: mockSession.user.id,
+      projectId: 42,
+      area: "TestRunResultRestrictedFields",
     });
 
-    const [req, ctx] = buildPost("42", { filters: {} });
-    await POST(req, ctx);
-    const args = runMatrixAggregationMock.mock.calls[0];
-    expect(args[3]).toBe(true);
-  });
-
-  it("derives viewerCanReadSensitive=true for a USER whose role has canReadSensitive=true", async () => {
-    (getServerSession as any).mockResolvedValue(mockSession);
-    projectsFindFirstMock.mockResolvedValue({ id: 42 });
-    userFindUniqueMock.mockResolvedValue({
-      id: "u1",
-      access: "USER",
-      role: {
-        rolePermissions: [
-          {
-            area: "TestCaseRepository",
-            canReadSensitive: true,
-          },
-          {
-            area: "TestRunResultRestrictedFields",
-            canReadSensitive: true,
-          },
-        ],
-      },
-    });
-    runMatrixAggregationMock.mockResolvedValue({
-      caseAxis: [],
-      configAxis: [],
-      cells: new Map(),
-      cellCount: 0,
-      statusMap: {},
-    });
-
-    const [req, ctx] = buildPost("42", { filters: {} });
-    await POST(req, ctx);
-    const args = runMatrixAggregationMock.mock.calls[0];
-    expect(args[3]).toBe(true);
+    sensitiveMocks.canRead.mockResolvedValueOnce(true);
+    const [allowed, allowedCtx] = buildPost("42", { filters: {} });
+    await POST(allowed, allowedCtx);
+    expect(runMatrixAggregationMock.mock.calls[1][3]).toBe(true);
   });
 
   it("uses raw baseDb (not enhanced db) for the aggregation call", async () => {

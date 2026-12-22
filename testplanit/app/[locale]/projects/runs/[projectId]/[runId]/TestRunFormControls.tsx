@@ -271,7 +271,7 @@ function TestRunFormControls({
                 {t("common.fields.state")}
                 {isEditMode && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </FormLabel>
@@ -331,7 +331,7 @@ function TestRunFormControls({
                 transitionCheck &&
                 !transitionCheck.allowed &&
                 transitionCheck.blockingGate && (
-                  <p className="text-[0.8rem] font-medium text-destructive mt-1">
+                  <p className="mt-1 text-[0.8rem] font-medium text-destructive">
                     {t("reviews.transitionGate.blockedByGate", {
                       gateName: transitionCheck.blockingGate.name,
                     })}
@@ -409,7 +409,7 @@ function TestRunFormControls({
                         (testRun?.milestone?.milestoneType?.icon?.name ||
                           "milestone") as IconName
                       }
-                      className="h-4 w-4 shrink-0 mt-0.5"
+                      className="mt-0.5 h-4 w-4 shrink-0"
                     />
                     {testRun?.milestone?.name || t("common.access.none")}
                   </div>
@@ -469,7 +469,7 @@ function TestRunFormControls({
                 />
               ))
             ) : (
-              <span className="text-muted-foreground text-sm">
+              <span className="text-sm text-muted-foreground">
                 {t("common.access.none")}
               </span>
             )}
@@ -498,7 +498,7 @@ function TestRunFormControls({
                 />
               ))
             ) : (
-              <span className="text-muted-foreground text-sm">
+              <span className="text-sm text-muted-foreground">
                 {t("common.access.none")}
               </span>
             )}
@@ -539,15 +539,16 @@ function TestRunFormControls({
                     onPendingChanges={onAttachmentPendingChanges}
                   />
                   {!isEditMode && liveAttachments.length === 0 && (
-                    <span className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                       {t("common.access.none")}
-                    </span>
+                    </p>
                   )}
                   {canAddEvidence && onAttachEvidence && !evidenceOpen && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="flex w-fit"
                       data-testid="completed-run-attach-open"
                       onClick={() => setEvidenceOpen(true)}
                     >

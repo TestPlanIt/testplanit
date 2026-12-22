@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Save } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { SectionTitle, Text } from "@/components/ui/typography";
 import type { Integration, ProjectIntegration } from "~/zenstack/models";
@@ -17,6 +24,7 @@ import {
   LABEL_MODE_PROVIDERS,
   isIssueTypeCapable,
   issueTypesFromSaved,
+  savedIssueTypeColors,
   savedIssueTypes,
   useTrackerIssueTypes,
   type TrackerIssueType,
@@ -24,10 +32,17 @@ import {
 import {
   diffRequirementTypeIds,
   effectiveRequirementTypeIds,
+  LABEL_MODE_OPTIONAL_PROVIDERS,
   readRequirementTypeConfig,
+  type RequirementDesignationMode,
   type RequirementTypeConfig,
 } from "~/lib/integrations/requirementTypeConfig";
 import { apiFetch } from "~/lib/basePath";
+import {
+  TrackerLabelBadge,
+  useTrackerLabelStyle,
+} from "@/components/issues/TrackerLabelBadge";
+import { useProjectIssueLabels } from "~/hooks/useProjectIssueLabels";
 
 /** The target/preselection shape the shared ImportIssuesDialog (28-20)
  *  accepts -- opening it is now the caller's job, not this component's. */
@@ -35,6 +50,7 @@ interface ImportRequest {
   target: { id: string; name: string; key: string };
   initialIssueTypeIds: string[];
   initialIssueTypeNames: Record<string, string>;
+  initialIssueTypeColors?: Record<string, string>;
 }
 
 interface RequirementsConfigSettingsProps {
@@ -50,7 +66,11 @@ type IssueType = TrackerIssueType;
 /** Saved chips render without a tracker round trip: seed from the stored
  *  ids plus the display-only issueTypeNames map. */
 function seedSelectedIssueTypes(config: RequirementTypeConfig): IssueType[] {
-  return issueTypesFromSaved(config.issueTypeIds, config.issueTypeNames);
+  return issueTypesFromSaved(
+    config.issueTypeIds,
+    config.issueTypeNames,
+    config.issueTypeColors
+  );
 }
 
 export function RequirementsConfigSettings({
@@ -61,13 +81,6 @@ export function RequirementsConfigSettings({
   const t = useTranslations("projects.settings.integrations.integration");
   const tGlobal = useTranslations();
   const queryClient = useQueryClient();
-
-  // Mapped tracker projects — the union issue-type fetcher's data source,
-  // and the list an import runs against, one row per active mapping.
-  const { mappings, fetchIssueTypes } = useTrackerIssueTypes(
-    projectIntegration.projectId,
-    integration
-  );
 
   const savedConfig = useMemo(
     () => readRequirementTypeConfig(projectIntegration.config),
@@ -85,25 +98,53 @@ export function RequirementsConfigSettings({
   );
   const [isSaving, setIsSaving] = useState(false);
 
+  // A tracker with issue types whose projects may classify by label instead
+  // (GitLab) gets the choice; it is saved with the selection.
+  const modeOptional = LABEL_MODE_OPTIONAL_PROVIDERS.has(integration.provider);
+  const savedMode: RequirementDesignationMode = savedConfig.mode ?? "type";
+  const [mode, setMode] = useState<RequirementDesignationMode>(savedMode);
+  const byChosenLabel = modeOptional && mode === "label";
+  const modeChanged = modeOptional && mode !== savedMode;
+
+  // Mapped tracker projects — the union issue-type fetcher's data source,
+  // and the list an import runs against, one row per active mapping.
+  const { mappings, fetchIssueTypes } = useTrackerIssueTypes(
+    projectIntegration.projectId,
+    integration,
+    byChosenLabel ? "labels" : "types"
+  );
+
   // Re-seed whenever the saved config identity changes — a successful save
   // re-reads ProjectIntegration and this reflects the newly-saved state
   // instead of leaving the card showing pre-save pending edits.
   useEffect(() => {
     setEnabled(savedConfig.enabled);
     setSelected(seedSelectedIssueTypes(savedConfig));
+    setMode(savedConfig.mode ?? "type");
   }, [savedConfig]);
+
+  // Types and labels are different lists, so a selection does not carry
+  // over; going back to the saved choice brings the saved selection back.
+  const handleModeChange = (next: RequirementDesignationMode) => {
+    setMode(next);
+    setSelected(next === savedMode ? seedSelectedIssueTypes(savedConfig) : []);
+  };
 
   // Deriving the diff from effectiveRequirementTypeIds (not the raw id
   // arrays) is what makes flipping the enable switch off show its real
   // impact: every configured type moves into `removed`.
-  const diff = diffRequirementTypeIds(
-    effectiveRequirementTypeIds(savedConfig),
-    effectiveRequirementTypeIds({
-      enabled,
-      issueTypeIds: savedIssueTypes(selected).issueTypeIds,
-    })
-  );
-  const hasChanges = diff.added.length > 0 || diff.removed.length > 0;
+  const savedEffective = effectiveRequirementTypeIds(savedConfig);
+  const nextEffective = effectiveRequirementTypeIds({
+    enabled,
+    issueTypeIds: savedIssueTypes(selected).issueTypeIds,
+  });
+  // After a switch between types and labels the saved entries mean something
+  // else, so all of them go and all of the new ones come.
+  const diff = modeChanged
+    ? { added: nextEffective, removed: savedEffective }
+    : diffRequirementTypeIds(savedEffective, nextEffective);
+  const hasChanges =
+    diff.added.length > 0 || diff.removed.length > 0 || modeChanged;
 
   const projectId = projectIntegration.projectId;
 
@@ -113,7 +154,34 @@ export function RequirementsConfigSettings({
   // every label-classified row — running them would preview a confident
   // zero for a save that reclassifies plenty, so label mode disables them
   // and renders a plain-language note instead.
-  const labelMode = LABEL_MODE_PROVIDERS.has(integration.provider);
+  // A project that chose labels has the same problem, and gets the note too.
+  const labelMode =
+    LABEL_MODE_PROVIDERS.has(integration.provider) || byChosenLabel;
+  const countsOff = labelMode;
+  // A switch back to issue types rechecks every issue of the tracker. The
+  // issues that stop being requirements are then the requirements whose type
+  // is not selected, not the issues of a removed type.
+  const switchingToType = modeChanged && !labelMode;
+  const stoppingWhere = switchingToType
+    ? {
+        integrationId: integration.id,
+        requirementOverride: null,
+        NOT: { issueTypeId: { in: nextEffective } },
+      }
+    : { issueTypeId: { in: diff.removed } };
+  const stoppingCounted =
+    !countsOff && (switchingToType || diff.removed.length > 0);
+
+  // A label shows in the tracker's colour: the one the picker fetched or the
+  // selection was saved with, else the one last synced on the project's
+  // issues.
+  const labelStyle = useTrackerLabelStyle();
+  const { colors: syncedLabelColors } = useProjectIssueLabels(
+    projectId,
+    labelMode
+  );
+  const labelColor = (issueType: IssueType) =>
+    issueType.color ?? syncedLabelColors[issueType.name];
 
   const { data: becomingCount } = useClientQueries(schema).issue.useCount(
     {
@@ -124,19 +192,19 @@ export function RequirementsConfigSettings({
         isDeleted: false,
       },
     },
-    { enabled: !labelMode && diff.added.length > 0 }
+    { enabled: !countsOff && diff.added.length > 0 }
   );
 
   const { data: stoppingCount } = useClientQueries(schema).issue.useCount(
     {
       where: {
         projectId,
-        issueTypeId: { in: diff.removed },
+        ...stoppingWhere,
         isRequirement: true,
         isDeleted: false,
       },
     },
-    { enabled: !labelMode && diff.removed.length > 0 }
+    { enabled: stoppingCounted }
   );
 
   const { data: detachedOrLocalCount } = useClientQueries(
@@ -145,13 +213,13 @@ export function RequirementsConfigSettings({
     {
       where: {
         projectId,
-        issueTypeId: { in: diff.removed },
+        ...stoppingWhere,
         isRequirement: true,
         isDeleted: false,
         OR: [{ requirementDetachedAt: { not: null } }, { integrationId: null }],
       },
     },
-    { enabled: !labelMode && diff.removed.length > 0 }
+    { enabled: stoppingCounted }
   );
 
   if (!isIssueTypeCapable(integration.provider)) {
@@ -168,6 +236,7 @@ export function RequirementsConfigSettings({
     const addedTypesAtSaveTime = diff.added;
     try {
       const { issueTypeIds, issueTypeNames } = savedIssueTypes(selected);
+      const issueTypeColors = savedIssueTypeColors(selected);
       const response = await apiFetch(
         `/api/integrations/${integration.id}/requirements-config`,
         {
@@ -176,8 +245,10 @@ export function RequirementsConfigSettings({
           body: JSON.stringify({
             projectId: projectIntegration.projectId,
             enabled,
+            ...(modeOptional ? { mode } : {}),
             issueTypeIds,
             issueTypeNames,
+            ...(labelMode ? { issueTypeColors } : {}),
           }),
         }
       );
@@ -207,6 +278,7 @@ export function RequirementsConfigSettings({
           },
           initialIssueTypeIds: issueTypeIds,
           initialIssueTypeNames: issueTypeNames,
+          ...(labelMode ? { initialIssueTypeColors: issueTypeColors } : {}),
         });
       }
     } catch (error) {
@@ -239,6 +311,40 @@ export function RequirementsConfigSettings({
         </Label>
       </div>
 
+      {modeOptional ? (
+        <div className="space-y-2">
+          <Label
+            htmlFor="requirementsConfigMode"
+            className="text-sm text-muted-foreground"
+          >
+            {t("requirementsConfig.classifyBy")}
+          </Label>
+          <Select
+            value={mode}
+            onValueChange={(value) =>
+              handleModeChange(value as RequirementDesignationMode)
+            }
+            disabled={!enabled || isSaving}
+          >
+            <SelectTrigger
+              id="requirementsConfigMode"
+              className="w-56"
+              data-testid="requirements-config-mode"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="type">
+                {t("requirementsConfig.issueTypesLabel")}
+              </SelectItem>
+              <SelectItem value="label">
+                {t("requirementsConfig.labelsLabel")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+
       <div className="space-y-2">
         <Label className="text-sm text-muted-foreground">
           {labelMode
@@ -246,10 +352,23 @@ export function RequirementsConfigSettings({
             : t("requirementsConfig.issueTypesLabel")}
         </Label>
         <MultiAsyncCombobox<IssueType>
+          key={mode}
           value={selected}
           onValueChange={setSelected}
           fetchOptions={fetchIssueTypes}
-          renderOption={(issueType) => <span>{issueType.name}</span>}
+          renderOption={(issueType) =>
+            labelMode ? (
+              <TrackerLabelBadge
+                name={issueType.name}
+                color={labelColor(issueType)}
+              />
+            ) : (
+              <span>{issueType.name}</span>
+            )
+          }
+          getSelectedOptionStyle={(issueType) =>
+            labelMode ? labelStyle(labelColor(issueType)) : undefined
+          }
           getOptionValue={(issueType) => issueType.id}
           getOptionLabel={(issueType) => issueType.name}
           placeholder={
@@ -284,7 +403,7 @@ export function RequirementsConfigSettings({
                   })}
                 </p>
               )}
-              {diff.removed.length > 0 && (
+              {stoppingCounted && (
                 <p className="text-sm">
                   {t("requirementsConfig.stoppingRequirements", {
                     count: stoppingCount ?? 0,

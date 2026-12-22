@@ -1,8 +1,45 @@
+import { formatFilterChipText } from "~/lib/repository/filterChipText";
 import {
   getOperatorArity,
   type FilterDimension,
 } from "~/lib/repository/filterDimensions";
 import type { FilterPredicate } from "~/lib/schemas/repositoryFilterPredicates";
+import { getDateFnsLocale } from "~/utils/locales";
+import { chipOperatorLabelKey } from "./dimensionPresentation";
+import type { FilterValueOption } from "./valueOptions";
+
+/**
+ * The text a chip shows: "Assigned To: Is any of Ada". One builder, so a host
+ * that names the applied filters somewhere else says exactly what the chips do.
+ */
+export function buildFilterChipText({
+  dimension,
+  predicate,
+  label,
+  options,
+  t,
+  locale,
+}: {
+  dimension: FilterDimension;
+  predicate: FilterPredicate;
+  /** Localized dimension label (getDimensionLabel). */
+  label: string;
+  options: FilterValueOption[];
+  t: (key: string) => string;
+  locale: string;
+}): string {
+  return formatFilterChipText({
+    dimension,
+    predicate,
+    label,
+    operatorLabel: t(
+      chipOperatorLabelKey(predicate.operator, predicate.values.length)
+    ),
+    options,
+    localeTag: locale,
+    dateLocale: getDateFnsLocale(locale),
+  });
+}
 
 /**
  * Chip identity: one chip per (dimension, operator) — the invariant that also

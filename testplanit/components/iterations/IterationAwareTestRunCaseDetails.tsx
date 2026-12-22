@@ -22,12 +22,14 @@ import { IterationSidebar } from "./IterationSidebar";
 import { IterationValuesStrip } from "./IterationValuesStrip";
 import { OverrideValuesDialog } from "./OverrideValuesDialog";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import type {
   IterationDTO,
   IterationMenuAction,
   IterationParameterMeta,
 } from "./types";
 import { apiFetch } from "~/lib/basePath";
+import { invalidateAfterResultSubmit } from "~/lib/test-run-result-invalidation";
 
 interface IterationAwareTestRunCaseDetailsProps {
   testRunCaseId: number;
@@ -82,6 +84,7 @@ export function IterationAwareTestRunCaseDetails({
   const { activeRowIndex, setActiveRowIndex } = useActiveIterationFromUrl();
   const { data: session } = useSession();
   const t = useTranslations("parameters");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
 
   // Dialog state: Override (Task 12), BulkConfirm (Task 13).
@@ -90,40 +93,17 @@ export function IterationAwareTestRunCaseDetails({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkIterationIds, setBulkIterationIds] = useState<number[]>([]);
 
-  // Conservative client-side default: only system ADMINs see sensitive
-  // plaintext in the dialog. Non-admin users get the redacted/disabled
-  // input. The server enforces the real RolePermission.canReadSensitive
-  // check at the audit boundary; this client toggle is purely UX.
+  // Whether this user may see sensitive values in the run's project: Read
+  // Sensitive on Test Run Result Restricted Fields in their role here. The
+  // server masks by the same rule; this only decides how the dialog shows
+  // what it was given.
+  const { permissions: restrictedResultPermissions } = useProjectPermissions(
+    innerProps.projectId,
+    ApplicationArea.TestRunResultRestrictedFields
+  );
   const viewerCanReadSensitive =
+    restrictedResultPermissions?.canReadSensitive ??
     (session?.user as { access?: string } | undefined)?.access === "ADMIN";
-
-  // Project Test-Run statuses (deduped via React Query with the same call
-  // in IterationResultPanel / IterationStatusLegendPopover). Used by
-  // handleResetIteration to find a target status without a custom endpoint.
-  const { data: projectStatuses } = useClientQueries(schema).status.useFindMany(
-    {
-      where: {
-        AND: [
-          { isEnabled: true },
-          { isDeleted: false },
-          { projects: { some: { projectId: innerProps.projectId } } },
-          { scope: { some: { scope: { name: "Test Run" } } } },
-        ],
-      },
-      orderBy: { order: "asc" },
-    }
-  );
-
-  // The reset result records the case version it applies to.
-  const { data: repositoryCase } = useClientQueries(
-    schema
-  ).repositoryCases.useFindFirst(
-    {
-      where: { id: innerProps.caseId, isDeleted: false },
-      select: { currentVersion: true },
-    },
-    { enabled: !!innerProps.caseId }
-  );
 
   // Iteration list — DO NOT include dataSetSnapshot here. The snapshot is
   // identical for every iteration row; including it duplicates the entire
@@ -244,10 +224,18 @@ export function IterationAwareTestRunCaseDetails({
     });
   }, [snapshot]);
 
+  // A link to an iteration that is not there opens the first one. Without any
+  // the case's own toolbar would show, which records on the case as a whole.
   const activeIteration = useMemo(
-    () => iterations.find((it) => it.rowIndex === activeRowIndex) ?? null,
+    () =>
+      iterations.find((it) => it.rowIndex === activeRowIndex) ??
+      iterations[0] ??
+      null,
     [iterations, activeRowIndex]
   );
+  const position = activeIteration ? iterations.indexOf(activeIteration) : -1;
+  const previousIteration = iterations[position - 1];
+  const nextIteration = position < 0 ? undefined : iterations[position + 1];
 
   const activeSnapshotRow = useMemo(
     () => (activeIteration ? snapshotRows[activeIteration.rowIndex] : null),
@@ -312,6 +300,8 @@ export function IterationAwareTestRunCaseDetails({
     "TestRunResults"
   );
   const canAddEditResults = testRunResultsPermissions?.canAddEdit ?? false;
+  const canResetResults =
+    canAddEditResults && (testRunResultsPermissions?.canDelete ?? false);
 
   /**
    * Iteration-aware advance after any result submission from the result
@@ -322,15 +312,13 @@ export function IterationAwareTestRunCaseDetails({
    * status dropdown) is a deliberate user action to record + move on, so
    * we don't gate on success-only.
    *
-   * Uses `totalIterations` (the schema counter on TestRunCases) rather than
-   * inspecting the local `iterations` array so the post-submit advance is
-   * not blocked by closure-stale data after `await invalidateQueries`.
+   * The iterations of a case do not change while results are recorded, so
+   * the list at hand says which one is next.
    */
   const handleAdvanceAfterResult = (_args: { wasSuccess: boolean }) => {
     if (!activeIteration) return;
-    const nextRowIndex = activeIteration.rowIndex + 1;
-    if (nextRowIndex < totalIterations) {
-      setActiveRowIndex(nextRowIndex);
+    if (nextIteration) {
+      setActiveRowIndex(nextIteration.rowIndex);
       return;
     }
     // Past the last iteration → fall through to the case-level "next case"
@@ -353,53 +341,25 @@ export function IterationAwareTestRunCaseDetails({
 
   const handleResetIteration = async (iterationId: number) => {
     try {
-      // Reset writes a new TestRunResults row with a "starting" status via
-      // the existing submit-result endpoint. Preserves the audit chain
-      // rather than destructively deleting the iteration's history.
-      //
-      // Status selection (no hardcoding): prefer a project status with
-      // systemName === "untested"; otherwise fall back to the first
-      // status in the project's configured order. If no statuses are
-      // available at all, surface an actionable error.
-      const list = projectStatuses ?? [];
-      const target =
-        list.find(
-          (s: { systemName?: string | null }) => s?.systemName === "untested"
-        ) ?? list[0];
-      if (!repositoryCase?.currentVersion) {
-        toast.error(t("overrideError"));
-        return;
-      }
-      if (!target) {
-        toast.error(t("overrideError"), {
-          description: t("iterationResetUntestedMissing"),
+      // Removes the results recorded on the iteration (to the trash, where
+      // they can be restored), so it returns to Pending.
+      const res = await apiFetch(`/api/test-runs/delete-result`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ iterationId }),
+      });
+      if (!res.ok) {
+        const refusal = await res.json().catch(() => null);
+        toast.error(tCommon("errors.error"), {
+          description: refusal?.error ?? tCommon("errors.somethingWentWrong"),
         });
         return;
       }
-      const res = await apiFetch(`/api/test-runs/submit-result`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          testRunId,
-          testRunCaseId,
-          iterationId,
-          statusId: target.id,
-          attempt: 1,
-          testRunCaseVersion: repositoryCase.currentVersion,
-        }),
-      });
-      if (!res.ok) {
-        toast.error(t("overrideError"));
-        return;
-      }
-      await queryClient.invalidateQueries({
-        queryKey: ["zenstack", "TestRunCaseIteration"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["zenstack", "TestRunCases"],
-      });
+      await invalidateAfterResultSubmit(queryClient);
     } catch {
-      toast.error(t("overrideError"));
+      toast.error(tCommon("errors.error"), {
+        description: tCommon("errors.somethingWentWrong"),
+      });
     }
   };
 
@@ -448,7 +408,7 @@ export function IterationAwareTestRunCaseDetails({
   );
 
   return (
-    <div className="flex flex-col md:flex-row h-full">
+    <div className="flex h-full flex-col md:flex-row">
       <IterationSidebar
         testRunCaseId={testRunCaseId}
         runId={testRunId}
@@ -457,27 +417,29 @@ export function IterationAwareTestRunCaseDetails({
         parametersSchema={parametersSchema}
         isRunCompleted={isRunCompleted}
         canRecordResults={canAddEditResults}
+        canResetResults={canResetResults}
         onIterationMenuAction={handleIterationMenuAction}
         onBulkSkip={handleBulkSkip}
       />
-      <div className="flex flex-col flex-1 min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         {activeIteration && (
           <>
             <IterationHeader
               rowIndex={activeIteration.rowIndex}
               total={totalIterations}
               status={activeIteration.status}
-              hasResult={activeIteration.isCompleted}
+              hasResult={activeIteration.status != null}
               isRunCompleted={isRunCompleted}
               canRecordResults={canAddEditResults}
+              canResetResults={canResetResults}
               onPrevIteration={
-                activeIteration.rowIndex > 0
-                  ? () => setActiveRowIndex(activeIteration.rowIndex - 1)
+                previousIteration
+                  ? () => setActiveRowIndex(previousIteration.rowIndex)
                   : undefined
               }
               onNextIteration={
-                activeIteration.rowIndex < totalIterations - 1
-                  ? () => setActiveRowIndex(activeIteration.rowIndex + 1)
+                nextIteration
+                  ? () => setActiveRowIndex(nextIteration.rowIndex)
                   : undefined
               }
               onMenuAction={(action) =>
@@ -508,9 +470,10 @@ export function IterationAwareTestRunCaseDetails({
             />
           </>
         )}
-        <div className="flex-1 min-h-0 overflow-auto">
+        <div className="min-h-0 flex-1 overflow-auto">
           <TestRunCaseDetails
             {...innerProps}
+            hasIterations
             stepParameters={stepParameters}
             activeIterationId={activeIteration?.id}
             activeIterationLabel={

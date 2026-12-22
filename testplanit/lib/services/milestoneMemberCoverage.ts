@@ -18,7 +18,8 @@ import { getAllDescendantMilestoneIds } from "~/lib/services/milestoneDescendant
  * automated (JUnit) result instead — automated submissions create the
  * run-case row empty (or not at all), so presence of a rollup row is never
  * the test. A status-carrying rollup always wins over the fallback, even
- * when the fallback is newer.
+ * when the fallback is newer. A run-case holding the Untested status carries
+ * no outcome: like a status-less one it is never the latest result.
  *
  * Cross-project blend: a member issue's linked cases can live in OTHER
  * projects. Those cases count toward `linkedCaseCount` (and separately
@@ -159,7 +160,9 @@ export async function getMemberCoverage(
             AND ecs."projectId" = lc."projectId"
           )
         )
-      JOIN "Status" s ON s.id = ecs."statusId"
+      JOIN "Status" s
+        ON s.id = ecs."statusId"
+        AND s."systemName" IS DISTINCT FROM 'untested'
       ORDER BY lc."issueId", lc."caseId", ecs."executedAt" DESC NULLS LAST, ecs."testRunCaseId" DESC
     ),
     latest_junit AS (
@@ -270,6 +273,9 @@ export async function getMemberCoverage(
             AND ecs."projectId" = lc."projectId"
           )
         )
+      JOIN "Status" rs
+        ON rs.id = ecs."statusId"
+        AND rs."systemName" IS DISTINCT FROM 'untested'
       ORDER BY lc."issueId", lc."caseId", ecs."executedAt" DESC NULLS LAST, ecs."testRunCaseId" DESC
     ),
     latest_junit AS (

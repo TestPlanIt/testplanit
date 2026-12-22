@@ -183,6 +183,7 @@ async function openModalAndGoToStep2(
   // Click Next to go to step 2 (test case selection)
   // Use evaluate click to bypass overflow-y-auto intercepting pointer events
   const nextButton = dialog.getByTestId("run-next-button");
+  await expect(nextButton).toBeEnabled({ timeout: 15000 });
   await nextButton.evaluate((el: HTMLElement) => el.click());
 
   // Wait for step 2 dialog content to appear (ProjectRepository in selection mode)
@@ -224,7 +225,9 @@ test.describe("Elasticsearch Search in Selection Mode", () => {
     });
 
     await test.step("Verify the ES search input appears in selection mode", async () => {
-      // Navigate to test runs page and open AddTestRunModal
+      // Firefox and Safari cancel a page load started while the page being
+      // left still has a request in flight.
+      await page.waitForLoadState("networkidle");
       await page.goto(`/en-US/projects/runs/${projectId}`);
       await page.waitForLoadState("load");
 
@@ -258,7 +261,9 @@ test.describe("Elasticsearch Search in Selection Mode", () => {
       // Wait for ES indexing
       await page.waitForTimeout(2000);
 
-      // Navigate to test runs page and open AddTestRunModal
+      // Firefox and Safari cancel a page load started while the page being
+      // left still has a request in flight.
+      await page.waitForLoadState("networkidle");
       await page.goto(`/en-US/projects/runs/${projectId}`);
       await page.waitForLoadState("load");
 

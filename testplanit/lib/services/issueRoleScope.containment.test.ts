@@ -285,6 +285,9 @@ const ROLE_AWARE_BY_DESIGN_FILES = [
 const EXEMPT_IDENTITY_LOOKUP_FILES = [
   "app/api/issues/[issueId]/link/route.ts",
   "app/api/issues/[issueId]/unlink/route.ts",
+  // The read-only form of the issue picker: shows the issues an item is
+  // linked to, by the ids the form already holds.
+  "components/issues/UnifiedIssueManager.tsx",
   // The per-issue classification override route: resolves ONE row the
   // caller addressed by id (project-pinned), and deliberately WITHOUT the
   // requirement-role predicate — its whole purpose is moving that row
@@ -303,11 +306,30 @@ const EXEMPT_IDENTITY_LOOKUP_FILES = [
   // id, narrowed to issues the rule's project can see; a draft can be asked
   // for on either row kind, so no role predicate applies.
   "lib/webhooks/actions/draftCases.ts",
+  // The Update test cases webhook action resolves the one issue its job
+  // names the same way; test cases can be linked to either row kind, so no
+  // role predicate applies.
+  "lib/webhooks/actions/updateCases.ts",
+  // "Suggest again" resolves the issue a suggested change was made for, by
+  // the id stored on that suggestion; either row kind can have one.
+  "lib/services/caseUpkeep/regenerate.ts",
+  // Result comments resolve, by id, the issues a completed run's case,
+  // result and run links name, to learn where each one lives in the
+  // tracker. Results are posted on either row kind: the tests of a
+  // requirement and the retest of a defect both belong on their issue.
+  "lib/integrations/services/ResultCommentService.ts",
   "components/issues/DeferredIssueManager.tsx",
   "components/issues/ManageSimpleUrlIssues.tsx",
   "components/search/FacetedSearchFilters.tsx",
   "app/[locale]/projects/repository/[projectId]/AddResultModal.tsx",
   "app/[locale]/projects/repository/[projectId]/[caseId]/[version]/page.tsx",
+  // "Load values from version" in the case edit form: resolves the issue ids
+  // a version snapshot recorded for this case, by id, to find which of them
+  // the Issues field can still hold (not deleted, owned by an integration).
+  // Either row kind applies, as it does for that field's own seed
+  // (pickerOwnedIssueIds): a requirement synced from a tracker is a link the
+  // picker owns too.
+  "app/[locale]/projects/repository/[projectId]/[caseId]/TestCaseDetailsView.tsx",
   // Fetches project-wide, but the result is used ONLY as a name lookup for
   // ids already present in local component state (the same file's
   // linked-issue-id map over the fetched list) — confirmed by reading both
@@ -440,6 +462,15 @@ const EXEMPT_EXTERNAL_KEY_LOOKUP_FILES = [
   // that select nothing for display; narrowing to defects would re-fetch a
   // requirement row the integration already has and then refuse it.
   "lib/services/repoCacheRefreshService.ts",
+  // reconnectUnlinkedIssue: before a writer adds a record for a tracker
+  // issue, finds the one a deleted integration left behind, matched on the
+  // exact tracker URL plus the id or key, among rows with no integration.
+  // It selects only the id, to attach that row to the integration doing the
+  // write. Deliberately kind-agnostic: the URL names a specific ticket, and
+  // a requirement left behind is reconnected the same way a defect is, so
+  // narrowing to either kind would create the duplicate this read exists to
+  // prevent.
+  "lib/services/linkedIssueUpsert.ts",
 ];
 
 // EXEMPT — ingestion and import must see every row kind, or importing (or
@@ -457,13 +488,19 @@ const EXEMPT_INGESTION_IMPORT_FILES = [
   // the imported one would.
   "lib/services/generatedCaseStaging.ts",
   "workers/testmoImport/issueImports.ts",
+  "services/imports/qase/runQaseIssues.ts",
 ];
 
 // EXEMPT — requirement-scoped by design: this module builds the
 // requirement hierarchy's own parent/child map, so it necessarily reads
 // across both row kinds to walk the tree it is building.
+//
+// hooks/useIssuePermission.ts is scoped to requirements in the plain sense:
+// it asks which of the ids a form holds are requirements, with
+// REQUIREMENT_SCOPE_WHERE, and returns ids only.
 const EXEMPT_REQUIREMENT_SCOPED_FILES = [
   "lib/services/requirementHierarchy.ts",
+  "hooks/useIssuePermission.ts",
 ];
 
 // SCOPED BY ITS CALLER — this hook holds no scope of its own by design. It
@@ -502,8 +539,17 @@ const EXEMPT_TRACKER_VOCABULARY_FILES = [
 // applies (a completed run keeps its issue links) holds for a requirement and
 // a defect alike, so narrowing the read to one row kind would leave the other
 // unprotected.
+//
+// The Issues permission check belongs here too: before a write that attaches
+// or detaches issues, it asks whether the issues the write names are
+// requirements, whose links follow the permission of what they are attached
+// to. It reads the rows the write names and nothing but that flag, and
+// returns no issue to a caller.
 const EXEMPT_WRITE_GUARD_FILES = [
   "lib/zenstack-plugins/completedRunLinksPlugin.ts",
+  "lib/services/issueAccess.ts",
+  "lib/services/forge-jira-auth.ts",
+  "app/api/integrations/jira/link-issue/route.ts",
 ];
 
 const ALL_ALLOWED_FILES = [

@@ -34,9 +34,13 @@ import {
   patchScimGroup,
   putScimGroup,
 } from "~/lib/scim/services/groups";
+import {
+  withPrimaryRequestRouting,
+  withRequestRouting,
+} from "~/lib/db/requestRouting";
 
 /**
- * Inbound SCIM Group body shape for PUT. `.passthrough()` preserves
+ * Inbound SCIM Group body shape for PUT. `.loose()` preserves
  * URN-keyed enterprise extension blobs for the service mapper to
  * round-trip.
  */
@@ -54,12 +58,12 @@ const scimGroupBodySchema = z
             type: z.string().optional(),
             $ref: z.string().optional(),
           })
-          .passthrough()
+          .loose()
       )
       .max(1000)
       .optional(),
   })
-  .passthrough();
+  .loose();
 
 /**
  * SCIM PatchOp request body (RFC 7644 §3.5.2). The thin zod gate enforces
@@ -78,13 +82,13 @@ const scimPatchSchema = z
             path: z.string().optional(),
             value: z.unknown().optional(),
           })
-          .passthrough()
+          .loose()
       )
       .min(1),
   })
-  .passthrough();
+  .loose();
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -110,7 +114,9 @@ export async function GET(
   }
 }
 
-export async function PUT(
+export const GET = withPrimaryRequestRouting(handleGET);
+
+async function handlePUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -172,7 +178,9 @@ export async function PUT(
   }
 }
 
-export async function PATCH(
+export const PUT = withRequestRouting(handlePUT);
+
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -237,7 +245,9 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+export const PATCH = withRequestRouting(handlePATCH);
+
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -269,6 +279,10 @@ export async function DELETE(
   }
 }
 
-export async function POST(): Promise<NextResponse> {
+export const DELETE = withRequestRouting(handleDELETE);
+
+async function handlePOST(): Promise<NextResponse> {
   return scimError(405, null, "Method not supported");
 }
+
+export const POST = withRequestRouting(handlePOST);

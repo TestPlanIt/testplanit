@@ -152,6 +152,9 @@ const createMockDb = () => ({
   projectLlmIntegration: {
     findFirst: vi.fn(),
   },
+  projects: {
+    findUnique: vi.fn(),
+  },
 });
 
 describe("LlmManager", () => {
@@ -591,6 +594,118 @@ describe("LlmManager", () => {
       });
     });
 
+    describe("provider-reported usage", () => {
+      const request: LlmRequest = {
+        messages: [{ role: "user", content: "a".repeat(400) }],
+        userId: "user-123",
+        feature: "test",
+      };
+
+      const streamWith = async (
+        providerChunks: Array<Record<string, unknown>>
+      ) => {
+        mockDb.llmIntegration.findUnique.mockResolvedValue(mockLlmIntegration);
+        mockDb.llmProviderConfig.findUnique.mockResolvedValue(
+          mockLlmIntegration.llmProviderConfig
+        );
+        mockDb.llmUsage.create.mockResolvedValue({});
+        const adapter = (await manager.getAdapter(1)) as unknown as {
+          chatStream: ReturnType<typeof vi.fn>;
+        };
+        adapter.chatStream.mockImplementation(async function* () {
+          yield* providerChunks;
+        });
+
+        const chunks: LlmStreamResponse[] = [];
+        for await (const chunk of manager.chatStream(1, request)) {
+          chunks.push(chunk);
+        }
+        return {
+          chunks,
+          recorded: mockDb.llmUsage.create.mock.calls.at(-1)?.[0].data,
+        };
+      };
+
+      it("records the provider's token counts, not the estimate", async () => {
+        const { recorded } = await streamWith([
+          { delta: "Hello", model: "gpt-4" },
+          { delta: " world", model: "gpt-4", finishReason: "stop" },
+          {
+            delta: "",
+            model: "gpt-4",
+            usage: { promptTokens: 1234, completionTokens: 56 },
+          },
+        ]);
+
+        expect(recorded.promptTokens).toBe(1234);
+        expect(recorded.completionTokens).toBe(56);
+        expect(recorded.totalTokens).toBe(1290);
+        expect(Number(recorded.totalCost)).toBeCloseTo(
+          Number(recorded.inputCost) + Number(recorded.outputCost),
+          10
+        );
+      });
+
+      it("uses the last usage reported when a provider repeats it", async () => {
+        const { recorded } = await streamWith([
+          {
+            delta: "Hello",
+            model: "gemini",
+            usage: { promptTokens: 9, completionTokens: 1 },
+          },
+          {
+            delta: " world",
+            model: "gemini",
+            usage: { promptTokens: 9, completionTokens: 6 },
+          },
+        ]);
+
+        expect(recorded.promptTokens).toBe(9);
+        expect(recorded.completionTokens).toBe(6);
+      });
+
+      it("falls back to the estimate when the provider reports nothing", async () => {
+        const { recorded } = await streamWith([
+          { delta: "a".repeat(40), model: "gpt-4" },
+        ]);
+
+        expect(recorded.promptTokens).toBe(100);
+        expect(recorded.completionTokens).toBe(10);
+      });
+
+      it("does not pass a usage-only chunk on to the caller", async () => {
+        const { chunks } = await streamWith([
+          { delta: "Hello", model: "gpt-4" },
+          {
+            delta: "",
+            model: "gpt-4",
+            usage: { promptTokens: 5, completionTokens: 1 },
+          },
+        ]);
+
+        expect(chunks).toEqual([{ delta: "Hello", model: "gpt-4" }]);
+      });
+
+      it("passes a final chunk on without its usage", async () => {
+        const { chunks, recorded } = await streamWith([
+          { delta: "Hello", model: "claude" },
+          {
+            delta: "",
+            model: "claude",
+            finishReason: "length",
+            usage: { promptTokens: 5, completionTokens: 2 },
+          },
+        ]);
+
+        expect(chunks.at(-1)).toEqual({
+          delta: "",
+          model: "claude",
+          finishReason: "length",
+        });
+        expect(recorded.completionTokens).toBe(2);
+      });
+    });
+
     it("records estimated PROMPT tokens and input cost (not 0)", async () => {
       mockDb.llmIntegration.findUnique.mockResolvedValue(mockLlmIntegration);
       mockDb.llmProviderConfig.findUnique.mockResolvedValue(
@@ -1008,6 +1123,113 @@ describe("LlmManager", () => {
         1
       );
       expect(result).toBeNull();
+    });
+
+    it("returns null for a project with AI switched off, before any level is read", async () => {
+      resolveDb.projects.findUnique.mockResolvedValue({ aiEnabled: false });
+      resolveDb.llmFeatureConfig.findUnique.mockResolvedValue({
+        enabled: true,
+        llmIntegrationId: 10,
+        llmIntegration: { isDeleted: false, status: "ACTIVE" },
+      });
+      resolveDb.projectLlmIntegration.findFirst.mockResolvedValue({
+        llmIntegrationId: 5,
+      });
+      resolveDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      const result = await resolveManager.resolveIntegration(
+        "test_case_generation",
+        1,
+        { llmIntegrationId: 7 }
+      );
+
+      expect(result).toBeNull();
+      expect(resolveDb.llmFeatureConfig.findUnique).not.toHaveBeenCalled();
+      expect(resolveDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("still falls back to the system default for a project with AI on and no model of its own", async () => {
+      resolveDb.projects.findUnique.mockResolvedValue({ aiEnabled: true });
+      resolveDb.llmFeatureConfig.findUnique.mockResolvedValue(null);
+      resolveDb.projectLlmIntegration.findFirst.mockResolvedValue(null);
+      resolveDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      const result = await resolveManager.resolveIntegration(
+        "failure_triage",
+        1
+      );
+
+      expect(result).toEqual({ integrationId: 1 });
+    });
+  });
+
+  describe("getProjectAiGate", () => {
+    let gateManager: LlmManager;
+    let gateDb: ReturnType<typeof createMockDb>;
+
+    beforeEach(() => {
+      gateDb = createMockDb();
+      gateManager = LlmManager.createForWorker(gateDb as unknown as DbClient);
+    });
+
+    it("is closed when AI is switched off, and offers no system default", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: false,
+        aiUseSystemDefault: true,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: false,
+        systemDefaultModelId: null,
+      });
+      expect(await gateManager.isProjectAiEnabled(1)).toBe(false);
+    });
+
+    it("does not offer the system default to a project that never chose it", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: true,
+        aiUseSystemDefault: false,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: null,
+      });
+      expect(gateDb.llmProviderConfig.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("offers the system default to a project that uses it", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: true,
+        aiUseSystemDefault: true,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: 1,
+      });
+    });
+
+    it("stays open when the project row cannot be read", async () => {
+      gateDb.projects.findUnique.mockResolvedValue(null);
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: null,
+      });
     });
   });
 });

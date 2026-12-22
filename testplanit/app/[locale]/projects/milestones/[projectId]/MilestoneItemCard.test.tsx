@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { contrastRatio } from "~/utils/contrastingTextColor";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- vi.hoisted for stable mock refs ---
@@ -12,15 +11,26 @@ vi.mock("next-intl", () => ({
   useTranslations: mockUseTranslations,
 }));
 
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
 vi.mock("~/lib/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   Link: ({ children, href }: any) => <a href={href}>{children}</a>,
 }));
 
 let mockIsProjectAdmin = true;
+// The user's Milestones permissions in the project; null means none resolved.
+let mockPermissions: {
+  canAddEdit: boolean;
+  canDelete: boolean;
+  canClose: boolean;
+} | null = null;
 vi.mock("~/hooks/useProjectPermissions", () => ({
   useProjectPermissions: () => ({
-    permissions: null,
+    permissions: mockPermissions,
     isProjectAdmin: mockIsProjectAdmin,
     isLoading: false,
   }),
@@ -56,8 +66,10 @@ vi.mock("@/components/ForecastDisplay", () => ({
 }));
 
 vi.mock("@/components/DateCalendarDisplay", () => ({
-  CalendarDisplay: ({ date }: any) => (
-    <div data-testid="calendar-display">{String(date)}</div>
+  CalendarDisplay: ({ date, dateOnly }: any) => (
+    <div data-testid="calendar-display" data-date-only={String(dateOnly)}>
+      {String(date)}
+    </div>
   ),
 }));
 
@@ -334,6 +346,38 @@ describe("MilestoneItemCard", () => {
     });
   });
 
+  describe("calendar blocks", () => {
+    const renderWithDates = (externalKind: "RELEASE" | "ITERATION" | null) => {
+      render(
+        <MilestoneItemCard
+          milestone={createMilestone({
+            startedAt: new Date("2026-11-01T00:00:00.000Z"),
+            completedAt: new Date("2026-12-15T00:00:00.000Z"),
+            externalKind,
+          } as any)}
+          session={adminSession}
+          colorMap={mockColorMap}
+          theme="light"
+          {...mockCallbacks()}
+        />
+      );
+      return screen
+        .getAllByTestId("calendar-display")
+        .map((block) => block.getAttribute("data-date-only"));
+    };
+
+    it.each([{ externalKind: null }, { externalKind: "RELEASE" as const }])(
+      "reads both the start and the due block as calendar days when externalKind is $externalKind",
+      ({ externalKind }) => {
+        expect(renderWithDates(externalKind)).toEqual(["true", "true"]);
+      }
+    );
+
+    it("keeps both blocks of a sprint on the reader's clock", () => {
+      expect(renderWithDates("ITERATION")).toEqual(["false", "false"]);
+    });
+  });
+
   describe("dropdown visibility by session access", () => {
     it("shows dropdown menu for ADMIN user", () => {
       const milestone = createMilestone();
@@ -350,7 +394,7 @@ describe("MilestoneItemCard", () => {
       expect(screen.getByTestId("dropdown-menu")).toBeDefined();
     });
 
-    it("shows dropdown menu for PROJECTADMIN user", () => {
+    it("does not open the menu for a system PROJECTADMIN without permissions in the project", () => {
       const milestone = createMilestone();
       const cbs = mockCallbacks();
       render(
@@ -362,7 +406,76 @@ describe("MilestoneItemCard", () => {
           {...cbs}
         />
       );
-      expect(screen.getByTestId("dropdown-menu")).toBeDefined();
+      expect(screen.queryByTestId("dropdown-menu")).toBeNull();
+    });
+
+    it("offers each action by the project's Milestones permissions, not by system access", () => {
+      const cbs = mockCallbacks();
+      const renderFor = (
+        permissions: NonNullable<typeof mockPermissions>,
+        overrides: Record<string, unknown>
+      ) => {
+        mockPermissions = permissions;
+        const view = render(
+          <MilestoneItemCard
+            milestone={createMilestone(overrides)}
+            session={regularSession}
+            projectId={42}
+            colorMap={mockColorMap}
+            theme="light"
+            {...cbs}
+          />
+        );
+        // The translation stub prints the last part of each key.
+        const offered = new Set(
+          ["stop", "edit", "complete", "delete", "reopen"].filter(
+            (label) => view.queryByText(label, { exact: true }) !== null
+          )
+        );
+        view.unmount();
+        mockPermissions = null;
+        return offered;
+      };
+      const started = { isStarted: true, isCompleted: false };
+
+      // Add/Edit alone: stop and edit, no complete, no delete.
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: false },
+          started
+        )
+      ).toEqual(new Set(["stop", "edit"]));
+
+      // Complete with Add/Edit: complete is offered too.
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: true },
+          started
+        )
+      ).toEqual(new Set(["stop", "edit", "complete"]));
+
+      // Delete alone: only delete.
+      expect(
+        renderFor(
+          { canAddEdit: false, canDelete: true, canClose: false },
+          started
+        )
+      ).toEqual(new Set(["delete"]));
+
+      // Reopening takes both Complete and Add/Edit.
+      const completed = { isStarted: true, isCompleted: true };
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: false },
+          completed
+        ).has("reopen")
+      ).toBe(false);
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: true },
+          completed
+        ).has("reopen")
+      ).toBe(true);
     });
 
     it("hides dropdown menu for regular USER", () => {
@@ -655,6 +768,30 @@ describe("MilestoneItemCard", () => {
   });
 
   describe("synced milestone (integrationId != null) action gating", () => {
+    it("offers Start again once the milestone is converted to local", () => {
+      const milestone = createMilestone({
+        integrationId: 5,
+        externalId: "10001",
+        detachedAt: new Date("2026-11-27T17:20:21.000Z"),
+        isStarted: false,
+        isCompleted: false,
+      } as any);
+      render(
+        <MilestoneItemCard
+          milestone={milestone}
+          session={adminSession}
+          colorMap={mockColorMap}
+          theme="light"
+          {...mockCallbacks()}
+        />
+      );
+
+      const itemTexts = screen
+        .getAllByTestId("dropdown-item")
+        .map((el) => el.textContent);
+      expect(itemTexts.some((t) => t?.includes("start"))).toBe(true);
+    });
+
     it("hides Start for a synced not-started milestone but keeps Edit and Delete", () => {
       const milestone = createMilestone({
         integrationId: 5,

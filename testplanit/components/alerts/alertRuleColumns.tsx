@@ -16,6 +16,7 @@ import { ProjectNameCell } from "@/components/tables/ProjectNameCell";
 import { UserListDisplay } from "@/components/tables/UserListDisplay";
 import { UserNameCell } from "@/components/tables/UserNameCell";
 import type { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -265,7 +266,7 @@ export function useAlertRuleColumns({
         enableResizing: true,
         size: 380,
         cell: ({ row }) => (
-          <div className="min-w-0 whitespace-normal text-sm">
+          <div className="min-w-0 text-sm whitespace-normal">
             <div className="text-xs font-medium text-muted-foreground">
               {ctx.metricLabel(row.original)}
             </div>
@@ -344,7 +345,7 @@ export function useAlertRuleColumns({
         size: 170,
         cell: ({ row }) =>
           row.original.lastFiredAt ? (
-            <div className="whitespace-nowrap text-sm">
+            <div className="text-sm whitespace-nowrap">
               <DateFormatter
                 date={row.original.lastFiredAt}
                 formatString={`${preferences?.dateFormat || "MM-dd-yyyy"} ${preferences?.timeFormat || "HH:mm"}`}
@@ -364,7 +365,7 @@ export function useAlertRuleColumns({
         enableResizing: true,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 130,
+        size: actionsColumnSize(3, 36),
         cell: ({ row }) => {
           const rule = row.original;
           const manageable = ctx.manageable(rule);

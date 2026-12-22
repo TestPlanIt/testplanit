@@ -35,18 +35,18 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">
+          <h4 className="text-sm font-medium">
             {t("testCaseAssignmentTitle")}
           </h4>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <div className="flex items-center gap-1 flex-wrap">
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1">
               <UserNameCell userId={data.assignedById} hideLink />
               <span>{t("assignedTestCase")}</span>
             </div>
             <div className="flex items-center gap-1">
               <Link
                 href={testRunLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 <CaseDisplay
                   testCase={{
@@ -58,7 +58,7 @@ export function NotificationContent({
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -74,7 +74,7 @@ export function NotificationContent({
     // Fallback for old notifications without full data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -84,11 +84,11 @@ export function NotificationContent({
   if (notification.type === "WORK_ASSIGNED" && data.isBulkAssignment) {
     return (
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">
+        <h4 className="text-sm font-medium">
           {t("multipleTestCaseAssignmentTitle")}
         </h4>
-        <div className="text-sm text-muted-foreground space-y-1">
-          <div className="flex items-center gap-1 flex-wrap">
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-1">
             <UserNameCell userId={data.assignedById} hideLink />
             <span>{t("assignedMultipleTestCases", { count: data.count })}</span>
           </div>
@@ -96,13 +96,13 @@ export function NotificationContent({
             data.testRunGroups.map((group: any) => (
               <div
                 key={group.testRunId}
-                className="mt-2 ps-2 border-s-2 border-muted"
+                className="mt-2 border-s-2 border-muted ps-2"
               >
-                <div className="flex items-center gap-1 flex-wrap">
+                <div className="flex flex-wrap items-center gap-1">
                   <span className="text-xs">{t("testRun")}</span>
                   <Link
                     href={`/projects/runs/${group.projectId}/${group.testRunId}`}
-                    className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                   >
                     <TestRunNameDisplay
                       testRun={{
@@ -114,13 +114,17 @@ export function NotificationContent({
                     <ExternalLink className="h-3 w-3" />
                   </Link>
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  {t("casesInProject", { count: group.testCases.length })}
-                  <ProjectNameCell
-                    projectId={group.projectId}
-                    value={group.projectName}
-                    size="sm"
-                  />
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {t.rich("casesInProject", {
+                    count: group.testCases.length,
+                    project: () => (
+                      <ProjectNameCell
+                        projectId={group.projectId}
+                        value={group.projectName}
+                        size="sm"
+                      />
+                    ),
+                  })}
                 </div>
               </div>
             ))}
@@ -137,16 +141,16 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{t("sessionAssignmentTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <div className="flex items-center gap-1 flex-wrap">
+          <h4 className="text-sm font-medium">{t("sessionAssignmentTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1">
               <UserNameCell userId={data.assignedById} hideLink />
               <span>{t("assignedSession")}</span>
             </div>
             <div className="flex items-center gap-1">
               <Link
                 href={sessionLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 <SessionNameDisplay
                   session={{
@@ -158,7 +162,7 @@ export function NotificationContent({
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -174,7 +178,7 @@ export function NotificationContent({
     // Fallback for old notifications without full data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -237,9 +241,9 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{t("commentMentionTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <div className="flex items-center gap-1 flex-wrap">
+          <h4 className="text-sm font-medium">{t("commentMentionTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1">
               <UserNameCell userId={data.creatorId} hideLink />
               <span>{t("mentionedYouInComment")}</span>
             </div>
@@ -247,14 +251,14 @@ export function NotificationContent({
               <div className="flex items-center gap-1">
                 <Link
                   href={entityLink}
-                  className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
                   {entityNameDisplay}
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>
             )}
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -270,7 +274,7 @@ export function NotificationContent({
     // Fallback for notifications without access or old format
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -288,16 +292,16 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">
+          <h4 className="text-sm font-medium">
             {isOverdue
               ? t("milestoneOverdueTitle")
               : t("milestoneDueSoonTitle")}
           </h4>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <div className="flex items-center gap-1 flex-wrap">
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1">
               <Link
                 href={milestoneLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 <MilestoneNameDisplay
                   milestone={{
@@ -329,7 +333,7 @@ export function NotificationContent({
     // Fallback for old notifications without full data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -353,8 +357,8 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{t("shareLinkAccessedTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
+          <h4 className="text-sm font-medium">{t("shareLinkAccessedTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {t("shareLinkAccessedMessage", {
                 viewer,
@@ -367,7 +371,7 @@ export function NotificationContent({
               </p>
             )}
             {data.projectId && (
-              <div className="flex items-center gap-1 flex-wrap">
+              <div className="flex flex-wrap items-center gap-1">
                 <span>{t("inProject")}:</span>
                 <ProjectNameCell
                   projectId={data.projectId}
@@ -384,7 +388,7 @@ export function NotificationContent({
     // Fallback for notifications without complete data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -402,15 +406,15 @@ export function NotificationContent({
 
     return (
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">
+        <h4 className="text-sm font-medium">
           {t("integrationAuthExpiredTitle")}
         </h4>
-        <div className="text-sm text-muted-foreground space-y-1">
+        <div className="space-y-1 text-sm text-muted-foreground">
           <p>{t("integrationAuthExpiredMessage", { integrationName })}</p>
           {reconnectUrl && (
             <a
               href={reconnectUrl}
-              className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
               {t("integrationAuthExpiredReconnect")}
               <ExternalLink className="h-3 w-3" />
@@ -427,11 +431,13 @@ export function NotificationContent({
       const messageKey =
         data.registrationMethod === "sso"
           ? "userRegisteredMessageSso"
-          : "userRegisteredMessageForm";
+          : data.registrationMethod === "magicLink"
+            ? "userRegisteredMessageMagicLink"
+            : "userRegisteredMessageForm";
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{t("userRegisteredTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
+          <h4 className="text-sm font-medium">{t("userRegisteredTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {t(messageKey, {
                 userName: data.newUserName,
@@ -441,7 +447,7 @@ export function NotificationContent({
             <div className="flex items-center gap-1">
               <Link
                 href="/admin/users"
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 {t("viewUserList")}
                 <ExternalLink className="h-3 w-3" />
@@ -454,7 +460,7 @@ export function NotificationContent({
     // Fallback for older notifications without complete data.
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -577,22 +583,22 @@ export function NotificationContent({
 
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{title}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <div className="flex items-center gap-1 flex-wrap">
+          <h4 className="text-sm font-medium">{title}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1">
               {actorUserId && <UserNameCell userId={actorUserId} hideLink />}
               <span>{action}</span>
             </div>
             <div className="flex items-center gap-1">
               <Link
                 href={bulkCount !== null ? "/reviews" : entityLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 {bulkCount !== null ? bulkSummary : entityNameDisplay}
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -630,7 +636,7 @@ export function NotificationContent({
                 </div>
               )}
             {typeof commentText === "string" && commentText.length > 0 && (
-              <div className="text-xs italic line-clamp-2">
+              <div className="line-clamp-2 text-xs italic">
                 {t("reviewCommentPreview", { comment: commentText })}
               </div>
             )}
@@ -642,7 +648,7 @@ export function NotificationContent({
     // Fallback for notifications without complete data.
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -655,17 +661,28 @@ export function NotificationContent({
   ) {
     const hasRichContent = notification.data?.richContent;
     const hasHtmlContent = notification.data?.htmlContent;
+    const isSendCeilingAlert =
+      notification.data?.alert === "magicLinkSendCeiling" &&
+      typeof notification.data?.ceiling === "number";
+    const title = isSendCeilingAlert
+      ? t("magicLinkSendCeilingTitle")
+      : notification.title;
+    const message = isSendCeilingAlert
+      ? t("magicLinkSendCeilingMessage", {
+          ceiling: notification.data.ceiling,
+        })
+      : notification.message;
 
     return (
       <div className="space-y-2">
-        <div className="flex items-start -mt-1 gap-2">
-          <Megaphone className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-          <h4 className="font-medium text-sm">{notification.title}</h4>
+        <div className="-mt-1 flex items-start gap-2">
+          <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <h4 className="text-sm font-medium">{title}</h4>
         </div>
         <div className="space-y-1">
           {hasHtmlContent ? (
             <div
-              className="text-sm text-muted-foreground prose prose-sm dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-strong:font-semibold prose-a:text-primary prose-a:underline"
+              className="prose prose-sm max-w-none text-sm text-muted-foreground dark:prose-invert prose-headings:text-foreground prose-a:text-primary prose-a:underline prose-strong:font-semibold prose-strong:text-foreground"
               dangerouslySetInnerHTML={{
                 __html: notification.data.htmlContent,
               }}
@@ -679,16 +696,58 @@ export function NotificationContent({
               />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {notification.message}
-            </p>
+            <p className="text-sm text-muted-foreground">{message}</p>
           )}
           {notification.data?.sentByName && (
-            <p className="text-xs text-muted-foreground mt-2">
+            <p className="mt-2 text-xs text-muted-foreground">
               {t("sentBy", { name: notification.data.sentByName })}
             </p>
           )}
         </div>
+      </div>
+    );
+  }
+
+  if (notification.type === "NEW_RELEASE_AVAILABLE") {
+    const releaseUrl =
+      typeof data.releaseUrl === "string" &&
+      data.releaseUrl.startsWith("https://")
+        ? data.releaseUrl
+        : null;
+    if (data.latestVersion && data.currentVersion) {
+      return (
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">
+            {t("newReleaseTitle", { version: data.latestVersion })}
+          </h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <p>{t("newReleaseMessage", { version: data.currentVersion })}</p>
+            {data.latestOnLineVersion && (
+              <p>
+                {t("newReleaseOnLine", { version: data.latestOnLineVersion })}
+              </p>
+            )}
+            {releaseUrl && (
+              <div className="flex items-center gap-1">
+                <a
+                  href={releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  {t("newReleaseNotesLink")}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-1">
+        <h4 className="text-sm font-medium">{notification.title}</h4>
+        <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
   }
@@ -700,8 +759,8 @@ export function NotificationContent({
         : null;
     return (
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">{t("casesDraftedTitle")}</h4>
-        <div className="text-sm text-muted-foreground space-y-1">
+        <h4 className="text-sm font-medium">{t("casesDraftedTitle")}</h4>
+        <div className="space-y-1 text-sm text-muted-foreground">
           <p>
             {t("casesDraftedMessage", {
               count: data.caseCount ?? 0,
@@ -712,7 +771,7 @@ export function NotificationContent({
             <div className="flex items-center gap-1">
               <Link
                 href={folderLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 {t("casesDraftedReviewLink", {
                   folderName: data.folderName ?? "",
@@ -722,8 +781,146 @@ export function NotificationContent({
             </div>
           )}
           {data.issueTitle && (
-            <p className="text-xs truncate">{data.issueTitle}</p>
+            <p className="truncate text-xs">{data.issueTitle}</p>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (notification.type === "CASES_UPDATED") {
+    const kind: string = data.kind ?? "summary";
+    const suggested = Number(data.suggested ?? 0);
+    // The issue's test cases in every folder. A reminder narrows them to the
+    // ones with a change waiting.
+    const casesLink =
+      data.projectId && data.issueId
+        ? `/projects/repository/${data.projectId}?view=issues&f=issues:any:${data.issueId}${
+            kind === "reminder" ? "&f=suggestions:is:1" : ""
+          }`
+        : null;
+    const webhooksLink = data.projectId
+      ? `/projects/settings/${data.projectId}/webhooks`
+      : null;
+    const counts = (
+      [
+        ["rewritten", "casesUpdatedRewritten"],
+        ["added", "casesUpdatedAdded"],
+        ["deleted", "casesUpdatedDeleted"],
+        ["suggested", "casesUpdatedSuggested"],
+      ] as const
+    ).filter(([field]) => Number(data[field] ?? 0) > 0);
+    const deletedNames: string[] = Array.isArray(data.deletedNames)
+      ? data.deletedNames
+      : [];
+    return (
+      <div className="space-y-2">
+        <h4 className="text-sm font-medium">
+          {t(
+            kind === "failed"
+              ? "casesUpdatedFailedTitle"
+              : kind === "reminder"
+                ? "casesUpdatedReminderTitle"
+                : "casesUpdatedTitle"
+          )}
+        </h4>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          {kind === "failed" ? (
+            <>
+              <p>
+                {t("casesUpdatedFailedMessage", {
+                  issueKey: data.issueKey ?? "",
+                })}
+              </p>
+              {data.detail && (
+                <p>{t("casesUpdatedFailedReason", { detail: data.detail })}</p>
+              )}
+            </>
+          ) : kind === "reminder" ? (
+            <p>
+              {t("casesUpdatedReminderMessage", {
+                count: suggested,
+                issueKey: data.issueKey ?? "",
+              })}
+            </p>
+          ) : (
+            <>
+              <p>
+                {t("casesUpdatedIssueChanged", {
+                  issueKey: data.issueKey ?? "",
+                })}
+              </p>
+              {counts.map(([field, key]) => (
+                <p key={field}>{t(key, { count: Number(data[field]) })}</p>
+              ))}
+              {deletedNames.length > 0 && (
+                <p className="truncate text-xs">{deletedNames.join(", ")}</p>
+              )}
+            </>
+          )}
+          {casesLink && kind !== "failed" && (
+            <div className="flex items-center gap-1">
+              <Link
+                href={casesLink}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                {t("casesUpdatedLink")}
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          )}
+          {webhooksLink && kind === "failed" && (
+            <div className="flex items-center gap-1">
+              <Link
+                href={webhooksLink}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                {t("casesUpdatedFailedLink")}
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          )}
+          {data.issueTitle && (
+            <p className="truncate text-xs">{data.issueTitle}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (notification.type === "WEBHOOK_ENDPOINT_DISABLED") {
+    const name: string = data.endpointName ?? "";
+    // A system-level endpoint belongs to no project.
+    const inProject = typeof data.projectId === "number";
+    return (
+      <div className="space-y-2">
+        <h4 className="text-sm font-medium">
+          {t("webhookEndpointDisabledTitle")}
+        </h4>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>
+            {inProject
+              ? t("webhookEndpointDisabledMessage", {
+                  name,
+                  projectName: data.projectName ?? "",
+                })
+              : t("webhookEndpointDisabledSystemMessage", { name })}
+          </p>
+          <div className="flex items-center gap-1">
+            <Link
+              href={
+                inProject
+                  ? `/projects/settings/${data.projectId}/webhooks`
+                  : "/admin/webhooks"
+              }
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              {inProject
+                ? t("casesUpdatedFailedLink")
+                : t("webhookEndpointDisabledSystemLink")}
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -734,8 +931,8 @@ export function NotificationContent({
       const runLink = `/projects/runs/${data.projectId}/${data.testRunId}`;
       return (
         <div className="space-y-2">
-          <h4 className="font-medium text-sm">{t("aiStepsDerivedTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
+          <h4 className="text-sm font-medium">{t("aiStepsDerivedTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {t("aiStepsDerivedMessage", {
                 count: data.derivedCount ?? 0,
@@ -744,14 +941,14 @@ export function NotificationContent({
             <div className="flex items-center gap-1">
               <Link
                 href={runLink}
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 {t("aiStepsDerivedReviewLink")}
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
             {data.testRunName && (
-              <p className="text-xs truncate">{data.testRunName}</p>
+              <p className="truncate text-xs">{data.testRunName}</p>
             )}
           </div>
         </div>
@@ -761,7 +958,7 @@ export function NotificationContent({
     // Fallback for notifications without complete data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -775,8 +972,8 @@ export function NotificationContent({
           className="space-y-2"
           data-testid="notification-run-case-unblocked"
         >
-          <h4 className="font-medium text-sm">{t("runCaseUnblockedTitle")}</h4>
-          <div className="text-sm text-muted-foreground space-y-1">
+          <h4 className="text-sm font-medium">{t("runCaseUnblockedTitle")}</h4>
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {t("runCaseUnblockedPrerequisitePassed", {
                 prerequisiteName: data.prerequisiteCaseName ?? "",
@@ -786,7 +983,7 @@ export function NotificationContent({
               <Link
                 href={caseLink}
                 data-testid="notification-run-case-unblocked-link"
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 <CaseDisplay
                   testCase={{
@@ -798,14 +995,14 @@ export function NotificationContent({
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inTestRun")}</span>
               <TestRunNameDisplay
                 testRun={{ id: data.testRunId, name: data.testRunName }}
                 showIcon={true}
               />
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -820,7 +1017,7 @@ export function NotificationContent({
 
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -838,10 +1035,10 @@ export function NotificationContent({
           className="space-y-2"
           data-testid="notification-run-ready-to-complete"
         >
-          <h4 className="font-medium text-sm">
+          <h4 className="text-sm font-medium">
             {t("runReadyToCompleteTitle")}
           </h4>
-          <div className="text-sm text-muted-foreground space-y-1">
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {t("runReadyToCompleteExecuted", {
                 count: data.caseCount ?? 0,
@@ -854,7 +1051,7 @@ export function NotificationContent({
               <Link
                 href={runLink}
                 data-testid="notification-run-ready-link"
-                className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
                 <TestRunNameDisplay
                   testRun={{
@@ -866,7 +1063,7 @@ export function NotificationContent({
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1">
               <span>{t("inProject")}</span>
               <ProjectNameCell
                 projectId={data.projectId}
@@ -882,7 +1079,7 @@ export function NotificationContent({
     // Fallback for notifications without complete data
     return (
       <div className="space-y-1">
-        <h4 className="font-medium text-sm">{notification.title}</h4>
+        <h4 className="text-sm font-medium">{notification.title}</h4>
         <p className="text-sm text-muted-foreground">{notification.message}</p>
       </div>
     );
@@ -891,7 +1088,7 @@ export function NotificationContent({
   // Fallback for other notification types
   return (
     <div className="space-y-1">
-      <h4 className="font-medium text-sm">{notification.title}</h4>
+      <h4 className="text-sm font-medium">{notification.title}</h4>
       <p className="text-sm text-muted-foreground">{notification.message}</p>
     </div>
   );

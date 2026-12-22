@@ -5,20 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { getEnhancedDb } from "~/lib/auth/utils";
-import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
-import { getIterationGenerationQueue } from "~/lib/queues";
-import {
-  classifyBand,
-  computePreflight,
-  readCardinalityThresholds,
-  type PreflightCaseInput,
-} from "~/lib/services/iterationCardinality";
-import { materializeIterations } from "~/lib/services/iterationFanOut";
-import { captureAuditEvent } from "~/lib/services/auditLog";
+import { generateRunIterations } from "~/lib/services/generateRunIterations";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * POST /api/test-runs/[testRunId]/generate-iterations
@@ -52,12 +44,12 @@ import { authOptions } from "~/server/auth";
  * caller cannot read the run they get 404 (we deliberately don't reveal
  * "run exists but you can't see it").
  *
- * Idempotency: run cases that already have a dataset snapshot are skipped,
- * so a second call (e.g. after cases are added to the run) fans out only the
- * cases that have no iterations yet.
+ * Idempotency: run cases that already have iterations are skipped, so a
+ * second call (e.g. after cases are added to the run) fans out only the cases
+ * that have none yet.
  */
 
-export const POST = withAuditContext(
+const handlePOST = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ testRunId: string }> }
@@ -109,145 +101,50 @@ export const POST = withAuditContext(
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
-      // Resolve the run's cases. We need RepositoryCase.id, name, and
-      // hasParameters; plus the dataset row count per case to compute the
-      // preflight contribution. configCount for THIS run is exactly 1 (each
-      // configId in the modal already creates a separate TestRun row, so
-      // fan-out per run is rowCount × 1).
-      const runCases: Array<{
-        repositoryCaseId: number;
-        repositoryCase: {
-          id: number;
-          name: string;
-          hasParameters: boolean;
-          ownedDataSets: Array<{
-            _count: { rows: number };
-          }>;
-        };
-      }> = await db.testRunCases.findMany({
-        // Cases that already have iterations are left alone, so calling this
-        // again after adding cases to the run only fans out the new ones.
-        where: { testRunId, isDeleted: false, dataSetSnapshot: { is: null } },
-        select: {
-          repositoryCaseId: true,
-          repositoryCase: {
-            select: {
-              id: true,
-              name: true,
-              hasParameters: true,
-              ownedDataSets: {
-                where: { isDeleted: false, projectId: run.projectId },
-                select: {
-                  _count: {
-                    select: { rows: { where: { isDeleted: false } } },
-                  },
-                },
-                take: 1,
-              },
+      const result = await generateRunIterations(
+        { id: testRunId, projectId: run.projectId },
+        { id: userId },
+        { tenantId: getCurrentTenantId() }
+      );
+      const { iterationCount, perCase, thresholds } = result;
+      switch (result.outcome) {
+        case "refused":
+          return NextResponse.json(
+            {
+              refused: true,
+              async: false,
+              iterationCount,
+              perCase,
+              cap: thresholds.hardCap,
+              thresholds,
             },
-          },
-        },
-      });
-
-      const inputs: PreflightCaseInput[] = runCases.map((rc) => ({
-        caseId: rc.repositoryCase.id,
-        caseTitle: rc.repositoryCase.name,
-        hasParameters: rc.repositoryCase.hasParameters,
-        rowCount: rc.repositoryCase.ownedDataSets[0]?._count.rows ?? 0,
-      }));
-
-      const thresholds = readCardinalityThresholds();
-      const preflight = computePreflight(inputs, 1, thresholds);
-      const iterationCount = preflight.total;
-      const classification = classifyBand(iterationCount, thresholds);
-
-      // Hard refuse — return 422 with the actionable breakdown.
-      if (classification === "hardRefuse") {
-        return NextResponse.json(
-          {
-            refused: true,
+            { status: 422 }
+          );
+        case "unavailable":
+          return NextResponse.json(
+            { error: "Background job queue is not available" },
+            { status: 503 }
+          );
+        case "queued":
+          return NextResponse.json({
+            async: true,
+            jobId: result.jobId,
+            iterationCount,
+            perCase,
+          });
+        case "done":
+          return NextResponse.json({
             async: false,
             iterationCount,
-            perCase: preflight.perCase,
-            cap: thresholds.hardCap,
-            thresholds,
-          },
-          { status: 422 }
-        );
-      }
-
-      // Sync path — fan out inline. Audit emission piggy-backs the same
-      // transaction so we don't audit a fan-out that rolled back.
-      if (classification === "sync") {
-        const result = await auditedTransaction(async (tx) => {
-          return materializeIterations(testRunId, tx);
-        });
-
-        // Best-effort audit (BULK_CREATE on TestRunCaseIteration). The
-        // dedicated ITERATION_RESULT_RECORDED action is reserved for actual
-        // result writes (Task 6), not generation events.
-        captureAuditEvent({
-          action: "BULK_CREATE",
-          entityType: "TestRunCaseIteration",
-          entityId: String(testRunId),
-          projectId: run.projectId,
-          metadata: {
-            testRunId,
-            iterationCount: result.iterationCount,
             parameterizedRunCaseCount: result.parameterizedRunCaseCount,
-            async: false,
-          },
-        }).catch(() => {
-          // Audit is best-effort — never block the API response on it.
-        });
-
-        return NextResponse.json({
-          async: false,
-          iterationCount: result.iterationCount,
-          parameterizedRunCaseCount: result.parameterizedRunCaseCount,
-          perCase: preflight.perCase,
-        });
+            perCase,
+          });
       }
-
-      // Async path (async or softConfirm bands) — enqueue.
-      const queue = getIterationGenerationQueue();
-      if (!queue) {
-        return NextResponse.json(
-          { error: "Background job queue is not available" },
-          { status: 503 }
-        );
-      }
-
-      const tenantId = getCurrentTenantId();
-      const job = await queue.add("generate", {
-        testRunId,
-        userId,
-        tenantId,
-      });
-
-      captureAuditEvent({
-        action: "BULK_CREATE",
-        entityType: "TestRunCaseIteration",
-        entityId: String(testRunId),
-        projectId: run.projectId,
-        metadata: {
-          testRunId,
-          iterationCount,
-          async: true,
-          jobId: job.id,
-          classification,
-        },
-      }).catch(() => {});
-
-      return NextResponse.json({
-        async: true,
-        jobId: job.id,
-        iterationCount,
-        perCase: preflight.perCase,
-      });
     } catch (err) {
       console.error("[generate-iterations]", err);
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

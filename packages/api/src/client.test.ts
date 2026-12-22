@@ -987,6 +987,7 @@ describe('TestPlanItClient', () => {
       };
 
       mockFetch.mockResolvedValueOnce(zenStackResponse(mockResponse));
+      mockFetch.mockResolvedValueOnce(jsonResponse({ iterationCount: 0 }));
 
       const result = await client.addTestCaseToRun({
         testRunId: 123,
@@ -994,6 +995,10 @@ describe('TestPlanItClient', () => {
       });
 
       expect(result).toEqual(mockResponse);
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://testplanit.example.com/api/test-runs/123/generate-iterations',
+        expect.objectContaining({ method: 'POST' })
+      );
       expect(mockFetch).toHaveBeenCalledWith(
         'https://testplanit.example.com/api/model/testRunCases/create',
         expect.objectContaining({

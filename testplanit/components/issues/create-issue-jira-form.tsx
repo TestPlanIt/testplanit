@@ -23,16 +23,20 @@ import {
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { AlertCircle, Asterisk, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { DynamicJiraField } from "./dynamic-jira-field";
 import {
   buildJiraFieldsSchema,
+  isJiraContentField,
   isJiraSprintField,
   jiraDefaultFormValue,
+  type JiraFieldSchemaInfo,
   jiraIdRef,
+  jiraMilestoneFormValue,
 } from "./jira-field-types";
+import type { TrackerMilestoneRef } from "./tracker-milestone";
 import { apiFetch } from "~/lib/basePath";
 
 interface JiraField {
@@ -87,6 +91,8 @@ interface CreateIssueJiraFormProps {
      */
     description?: string | Record<string, unknown> | null;
   };
+  /** The synced Jira release or sprint the form starts with chosen. */
+  trackerMilestone?: TrackerMilestoneRef;
 }
 
 export function CreateIssueJiraForm({
@@ -100,6 +106,7 @@ export function CreateIssueJiraForm({
   onIssueCreated,
   failureSignatureId,
   defaultValues,
+  trackerMilestone,
 }: CreateIssueJiraFormProps) {
   const t = useTranslations();
   const [isLoading, setIsLoading] = useState(false);
@@ -351,8 +358,12 @@ export function CreateIssueJiraForm({
   });
 
   // Update form values when fields change
+  // Filled once per set of fields: callers pass a new defaults object on
+  // every render, and a refill would replace what has been typed.
+  const filledForFieldsRef = useRef<JiraField[] | null>(null);
   useEffect(() => {
-    if (fields.length > 0) {
+    if (fields.length > 0 && filledForFieldsRef.current !== fields) {
+      filledForFieldsRef.current = fields;
       const newDefaults: Record<string, any> = {
         summary: defaultValues?.title || "",
         description: initialDescription,
@@ -366,11 +377,36 @@ export function CreateIssueJiraForm({
             field.defaultValue
           );
         }
+        if (trackerMilestone?.integrationId === integrationId) {
+          const milestoneValue = jiraMilestoneFormValue(
+            field,
+            trackerMilestone
+          );
+          if (milestoneValue !== undefined) {
+            newDefaults[field.key] = milestoneValue;
+          }
+        }
       });
 
       form.reset(newDefaults);
     }
-  }, [fields, defaultValues, form, initialDescription]);
+  }, [
+    fields,
+    defaultValues,
+    form,
+    initialDescription,
+    trackerMilestone,
+    integrationId,
+  ]);
+
+  const knownSprint = useMemo(
+    () =>
+      trackerMilestone?.kind === "ITERATION" &&
+      trackerMilestone.integrationId === integrationId
+        ? { id: trackerMilestone.externalId, name: trackerMilestone.name }
+        : undefined,
+    [trackerMilestone, integrationId]
+  );
 
   const onSubmit = async (data: any) => {
     setIsLoading(true);
@@ -444,7 +480,10 @@ export function CreateIssueJiraForm({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to create issue");
+        const summary = errorData.error || "Failed to create issue";
+        throw new Error(
+          errorData.details ? `${summary}: ${errorData.details}` : summary
+        );
       }
 
       const createdIssue = await response.json();
@@ -469,9 +508,26 @@ export function CreateIssueJiraForm({
     }
   };
 
+  const isLeftField = (field: JiraFieldSchemaInfo) =>
+    field.required || isJiraContentField(field);
+
+  const renderField = (field: JiraFieldSchemaInfo) => (
+    <DynamicJiraField
+      key={field.key}
+      field={field}
+      form={form}
+      integrationId={integrationId}
+      projectKey={selectedProjectKey}
+      knownSprint={knownSprint}
+    />
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl h-[90vh] overflow-y-auto">
+      {/* A fixed height: the form fills most of the window once its fields
+          have loaded, so the dialog does not open small and then grow. The
+          second row takes what the header leaves. */}
+      <DialogContent className="max-h-[90vh] min-h-[90vh] max-w-2xl grid-rows-[auto_1fr] overflow-y-auto lg:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{t("issues.createIssueInJira")}</DialogTitle>
           <DialogDescription>
@@ -480,7 +536,7 @@ export function CreateIssueJiraForm({
         </DialogHeader>
 
         {!selectedProjectKey && !projectsLoading && projects.length === 0 ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="self-start">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>{t("issues.integrationNotConfigured")}</AlertTitle>
             <AlertDescription>
@@ -488,7 +544,7 @@ export function CreateIssueJiraForm({
             </AlertDescription>
           </Alert>
         ) : error ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="self-start">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : projectsLoading ||
@@ -497,7 +553,7 @@ export function CreateIssueJiraForm({
           // Cover render gaps between the chained projects → issue-types → fields
           // effects so the spinner stays continuous until the form is ready.
           (projects.length > 0 && fields.length === 0) ? (
-          <div className="flex justify-center p-8">
+          <div className="flex items-center justify-center p-8">
             <Loader2 className="h-8 w-8 animate-spin" />
           </div>
         ) : (
@@ -508,90 +564,96 @@ export function CreateIssueJiraForm({
                 e.stopPropagation();
                 void form.handleSubmit(onSubmit)(e);
               }}
-              className="space-y-4"
+              className="flex flex-col space-y-4"
               autoComplete="off"
             >
-              {/* Project Selector — hide when only one project is available
+              {/* Required fields and what the issue says on one side, the
+                  optional filing fields on the other; one column on a narrow
+                  window. */}
+              <div
+                className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:has-[>div:last-child:empty]:grid-cols-1"
+                data-testid="create-jira-issue-columns"
+              >
+                <div className="min-w-0 space-y-4">
+                  {/* Project Selector — hide when only one project is available
                   since selection is automatic */}
-              {projects.length > 1 && (
-                <FormItem>
-                  <FormLabel className="inline-flex items-center gap-0.5">
-                    {t("issues.externalProject")}
-                    <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
-                    </sup>
-                  </FormLabel>
-                  <Select
-                    value={selectedProjectKey}
-                    onValueChange={(value) => {
-                      setSelectedProjectKey(value);
-                      // Reset issue type and fields when project changes
-                      setSelectedIssueType("");
-                      setFields([]);
-                    }}
-                    disabled={projectsLoading}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={t("common.aria.selectProject")}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {projects.map((project) => (
-                        <SelectItem key={project.id} value={project.key}>
-                          {project.name} {`(${project.key})`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+                  {projects.length > 1 && (
+                    <FormItem>
+                      <FormLabel className="inline-flex items-center gap-0.5">
+                        {t("issues.externalProject")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                      </FormLabel>
+                      <Select
+                        value={selectedProjectKey}
+                        onValueChange={(value) => {
+                          setSelectedProjectKey(value);
+                          // Reset issue type and fields when project changes
+                          setSelectedIssueType("");
+                          setFields([]);
+                        }}
+                        disabled={projectsLoading}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={t("common.aria.selectProject")}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {projects.map((project) => (
+                            <SelectItem key={project.id} value={project.key}>
+                              {project.name} {`(${project.key})`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
 
-              {/* Issue Type Selector */}
-              {issueTypes.length > 0 && (
-                <FormItem>
-                  <FormLabel className="inline-flex items-center gap-0.5">
-                    {t("issues.issueType")}
-                    <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
-                    </sup>
-                  </FormLabel>
-                  <Select
-                    value={selectedIssueType}
-                    onValueChange={setSelectedIssueType}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={t("issues.selectIssueType")}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {issueTypes.map((type) => (
-                        <SelectItem key={type.id} value={type.id}>
-                          {type.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+                  {/* Issue Type Selector */}
+                  {issueTypes.length > 0 && (
+                    <FormItem>
+                      <FormLabel className="inline-flex items-center gap-0.5">
+                        {t("issues.issueType")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                      </FormLabel>
+                      <Select
+                        value={selectedIssueType}
+                        onValueChange={setSelectedIssueType}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={t("issues.selectIssueType")}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {issueTypes.map((type) => (
+                            <SelectItem key={type.id} value={type.id}>
+                              {type.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
 
-              {/* Dynamic Fields */}
-              {fields.map((field) => (
-                <DynamicJiraField
-                  key={field.key}
-                  field={field}
-                  form={form}
-                  integrationId={integrationId}
-                  projectKey={selectedProjectKey}
-                />
-              ))}
+                  {fields.filter(isLeftField).map(renderField)}
+                </div>
+                <div className="min-w-0 space-y-4 empty:hidden lg:border-s lg:ps-6">
+                  {fields
+                    .filter((field) => !isLeftField(field))
+                    .map(renderField)}
+                </div>
+              </div>
 
-              <DialogFooter>
+              <DialogFooter sticky data-testid="create-jira-issue-footer">
                 <Button
                   type="button"
                   variant="outline"

@@ -19,6 +19,8 @@ import {
   isAutomatedTestRunType,
   isHybridTestRunType,
 } from "~/utils/testResultTypes";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 export type BatchTestRunSummaryResponse = {
   summaries: Record<number, TestRunSummaryData>;
@@ -28,7 +30,7 @@ export type BatchTestRunSummaryResponse = {
  * Batch fetch summaries for multiple test runs
  * Query param: testRunIds (comma-separated list of test run IDs)
  */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -258,6 +260,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
+export const GET = withRequestRouting(handleGET);
+
 async function getBatchRegularRunSummaries(
   testRunIds: number[]
 ): Promise<
@@ -272,7 +276,9 @@ async function getBatchRegularRunSummaries(
 
   // Get aggregated status counts for all test runs in one query
   // A failing status on a quarantined case (failure triage) is reported as
-  // its own Quarantined bucket instead of as a failure.
+  // its own Quarantined bucket instead of as a failure. On a completed run a
+  // case holding the seeded Untested status counts with the never-executed
+  // ones, as in getRegularRunSummary; on an open run it keeps its own bucket.
   const statusCounts = await baseDb.$queryRaw<
     Array<{
       testRunId: number;
@@ -286,20 +292,22 @@ async function getBatchRegularRunSummaries(
   >`
     SELECT
       trc."testRunId",
-      trc."statusId",
+      s.id as "statusId",
       s.name as "statusName",
       COALESCE(c.value, '#9ca3af') as "colorValue",
       (q.id IS NOT NULL AND s."isFailure" = true) as quarantined,
       COUNT(*) as count,
       s."isCompleted"
     FROM "TestRunCases" trc
+    JOIN "TestRuns" tr ON trc."testRunId" = tr.id
     LEFT JOIN "Status" s ON trc."statusId" = s.id
+      AND NOT (tr."isCompleted" AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     LEFT JOIN "Color" c ON s."colorId" = c.id
     LEFT JOIN "CaseQuarantine" q ON q."caseId" = trc."repositoryCaseId"
     WHERE trc."testRunId" = ANY(${testRunIds})
       AND trc."isDeleted" = false
-    GROUP BY trc."testRunId", trc."statusId", s.name, c.value, quarantined, s."isCompleted"
-    ORDER BY trc."testRunId", trc."statusId" ASC NULLS LAST
+    GROUP BY trc."testRunId", s.id, s.name, c.value, quarantined, s."isCompleted"
+    ORDER BY trc."testRunId", s.id ASC NULLS LAST
   `;
 
   // Get total elapsed time for all test runs in one query
@@ -324,7 +332,7 @@ async function getBatchRegularRunSummaries(
     GROUP BY trc."testRunId"
   `;
 
-  // Get pending case estimates for all test runs in one query
+  // Estimates of the cases still to run (no status, or the Untested status)
   const estimateResults = await baseDb.$queryRaw<
     Array<{ testRunId: number; totalEstimate: bigint | null }>
   >`
@@ -333,15 +341,15 @@ async function getBatchRegularRunSummaries(
       COALESCE(SUM(COALESCE(rc.estimate, 0)), 0) as "totalEstimate"
     FROM "TestRunCases" trc
     JOIN "RepositoryCases" rc ON trc."repositoryCaseId" = rc.id
-    LEFT JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
+    LEFT JOIN "Status" es ON es.id = trc."statusId"
     WHERE trc."testRunId" = ANY(${testRunIds})
       AND trc."isDeleted" = false
-      AND trr.id IS NULL
+      AND (es.id IS NULL OR es."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     GROUP BY trc."testRunId"
   `;
 
-  // Get lightweight case details for status bars (simplified query without subqueries)
-  // We'll just get the basic info and skip detailed result info to keep it fast
+  // Case details for the status bars. A case is pending until it has a live
+  // result, the same rule as the run page's summary.
   type CaseDetail = {
     testRunId: number;
     id: number;
@@ -351,23 +359,44 @@ async function getBatchRegularRunSummaries(
     statusId: number | null;
     statusName: string | null;
     colorValue: string;
+    executedAt: Date | null;
+    executedByName: string | null;
+    elapsed: number | null;
     estimate: number | null;
     isPending: boolean;
+    resultCount: bigint | null;
     statusOrder: number | null;
     quarantined: boolean;
   };
   const caseDetails = await baseDb.$queryRaw<Array<CaseDetail>>`
+    WITH latest_result AS (
+      SELECT DISTINCT ON (trr."testRunCaseId")
+        trr."testRunCaseId",
+        trr."executedAt",
+        trr.elapsed,
+        trr."executedById",
+        COUNT(*) OVER (PARTITION BY trr."testRunCaseId") as "resultCount"
+      FROM "TestRunResults" trr
+      JOIN "TestRunCases" rtrc ON rtrc.id = trr."testRunCaseId"
+      WHERE rtrc."testRunId" = ANY(${testRunIds})
+        AND trr."isDeleted" = false
+      ORDER BY trr."testRunCaseId", trr."executedAt" DESC, trr.id DESC
+    )
     SELECT
       trc."testRunId",
       trc.id,
       trc."repositoryCaseId",
       conf.name as "configurationName",
       rc.name as "caseName",
-      trc."statusId",
+      s.id as "statusId",
       s.name as "statusName",
       COALESCE(c.value, '#9ca3af') as "colorValue",
+      lr."executedAt",
+      u.name as "executedByName",
+      lr.elapsed,
       rc.estimate,
-      (trc."statusId" IS NULL OR s."isCompleted" = false) as "isPending",
+      (lr."testRunCaseId" IS NULL) as "isPending",
+      lr."resultCount",
       s.order as "statusOrder",
       (q.id IS NOT NULL AND s."isFailure" = true) as quarantined
     FROM "TestRunCases" trc
@@ -375,8 +404,11 @@ async function getBatchRegularRunSummaries(
     JOIN "TestRuns" tr ON trc."testRunId" = tr.id
     LEFT JOIN "Configurations" conf ON tr."configId" = conf.id
     LEFT JOIN "Status" s ON trc."statusId" = s.id
+      AND NOT (tr."isCompleted" AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     LEFT JOIN "Color" c ON s."colorId" = c.id
     LEFT JOIN "CaseQuarantine" q ON q."caseId" = trc."repositoryCaseId"
+    LEFT JOIN latest_result lr ON lr."testRunCaseId" = trc.id
+    LEFT JOIN "User" u ON u.id = lr."executedById"
     WHERE trc."testRunId" = ANY(${testRunIds})
       AND trc."isDeleted" = false
     ORDER BY trc."testRunId", trc."order" ASC
@@ -519,8 +551,12 @@ async function getBatchRegularRunSummaries(
         statusId: detail.statusId,
         statusName: detail.statusName ?? unexecutedLabel(testRunId),
         colorValue: detail.colorValue,
+        executedAt: detail.executedAt,
+        executedByName: detail.executedByName,
+        elapsed: detail.elapsed,
         estimate: detail.estimate,
         isPending: detail.isPending,
+        resultCount: Number(detail.resultCount ?? 0),
         statusOrder: detail.statusOrder,
       })),
     });

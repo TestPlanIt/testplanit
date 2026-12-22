@@ -321,6 +321,7 @@ export async function seedDemoProject() {
   const demoProject = await db.projects.create({
     data: {
       name: "Demo Project",
+      isDemo: true,
       docs: docsContent,
       createdBy: adminUser.id,
       defaultAccessType: "GLOBAL_ROLE",

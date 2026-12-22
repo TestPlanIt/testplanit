@@ -78,6 +78,10 @@ export interface CodeRepositoryOption {
   id: number;
   name: string;
   provider: string;
+  /** Set on a project's connection: whether the repository is limited. */
+  limitToProjects?: boolean;
+  /** The project's own grant on a limited repository, if it has one. */
+  grants?: readonly unknown[];
 }
 
 /** One IMPACT row of ProjectCodeRepositoryConfig with its repository. */
@@ -568,7 +572,7 @@ export function ImpactRepositoryForm({
                     {t("repository.title")}
                     {!readOnly && (
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     )}
                   </FormLabel>
@@ -686,7 +690,7 @@ export function ImpactRepositoryForm({
               control={form.control as any}
               name="cacheEnabled"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -1011,7 +1015,7 @@ export function ImpactRepositoryForm({
               control={form.control as any}
               name="issueScanEnabled"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -1036,7 +1040,7 @@ export function ImpactRepositoryForm({
               control={form.control as any}
               name="issueResultLinks"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                   <FormControl>
                     <Switch
                       checked={field.value}

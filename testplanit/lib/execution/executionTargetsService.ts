@@ -22,6 +22,11 @@ import {
 } from "~/lib/execution/params";
 import type { ExecutionParam } from "~/lib/execution/types";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  codeRepositoryGranted,
+  ensureCodeRepositoryGrant,
+} from "~/lib/services/connectionGrants";
 import { encrypt } from "~/utils/encryption";
 
 /**
@@ -218,7 +223,31 @@ async function requireManager(actor: Actor, projectId: number) {
   return { error: null };
 }
 
+const REPOSITORY_NOT_GRANTED = {
+  errorCode: "automation.settings.errors.repositoryNotGranted",
+  error: CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+};
+
+/**
+ * Whether the project may use the repository. A system administrator's own
+ * target is the grant: the project joins a limited repository's list.
+ */
+async function repositoryUsable(
+  actor: Actor,
+  repositoryId: number,
+  projectId: number
+): Promise<boolean> {
+  if (actor.access === "ADMIN") {
+    await baseDb.$transaction((tx) =>
+      ensureCodeRepositoryGrant(tx, repositoryId, projectId)
+    );
+    return true;
+  }
+  return codeRepositoryGranted(baseDb, repositoryId, projectId);
+}
+
 async function validateShape(
+  actor: Actor,
   input: ExecutionTargetInput,
   projectId: number
 ): Promise<{ errorCode: string; error: string } | null> {
@@ -296,6 +325,9 @@ async function validateShape(
       errorCode: "automation.settings.errors.repositoryNotFound",
       error: "Code repository not found",
     };
+  }
+  if (!(await repositoryUsable(actor, repo.id, projectId))) {
+    return REPOSITORY_NOT_GRANTED;
   }
   if (repo.provider !== wanted) {
     return {
@@ -388,7 +420,7 @@ export async function createExecutionTargetForActor(
     };
   }
   const input = parsed.data as ExecutionTargetInput;
-  const shape = await validateShape(input, projectId);
+  const shape = await validateShape(actor, input, projectId);
   if (shape) return { success: false, ...shape };
   if (await nameTaken(projectId, input.name)) {
     return {
@@ -515,7 +547,7 @@ export async function updateExecutionTargetForActor(
     credentials: partial.credentials,
     rotateSecret: partial.rotateSecret,
   };
-  const shape = await validateShape(merged, existing.projectId);
+  const shape = await validateShape(actor, merged, existing.projectId);
   if (shape) return { success: false, ...shape };
   if (await nameTaken(existing.projectId, merged.name, existing.id)) {
     return {
@@ -619,11 +651,24 @@ export async function setExecutionTargetEnabledForActor(
 ): Promise<ActionResult<{ target: ExecutionTargetView }>> {
   const existing = await baseDb.executionTarget.findFirst({
     where: { id: targetId, isDeleted: false },
-    select: { id: true, projectId: true, name: true },
+    select: { id: true, projectId: true, name: true, codeRepositoryId: true },
   });
   if (!existing) return { success: false, error: "Target not found" };
   const gate = await requireManager(actor, existing.projectId);
   if (gate.error) return { success: false, error: gate.error };
+  // A target switched off when its project left the repository's list stays
+  // off until the project is back on it.
+  if (
+    isEnabled &&
+    existing.codeRepositoryId !== null &&
+    !(await repositoryUsable(
+      actor,
+      existing.codeRepositoryId,
+      existing.projectId
+    ))
+  ) {
+    return { success: false, ...REPOSITORY_NOT_GRANTED };
+  }
   return runWithAuditContext(
     {
       userId: actor.userId,

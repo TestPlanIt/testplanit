@@ -35,12 +35,16 @@ vi.mock("~/lib/integrations/importAuthorization", () => ({
 
 vi.mock("~/lib/services/requirementHierarchy", () => ({
   recomputeRequirementClassification: vi.fn(),
+  reclassifyRequirementsForIntegration: vi.fn(),
 }));
 
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
-import { recomputeRequirementClassification } from "~/lib/services/requirementHierarchy";
+import {
+  reclassifyRequirementsForIntegration,
+  recomputeRequirementClassification,
+} from "~/lib/services/requirementHierarchy";
 
 import { PUT } from "./route";
 
@@ -77,6 +81,167 @@ describe("requirements-config route", () => {
     (recomputeRequirementClassification as any).mockResolvedValue({
       classified: 3,
       declassified: 1,
+    });
+    (reclassifyRequirementsForIntegration as any).mockResolvedValue({
+      classified: 5,
+      declassified: 2,
+    });
+  });
+
+  describe("classifying by label", () => {
+    const gitLabRow = (requirements?: unknown) => ({
+      id: "pi-1",
+      config: requirements ? { requirements } : {},
+      integration: { provider: "GITLAB" },
+    });
+
+    it("rejects a mode that is neither type nor label", async () => {
+      const res = await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          mode: "both",
+          issueTypeIds: ["requirement"],
+        }),
+        params
+      );
+
+      expect(res.status).toBe(400);
+      expect(mockAuditedTransaction).not.toHaveBeenCalled();
+    });
+
+    it("rejects label mode for a tracker that does not offer it", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue({
+        id: "pi-1",
+        config: {},
+        integration: { provider: "JIRA" },
+      });
+
+      const res = await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          mode: "label",
+          issueTypeIds: ["requirement"],
+        }),
+        params
+      );
+
+      expect(res.status).toBe(400);
+      expect(mockAuditedTransaction).not.toHaveBeenCalled();
+    });
+
+    it("stores the mode and re-evaluates the integration's issues by label", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue(
+        gitLabRow()
+      );
+
+      const res = await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          mode: "label",
+          issueTypeIds: ["requirement", "feature"],
+        }),
+        params
+      );
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ classified: 5, declassified: 2 });
+      expect(mockTxUpdate.mock.calls[0][0].data.config.requirements).toEqual({
+        enabled: true,
+        mode: "label",
+        issueTypeIds: ["requirement", "feature"],
+      });
+      expect(reclassifyRequirementsForIntegration).toHaveBeenCalledWith(
+        42,
+        4,
+        ["requirement", "feature"],
+        "label",
+        { tx: mockTx }
+      );
+      expect(recomputeRequirementClassification).not.toHaveBeenCalled();
+    });
+
+    it("re-evaluates by type when a project switches back from labels", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue(
+        gitLabRow({
+          enabled: true,
+          mode: "label",
+          issueTypeIds: ["requirement"],
+        })
+      );
+
+      const res = await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          mode: "type",
+          issueTypeIds: ["incident"],
+        }),
+        params
+      );
+
+      expect(res.status).toBe(200);
+      expect(
+        mockTxUpdate.mock.calls[0][0].data.config.requirements.mode
+      ).toBeUndefined();
+      expect(reclassifyRequirementsForIntegration).toHaveBeenCalledWith(
+        42,
+        4,
+        ["incident"],
+        "type",
+        { tx: mockTx }
+      );
+    });
+
+    it("keeps the stored mode when a save names none", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue(
+        gitLabRow({
+          enabled: true,
+          mode: "label",
+          issueTypeIds: ["requirement"],
+        })
+      );
+
+      await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          issueTypeIds: ["requirement", "feature"],
+        }),
+        params
+      );
+
+      expect(mockTxUpdate.mock.calls[0][0].data.config.requirements.mode).toBe(
+        "label"
+      );
+      expect(reclassifyRequirementsForIntegration).toHaveBeenCalledWith(
+        42,
+        4,
+        ["requirement", "feature"],
+        "label",
+        { tx: mockTx }
+      );
+    });
+
+    it("leaves a save by type on the diff-based recompute", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue(
+        gitLabRow({ enabled: true, issueTypeIds: ["issue"] })
+      );
+
+      await PUT(
+        createRequest({
+          projectId: 42,
+          enabled: true,
+          mode: "type",
+          issueTypeIds: ["issue", "incident"],
+        }),
+        params
+      );
+
+      expect(recomputeRequirementClassification).toHaveBeenCalled();
+      expect(reclassifyRequirementsForIntegration).not.toHaveBeenCalled();
     });
   });
 

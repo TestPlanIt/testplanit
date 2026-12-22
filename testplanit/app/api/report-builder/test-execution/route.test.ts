@@ -10,9 +10,11 @@ vi.mock("~/utils/reportApiUtils", () => ({
 vi.mock("~/utils/reportUtils", () => ({
   createTestExecutionDimensionRegistry: vi.fn(() => ({})),
   createTestExecutionMetricRegistry: vi.fn(() => ({})),
+  createResultFieldMetricSource: vi.fn(),
 }));
 
 import { handleReportGET, handleReportPOST } from "~/utils/reportApiUtils";
+import { createResultFieldMetricSource } from "~/utils/reportUtils";
 import { GET, POST } from "./route";
 
 const createGETRequest = (params?: Record<string, string>): NextRequest => {
@@ -50,6 +52,9 @@ describe("GET /api/report-builder/test-execution", () => {
     expect(config.reportType).toBe("test-execution");
     expect(config.requiresProjectId).toBe(true);
     expect(config.requiresAdmin).toBe(false);
+    expect(config.createDynamicMetricSource).toBe(
+      createResultFieldMetricSource
+    );
   });
 
   it("returns dimensions and metrics from handleReportGET", async () => {

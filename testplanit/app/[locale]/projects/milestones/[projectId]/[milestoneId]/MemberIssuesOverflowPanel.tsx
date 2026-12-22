@@ -14,6 +14,8 @@ import type { MemberOverflowResponse } from "~/app/api/milestones/[milestoneId]/
 import { useMilestoneLiveStream } from "~/hooks/useMilestoneLiveStream";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { apiFetch } from "~/lib/basePath";
+import { providerDisplayName } from "~/lib/integrations/providerDisplayName";
+import { formatIssueStatus } from "~/utils/issueDisplayText";
 
 interface MemberIssuesOverflowPanelProps {
   milestoneId: number;
@@ -91,6 +93,7 @@ export function MemberIssuesOverflowPanel({
   }
 
   const { members, linkedCount, cap, overflowTotal } = data;
+  const provider = providerDisplayName(data.provider);
   const isTrueCapHit = linkedCount >= cap && overflowTotal > 0;
   const isDrift = !isTrueCapHit && overflowTotal > 0;
 
@@ -103,7 +106,7 @@ export function MemberIssuesOverflowPanel({
       );
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(body?.error || t("overflowImportError"));
+        throw new Error(body?.error || t("overflowImportError", { provider }));
       }
       toast.success(t("overflowImportSuccess"));
       // One immediate refetch in case the POST's own writes already landed
@@ -114,7 +117,9 @@ export function MemberIssuesOverflowPanel({
       onImported?.();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : t("overflowImportError")
+        err instanceof Error
+          ? err.message
+          : t("overflowImportError", { provider })
       );
     } finally {
       setIsImporting(false);
@@ -124,10 +129,10 @@ export function MemberIssuesOverflowPanel({
   return (
     <Card data-testid="member-issues-overflow-panel" className="border-warning">
       <CardHeader>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <AlertTriangle className="h-4 w-4 text-warning" />
-            {t("overflowTitle")}
+            {t("overflowTitle", { provider })}
           </CardTitle>
           {isTrueCapHit ? (
             <Badge
@@ -135,7 +140,7 @@ export function MemberIssuesOverflowPanel({
               className="border-warning bg-warning/15 text-foreground"
               data-testid="member-issues-overflow-capped-badge"
             >
-              {t("overflowCapped", { cap, overflowTotal })}
+              {t("overflowCapped", { cap, overflowTotal, provider })}
             </Badge>
           ) : isDrift ? (
             <Badge
@@ -143,7 +148,7 @@ export function MemberIssuesOverflowPanel({
               className="text-muted-foreground"
               data-testid="member-issues-overflow-drift-badge"
             >
-              {t("overflowMoreAvailable", { overflowTotal })}
+              {t("overflowMoreAvailable", { overflowTotal, provider })}
             </Badge>
           ) : null}
         </div>
@@ -152,12 +157,14 @@ export function MemberIssuesOverflowPanel({
         <Alert variant="default" className="border-warning">
           <div className="flex items-center gap-2">
             <PackageOpen className="h-4 w-4" />
-            <AlertDescription>{t("overflowDescription")}</AlertDescription>
+            <AlertDescription>
+              {t("overflowDescription", { provider })}
+            </AlertDescription>
           </div>
         </Alert>
 
         <ScrollArea className="max-h-[280px] rounded-md border">
-          <div className="p-3 space-y-2">
+          <div className="space-y-2 p-3">
             {members.map((member) => (
               <div
                 key={member.id}
@@ -165,21 +172,21 @@ export function MemberIssuesOverflowPanel({
                 className="flex items-center justify-between gap-2 rounded-md border p-2"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
                     {member.key && (
-                      <span className="text-xs text-muted-foreground shrink-0">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {"["}
                         {member.key}
                         {"]"}
                       </span>
                     )}
-                    <span className="text-sm font-medium truncate">
+                    <span className="truncate text-sm font-medium">
                       {member.title}
                     </span>
                   </div>
                   {member.status && (
                     <span className="text-xs text-muted-foreground">
-                      {member.status}
+                      {formatIssueStatus(member.status)}
                     </span>
                   )}
                 </div>

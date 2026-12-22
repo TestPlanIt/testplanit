@@ -33,6 +33,7 @@ import {
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
+import { completionStamp } from "~/utils/untestedStatus";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
 const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
@@ -228,10 +229,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       statusId: number;
       executedById: string;
       projectId: number;
-      // When true, the submitter has RESULTS.READ_SENSITIVE — drives the
-      // audit redaction's `viewerCanReadSensitive` flag. The webhook
-      // redaction is ALWAYS false regardless (D-13).
-      viewerCanReadSensitive?: boolean;
       // When true, the helper calls emitIterationResultRecorded inside
       // the same tx (mirrors the route's wiring). Default true so the
       // pre-existing tests' outbox-row presence is preserved.
@@ -242,7 +239,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
     auditRedactedValues: Record<string, unknown> | null;
     webhookRedactedValues: Record<string, unknown> | null;
   }> {
-    const viewerCanReadSensitive = args.viewerCanReadSensitive === true;
     const emitWebhook = args.emitWebhook !== false;
 
     const createdResult = await tx.testRunResults.create({
@@ -265,12 +261,26 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       select: { rowIndex: true, valuesJson: true },
     });
 
+    const allStatuses = await tx.status.findMany({
+      where: { isDeleted: false },
+      select: {
+        id: true,
+        systemName: true,
+        isSuccess: true,
+        isFailure: true,
+        isCompleted: true,
+        order: true,
+      },
+    });
+    const statusMap = new Map<number, RollupStatus>(
+      allStatuses.map((s: RollupStatus) => [s.id, s])
+    );
+
     await tx.testRunCaseIteration.update({
       where: { id: args.iterationId },
       data: {
         statusId: args.statusId,
-        isCompleted: true,
-        completedAt: new Date(),
+        ...completionStamp(statusMap.get(args.statusId)),
       },
     });
 
@@ -292,20 +302,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
         },
       },
     });
-    const allStatuses = await tx.status.findMany({
-      where: { isDeleted: false },
-      select: {
-        id: true,
-        systemName: true,
-        isSuccess: true,
-        isFailure: true,
-        isCompleted: true,
-        order: true,
-      },
-    });
-    const statusMap = new Map<number, RollupStatus>(
-      allStatuses.map((s: RollupStatus) => [s.id, s])
-    );
     const rollupStatusId = computeWorstOfStatus(
       iterations.map((it: any) => ({ statusId: it.statusId })),
       statusMap
@@ -358,11 +354,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       string,
       unknown
     >;
-    auditRedactedValues = redactValues(
-      iterValues,
-      paramSchema,
-      viewerCanReadSensitive
-    );
+    auditRedactedValues = redactValues(iterValues, paramSchema, false);
     webhookRedactedValues = redactValues(iterValues, paramSchema, false);
 
     if (emitWebhook) {
@@ -500,6 +492,258 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       expect(runCase.statusId).toBe(passed.id);
       expect(runCase.passedIterations).toBe(3);
       expect(runCase.failedIterations).toBe(0);
+    });
+  });
+
+  it("an iteration's completion follows the result it stands on: recorded, edited, deleted, imported", async () => {
+    const { baseDb, materializeIterations } = await importDeps();
+    const {
+      syncRunCaseStatusAfterResultEdit,
+      syncRunCaseStatusAfterResultRemoval,
+    } = await import("~/lib/services/runCaseStatusSync");
+    const { routeToIteration } =
+      await import("~/lib/services/junitIterationRouter");
+
+    await withRollback(baseDb, async (tx) => {
+      const fx = await seedFixture(tx);
+      await materializeIterations(fx.testRunId, tx);
+
+      const passed = await tx.status.findUnique({
+        where: { systemName: "passed" },
+      });
+      const untested = await tx.status.findUnique({
+        where: { systemName: "untested" },
+      });
+      const [first, second] = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fx.testRunCaseId },
+        orderBy: { rowIndex: "asc" },
+      });
+
+      const completion = (id: number) =>
+        tx.testRunCaseIteration.findUnique({
+          where: { id },
+          select: { statusId: true, isCompleted: true, completedAt: true },
+        });
+      const submit = (statusId: number) =>
+        submitOneIterationResult(tx, {
+          testRunId: fx.testRunId,
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+          statusId,
+          executedById: fx.creatorId,
+          projectId: fx.projectId,
+          emitWebhook: false,
+        });
+      const edit = async (resultId: number, statusId: number) => {
+        await tx.testRunResults.update({
+          where: { id: resultId },
+          data: { statusId },
+        });
+        await syncRunCaseStatusAfterResultEdit(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          resultId,
+          iterationId: first.id,
+          statusId,
+        });
+      };
+
+      // Recorded: a pass completes it, a reset (Untested) does not.
+      const pass = (await submit(passed.id)).createdResult;
+      expect(await completion(first.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      const reset = (await submit(untested.id)).createdResult;
+      expect(await completion(first.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+
+      // Edited: to a real status completes it, back to Untested does not.
+      await edit(reset.id, passed.id);
+      expect(await completion(first.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      await edit(reset.id, untested.id);
+      expect(await completion(first.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+
+      // Deleted: the iteration falls back to the pass, completed when that
+      // result was recorded.
+      await tx.testRunResults.update({
+        where: { id: reset.id },
+        data: { isDeleted: true },
+      });
+      await syncRunCaseStatusAfterResultRemoval(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        iterationId: first.id,
+      });
+      expect(await completion(first.id)).toEqual({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: pass.executedAt,
+      });
+
+      // Imported: a CI result completes its iteration like a manual one.
+      const allStatuses = await tx.status.findMany({
+        where: { isDeleted: false },
+      });
+      const statusMap = new Map<number, RollupStatus>(
+        allStatuses.map((s: RollupStatus) => [s.id, s])
+      );
+      const route = (statusId: number) =>
+        routeToIteration(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          iterationIndex: second.rowIndex + 1,
+          statusId,
+          statusMap,
+        });
+      await route(passed.id);
+      expect(await completion(second.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      await route(untested.id);
+      expect(await completion(second.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+    });
+  });
+
+  it("an iteration stays on its newest result when an older attempt is edited or a tester's result is deleted after CI reported it", async () => {
+    const { baseDb, materializeIterations } = await importDeps();
+    const {
+      syncRunCaseStatusAfterResultEdit,
+      syncRunCaseStatusAfterResultRemoval,
+    } = await import("~/lib/services/runCaseStatusSync");
+    const { routeToIteration } =
+      await import("~/lib/services/junitIterationRouter");
+
+    await withRollback(baseDb, async (tx) => {
+      const fx = await seedFixture(tx);
+      await materializeIterations(fx.testRunId, tx);
+
+      const byName = async (systemName: string) =>
+        tx.status.findUnique({ where: { systemName } });
+      const passed = await byName("passed");
+      const failed = await byName("failed");
+      const untested = await byName("untested");
+      const [first] = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fx.testRunCaseId },
+        orderBy: { rowIndex: "asc" },
+      });
+      const state = () =>
+        tx.testRunCaseIteration.findUnique({
+          where: { id: first.id },
+          select: { statusId: true, isCompleted: true, completedAt: true },
+        });
+      const t1 = new Date("2026-11-30T10:00:00Z");
+      const t2 = new Date("2026-11-30T11:00:00Z");
+      const t3 = new Date("2026-11-30T12:00:00Z");
+
+      // A tester records Failed, then Passed.
+      const recordAt = async (statusId: number, executedAt: Date) => {
+        const { createdResult } = await submitOneIterationResult(tx, {
+          testRunId: fx.testRunId,
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+          statusId,
+          executedById: fx.creatorId,
+          projectId: fx.projectId,
+          emitWebhook: false,
+        });
+        await tx.testRunResults.update({
+          where: { id: createdResult.id },
+          data: { executedAt },
+        });
+        return createdResult.id as number;
+      };
+      const older = await recordAt(failed.id, t1);
+      const newer = await recordAt(passed.id, t2);
+
+      // Editing the older attempt leaves the iteration on the newer one.
+      await tx.testRunResults.update({
+        where: { id: older },
+        data: { statusId: untested.id },
+      });
+      await syncRunCaseStatusAfterResultEdit(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        resultId: older,
+        iterationId: first.id,
+        statusId: untested.id,
+      });
+      expect(await state()).toEqual({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: t2,
+      });
+
+      // CI then reports the iteration Failed, as the import does: route the
+      // status and link the CI result to the iteration.
+      const suite = await tx.jUnitTestSuite.create({
+        data: {
+          name: "ci",
+          testRunId: fx.testRunId,
+          createdById: fx.creatorId,
+        },
+      });
+      const ciResult = await tx.jUnitTestResult.create({
+        data: {
+          type: "FAILURE",
+          repositoryCaseId: fx.repositoryCaseId,
+          testSuiteId: suite.id,
+          createdById: fx.creatorId,
+          statusId: failed.id,
+          createdAt: t3,
+        },
+      });
+      const allStatuses = await tx.status.findMany({
+        where: { isDeleted: false },
+      });
+      const { iterationId } = await routeToIteration(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        iterationIndex: first.rowIndex + 1,
+        statusId: failed.id,
+        statusMap: new Map<number, RollupStatus>(
+          allStatuses.map((st: RollupStatus) => [st.id, st])
+        ),
+      });
+      await tx.jUnitTestResult.update({
+        where: { id: ciResult.id },
+        data: { iterationId },
+      });
+
+      // Deleting the tester's results keeps the CI status.
+      for (const resultId of [newer, older]) {
+        await tx.testRunResults.update({
+          where: { id: resultId },
+          data: { isDeleted: true },
+        });
+        await syncRunCaseStatusAfterResultRemoval(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+        });
+        expect(await state()).toEqual({
+          statusId: failed.id,
+          isCompleted: true,
+          completedAt: t3,
+        });
+      }
+      const runCase = await tx.testRunCases.findUnique({
+        where: { id: fx.testRunCaseId },
+        select: { statusId: true, failedIterations: true },
+      });
+      expect(runCase).toEqual({ statusId: failed.id, failedIterations: 1 });
     });
   });
 
@@ -692,7 +936,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
     });
   });
 
-  it("INT-04 D-13: webhookRedactedValues uses viewerCanReadSensitive=false even when submitter has READ_SENSITIVE — audit and webhook redactions diverge for sensitive params", async () => {
+  it("masks sensitive values in the audit entry and in the webhook payload, whoever submits", async () => {
     const { baseDb, materializeIterations } = await importDeps();
     await withRollback(baseDb, async (tx) => {
       const fx = await seedFixture(tx);
@@ -710,7 +954,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
         password: "p1",
       });
 
-      // Submitter has READ_SENSITIVE — drives audit redaction's flag true.
+      // The submitter's own grant makes no difference to what is stored.
       const { auditRedactedValues, webhookRedactedValues } =
         await submitOneIterationResult(tx, {
           testRunId: fx.testRunId,
@@ -719,25 +963,18 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
           statusId: passed.id,
           executedById: fx.creatorId,
           projectId: fx.projectId,
-          viewerCanReadSensitive: true,
           emitWebhook: true,
         });
 
-      // (a) Audit retains cleartext (viewer has the permission).
+      // The audit entry is read later by people without the grant.
       expect(auditRedactedValues).toMatchObject({
         username: "alice",
-        password: "p1",
+        password: "[REDACTED]",
       });
-      // (b) Webhook redacts sensitive param regardless of viewer permission.
       expect(webhookRedactedValues).toMatchObject({
         username: "alice",
         password: "[REDACTED]",
       });
-      // (c) The two structures differ for the sensitive key — proves
-      //     the redactions are computed independently.
-      expect(webhookRedactedValues!.password).not.toBe(
-        auditRedactedValues!.password
-      );
 
       // The outbox row stores the webhook (NOT audit) redaction.
       const outboxRows = await tx.webhookOutboxEvent.findMany({

@@ -152,6 +152,9 @@ export function reconcileColumnOrder(
   return result;
 }
 
+/** Stacking level of pinned cells in the paged `<table>` engine. */
+export const PINNED_CELL_Z_INDEX = 21;
+
 /**
  * Sticky-column CSS for the paged `<table>` engine. Carries the column's
  * width/min/max (a `<td>` needs them inline under `table-fixed`) and a z-index
@@ -185,7 +188,7 @@ export const getCommonPinningStyles = <TData extends RowData>(
     width: column.getSize(),
     maxWidth: column.columnDef.maxSize,
     minWidth: column.columnDef.minSize,
-    zIndex: isPinned ? 21 : 0,
+    zIndex: isPinned ? PINNED_CELL_Z_INDEX : 0,
   };
 };
 
@@ -519,7 +522,7 @@ export function resolveGroupableCellContent<TData extends RowData>(
               an expandable parent row are the same gesture and must not look
               like two different ones. */}
           <span
-            className="inline-flex items-center justify-center w-4 transition-transform duration-200"
+            className="inline-flex w-4 items-center justify-center transition-transform duration-200"
             style={{
               transform: row.getIsExpanded() ? "rotate(90deg)" : "rotate(0deg)",
             }}

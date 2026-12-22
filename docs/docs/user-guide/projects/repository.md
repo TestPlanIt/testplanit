@@ -28,7 +28,7 @@ You will see:
 * **Add Folder:** Click the "Add Folder" button (usually near the top of the folder tree).
 * **Add Case:** Click the "Add Case" button for manual test case creation (see [Add Test Case](./repository-add-case.md)).
 * **Generate Test Cases:** Click the "Generate Test Cases" button (sparkles icon) to use AI-powered generation from issues or requirements (requires [LLM Integration](../llm-integrations.md)).
-* **Import Cases:** Click the "Import Cases" button to bulk import test cases from CSV files.
+* **Import Test Cases:** Click the "Import Test Cases" button to bulk import test cases from a CSV file, a Markdown file, or a TestRail XML export. See [Import & Export](../../import-export.md).
 
 ## Editing and Organizing
 
@@ -65,11 +65,11 @@ The page features a resizable two-panel layout:
     * **Breadcrumbs (Folder View Only)**: Shows the path to the currently selected folder. Next to the breadcrumb, a **Show all descendants** toggle (folder-down icon) lets you view test cases from the selected folder and all of its nested subfolders in a single list. When enabled, each test case row displays a folder badge showing which subfolder it belongs to, with a tooltip showing the full folder path. All existing sorting, filtering, and bulk actions work on the aggregated list.
     * **Add Case Button**: Allows adding a new test case using a detailed modal (`AddCaseModal`).
     * **Generate Test Cases Button**: Opens the AI generation wizard (sparkles icon, requires [LLM Integration](../llm-integrations.md)).
-    * **Import Cases Button**: Opens the CSV import wizard for bulk test case creation.
+    * **Import Test Cases Button**: Opens the import wizard for bulk test case creation from a CSV file, a Markdown file, or a TestRail XML export.
     * **Filter Bar**: The active filters, shown as chips directly above the table, alongside the **Add Filter** button and **Clear All**. See [Views & Filtering](#views--filtering).
     * **Filter Cases Box**: A **Filter cases...** box that narrows the list to the cases whose name contains what you type. It applies on top of the folder scope, the grouping axis and every filter chip. See [Searching](#searching).
     * **Column Selection**: Choose which columns are visible in the table using the **Columns** control. Your selection is remembered automatically — it is saved in your browser and scoped to this project's repository, so the columns you pick are still there the next time you open it.
-    * **Pagination**: Controls for navigating through pages of test cases.
+    * **Pagination**: Controls for navigating through pages of test cases. The page size **All** lists every matching case in one continuous list: more cases load as you scroll, and the count beside the control shows how many are loaded so far (for example `1-200 of 10,000`).
     * **Test Case Table (`DataTable`)**: Displays the list of test cases based on the current selection/filters. Supports:
         * **Sorting via the column header menu**: Each column header opens a menu with **Sort ascending**, **Sort descending**, **Manual sort** (clears the sort), and **Hide column**. The active sort column shows a faint tint plus a directional accent bar — along the top edge when sorted ascending, the bottom edge when descending. The sort column and direction are remembered per project.
         * **Reordering and resizing columns**: Drag a header by its grip to reorder columns, or drag a header's right edge to resize it. The pinned checkbox, Name, and Actions columns stay in place. Column order and width are remembered per project alongside your visibility choices.
@@ -201,7 +201,7 @@ The first time you open a run's case list, an **Assigned to me** filter is appli
 
 The main table displays the following information for each test case:
 
-* **Checkbox**: For selecting multiple cases for bulk actions (like [bulk editing](#bulk-editing-test-cases), adding to a test run or deleting).
+* **Checkbox**: For selecting multiple cases for bulk actions (like [bulk editing](#bulk-editing-test-cases), adding to a test run or deleting). The header checkbox selects the cases loaded so far (the current page, or the loaded part of an **All** list). When they are all selected and more cases match, a notice beside the **Columns** control says so and offers to select all matches: every case that matches the current folder, filters and search. Once they are selected, the notice says that all matches are selected. **Shift+click** on the header checkbox selects all matches in one step. Where cases are picked for a test run, selecting all matches adds them to the cases already picked in other folders.
 * **Name**: The title of the test case. Each row shows a type icon — robot for automated cases, checklist for manual cases — followed by a stacked-squares badge when the case is [parameterized](./parameterized-test-cases.md). Clicking the name opens the [Test Case Details](./repository-case-details.mdx) panel beside the list.
 * **Template**: The template used by the test case.
 * **State**: The current workflow state of the test case.
@@ -227,6 +227,8 @@ Your column layout — which columns are visible, the order they appear in, and 
 Select cases with their checkboxes and choose **Bulk Edit** to change them together. The dialog lists the standard fields and the fields of the cases' templates. Tick the checkbox beside a field to edit it; fields you leave unticked are not changed. Saving records a new version of every selected case.
 
 A field whose value differs between the selected cases shows `<various>` until you tick it.
+
+Up to 50,000 cases can be edited at once. The dialog's footer also offers **Delete**, which moves every selected case to the trash after a confirmation, and **Copy / Move**, which opens [Copy/Move](../../copy-move-test-cases.md) for the selected cases.
 
 Text fields offer two modes:
 
@@ -265,7 +267,7 @@ The drag grips stay visible when the table is sorted by another column, so you c
 
 ### Moving Test Cases to a Folder
 
-Drag one or more test cases from the table and drop them onto a folder in the folder tree. When you release, a small popover appears with three options:
+Drag one or more test cases from the table and drop them onto a folder in the folder tree. Dragging a selected case takes every selected case with it, up to 50,000 at once. When you release, a small popover appears with three options:
 
 * **Cancel** — discards the drop and leaves all cases in place.
 * **Move** — transfers the cases to the target folder. Version history and comments are preserved.

@@ -226,8 +226,9 @@ test.describe("Parameterized run — UI execution loop (record / override / skip
         where: { testRunCaseId, rowIndex },
         select: {
           isCompleted: true,
+          completedAt: true,
           valuesJson: true,
-          status: { select: { isSuccess: true } },
+          status: { select: { isSuccess: true, systemName: true } },
         },
       });
     const pollRow = (
@@ -348,6 +349,66 @@ test.describe("Parameterized run — UI execution loop (record / override / skip
         },
         { rowIndex: 2, completed: true, success: false, env: "prod" },
       ]);
+    });
+
+    await test.step("Reset iteration 1 — its result goes to the trash, it returns to Pending and leaves the count", async () => {
+      const count = page.getByTestId("iteration-sidebar-count");
+      await expect(count).toHaveText("3/3");
+
+      await activateIteration(0, "qa");
+      await page.getByTestId("iteration-header-menu-trigger").click();
+      await page.getByTestId("iteration-header-menu-reset").click();
+      await pollRow(
+        0,
+        (r) =>
+          r?.status === null &&
+          r?.isCompleted === false &&
+          r?.completedAt === null
+      );
+      await expect(count).toHaveText("2/3");
+
+      const first = await db.testRunCaseIteration.findFirst({
+        where: { testRunCaseId, rowIndex: 0 },
+        select: { id: true },
+      });
+      const results = await db.testRunResults.findMany({
+        where: { iterationId: first!.id },
+        select: { isDeleted: true },
+      });
+      expect(results.length).toBeGreaterThan(0);
+      expect(results.every((r) => r.isDeleted)).toBe(true);
+
+      // With nothing recorded on it, there is nothing left to reset.
+      await page.getByTestId("iteration-header-menu-trigger").click();
+      await expect(
+        page.getByTestId("iteration-header-menu-override-values")
+      ).toBeVisible();
+      await expect(page.getByTestId("iteration-header-menu-reset")).toHaveCount(
+        0
+      );
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("Reset the other two — the case header turns Pending without a reload", async () => {
+      const caseStatus = page.getByTestId("case-status-readonly");
+      await expect(caseStatus).not.toContainText("Pending");
+      for (const [rowIndex, env] of [
+        [1, "staging-override"],
+        [2, "prod"],
+      ] as const) {
+        await activateIteration(rowIndex, env);
+        await expect(async () => {
+          await page.getByTestId("iteration-header-menu-trigger").click();
+          await page
+            .getByTestId("iteration-header-menu-reset")
+            .click({ timeout: 3_000 });
+        }).toPass({ timeout: 30_000 });
+        await pollRow(rowIndex, (r) => r?.status === null);
+      }
+      await expect(page.getByTestId("iteration-sidebar-count")).toHaveText(
+        "0/3"
+      );
+      await expect(caseStatus).toContainText("Pending");
     });
 
     await test.step("Assert the parameter rolls up into the Iteration Matrix CSV export", async () => {

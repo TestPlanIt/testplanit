@@ -300,7 +300,7 @@ export function MintDialog({ open, onOpenChange, onSuccess }: MintDialogProps) {
                 <code
                   id="scim-mint-dialog-reveal-token"
                   data-testid="scim-mint-dialog-reveal-token"
-                  className="grow break-all font-mono text-sm bg-muted px-2 py-1 rounded"
+                  className="grow rounded bg-muted px-2 py-1 font-mono text-sm break-all"
                 >
                   {mintedToken.plaintext}
                 </code>
@@ -359,7 +359,7 @@ export function MintDialog({ open, onOpenChange, onSuccess }: MintDialogProps) {
                     <FormLabel className="flex items-center">
                       {t("nameLabel")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     </FormLabel>
                     <FormControl>
@@ -384,7 +384,7 @@ export function MintDialog({ open, onOpenChange, onSuccess }: MintDialogProps) {
                     <FormLabel className="flex items-center">
                       {t("idpLabel")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     </FormLabel>
                     <Select
@@ -418,7 +418,7 @@ export function MintDialog({ open, onOpenChange, onSuccess }: MintDialogProps) {
                     <FormLabel className="flex items-center">
                       {t("expiresLabel")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     </FormLabel>
                     <Select

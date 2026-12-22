@@ -14,6 +14,7 @@ import type {
   SettingsWithCapabilities,
 } from "../types";
 import { isCloudMetadataHostname } from "~/lib/utils/ssrf";
+import { fetchLongRunning } from "../longRunningFetch";
 
 /**
  * Validates an adapter base URL at construction time: http(s) only and no
@@ -347,10 +348,13 @@ export abstract class BaseLlmAdapter {
   }
 
   /**
-   * Fetch wrapper that disables Node.js undici's default 5-minute body timeout.
-   * Use this for LLM chat calls that may take longer than 5 minutes (e.g., large
-   * prompts on slow local models). The AbortSignal timeout controls the actual
-   * timeout instead of undici's internal bodyTimeout.
+   * Fetch for LLM chat calls, with the same URL checks as safeFetch.
+   *
+   * Node's fetch gives up when a response sends no headers, or no further
+   * body data, for 5 minutes. This raises that to 30 minutes, so a large
+   * prompt on a slow local model can finish. The caller's AbortSignal still
+   * sets the overall limit, and a stream that goes silent is still cut off,
+   * after 30 minutes.
    */
   protected async safeFetchLongRunning(
     url: string,
@@ -367,13 +371,7 @@ export abstract class BaseLlmAdapter {
       throw new Error(`Requests to ${h} are not allowed`);
     }
 
-    // Use the global fetch directly. Node.js 22+ bundles undici internally;
-    // creating a per-request undici.Agent causes dispatcher version-mismatch
-    // issues between the project's undici package and Node's built-in undici,
-    // which can cause requests to hang. The AbortSignal passed by the caller
-    // controls the actual timeout and takes precedence over undici's default
-    // 300s body timeout, so no custom dispatcher is needed.
-    return fetch(parsed.href, init);
+    return fetchLongRunning(parsed.href, init);
   }
 
   /**

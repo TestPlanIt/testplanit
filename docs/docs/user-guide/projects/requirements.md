@@ -12,9 +12,11 @@ The Requirements page gives a project a tree of what the system should do. Requi
 
 Requirements is off by default. Two independent settings control it — one classifies which tracker issues count as requirements, the other turns the feature on for the project. Neither implies the other:
 
-1. **Classify requirement types** (for tracker-synced requirements). On **Project Settings → Issue Integrations**, the **Requirement Sync** section lets you choose which tracker issue types count as requirements. Turn on **Enable requirement classification**, pick the issue types (for example Epic, Story, or a custom Requirement type), and save. Before you save, the section previews the impact — how many existing issues will become requirements, or stop being requirements — and notes that re-adding a type restores the classification; nothing is deleted. The section appears for Jira, Azure DevOps, GitLab, Redmine, MantisBT, ClickUp, GitHub, and Gitea integrations.
+1. **Classify requirement types** (for tracker-synced requirements). On **Project Settings → Issue Integrations**, the **Requirement Sync** section lets you choose which tracker issue types count as requirements. Turn on **Enable requirement classification**, pick the issue types (for example Epic, Story, or a custom Requirement type), and save. Before you save, the section previews the impact — how many existing issues will become requirements, or stop being requirements — and notes that re-adding a type restores the classification; nothing is deleted. The section appears for Azure DevOps, ClickUp, Gitea, GitHub, GitLab, Jira, MantisBT, OpenProject, and Redmine integrations.
 
    **GitHub and Gitea classify by label.** Neither tracker has issue types, so for a GitHub or Gitea integration the section selects repository **labels** instead (for Gitea, organization labels on an org-owned repository are included): an issue counts as a requirement while it carries at least one selected label, and stops being one when it carries none of them. Because labels live on the issue rather than in a type field, the section describes the effect of a label change instead of previewing exact counts. Simple URL integrations don't support requirement classification.
+
+   **GitLab classifies by issue type or by label.** For a GitLab integration the section has a **Classify by** choice. **Issue types** offers GitLab's types (Issue, Incident, and Task where the instance has it). **Labels** selects project and group labels instead, with the same rule as for GitHub and Gitea: an issue counts as a requirement while it carries at least one selected label.
 2. **Enable requirements for the project.** On **Project Settings → Advanced**, turn on **Enable requirements**.
 
 Classification alone shows nothing: until the project toggle is on there is no Requirements area at all, and a direct link to the page shows **Requirements Aren't Enabled**. The project toggle alone shows an empty tree: you can author requirements natively, but nothing arrives from the tracker until requirement types are classified.
@@ -60,7 +62,7 @@ The available columns:
 Above the table:
 
 * A **Search requirements...** box narrows the tree to requirements whose name matches. Matches keep their ancestors visible (and, while only the text filter is active, their descendants too), so you always see where a match sits in the tree.
-* Three filter dropdowns — **All coverage** (Uncovered, Has untested cases, or a specific result status), **All statuses**, and **All sources** (**Manual**, **Synced**, **Detached**). Active filters intersect with each other and with the search text.
+* Three filter dropdowns — **All coverage** (Uncovered, Has untested cases, or a specific result status), **All statuses**, and **All sources** (**Manual**, **Synced**, **Detached**). Active filters intersect with each other and with the search text. When the list is narrow, all its filters open from one **Filters** button, which shows how many are set.
 * The **Columns** control chooses which columns are visible; your choice is remembered.
 
 Column headers sort the list; the default order is by name.

@@ -122,6 +122,22 @@ function sanitizeJqlIssueTypeIds(ids: string[]): string[] {
 /**
  * Jira integration adapter implementing OAuth authentication
  */
+/**
+ * The project of a Jira issue: from its `project` field when the request
+ * asked for it, else from the issue key, which starts with the project key.
+ */
+function jiraProjectOf(jiraIssue: any): { id?: string; key?: string } {
+  const project = jiraIssue.fields?.project;
+  const keyFromIssue =
+    typeof jiraIssue.key === "string" && /-\d+$/.test(jiraIssue.key)
+      ? jiraIssue.key.replace(/-\d+$/, "")
+      : undefined;
+  return {
+    id: project?.id != null ? String(project.id) : undefined,
+    key: typeof project?.key === "string" ? project.key : keyFromIssue,
+  };
+}
+
 export class JiraAdapter extends BaseAdapter {
   public supportsOAuth = true;
 
@@ -997,7 +1013,7 @@ export class JiraAdapter extends BaseAdapter {
     // Explicitly request all fields we need, including issuetype with iconUrl
     const params = new URLSearchParams({
       fields: [
-        "summary,description,status,priority,issuetype,assignee,reporter,labels,created,updated,parent",
+        "summary,description,status,priority,issuetype,assignee,reporter,labels,created,updated,project,parent",
         ...(epicLinkFieldId ? [epicLinkFieldId] : []),
       ].join(","),
       // Server/Data Center stores descriptions as Jira Wiki Markup strings;
@@ -2029,6 +2045,7 @@ export class JiraAdapter extends BaseAdapter {
         fields.parent && fields.parent.id
           ? { id: String(fields.parent.id), key: fields.parent.key }
           : this.epicLinkRef(fields, epicLinkFieldId),
+      project: jiraProjectOf(jiraIssue),
       createdAt: new Date(fields.created),
       updatedAt: new Date(fields.updated),
       // Prefer the canonical site base. Under OAuth, jiraIssue.self points at

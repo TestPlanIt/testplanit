@@ -10,7 +10,7 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanUseIntegration: vi.fn(),
+  externalProjectScope: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -29,10 +29,24 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import { externalProjectScope } from "~/lib/services/projectAccess";
+
+// A system admin's scope: every external project.
+const anyExternalProject = {
+  unrestricted: true,
+  refs: new Set<string>(),
+  defaultRef: null as string | null,
+};
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
+
+// A project member's scope: the external projects their projects link.
+const linkedOnly = (defaultRef: string | null = null) => ({
+  unrestricted: false,
+  refs: new Set(["PROJ", "10001"]),
+  defaultRef,
+});
 
 function call(id: string, query = "?query=al&projectKey=PROJ") {
   const request = new NextRequest(
@@ -56,7 +70,7 @@ describe("GET /api/integrations/[id]/search-users", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(userCanUseIntegration).mockResolvedValue(true);
+    vi.mocked(externalProjectScope).mockResolvedValue(anyExternalProject);
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(getServerSession).mockResolvedValue({
       user: { id: "user-1" },
@@ -70,12 +84,12 @@ describe("GET /api/integrations/[id]/search-users", () => {
   });
 
   it("answers 404 to a caller who can open no project that uses the integration", async () => {
-    vi.mocked(userCanUseIntegration).mockResolvedValue(false);
+    vi.mocked(externalProjectScope).mockResolvedValue(null);
 
     const response = await call("7");
 
     expect(response.status).toBe(404);
-    expect(vi.mocked(userCanUseIntegration).mock.calls[0][1]).toBe(7);
+    expect(vi.mocked(externalProjectScope).mock.calls[0][1]).toBe(7);
     expect(getAdapter).not.toHaveBeenCalled();
   });
 
@@ -155,5 +169,57 @@ describe("GET /api/integrations/[id]/search-users", () => {
 
     expect(response.status).toBe(500);
     expect(data.requiresAuth).toBeUndefined();
+  });
+
+  describe("external projects a member may ask about", () => {
+    beforeEach(() => {
+      vi.mocked(externalProjectScope).mockResolvedValue(linkedOnly());
+    });
+
+    it("searches the users of a linked external project", async () => {
+      const response = await call("7");
+
+      expect(response.status).toBe(200);
+      expect(searchUsers).toHaveBeenCalledWith("al", "PROJ", 0, 50);
+    });
+
+    it("refuses an external project no project of theirs links, before any tracker call", async () => {
+      const response = await call("7", "?query=al&projectKey=OTHER");
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
+
+    it("refuses it on an OAuth integration too when the authorization would be borrowed", async () => {
+      useIntegration("OAUTH2");
+      vi.mocked(baseDb.userIntegrationAuth.findFirst).mockResolvedValue(null);
+
+      const response = await call("7", "?query=al&projectKey=OTHER");
+
+      expect(response.status).toBe(403);
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
+
+    it("leaves a search on the user's own authorization to the tracker", async () => {
+      useIntegration("OAUTH2");
+      vi.mocked(baseDb.userIntegrationAuth.findFirst).mockResolvedValue({
+        id: "auth-1",
+      } as any);
+
+      const response = await call("7", "?query=al&projectKey=OTHER");
+
+      expect(response.status).toBe(200);
+      expect(getAdapter).toHaveBeenCalledWith("7", undefined, "user-1");
+    });
+
+    it("still searches when the request names no external project", async () => {
+      const response = await call("7", "?query=al");
+
+      expect(response.status).toBe(200);
+      expect(searchUsers).toHaveBeenCalledWith("al", undefined, 0, 50);
+    });
   });
 });

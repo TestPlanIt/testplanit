@@ -649,7 +649,7 @@ describe("POST /api/projects/[projectId]/cases/query — idsOnly", () => {
 
     expect(body).toEqual({ ids: [3, 1], totalCount: 2 });
     expect(casesFindManyMock.mock.calls[0][0]).toMatchObject({
-      orderBy: { name: "asc" },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
       select: { id: true },
     });
     expect(casesCountMock).not.toHaveBeenCalled();
@@ -1067,7 +1067,7 @@ describe("POST /api/projects/[projectId]/cases/query — run mode relevance + id
       totalCount: 3,
     });
     expect(runCasesFindManyMock.mock.calls[0][0]).toMatchObject({
-      orderBy: { order: "asc" },
+      orderBy: [{ order: "asc" }, { id: "asc" }],
       select: { id: true, repositoryCaseId: true },
     });
     expect(runCasesCountMock).not.toHaveBeenCalled();

@@ -61,6 +61,7 @@ import {
   formatIssueDisplayText,
   resolveRequirementDisplayPriority,
   resolveRequirementDisplayStatus,
+  shortIssueDisplayText,
 } from "~/utils/issueDisplayText";
 import { IssueTypeIcon } from "~/utils/issueTypeIcons";
 import { RequirementProvenanceBadge } from "./RequirementProvenanceBadge";
@@ -117,6 +118,29 @@ export function requirementNestingGuideOffset(depth: number): number | null {
   );
 }
 
+/** The row-actions column, pinned over the end of a narrow list. */
+const ACTIONS_COLUMN_WIDTH = 64;
+
+/**
+ * How wide a name can be before it runs under the pinned actions column. The
+ * name column itself is wider than a narrow list, so its own width does not
+ * say where the text stops being visible. Resolves against the list, which is
+ * the size container.
+ */
+function visibleNameWidth(depth: number): string {
+  const typeIcon = 16;
+  const textStart =
+    NAME_CELL.cellPaddingInline +
+    depth * NAME_CELL.indentPerDepth +
+    NAME_CELL.dragHandle +
+    NAME_CELL.chevron +
+    typeIcon +
+    3 * NAME_CELL.gap +
+    // The nesting guide's own slot and gap.
+    (depth > 0 ? 2 * NAME_CELL.gap : 0);
+  return `max(6rem, calc(100cqw - ${textStart + ACTIONS_COLUMN_WIDTH + NAME_CELL.gap}px))`;
+}
+
 /**
  * The eight columns the tree-table renders through (D-03a, extended by UAT
  * gaps 5/6, plus D-17's Priority column). Deliberately NOT ported from
@@ -159,6 +183,9 @@ interface UseRequirementsListColumnsArgs {
   projectId: number;
   canAddEdit: boolean;
   isFiltering: boolean;
+  /** The list is narrow: names drop the repository from their key and wrap to
+   *  two lines inside the part of the column that is in view. */
+  isNarrow?: boolean;
   normalizedFilter: string;
   coverage: RequirementCoverageResponse | undefined;
   /**
@@ -213,6 +240,7 @@ export function useRequirementsListColumns({
   projectId,
   canAddEdit,
   isFiltering,
+  isNarrow = false,
   normalizedFilter,
   coverage,
   // `descendantIdsByRequirementId` is intentionally NOT destructured here --
@@ -270,6 +298,7 @@ export function useRequirementsListColumns({
             requirement={row.original}
             canAddEdit={canAddEdit}
             isFiltering={isFiltering}
+            isNarrow={isNarrow}
             normalizedFilter={normalizedFilter}
             isExpanded={expandedByIssueId[row.original.id] === true}
             onToggleExpand={onToggleExpand}
@@ -506,7 +535,7 @@ export function useRequirementsListColumns({
         maxSize: 200,
         cell: ({ row }) => (
           <div
-            className="whitespace-nowrap text-sm"
+            className="text-sm whitespace-nowrap"
             data-testid={`requirement-createdAt-cell-${row.original.id}`}
           >
             <DateFormatter
@@ -540,7 +569,7 @@ export function useRequirementsListColumns({
         enableResizing: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 64,
+        size: ACTIONS_COLUMN_WIDTH,
         minSize: 56,
         maxSize: 100,
         cell: ({ row }) => (
@@ -572,6 +601,7 @@ export function useRequirementsListColumns({
     projectId,
     canAddEdit,
     isFiltering,
+    isNarrow,
     normalizedFilter,
     coverage,
     expandedByIssueId,
@@ -779,7 +809,7 @@ function RequirementCoveringCasesCell({
                 <span
                   className={cn(
                     badgeVariants({ variant: "outline" }),
-                    "gap-1 whitespace-nowrap text-xs"
+                    "gap-1 text-xs whitespace-nowrap"
                   )}
                 >
                   {`+${otherProjectCount}`}
@@ -848,7 +878,7 @@ function CoveringCasesPopover({
           data-testid={triggerTestId}
           className={cn(
             badgeVariants({ variant: triggerVariant }),
-            "gap-1 whitespace-nowrap text-xs"
+            "gap-1 text-xs whitespace-nowrap"
           )}
         >
           <ListChecks className="h-4 w-4" />
@@ -907,6 +937,7 @@ interface RequirementNameCellProps {
   requirement: RequirementRow;
   canAddEdit: boolean;
   isFiltering: boolean;
+  isNarrow: boolean;
   normalizedFilter: string;
   isExpanded: boolean;
   onToggleExpand: (issueId: number) => void;
@@ -929,6 +960,7 @@ function RequirementNameCell({
   requirement,
   canAddEdit,
   isFiltering,
+  isNarrow,
   normalizedFilter,
   isExpanded,
   onToggleExpand,
@@ -938,6 +970,9 @@ function RequirementNameCell({
 }: RequirementNameCellProps) {
   const t = useTranslations();
   const label = formatIssueDisplayText(requirement);
+  // A search can match the repository, so its results keep the full key.
+  const visibleLabel =
+    isNarrow && !isFiltering ? shortIssueDisplayText(requirement) : label;
 
   // Single source of truth for "can this row be dragged": the grip handle,
   // `canDrag`, and the tooltip below all derive from this exact expression
@@ -986,7 +1021,7 @@ function RequirementNameCell({
         // cell's content in its own `flex-1 truncate` div, which sizes to the
         // content, so a full-bleed rule would need a second shared-component
         // change to earn ~20px of height it does not need.
-        "relative flex min-w-0 items-center gap-1 cursor-pointer",
+        "relative flex min-w-0 cursor-pointer items-center gap-1",
         isDragging && "opacity-30"
       )}
       style={{
@@ -1069,9 +1104,22 @@ function RequirementNameCell({
       />
       {/* `flex-auto`, never `flex-1` -- this repo's recorded trap:
           `flex-1`'s zero basis disables every sibling's shrink weight. */}
-      <span className="min-w-0 flex-auto truncate text-sm" title={label}>
+      <span
+        className={cn(
+          "min-w-0 flex-auto",
+          isNarrow
+            ? "line-clamp-2 text-xs wrap-anywhere whitespace-normal"
+            : "truncate text-sm"
+        )}
+        style={
+          isNarrow
+            ? { maxWidth: visibleNameWidth(requirement.depth) }
+            : undefined
+        }
+        title={label}
+      >
         <HighlightedMatch
-          text={label}
+          text={visibleLabel}
           query={normalizedFilter}
           testId="requirement-filter-match"
         />

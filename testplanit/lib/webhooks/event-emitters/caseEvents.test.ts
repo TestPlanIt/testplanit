@@ -5,6 +5,7 @@ import {
   emitCaseDeleted,
   emitCaseFieldValueChanged,
   emitCaseUpdated,
+  emitCasesUpdated,
 } from "./caseEvents";
 
 /**
@@ -21,12 +22,21 @@ vi.mock("~/lib/webhooks/events", () => ({
       eventId: "evt_xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx",
       outboxRowId: "row_1",
     })),
+    emitMany: vi.fn(async (_eventName: string, payloads: unknown[]) =>
+      payloads.map((_, index) => ({
+        eventId: `evt_${index}`,
+        outboxRowId: `row_${index}`,
+      }))
+    ),
   },
 }));
 
 import { webhookEvents } from "~/lib/webhooks/events";
 
 const emitMock = webhookEvents.emit as unknown as ReturnType<typeof vi.fn>;
+const emitManyMock = webhookEvents.emitMany as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 const baseCase = {
   id: 11,
@@ -166,6 +176,108 @@ describe("emitCaseUpdated — resolved changes", () => {
       fkTx as never
     );
     expect(emitMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("emitCasesUpdated", () => {
+  beforeEach(() => {
+    emitMock.mockClear();
+    emitManyMock.mockClear();
+  });
+
+  const folderNames: Record<number, string> = {
+    40: "Smoke",
+    41: "Regression",
+    50: "Archive",
+  };
+  const moveTx = () => ({
+    repositoryFolders: {
+      findUnique: vi.fn(async ({ where: { id } }: any) => ({
+        name: folderNames[id],
+      })),
+    },
+    appConfig: appConfigStub(),
+  });
+  const moved = (id: number, from: number, to: number) => ({
+    before: { ...baseCase, id, name: `Case ${id}`, folderId: from },
+    after: { ...baseCase, id, name: `Case ${id}`, folderId: to },
+  });
+
+  it("writes one event per changed case, together", async () => {
+    const tx = moveTx();
+
+    const written = await emitCasesUpdated(
+      [moved(1, 40, 50), moved(2, 41, 50), moved(3, 40, 50)],
+      tx as never
+    );
+
+    expect(written).toBe(3);
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(emitManyMock).toHaveBeenCalledTimes(1);
+    const [eventName, payloads, opts] = emitManyMock.mock.calls[0];
+    expect(eventName).toBe("case.updated");
+    expect(opts.projectId).toBe(7);
+    expect(opts.tx).toBe(tx);
+    expect(
+      (payloads as any[]).map((payload) => [payload.id, payload.changes])
+    ).toEqual([
+      [1, [{ label: "Folder", from: "Smoke", to: "Archive", color: null }]],
+      [
+        2,
+        [{ label: "Folder", from: "Regression", to: "Archive", color: null }],
+      ],
+      [3, [{ label: "Folder", from: "Smoke", to: "Archive", color: null }]],
+    ]);
+  });
+
+  it("sends the payload emitCaseUpdated sends for the same change", async () => {
+    const change = moved(1, 40, 50);
+
+    await emitCaseUpdated(change.before, change.after, moveTx() as never);
+    await emitCasesUpdated([change], moveTx() as never);
+
+    const single = emitMock.mock.calls[0][1];
+    const [batched] = emitManyMock.mock.calls[0][1] as unknown[];
+    expect(batched).toEqual(single);
+  });
+
+  it("reads each folder once, however many cases share it", async () => {
+    const tx = moveTx();
+
+    await emitCasesUpdated(
+      Array.from({ length: 500 }, (_, index) =>
+        moved(index + 1, index % 2 === 0 ? 40 : 41, 50)
+      ),
+      tx as never
+    );
+
+    expect(tx.repositoryFolders.findUnique).toHaveBeenCalledTimes(3);
+    // The record key settings: two rows, read once for the project.
+    expect(tx.appConfig.findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves out a case whose change is not worth an event", async () => {
+    const written = await emitCasesUpdated(
+      [
+        moved(1, 40, 50),
+        { before: { ...baseCase, id: 2 }, after: { ...baseCase, id: 2 } },
+        {
+          before: { ...baseCase, id: 3, currentVersion: 1 } as never,
+          after: { ...baseCase, id: 3, currentVersion: 2 } as never,
+        },
+      ],
+      moveTx() as never
+    );
+
+    expect(written).toBe(1);
+    expect(
+      (emitManyMock.mock.calls[0][1] as any[]).map((payload) => payload.id)
+    ).toEqual([1]);
+  });
+
+  it("writes nothing when no case changed", async () => {
+    expect(await emitCasesUpdated([], moveTx() as never)).toBe(0);
+    expect(emitManyMock).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import type { baseDb } from "~/lib/db";
-import type { PreviewEntity } from "~/lib/linkPreview";
+import { PREVIEW_IMAGE, type PreviewEntity } from "~/lib/linkPreview";
 import { loadEntityPreview } from "~/lib/linkPreviewData";
 import { parseRecordId } from "~/lib/recordKey";
 import { authOptions } from "~/server/auth";
@@ -109,11 +109,13 @@ export async function fetchPageMetadata(
       description,
       type: "website",
       siteName: t("siteName"),
+      images: [PREVIEW_IMAGE],
     },
     twitter: {
       card: "summary",
       title,
       description,
+      images: [PREVIEW_IMAGE],
     },
   };
 }

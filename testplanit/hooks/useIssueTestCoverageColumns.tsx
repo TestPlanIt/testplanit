@@ -100,6 +100,17 @@ export function useIssueTestCoverageSummaryColumns(
                 </span>
               );
             },
+            // Without these, the table sums the numeric project ids of the
+            // grouped rows and prints the total.
+            aggregationFn: "unique",
+            aggregatedCell: (info) => {
+              const projectData = info.row.subRows[0]?.original.project;
+              return (
+                <span className="font-medium">
+                  {projectData?.name || tCommon("labels.unknown")}
+                </span>
+              );
+            },
             enableSorting: true,
             sortFn: (rowA, rowB) => {
               const aVal = rowA.original.project;
@@ -223,7 +234,7 @@ export function useIssueTestCoverageSummaryColumns(
           // When grouped by issue, show test case count
           const count = info.row.subRows.length;
           return (
-            <span className="text-muted-foreground text-sm">
+            <span className="text-sm text-muted-foreground">
               {count} {t("reports.ui.issueTestCoverage.testCases", { count })}
             </span>
           );
@@ -309,7 +320,7 @@ export function useIssueTestCoverageSummaryColumns(
 
           if (!statusName) {
             return (
-              <span className="text-muted-foreground italic text-sm">
+              <span className="text-sm text-muted-foreground italic">
                 {t("reports.ui.issueTestCoverage.notTested")}
               </span>
             );
@@ -318,13 +329,17 @@ export function useIssueTestCoverageSummaryColumns(
           return (
             <div className="flex items-center gap-2">
               <div
-                className="w-3 h-3 rounded-full"
+                className="h-3 w-3 rounded-full"
                 style={{ backgroundColor: statusColor || "#6b7280" }}
               />
               <span className="text-sm">{statusName}</span>
             </div>
           );
         },
+        // The table uses aggregatedCell only on a column with an aggregation
+        // function, and infers none for text: without one, the issue row
+        // shows its first test case's value.
+        aggregationFn: "unique",
         aggregatedCell: () => null, // Don't show for grouped rows
         enableSorting: true,
         size: 140,
@@ -346,7 +361,7 @@ export function useIssueTestCoverageSummaryColumns(
 
           if (!lastExecuted) {
             return (
-              <span className="text-muted-foreground italic text-sm">
+              <span className="text-sm text-muted-foreground italic">
                 {tCommon("never")}
               </span>
             );
@@ -368,6 +383,10 @@ export function useIssueTestCoverageSummaryColumns(
             </TooltipProvider>
           );
         },
+        // The table uses aggregatedCell only on a column with an aggregation
+        // function, and infers none for text: without one, the issue row
+        // shows its first test case's value.
+        aggregationFn: "unique",
         aggregatedCell: () => null, // Don't show for grouped rows
         enableSorting: true,
         size: 160,
@@ -394,7 +413,7 @@ export function useIssueTestCoverageSummaryColumns(
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="text-success font-mono cursor-default">
+                    <span className="cursor-default font-mono text-success">
                       {firstRow.passedTestCases}
                     </span>
                   </TooltipTrigger>
@@ -407,7 +426,7 @@ export function useIssueTestCoverageSummaryColumns(
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="text-destructive font-mono cursor-default">
+                    <span className="cursor-default font-mono text-destructive">
                       {firstRow.failedTestCases}
                     </span>
                   </TooltipTrigger>
@@ -420,7 +439,7 @@ export function useIssueTestCoverageSummaryColumns(
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="text-muted-foreground font-mono cursor-default">
+                    <span className="cursor-default font-mono text-muted-foreground">
                       {firstRow.untestedTestCases}
                     </span>
                   </TooltipTrigger>

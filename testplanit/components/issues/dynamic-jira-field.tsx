@@ -30,6 +30,10 @@ import MultiSelect from "react-select";
 import { getCustomStyles } from "~/styles/multiSelectStyles";
 import { apiFetch } from "~/lib/basePath";
 import { isJiraSprintField, isJiraTeamField } from "./jira-field-types";
+import {
+  FIELD_EDITOR_HEIGHT,
+  JIRA_DESCRIPTION_EDITOR_HEIGHT,
+} from "./richTextFieldHeights";
 
 interface JiraField {
   key: string;
@@ -58,6 +62,8 @@ interface DynamicJiraFieldProps {
   form: UseFormReturn<any>;
   integrationId: number;
   projectKey?: string;
+  /** A sprint the form already knows by name, shown when it is the value. */
+  knownSprint?: { id: string; name: string };
 }
 
 // Separate component for description field to avoid hooks in render function
@@ -83,7 +89,7 @@ function DescriptionField({
           {field.name}
           {field.required && (
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           )}
         </FormLabel>
@@ -101,6 +107,11 @@ function DescriptionField({
             formField.onChange(content);
           }}
           readOnly={false}
+          className={
+            field.key === "description"
+              ? JIRA_DESCRIPTION_EDITOR_HEIGHT
+              : FIELD_EDITOR_HEIGHT
+          }
           projectId="jira-temp"
           placeholder={t("issues.enterDescription")}
         />
@@ -177,7 +188,7 @@ function UserPickerField({
           {field.name}
           {field.required && (
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           )}
         </FormLabel>
@@ -233,7 +244,7 @@ function MultiUserPickerField({
           {field.name}
           {field.required && (
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           )}
         </FormLabel>
@@ -274,17 +285,25 @@ function SprintPickerField({
   t,
   integrationId,
   projectKey,
+  knownSprint,
 }: {
   field: JiraField;
   formField: any;
   t: any;
   integrationId: number;
   projectKey?: string;
+  knownSprint?: { id: string; name: string };
 }) {
   const queryClient = useQueryClient();
-  const [selectedSprint, setSelectedSprint] = useState<SprintOption | null>(
-    formField.value ? { id: formField.value, name: formField.value } : null
-  );
+  const [pickedSprint, setPickedSprint] = useState<SprintOption | null>(null);
+  const sprintId = formField.value ? String(formField.value) : "";
+  const selectedSprint: SprintOption | null = !sprintId
+    ? null
+    : pickedSprint?.id === sprintId
+      ? pickedSprint
+      : knownSprint?.id === sprintId
+        ? knownSprint
+        : { id: sprintId, name: sprintId };
 
   const fetchSprints = useCallback(
     async (query: string, page: number, pageSize: number) => {
@@ -328,7 +347,7 @@ function SprintPickerField({
           {field.name}
           {field.required && (
             <sup>
-              <Asterisk className="w-3 h-3 text-destructive" />
+              <Asterisk className="h-3 w-3 text-destructive" />
             </sup>
           )}
         </FormLabel>
@@ -340,7 +359,7 @@ function SprintPickerField({
         <AsyncCombobox
           value={selectedSprint}
           onValueChange={(value) => {
-            setSelectedSprint(value);
+            setPickedSprint(value);
             formField.onChange(value?.id ?? "");
           }}
           fetchOptions={fetchSprints}
@@ -398,7 +417,7 @@ function LabelsInput({
         {field.name}
         {field.required && (
           <sup>
-            <Asterisk className="w-3 h-3 text-destructive" />
+            <Asterisk className="h-3 w-3 text-destructive" />
           </sup>
         )}
       </FormLabel>
@@ -460,6 +479,7 @@ export function DynamicJiraField({
   form,
   integrationId,
   projectKey,
+  knownSprint,
 }: DynamicJiraFieldProps) {
   const t = useTranslations();
   const { theme } = useTheme();
@@ -534,7 +554,7 @@ export function DynamicJiraField({
               {field.name}
               {field.required && (
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               )}
             </FormLabel>
@@ -585,7 +605,7 @@ export function DynamicJiraField({
                 {field.name}
                 {field.required && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </FormLabel>
@@ -631,7 +651,7 @@ export function DynamicJiraField({
                   {field.name}
                   {field.required && (
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   )}
                 </FormLabel>
@@ -674,6 +694,7 @@ export function DynamicJiraField({
               t={t}
               integrationId={integrationId}
               projectKey={projectKey}
+              knownSprint={knownSprint}
             />
           )}
         />
@@ -713,7 +734,7 @@ export function DynamicJiraField({
                 currentValue[0]?.id === field.allowedValues![0]?.id;
 
               return (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                <FormItem className="flex flex-row items-start space-y-0 space-x-3">
                   <FormControl>
                     <Checkbox
                       checked={isChecked}
@@ -735,7 +756,7 @@ export function DynamicJiraField({
                       {field.name}
                       {field.required && (
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       )}
                     </FormLabel>
@@ -792,7 +813,7 @@ export function DynamicJiraField({
                 {field.name}
                 {field.required && (
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                 )}
               </FormLabel>
@@ -833,7 +854,7 @@ export function DynamicJiraField({
                     {field.name}
                     {field.required && (
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                     )}
                   </FormLabel>
@@ -886,7 +907,7 @@ export function DynamicJiraField({
               {field.name}
               {field.required && (
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               )}
             </FormLabel>

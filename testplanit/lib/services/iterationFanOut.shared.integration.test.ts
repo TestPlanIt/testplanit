@@ -359,6 +359,70 @@ describeIntegration(
       });
     });
 
+    it("flags a parameter sensitive in the snapshot when the shared column it is mapped from is sensitive", async () => {
+      const { baseDb, materializeForOneCase } = await importDeps();
+      await withRollback(baseDb, async (tx) => {
+        const fx = await seedBaseFixture(tx);
+        // The case's own parameters carry no flag for the mapped names.
+        await tx.testCaseParameter.updateMany({
+          where: { testCaseId: fx.repositoryCaseId },
+          data: { sensitive: false },
+        });
+        const sharedDs = await createSharedDataset(
+          tx,
+          fx.projectId,
+          fx.creatorId,
+          `shared-ds-sensitive-${Date.now()}`
+        );
+        const v1 = await createVersion(tx, sharedDs.id, fx.creatorId, 1, [
+          { user_email: "v1-alice@example.com", user_password: "v1-p1" },
+        ]);
+        // Only the dataset flags the column.
+        await tx.dataSetVersion.update({
+          where: { id: v1.id },
+          data: {
+            parametersJson: [
+              { name: "user_email", type: "STRING", sensitive: false },
+              { name: "user_password", type: "STRING", sensitive: true },
+            ],
+          },
+        });
+        await tx.caseSharedDataSetAssignment.create({
+          data: {
+            caseId: fx.repositoryCaseId,
+            sharedDataSetId: sharedDs.id,
+            pinnedVersionId: v1.id,
+            mappingJson: {
+              user_email: "email",
+              user_password: "password",
+            },
+            createdById: fx.creatorId,
+          },
+        });
+
+        await materializeForOneCase(
+          fx.projectId,
+          fx.testRunCaseId,
+          fx.repositoryCaseId,
+          tx
+        );
+
+        const snapshot = await tx.testRunCaseDataSetSnapshot.findUnique({
+          where: { testRunCaseId: fx.testRunCaseId },
+        });
+        const flags = Object.fromEntries(
+          (
+            snapshot.parametersJson as Array<{
+              name: string;
+              sensitive: boolean;
+            }>
+          ).map((parameter) => [parameter.name, parameter.sensitive])
+        );
+        expect(flags.password).toBe(true);
+        expect(flags.email).toBe(false);
+      });
+    });
+
     it("follow-latest assignment (pinnedVersionId=null): resolver picks the highest-version row", async () => {
       const { baseDb, materializeForOneCase } = await importDeps();
       await withRollback(baseDb, async (tx) => {
@@ -552,6 +616,59 @@ describeIntegration(
           email: "owner1@example.com",
           password: "ow1",
         });
+      });
+    });
+
+    it("an owner dataset without live rows gives way to the shared one", async () => {
+      const { baseDb, materializeForOneCase } = await importDeps();
+      await withRollback(baseDb, async (tx) => {
+        const fx = await seedBaseFixture(tx);
+        const ownerDs = await tx.dataSet.create({
+          data: {
+            name: `owner-empty-${Date.now()}`,
+            ownerCaseId: fx.repositoryCaseId,
+            projectId: fx.projectId,
+            createdById: fx.creatorId,
+          },
+          select: { id: true },
+        });
+        await tx.dataSetRow.create({
+          data: {
+            dataSetId: ownerDs.id,
+            rowIndex: 0,
+            valuesJson: { email: "deleted@example.com" },
+            isDeleted: true,
+          },
+        });
+        const sharedDs = await createSharedDataset(
+          tx,
+          fx.projectId,
+          fx.creatorId,
+          `shared-over-empty-${Date.now()}`
+        );
+        await createVersion(tx, sharedDs.id, fx.creatorId, 1, [
+          { user_email: "s1@example.com" },
+        ]);
+        await tx.caseSharedDataSetAssignment.create({
+          data: {
+            caseId: fx.repositoryCaseId,
+            sharedDataSetId: sharedDs.id,
+            mappingJson: { user_email: "email" },
+            createdById: fx.creatorId,
+          },
+        });
+
+        const result = await materializeForOneCase(
+          fx.projectId,
+          fx.testRunCaseId,
+          fx.repositoryCaseId,
+          tx
+        );
+        expect(result.iterationCount).toBe(1);
+        const snapshot = await tx.testRunCaseDataSetSnapshot.findUnique({
+          where: { testRunCaseId: fx.testRunCaseId },
+        });
+        expect(snapshot.sourceDataSetId).toBe(sharedDs.id);
       });
     });
 

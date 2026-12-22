@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +22,7 @@ vi.mock("next-intl/server", () => ({
   }),
 }));
 
+import { PREVIEW_IMAGE } from "~/lib/linkPreview";
 import { GET } from "./route";
 
 const ORIGINAL_MODE = process.env.LINK_PREVIEW_MODE;
@@ -172,7 +175,7 @@ describe("GET /api/link-preview", () => {
   });
 
   describe("card markup", () => {
-    it("emits a text-only card with no image tags", async () => {
+    it("declares the logo as an absolute image URL", async () => {
       const body = await html({
         entity: "test-run",
         id: "88",
@@ -181,10 +184,31 @@ describe("GET /api/link-preview", () => {
       });
 
       expect(body).toContain('name="twitter:card" content="summary"');
-      // A card that declares no image must not leave stray image tags behind —
-      // a dangling og:image renders as a broken thumbnail in some clients.
-      expect(body).not.toContain("og:image");
-      expect(body).not.toContain("twitter:image");
+      expect(body).toContain(
+        'property="og:image" content="https://tpi.example.com/tpi_logo_square.png"'
+      );
+      expect(body).toContain(
+        'name="twitter:image" content="https://tpi.example.com/tpi_logo_square.png"'
+      );
+    });
+
+    it("keeps the path prefix on the image URL", async () => {
+      process.env.NEXTAUTH_URL = "https://example.com/testplanit/api/auth";
+
+      const body = await html({ entity: "app", locale: "en-US" });
+
+      expect(body).toContain(
+        'property="og:image" content="https://example.com/testplanit/tpi_logo_square.png"'
+      );
+    });
+
+    it("declares an image that exists, at its real size", () => {
+      const png = readFileSync(
+        path.join(process.cwd(), "public", PREVIEW_IMAGE.url)
+      );
+
+      expect(png.readUInt32BE(16)).toBe(PREVIEW_IMAGE.width);
+      expect(png.readUInt32BE(20)).toBe(PREVIEW_IMAGE.height);
     });
 
     it("points og:url at the shared link, not the preview endpoint", async () => {

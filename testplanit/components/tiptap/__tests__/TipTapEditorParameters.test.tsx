@@ -8,17 +8,8 @@ vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-// Mock ZenStack hooks (TipTapEditor uses one)
-vi.mock("@zenstackhq/tanstack-query/react", () => ({
-  useClientQueries: () => ({
-    projectLlmIntegration: {
-      useFindMany: () => ({
-        data: [],
-        isLoading: false,
-        error: null,
-      }),
-    },
-  }),
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 // Mock the CSS module

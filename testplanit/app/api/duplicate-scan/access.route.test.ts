@@ -37,8 +37,22 @@ vi.mock("~/lib/services/duplicateScanAccess", () => ({
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mocks.userHasProjectAccess,
 }));
-vi.mock("~/lib/services/effectiveCaseStatus", () => ({
-  getEffectiveRunCaseStatuses: vi.fn(async () => new Map()),
+vi.mock("~/lib/services/latestCaseResults", () => ({
+  getCaseLatestResultRuns: vi.fn(async (ids: number[]) =>
+    ids[0] === 1
+      ? new Map([
+          [
+            1,
+            {
+              testRunId: 70,
+              testRunName: "Sprint 4",
+              statusName: "Passed",
+              executedAt: new Date("2026-11-30T10:00:00Z"),
+            },
+          ],
+        ])
+      : new Map()
+  ),
 }));
 vi.mock("~/lib/db", () => ({
   baseDb: {
@@ -195,7 +209,6 @@ describe("duplicate scan route permissions", () => {
       id,
       name: `Case ${id}`,
       caseTags: [],
-      testRunCases: [],
     });
 
     beforeEach(() => {
@@ -244,6 +257,14 @@ describe("duplicate scan route permissions", () => {
       const json = await response.json();
       expect(json.caseA.name).toBe("Case 1");
       expect(json.caseB.name).toBe("Case 2");
+      // The run where each case last had a result; none for a never-run case.
+      expect(json.caseA.lastResult).toEqual({
+        testRunId: 70,
+        testRunName: "Sprint 4",
+        statusName: "Passed",
+        executedAt: "2026-11-30T10:00:00.000Z",
+      });
+      expect(json.caseB.lastResult).toBeNull();
     });
   });
 });

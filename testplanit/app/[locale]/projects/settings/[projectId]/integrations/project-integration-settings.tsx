@@ -52,8 +52,13 @@ import { removeIntegrationProjectMapping } from "~/app/actions/project-integrati
 import { ImportIssuesDialog } from "./import-issues-dialog";
 import { MilestoneSyncSettings } from "./milestone-sync-settings";
 import { readRequirementTypeConfig } from "~/lib/integrations/requirementTypeConfig";
+import { LABEL_MODE_PROVIDERS } from "@/components/integrations/useTrackerIssueTypes";
 import { RequirementsConfigSettings } from "./requirements-config-settings";
+import { ResultCommentsSettings } from "./result-comments-settings";
 import { apiFetch, withBasePath } from "~/lib/basePath";
+
+/** Trackers whose linked projects can carry a default issue type. */
+const DEFAULT_ISSUE_TYPE_PROVIDERS = new Set(["JIRA", "GITHUB"]);
 
 interface ProjectIntegrationSettingsProps {
   projectIntegration: ProjectIntegration;
@@ -114,9 +119,10 @@ export function ProjectIntegrationSettings({
   const [externalProjects, setExternalProjects] = useState<ExternalProject[]>(
     []
   );
-  const [config, _setConfig] = useState(
-    (projectIntegration.config as Record<string, any>) || {}
-  );
+  // Read when saving, never kept from mount: the cards below save their own
+  // keys into this object, and a copy taken at mount would write them back
+  // out as they were.
+  const config = (projectIntegration.config as Record<string, any>) || {};
 
   // The requirement types saved in Requirement Sync. The import dialog's
   // typed path gates on receiving these: without them it refuses with
@@ -146,6 +152,7 @@ export function ProjectIntegrationSettings({
     target: { id: string; name: string; key: string };
     initialIssueTypeIds?: string[];
     initialIssueTypeNames?: Record<string, string>;
+    initialIssueTypeColors?: Record<string, string>;
   } | null>(null);
 
   // The stop-confirmation dialog targets one mapping (IntegrationProject) id
@@ -237,7 +244,7 @@ export function ProjectIntegrationSettings({
 
     try {
       const response = await apiFetch(
-        `/api/integrations/${integration.id}/projects`
+        `/api/integrations/${integration.id}/projects?projectId=${projectIntegration.projectId}`
       );
 
       // 401 means the stored authorization must be renewed. Any other failure
@@ -262,7 +269,7 @@ export function ProjectIntegrationSettings({
     } finally {
       setIsLoadingProjects(false);
     }
-  }, [integration.id, t]);
+  }, [integration.id, projectIntegration.projectId, t]);
 
   const checkAuthAndLoadProjects = useCallback(async () => {
     // Check if user has auth for this integration
@@ -479,11 +486,16 @@ export function ProjectIntegrationSettings({
         pageSize: number
       ) => Promise<{ results: IssueType[]; total: number }>
     >();
+    // GitHub's issue-types list is the repository's labels (the vocabulary
+    // requirement classification uses); the types an issue can be created
+    // with come with the create metadata.
+    const typesEndpoint =
+      integration.provider === "GITHUB" ? "create-metadata" : "issue-types";
     for (const ip of integrationProjects ?? []) {
       fetchers.set(ip.id, async (query, page, pageSize) => {
         try {
           const response = await apiFetch(
-            `/api/integrations/${integration.id}/issue-types?projectKey=${encodeURIComponent(ip.externalProjectKey)}`
+            `/api/integrations/${integration.id}/${typesEndpoint}?projectKey=${encodeURIComponent(ip.externalProjectKey)}`
           );
           if (response.ok) {
             const data = await response.json();
@@ -506,7 +518,7 @@ export function ProjectIntegrationSettings({
       });
     }
     return fetchers;
-  }, [integrationProjects, integration.id]);
+  }, [integrationProjects, integration.id, integration.provider]);
 
   const fetchAddableExternalProjects = useCallback(
     async (query: string, page: number, pageSize: number) => {
@@ -612,14 +624,14 @@ export function ProjectIntegrationSettings({
                   {integrationProjects?.map((ip) => (
                     <div
                       key={ip.id}
-                      className="group rounded-md border px-3 py-2 space-y-2"
+                      className="group space-y-2 rounded-md border px-3 py-2"
                       data-testid={`requirements-import-row-${ip.id}`}
                     >
-                      <div className="flex items-center gap-2 min-h-[36px]">
+                      <div className="flex min-h-[36px] items-center gap-2">
                         <span className="flex-1 text-sm font-medium">
                           {ip.externalProjectName}
                         </span>
-                        <Badge variant="outline" className="text-xs shrink-0">
+                        <Badge variant="outline" className="shrink-0 text-xs">
                           {ip.externalProjectKey}
                         </Badge>
 
@@ -663,7 +675,7 @@ export function ProjectIntegrationSettings({
                         {ip.isDefault ? (
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Star className="h-4 w-4 fill-primary text-primary shrink-0" />
+                              <Star className="h-4 w-4 shrink-0 fill-primary text-primary" />
                             </TooltipTrigger>
                             <TooltipContent>
                               {tGlobal("common.fields.default")}
@@ -675,7 +687,7 @@ export function ProjectIntegrationSettings({
                               <button
                                 type="button"
                                 onClick={() => handleSetDefault(ip.id)}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                                className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
                                 aria-label={t("integration.setAsDefault")}
                               >
                                 <Star className="h-4 w-4 text-muted-foreground" />
@@ -710,6 +722,8 @@ export function ProjectIntegrationSettings({
                                     savedRequirementConfig.issueTypeIds,
                                   initialIssueTypeNames:
                                     savedRequirementConfig.issueTypeNames,
+                                  initialIssueTypeColors:
+                                    savedRequirementConfig.issueTypeColors,
                                   target: {
                                     id: ip.id,
                                     name: ip.externalProjectName,
@@ -761,10 +775,12 @@ export function ProjectIntegrationSettings({
                         </Tooltip>
                       </div>
 
-                      {/* Per-project default issue type (Jira only) */}
-                      {integration.provider === "JIRA" && (
+                      {/* Per-project default issue type */}
+                      {DEFAULT_ISSUE_TYPE_PROVIDERS.has(
+                        integration.provider
+                      ) && (
                         <div className="flex items-center gap-2">
-                          <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                          <Label className="text-xs whitespace-nowrap text-muted-foreground">
                             {t("integration.defaultIssueType")}
                           </Label>
                           <AsyncCombobox<IssueType>
@@ -793,7 +809,7 @@ export function ProjectIntegrationSettings({
                             placeholder={t(
                               "integration.selectDefaultIssueType"
                             )}
-                            className="flex-1 max-w-xs h-8 text-xs"
+                            className="h-8 max-w-xs flex-1 text-xs"
                             dropdownClassName="p-0 min-w-[250px] max-w-[350px]"
                           />
                         </div>
@@ -801,7 +817,7 @@ export function ProjectIntegrationSettings({
 
                       {/* Inline remove confirmation */}
                       {confirmingRemoveId === ip.id && (
-                        <div className="p-3 bg-muted rounded-md text-sm space-y-2">
+                        <div className="space-y-2 rounded-md bg-muted p-3 text-sm">
                           <p>{t("integration.removeProjectConfirmation")}</p>
                           {isLastActiveMapping && hasInboundWebhook && (
                             <ul className="list-disc ps-5 text-muted-foreground">
@@ -858,7 +874,7 @@ export function ProjectIntegrationSettings({
               {/* Add Projects inline panel */}
               {showAddPanel && (
                 <div
-                  className="border rounded-md p-3 space-y-3"
+                  className="space-y-3 rounded-md border p-3"
                   data-testid="add-projects-panel"
                 >
                   <MultiAsyncCombobox<ExternalProject>
@@ -963,6 +979,11 @@ export function ProjectIntegrationSettings({
           onRequestImport={setImportRequest}
         />
 
+        <ResultCommentsSettings
+          projectIntegration={projectIntegration}
+          integration={integration}
+        />
+
         <ImportIssuesDialog
           integrationId={integration.id}
           projectId={projectIntegration.projectId}
@@ -976,6 +997,11 @@ export function ProjectIntegrationSettings({
           }}
           initialIssueTypeIds={importRequest?.initialIssueTypeIds}
           initialIssueTypeNames={importRequest?.initialIssueTypeNames}
+          initialIssueTypeColors={importRequest?.initialIssueTypeColors}
+          labelMode={
+            LABEL_MODE_PROVIDERS.has(integration.provider) ||
+            savedRequirementConfig.mode === "label"
+          }
         />
 
         <AlertDialog

@@ -1,5 +1,28 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The run-case lookup reads tables these fake clients do not have; the
+// snapshot's own flags are what these tests exercise.
+vi.mock("~/lib/services/sensitiveColumns", async (original) => ({
+  ...(await original<typeof import("~/lib/services/sensitiveColumns")>()),
+  sensitiveNamesByRunCase: vi.fn(async () => new Map()),
+}));
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import { POST } from "./route";
 
 vi.mock("next-auth", () => ({
@@ -38,6 +61,15 @@ vi.mock("~/lib/db", () => ({
     },
     $transaction: vi.fn(),
   },
+}));
+
+// Restricted result fields: nothing is refused unless a test says so.
+const restrictedMocks = vi.hoisted(() => ({
+  findRefused: vi.fn(async (): Promise<string | null> => null),
+}));
+vi.mock("~/lib/restrictedFieldGuard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/restrictedFieldGuard")>()),
+  findRefusedRestrictedResultField: restrictedMocks.findRefused,
 }));
 
 vi.mock("~/services/repositoryCaseSync", () => ({
@@ -537,6 +569,55 @@ describe("Submit Result API Route", () => {
     });
     // HYBRID counts as manual here: the case must not flip to automated.
     expect(txMocks.repositoryCases.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves a HYBRID run case not completed when the result is recorded as Untested", async () => {
+    (baseDb.testRunCases.findFirst as any).mockResolvedValue({
+      ...baseRunCase,
+      testRun: { ...baseRunCase.testRun, testRunType: "HYBRID" },
+    });
+    txMocks.status.findUnique.mockResolvedValue({ systemName: "untested" });
+
+    const response = await POST(createRequest(validBody));
+
+    expect(response.status).toBe(200);
+    expect(txMocks.status.findUnique).toHaveBeenCalledWith({
+      where: { id: 2 },
+      select: { systemName: true },
+    });
+    expect(txMocks.testRunCases.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { statusId: 2, isCompleted: false, completedAt: null },
+    });
+  });
+
+  it("completes an iteration when a result is recorded on it", async () => {
+    const response = await POST(
+      createRequest({ ...validBody, iterationId: 7 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(txMocks.testRunCaseIteration.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { statusId: 2, isCompleted: true, completedAt: expect.any(Date) },
+    });
+  });
+
+  it("leaves an iteration not completed when the result is recorded as Untested", async () => {
+    // What "Reset iteration result" sends: a result with the Untested status.
+    txMocks.status.findMany.mockResolvedValue([
+      { ...rollupPassed, systemName: "untested", isSuccess: false, order: 0 },
+    ]);
+
+    const response = await POST(
+      createRequest({ ...validBody, iterationId: 7 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(txMocks.testRunCaseIteration.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { statusId: 2, isCompleted: false, completedAt: null },
+    });
   });
 
   it("stores plain-string notes as a Tiptap document, one paragraph per line", async () => {
@@ -1173,6 +1254,32 @@ describe("Submit Result API Route", () => {
       });
     });
 
+    it("refuses a restricted field the user may not set, before anything is written", async () => {
+      restrictedMocks.findRefused.mockResolvedValueOnce("Severity");
+
+      const response = await POST(
+        createRequest({
+          ...validBody,
+          fieldValues: [{ fieldId: 100, value: "High" }],
+        })
+      );
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error:
+          "Result field 'Severity' is restricted; you do not have permission to change it.",
+        code: "RESTRICTED_FIELD",
+      });
+      expect(restrictedMocks.findRefused).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: { id: "user-1", access: "USER" },
+          area: "TestRunResultRestrictedFields",
+          submitted: [{ fieldId: 100, value: "High" }],
+        })
+      );
+      expect(txMocks.resultFieldValues.createMany).not.toHaveBeenCalled();
+    });
+
     it("does not enforce when the template has no required fields", async () => {
       const response = await POST(
         createRequest({
@@ -1206,6 +1313,46 @@ describe("Submit Result API Route", () => {
       (baseDb.status.count as any).mockImplementation(
         async ({ where }: any) => where.id.in.length
       );
+    });
+
+    describe("without Add/Edit on Issues", () => {
+      beforeEach(() => {
+        issueAccess.mayEdit = false;
+      });
+
+      it.each([
+        ["the result", { issueIds: [8] }],
+        [
+          "a step result",
+          { stepResults: [{ stepId: 501, statusId: 2, issueIds: [8] }] },
+        ],
+      ])(
+        "refuses a result that links an issue to %s",
+        async (_label, links) => {
+          const response = await POST(
+            createRequest({ ...validBody, ...links })
+          );
+
+          expect(response.status).toBe(403);
+          expect(await response.json()).toEqual({
+            error:
+              "You do not have permission to add or edit issues in this project.",
+            code: "ISSUES_NOT_PERMITTED",
+          });
+          expect(txMocks.testRunStepResults.create).not.toHaveBeenCalled();
+        }
+      );
+
+      it("records a result that links no issue", async () => {
+        const response = await POST(
+          createRequest({
+            ...validBody,
+            stepResults: [{ stepId: 501, statusId: 2 }],
+          })
+        );
+
+        expect(response.status).toBe(200);
+      });
     });
 
     it("writes them in the result's transaction, under the new result", async () => {

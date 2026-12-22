@@ -27,9 +27,14 @@
     "selectMultiple": "選擇多個...",
     "searchUsers": "搜尋用戶...",
     "searchGroups": "尋找群組……",
+    "searchTemplates": "搜尋範本……",
+    "searchCaseFields": "搜尋案例欄位……",
+    "searchResultFields": "搜尋結果欄位……",
+    "searchMilestoneTypes": "搜尋里程碑類型……",
+    "searchVariants": "搜尋變體……",
+    "searchLabels": "搜尋標籤……",
     "searchCases": "{count, plural, =0 {搜尋案例} other {搜尋 # 個案例}}",
     "searchProjects": "{count, plural, =0 {搜尋專案} other {搜尋 # 個專案}}",
-    "searchTags": "搜尋標籤...",
     "searchRuns": "{count, plural, =0 {搜尋測試執行} other {搜尋 # 個測試執行}}",
     "searchSessions": "{count, plural, =0 {搜尋會話數} one {搜尋會話#} other {搜尋會話#}}",
     "searchMilestones": "{count, plural, =0 {搜尋里程碑} other {搜尋 # 個里程碑}}",
@@ -80,6 +85,7 @@
       "addResult": "新增結果",
       "passAndNext": "下一個",
       "viewInRepository": "在儲存庫中查看",
+      "viewResultDetails": "查看結果詳情",
       "resultAdded": "測試結果已新增",
       "resultAddedDescription": "測試結果已成功新增。",
       "resultUpdated": "測試結果已更新",
@@ -100,8 +106,6 @@
       "addedToTestRun": "已新增至測試運行",
       "addedToTestRunDescription": "測試用例已新增至測試運行。",
       "noAvailableTestRuns": "所有正在進行的測試運行均已包含此測試案例。",
-      "resultUpdateError": "測試結果更新失敗",
-      "resultDeleteError": "刪除測試結果失敗",
       "selectStatus": "選擇狀態",
       "addToTestRun": "新增到測試運行",
       "status": "地位",
@@ -225,7 +229,6 @@
       "notApplicable": "不適用",
       "redirecting": "正在重定向...",
       "pendingDelete": "將被刪除",
-      "pendingChanges": "待定變更",
       "importing": "輸入...",
       "addingTestCases": "添加測試用例…"
     },
@@ -239,7 +242,13 @@
       "allStatuses": "所有狀態",
       "allPriorities": "所有優先事項",
       "allIssueTypes": "所有問題類型",
-      "noIssueType": "無問題類型"
+      "noIssueType": "無問題類型",
+      "allLabels": "所有標籤",
+      "labelMatch": "選定的標籤如何匹配",
+      "labelsAllOf": "全部",
+      "labelsAllOfHelp": "顯示具有所有選定標籤的問題",
+      "labelsAnyOf": "任一",
+      "labelsAnyOfHelp": "顯示至少具有一個選定標籤的問題"
     },
     "defaults": {
       "firstTitle": "這將成為預設值",
@@ -335,7 +344,6 @@
       "notificationMode": "通知",
       "value": "價值",
       "key": "鑰匙",
-      "configurationDetails": "配置詳情",
       "isActive": "積極的",
       "members": "成員",
       "milestoneTypes": "里程碑類型",
@@ -350,6 +358,7 @@
       "resultFields": "結果字段",
       "displayName": "顯示名稱",
       "hint": "暗示",
+      "generationGuidance": "AI 生成指引",
       "required": "必需的",
       "restricted": "受限制的",
       "fieldType": "字段類型",
@@ -372,6 +381,7 @@
       "priority": "優先事項",
       "integration": "一體化",
       "lastSyncedAt": "上次同步",
+      "labels": "標籤",
       "externalKey": "外部鍵",
       "initialHeight": "初始高度",
       "minValue": "最小值",
@@ -410,13 +420,11 @@
       "API": "API",
       "folder": "資料夾",
       "parentFolder": "新案例的父資料夾",
-      "multipleValues": "多個值",
       "multipleValuesCount": "多個值（{count, number}）",
       "provider": "提供者",
       "updatedAt": "更新於",
       "tools": "工具",
       "codeRepository": "程式碼庫",
-      "aiModels": "預設LLM",
       "configKeys": {
         "edit_results_duration": "編輯結果持續時間",
         "project_docs_default": "專案文件預設",
@@ -450,7 +458,8 @@
         "addCategory": "新增類別",
         "displayName": "輸入顯示名稱",
         "systemName": "輸入系統名稱",
-        "hint": "輸入提示"
+        "hint": "輸入提示",
+        "generationGuidance": "告訴 AI 這個欄位的含義以及如何選擇值"
       },
       "hints": {
         "systemName": "系統名稱必須唯一，且只能包含字母、數字和底線。",
@@ -464,7 +473,11 @@
       },
       "worker": "工作者",
       "hasCodePins": "具有代碼釘選",
-      "noCodePins": "無代碼釘選"
+      "noCodePins": "無代碼釘選",
+      "hasSuggestion": "等待中",
+      "noSuggestion": "無",
+      "promptConfig": "提示詞配置",
+      "promptConfigUnavailable": "無法使用的配置"
     },
     "filter": {
       "placeholder": "篩檢 {item}..."
@@ -480,8 +493,6 @@
       "invalidDuration": "請輸入有效時長",
       "maxDuration": "持續時間不得超過 {max} 分鐘",
       "minLength": "{field} 必須至少包含 {min} 個字符",
-      "emailFormat": "電子郵件格式無效",
-      "passwordMatch": "密碼必須匹配",
       "unique": "{field} 必須唯一",
       "roleRequired": "需要此職位",
       "nameMinLength": "名稱必須至少包含 2 個字符",
@@ -545,7 +556,6 @@
       "deleteSuccess": "項目已成功刪除",
       "deleteError": "刪除項目時發生錯誤",
       "moveSuccess": "物品已成功移動",
-      "moveError": "移動物品時發生錯誤",
       "updateSuccess": "專案已成功更新",
       "updateSuccessCount": "{count, number} 專案已成功更新",
       "updateError": "更新項目時發生錯誤",
@@ -553,7 +563,6 @@
       "copyFailed": "複製連結到剪貼簿失敗",
       "created": "創建成功",
       "createdItem": "{item} 創建成功",
-      "createdDescription": "測試運行已創建，現在可在測試運行清單中查看。",
       "createError": "發生未知錯誤，請重試。",
       "emptyActive": "沒有正在進行的測試運行。",
       "emptyCompleted": "未完成任何測試運行",
@@ -592,7 +601,6 @@
       "selectWorkflowType": "選擇工作流程類型",
       "addAnOption": "新增一個選項",
       "optionalDescription": "可選描述…",
-      "projectNotes": "項目筆記…",
       "filterByName": "按名稱篩選...",
       "filterByValue": "按值篩選...",
       "selectOperator": "選擇運算符",
@@ -631,7 +639,6 @@
       "defaultNotFound": "未找到預設值",
       "emailExists": "已存在使用此電子郵件地址的用戶",
       "nameExists": "已存在同名用戶",
-      "duplicateValue": "該值已被使用",
       "unauthorized": "您無權執行此操作。",
       "accessDenied": "拒絕訪問",
       "sessionNotFound": "未找到會話或會話無效。",
@@ -657,9 +664,6 @@
         "unlinkError": "取消連結問題出錯",
         "noActiveIntegration": "未找到此項目的活動集成"
       },
-      "roleRequiredForSpecificRole": "當存取類型為特定角色時，需要提供角色資訊。",
-      "projectCreationFailed": "專案建立失敗，未傳回 ID。",
-      "invalidRoleId": "無效的角色 ID",
       "workflowStateExists": "工作流程狀態已存在。請選擇一個新名稱。",
       "failedToLoadCaseData": "案例資料載入失敗，無法儲存。",
       "atLeastOneTagRequired": "至少需要一個標籤",
@@ -692,7 +696,6 @@
       "testRunNameMinLength": "名稱必須至少包含 2 個字元。",
       "stateRequiredDot": "必須填寫州名。",
       "milestoneTypeNameMinLength": "里程碑類型名稱必須至少包含 2 個字元。",
-      "projectNameRequired": "項目名稱（必填）",
       "workflowScopeRequired": "請為該州選擇一個工作流程。",
       "workflowTypeRequired": "請選擇工作流程類型",
       "newTestCaseAdded": "新增測試案例",
@@ -701,12 +704,10 @@
       "permissionDenied": "您沒有權限存取此頁面。",
       "resultSubmitPermissionDenied": "您無法提交此案例的結果。請聯絡專案管理員將其分配給您。",
       "dependenciesNotPassed": "被依賴項阻止",
-      "dependenciesNotPassedDescription": "此測試案例必須等到 {count, plural, =0 {其依賴的案例已} one {其依賴的案例已} other {其依賴的全部 # 個案例都}} 在此執行中通過後才能執行。",
-      "justificationRequired": "需要提供理由",
+      "dependenciesNotPassedDescription": "此測試案例必須等到 {count, plural, =0 {其依賴的案例已} =1 {其依賴的案例已} other {其依賴的全部 # 個案例都}} 在此執行中通過後才能執行。",
       "justificationRequiredDescription": "將已完成的結果變更為不同的結果需要結果詳情來解釋變更。",
       "requiredFieldMissing": "必填結果欄位缺少值。",
       "editWindowExpired": "此結果的編輯視窗已關閉。請重新錄製一次。",
-      "issueRequiredOnFailure": "需要關聯問題",
       "issueRequiredOnFailureDescription": "失敗結果至少需要關聯一個問題。請在保存前關聯問題。",
       "noModelsFound": "未找到模型",
       "failedToFetchModels": "取得模型失敗",
@@ -743,11 +744,11 @@
       "reports": "報告",
       "adminSamlConfig": "管理員 - SAML 配置",
       "apiDocumentation": "API 文件",
-      "sharedContent": "分享內容",
       "impact": "影響分析",
       "alerts": "通知和警報",
       "triage": "故障模式",
-      "riskScoring": "風險評分"
+      "riskScoring": "風險評分",
+      "adminLdapConfig": "管理員 - LDAP 目錄"
     },
     "aria": {
       "userMenu": "使用者選單",
@@ -805,7 +806,6 @@
       "unknownGroup": "未知團體",
       "file": "文件",
       "files": "文件",
-      "existingAttachments": "現有附件",
       "new": "新的",
       "noElapsedTime": "未記錄時間",
       "runDurationHint": "從第一個結果到最後一個結果的時間",
@@ -844,7 +844,6 @@
       "noOptions": "暫無選項",
       "multiConfiguration": "屬於多配置組",
       "compositionLocked": "組成已鎖定 — 案例集已凍結",
-      "otherConfigurations": "其他配置",
       "noConfiguration": "無配置",
       "configurationWithName": "{configuration} － {name}",
       "selected": "已選擇： {count}",
@@ -854,7 +853,6 @@
       "successRate": "成功率",
       "unassigned": "未分配",
       "testRunName": "測試運行名稱",
-      "estimatesEllipsis": "估算…",
       "access": {
         "noAccess": "無訪問權限",
         "globalRole": "使用全域角色",
@@ -874,9 +872,7 @@
       "sessions": "無會話",
       "activeSessions": "沒有正在進行的會話",
       "completedSessions": "沒有已完成的會話",
-      "testCase": "未找到測試用例",
-      "noTestCasesOrSessions": "未找到測試案例或會話",
-      "noTestCasesSessionsOrRuns": "未找到測試案例、會話或運行。"
+      "testCase": "未找到測試用例"
     },
     "or": "或者",
     "for": "為了",
@@ -891,7 +887,6 @@
         "resetColumns": "重設欄位為預設值"
       },
       "filter": "篩選列表...",
-      "selectNone": "選擇“無”",
       "sort": "排序列",
       "sortAscending": "按升序排列",
       "sortDescending": "按降序排列",
@@ -915,7 +910,6 @@
       "showing": "顯示",
       "total": "總計 {count, plural, =1 {# 件數} other {# 件數}}",
       "filtered": "已篩選",
-      "pageOfPages": "第 {current} 頁，共 {total} 頁",
       "loadedOfTotal": "{loaded, number} / {total, number}"
     },
     "upload": {
@@ -924,9 +918,8 @@
       "attachments": {
         "title": "上傳附件",
         "description": "拖放檔案或點擊下方按鈕選擇檔案。",
-        "selectFiles": "{count, plural, =0 {選擇檔案} one {已選檔案 1 個} other {已選檔案# ~<[⌇⌇3⌇⌇⌇]>~ 已選檔案數}}",
+        "selectFiles": "{count, plural, =0 {選擇檔案} =1 {已選檔案 1 個} other {已選檔案# ~<[⌇⌇3⌇⌇⌇]>~ 已選檔案數}}",
         "selectFile": "{count, plural, =0 {選取檔案} other {選取 1 個檔案}}",
-        "filesSelected": "{count, plural, one {已選取 1 個檔案} other {已選取 # 個檔案}}",
         "addMoreFiles": "新增更多檔案...",
         "replaceFile": "替換檔案...",
         "invalidFileType": "文件類型無效。僅允許使用 {types} 檔案。",
@@ -951,8 +944,7 @@
       "dropToImportTestResults": "將檔案拖曳到指定位置以匯入測試結果",
       "supportedCsvFormats": "支援格式：.csv",
       "supportedResultFormats": "支援的檔案格式：.xml、.trx、.json",
-      "unsupportedFileType": "不支援的文件類型。預期格式： {expected}",
-      "noFilesDetected": "未偵測到 Drop 資料夾中的任何檔案。"
+      "unsupportedFileType": "不支援的文件類型。預期格式： {expected}"
     },
     "editor": {
       "bold": "大膽的",
@@ -967,6 +959,8 @@
       "setColor": "設定顏色",
       "enterUrl": "請輸入包含 https:// 的網址。",
       "uploadFile": "上傳文件",
+      "insertEmoji": "插入表情符號",
+      "redo": "重做",
       "video": {
         "controls": "視訊播放器控制"
       },
@@ -1005,9 +999,7 @@
         "strikethrough": "刪除線",
         "code": "程式碼",
         "codeBlock": "程式碼區塊",
-        "highlightText": "高亮文字",
         "textColor": "文字顏色",
-        "moreOptions": "更多選項",
         "subscript": "下標",
         "superscript": "上標",
         "alignLeft": "左對齊",
@@ -1015,9 +1007,7 @@
         "alignRight": "右對齊",
         "justify": "證明合法",
         "setLink": "設定連結",
-        "editLink": "編輯連結",
-        "removeLink": "移除連結",
-        "resetColorToDefault": "重設顏色為預設值"
+        "removeLink": "移除連結"
       }
     },
     "ai": {
@@ -1074,9 +1064,6 @@
       "breadcrumb": {
         "more": "更多的"
       },
-      "clickToViewDetails": "點擊看詳情",
-      "clickToExpand": "點擊展開",
-      "clickToCollapse": "點擊收起",
       "search": {
         "filters": "過濾器",
         "noResultsFound": "未找到結果",
@@ -1094,10 +1081,8 @@
         "openInExternalSystem": "開啟方式 {provider}",
         "assignee": "受讓人",
         "status": "地位： ",
-        "clickToOpenInNewTab": "點選在新分頁中開啟",
         "url": "網址： ",
         "externalId": "外部 ID： ",
-        "viewIn": "查看",
         "fieldType": "字段類型： ",
         "richTextContent": "富文本內容",
         "fieldInformation": "現場資訊"
@@ -1116,10 +1101,7 @@
       },
       "import": {
         "encoding": {
-          "utf8": "UTF-8",
-          "iso88591": "ISO-8859-1",
-          "iso885915": "ISO-8859-15",
-          "windows1252": "Windows-1252"
+          "utf8": "UTF-8"
         }
       },
       "loadingIssueTracker": "正在加載問題追蹤資訊…",
@@ -1127,6 +1109,7 @@
       "noAutomatedTestResults": "本次運行未找到自動測試結果。",
       "automatedResults": "自動化結果",
       "latestAutomatedResult": "最新的自動化結果",
+      "latestResultInRun": "此測試執行中的最新結果",
       "hybridRunHint": "此執行包含手動和自動化案例。自動化結果報告到執行時會更新每個案例的狀態；任何案例仍可手動執行。"
     },
     "time": {
@@ -1140,6 +1123,7 @@
       "case": "{count, plural, =1 {案例} other {案例}}",
       "result": "{count, plural, =1 {結果} other {結果}}",
       "run": "{count, plural, =1 {運行} other {運行}}",
+      "session": "{count, plural, =1 {會話} other {會話}}",
       "comment": "{count, plural, =1 {# 評論} other {# 評論數}}"
     },
     "success": {
@@ -1189,8 +1173,7 @@
   "api": {
     "testResults": {
       "import": {
-        "iterationCapExceeded": "迭代索引 {index} 超過了支援的最大值 {cap}。請減少迭代次數或拆分運行。",
-        "iterationCapExceededMulti": "{count} 測試案例請求的迭代索引大於支援的最大值 {cap}。減少迭代次數或拆分運行。"
+        "iterationCapExceeded": "迭代索引 {index} 超過了支援的最大值 {cap}。請減少迭代次數或拆分運行。"
       }
     }
   },
@@ -1203,8 +1186,7 @@
         "apple": "繼續使用 Apple",
         "microsoft": "繼續使用 Microsoft",
         "samlProvider": "使用 {name} 登入",
-        "magicLink": "使用單次 Magic Link 登入",
-        "emailLogin": "繼續透過電子郵件"
+        "magicLink": "使用單次 Magic Link 登入"
       },
       "magicLink": {
         "description": "請輸入您的電子郵件地址，我們將向您發送安全連結以供登入。無需密碼。您必須已擁有一個帳戶。",
@@ -1214,7 +1196,14 @@
         "checkEmail": "請查看您的電子郵件",
         "success": "如果您有帳戶，我們已向您的郵箱 {email} 發送了一個魔法連結。點擊郵件中的連結即可登入。",
         "error": "發送魔法連結失敗，請重試。",
-        "backToSignIn": "返回登入頁面"
+        "backToSignIn": "返回登入頁面",
+        "continueWithEmail": "以電子郵件繼續",
+        "descriptionSelfRegistration": "輸入您的電子郵件地址,我們會向您發送連結和代碼以繼續。無需密碼。",
+        "sentLinkAndCode": "我們已向 {email} 發送了連結和代碼。打開連結或輸入代碼即可繼續。",
+        "resend": "重新發送電子郵件",
+        "resendIn": "{seconds, plural, one {# 秒後重新發送} other {# 秒後重新發送}}",
+        "useDifferentEmail": "使用其他電子郵件",
+        "stillNothing": "仍未收到電子郵件?請檢查您的垃圾郵件資料夾,或使用其他方式登入。"
       },
       "passwordless": {
         "waitingInstructions": "點擊電子郵件中的連結以在此瀏覽器登入，或輸入下方電子郵件中的驗證碼。",
@@ -1231,12 +1220,27 @@
         "codeEntryDescription": "輸入登入電子郵件中的驗證碼。驗證碼僅在您請求連結的瀏覽器中有效。",
         "backToRequest": "改為請求新連結"
       },
+      "passkey": {
+        "signIn": "使用通行密鑰登入",
+        "failed": "該通行密鑰無法用於登入。請重試或以其他方式登入。",
+        "unavailable": "通行密鑰登入目前不可用。",
+        "addressMismatch": "通行密鑰是為與您瀏覽器中的位址不同的位址設定的。請要求管理員檢查應用程式 URL。",
+        "tooManyRequests": "嘗試次數過多。請稍待片刻後重試。"
+      },
       "twoFactor": {
         "title": "雙重身份驗證",
         "description": "輸入身份驗證器應用程式中的 6 位元驗證碼，或使用備用驗證碼。"
       },
       "troubleSigningIn": "登入遇到問題？",
-      "contactAdmin": "請聯絡系統管理員"
+      "contactAdmin": "請聯絡系統管理員",
+      "ldap": {
+        "description": "使用您的 {name} 使用者名稱和密碼登入。",
+        "unavailable": "目前無法連線到目錄。請聯絡您的管理員。",
+        "noEmail": "您的目錄帳戶沒有電子郵件地址。請聯絡您的管理員。",
+        "noAccount": "沒有 TestPlanIt 帳戶符合您的目錄帳戶。請聯絡您的管理員。",
+        "accountDisabled": "此帳戶已被停用。請聯絡您的管理員。",
+        "domainNotAllowed": "註冊僅限於核准的電子郵件網域。請聯絡您的管理員。"
+      }
     },
     "passwordless": {
       "completingSignIn": "正在為您登入……",
@@ -1275,7 +1279,6 @@
       "error": "電子郵件驗證失敗",
       "expired": "驗證連結已過期",
       "invalid": "無效的驗證鏈接",
-      "alreadyVerified": "郵箱已驗證",
       "toast": {
         "verifySuccess": {
           "description": "您現在可以登入您的帳戶了。"
@@ -1310,7 +1313,6 @@
       "title": "驗證您的身份",
       "description": "請輸入身份驗證器應用程式中顯示的 6 位元驗證碼以繼續。",
       "backupCodeLabel": "備份程式碼",
-      "backupCodeHint": "您也可以輸入一個 8 位元字元的備用代碼。",
       "useAuthenticator": "請改用驗證碼",
       "useBackupCode": "改用備用代碼",
       "signOut": "登出登入並使用其他帳戶"
@@ -1323,24 +1325,14 @@
       "confirmPasswordLabel": "確認新密碼",
       "signOut": "登出登入",
       "passwordsMustMatch": "密碼不符。",
-      "genericError": "發生錯誤，請重試。",
-      "policyTitle": "密碼要求：",
-      "policyMinLength": "至少 {count, number} 字符",
-      "policyUppercase": "至少包含一個大寫字母",
-      "policyLowercase": "至少包含一個小寫字母",
-      "policyNumbers": "至少一個數字",
-      "policySpecialChars": "至少包含一個特殊字元（{chars}）"
+      "genericError": "發生錯誤，請重試。"
     }
   },
   "account": {
     "linkSso": {
       "description": "將您的帳戶與單一登入提供者關聯",
-      "availableProviders": "可用的單一登入提供者",
-      "linkWithGoogle": "與谷歌連結",
-      "linkWithSaml": "連結至 {name}",
       "accountLinked": "帳戶已成功關聯",
       "linkingFailed": "帳戶關聯失敗",
-      "noProvidersAvailable": "目前沒有可用於連線的單一登入 (SSO) 提供者。",
       "linkingInfo": "關聯單一登入 (SSO) 提供者後，您可以使用該提供者而非密碼登入。您現有的帳戶資料將保持不變。",
       "signInWithGoogle": "使用 Google 登入",
       "enterpriseSamlSso": "企業級 SAML 單一登入",
@@ -1384,7 +1376,6 @@
       "seeAllMilestones": "{count, plural, =1 {查看 # 個里程碑} =2 {查看兩個里程碑} other {查看全部 # 個里程碑}}",
       "seeAllTestCases": "{count, plural, =1 {查看 # 個測試案例} =2 {查看兩個測試案例} other {查看全部 # 個測試案例}}",
       "latestTestCases": "最新測試案例",
-      "createdOn": "創建於",
       "seeAllTagsCount": "{count, plural, =1 {查看 # 個標籤} =2 {查看兩個標籤} other {查看全部 # 個標籤}}",
       "seeAllActiveSessions": "{count, plural, =1 {查看 # 個活動工作階段} =2 {查看兩個活動工作階段} other {查看全部 # 個活動工作階段}}",
       "latestSessions": "最新會話",
@@ -1407,8 +1398,6 @@
     },
     "settings": {
       "description": "管理 {projectName} 的設定",
-      "moreSettingsComingSoon": "更多設定即將推出",
-      "moreSettingsDescription": "更多項目配置選項將在未來的更新中在此處提供。",
       "junitIterationProperties": {
         "title": "迭代屬性映射",
         "description": "導入時，每個測試案例的迭代索引將從名稱與下列條目之一相符的屬性、特性或 trait 中讀取（JUnit 屬性、TestNG 特性、xUnit 特性、NUnit 屬性）。請新增您的測試案例產生器所使用的名稱；尋找不區分大小寫。",
@@ -1430,23 +1419,17 @@
         "description": "管理此項目的第三方問題集成",
         "availableIntegrations": "可用的問題集成",
         "availableDescription": "選擇一個問題整合方案來連接到此項目",
-        "configuredIntegration": "配置集成",
         "noIntegrationAssigned": "未分配整合問題",
         "noIntegrationDescription": "從可用選項中選擇一個問題整合方案即可開始。",
         "selectIntegration": "選擇要配置的問題集成",
         "integration": {
-          "assignError": "分配問題整合失敗",
           "updateSuccess": "整合設定已更新",
           "updateError": "問題整合設定更新失敗",
           "removeError": "移除問題整合失敗",
           "removeIntegration": "移除集成",
           "confirmRemove": "您確定要移除 {name} 整合嗎？",
-          "authDescription": "您需要使用 {provider} 進行身份驗證才能使用此問題集成",
           "authenticating": "正在驗證…",
-          "authSuccess": "身份驗證成功",
           "selectProject": "選擇 {provider} 項目",
-          "selectProjectPlaceholder": "選擇要連結的項目",
-          "linkedProject": "關聯項目",
           "loadProjectsError": "專案載入失敗",
           "settingsSaved": "整合設定已成功儲存",
           "saveSettingsError": "問題整合設定保存失敗",
@@ -1457,22 +1440,12 @@
           "authorizeIntegration": "授權 {name}",
           "integrationSettings": "{name} 設定",
           "integrationSettingsDescription": "為該專案配置問題整合設置",
-          "selectExternalProject": "選擇外部項目",
-          "refreshProjects": "重新整理項目",
           "defaultIssueType": "預設問題類型",
           "selectDefaultIssueType": "選擇預設問題類型",
-          "defaultIssueTypeDescription": "建立新問題時，此問題類型將預先選取。",
-          "issueTypePlaceholder": "例如：缺陷、任務、故事",
-          "defaultComponent": "預設組件",
-          "componentPlaceholder": "例如，前端、後端",
           "automaticSync": "自動同步",
-          "automaticSyncDescription": "自動同步TestPlanIt與外部系統之間的問題",
           "simpleUrlDescription": "此問題整合使用簡單的 URL 模式連結到外部問題。問題將使用配置的 URL 模式在新標籤頁中開啟。",
-          "externalProjectHelp": "這將設定從 TestPlanIt 建立新問題的預設項目。您仍然可以連結和同步來自其他外部項目的問題——每個問題都追蹤其自身的來源項目。",
           "linkedProjects": "連結的外部項目",
           "linkedProjectsDescription": "透過此整合連接的外部項目",
-          "noLinkedProjects": "沒有連結外部項目",
-          "noLinkedProjectsDescription": "新增外部項目以啟用問題搜尋和同步。",
           "addProjects": "新增項目",
           "addSelected": "新增所選內容",
           "setAsDefault": "設定為預設值",
@@ -1484,8 +1457,6 @@
           "syncStatusCompleted": "已同步",
           "syncStatusError": "同步錯誤",
           "fanOutPartialFailure": "無法存取 {count} 個項目。正在顯示 {successCount} 個項目的結果。",
-          "projectSelectorLabel": "專案",
-          "defaultIssueTypeHelp": "使用 TestPlanIt 建立新問題時，系統會自動選擇此問題類型。如果您經常創建相同類型的問題，這將節省時間。",
           "automaticSyncHelp": "啟用此功能後，當外部系統（透過 Webhook）偵測到變更時，問題將自動同步。您也可以隨時手動同步。",
           "removeWarningTitle": "移除此整合問題將導致：",
           "removeWarning1": "中斷所有與此問題整合相關的問題（問題仍保留在資料庫中）",
@@ -1493,7 +1464,7 @@
           "removeWarning3": "如果想再次使用此問題集成，則需要重新配置。",
           "removeWarning4": "移除為此整合配置的入站 Webhook",
           "switchIntegration": "交換器集成",
-          "switchWarningTitle": "切換到不同的AI模型將會帶來以下後果：",
+          "switchTrackerWarningTitle": "切換到不同的問題整合將會：",
           "switchWarning1": "斷開當前與問題整合關聯的所有問題",
           "switchWarning2": "保留資料庫中的問題（它們將不再關聯）",
           "switchWarning3": "將當前問題整合配置替換為新的配置。",
@@ -1525,6 +1496,11 @@
             "settingsSaved": "里程碑同步設定已儲存",
             "saveError": "儲存里程碑同步設定失敗"
           },
+          "resultComments": {
+            "title": "結果評論",
+            "description": "測試執行完成時，將其結果作為評論發佈在它涵蓋的 {provider} 議題上：連結到其測試案例、其結果和執行的議題。每個議題會保留一個評論，之後執行會更新該評論。評論會命名測試執行和連結的測試案例及其結果，並在 TestPlanIt 中連結到它們。",
+            "enableLabel": "在連結的議題上發佈結果"
+          },
           "requirementsConfig": {
             "title": "需求同步",
             "description": "同步哪些追蹤器問題類型算作需求。現有問題將重新分類以符合設定。",
@@ -1535,6 +1511,7 @@
             "labelsLabel": "標籤",
             "labelsPlaceholder": "選擇標籤",
             "labelsAriaLabel": "需求標籤",
+            "classifyBy": "按以下方式分類",
             "labelPreviewNote": "儲存後，帶有任何已選標籤的議題將成為需求；未選任何標籤的議題則不再是需求。",
             "previewHeading": "此變更的影響",
             "becomingRequirements": "{count, plural, other {{count} 個問題將成為需求}}",
@@ -1549,6 +1526,9 @@
             "importStarted": "匯入已開始。問題將在匯入時出現。",
             "importFailed": "無法開始匯入",
             "importAlreadyRunning": "此追蹤器專案已有匯入正在執行",
+            "importOfferBodyExactLabels": "{count, plural, one {{count} 個帶有所選標籤的問題在追蹤器中。} other {{count} 個帶有所選標籤的問題在追蹤器中。}}",
+            "importOfferBodyFloorLabels": "{count, plural, one {追蹤器中至少有 {count} 個帶有所選標籤的問題 — 匯入不受此數字限制。} other {追蹤器中至少有 {count} 個帶有所選標籤的問題 — 匯入不受此數字限制。}}",
+            "importOfferBodyUnknownLabels": "無法準確判斷追蹤器中有多少個帶有所選標籤的問題。匯入仍可繼續進行，並會帶入每個符合條件的項目。",
             "importNoTypes": "匯入前請選擇並儲存至少一種問題類型",
             "importCountUnavailable": "無法確定追蹤器中有多少問題",
             "importStopAction": "停止",
@@ -1562,6 +1542,7 @@
           }
         },
         "integrationAssigned": "整合任務已成功分配",
+        "integrationAssignedReconnecting": "{count, plural, one {一個未整合的議題正在針對此追蹤器進行檢查，如果符合將被重新連接。} other {# 個未整合的議題正在針對此追蹤器進行檢查，將在符合處重新連接。}}",
         "integrationAssignError": "未能將問題整合分配給項目",
         "integrationRemoved": "整合已成功移除",
         "integrationRemoveError": "未能從專案中移除問題集成",
@@ -1592,6 +1573,9 @@
           },
           "clickup": {
             "description": "連接到 ClickUp 進行任務追蹤和專案管理。"
+          },
+          "openproject": {
+            "description": "連接到 OpenProject 以進行工作包追蹤。"
           }
         }
       },
@@ -1646,12 +1630,10 @@
         "outboundCreateUrlHelp": "目標 URL。 Slack 傳入 webhook URL 會自動偵測。",
         "outboundCreateUrlPlaceholder": "https://hooks.slack.com/services/...",
         "outboundDetectedSlack": "偵測到：Slack",
-        "outboundDetectedHmac": "偵測到：通用 HMAC",
         "adapterLabelSlack": "鬆弛",
         "adapterLabelGenericHmac": "通用 HMAC webhook",
         "outboundCreateSubscriptionsTitle": "訂閱",
         "outboundCreateSubscriptionsHelp": "選擇哪些事件會傳送到此目標位置。您可以稍後變更這些設定。",
-        "outboundSubsTestRunsAndSessions": "測試運行和會話",
         "outboundSubsTestRuns": "測試運行",
         "outboundSubsSessions": "會話",
         "outboundSubsScimUsers": "SCIM 用戶",
@@ -1677,7 +1659,6 @@
           "scimGroupMemberAddedSummary": "新增成員（批次同步摘要）",
           "triggered": "已觸發"
         },
-        "iterationResultHelp": "每次記錄迭代結果時觸發－無論是通過、失敗、跳過或其他任何狀態。在長時間的自動化運行中應謹慎使用（每次迭代觸發一次事件）。",
         "events": {
           "testRunCreated": "建立測試運行",
           "testRunStateChanged": "測試運行狀態已更改",
@@ -1705,11 +1686,12 @@
           "adoWorkitemCreated": "建立 Azure DevOps 工作項",
           "adoWorkitemUpdated": "Azure DevOps 工作項目已更新",
           "adoWorkitemDeleted": "Azure DevOps 工作項目已刪除",
+          "openprojectWorkPackageCreated": "OpenProject 工作包已建立",
+          "openprojectWorkPackageUpdated": "OpenProject 工作包已更新",
           "webhookTest": "測試活動"
         },
         "outboundSubsIssues": "問題",
         "outboundSubsCases": "案例",
-        "outboundSubsSelectAll": "請選取此部分中的所有內容",
         "outboundCreateSubmit": "創建 webhook",
         "outboundCreateSuccess": "已建立出站 webhook。",
         "outboundCreateError": "建立出站 webhook 失敗。",
@@ -1766,11 +1748,13 @@
         "setupStepsJiraStep1": "在 Jira 中，前往「設定」→「系統」→「WebHooks」（或您的 Jira 管理員的 webhook 設定頁面）。",
         "setupStepsJiraStep2": "點擊「建立 WebHook」。將下面的 URL 貼到 URL 欄位中，並將祕密貼到「祕密」欄位中。如果您的 Jira 沒有「祕密」欄位（較舊的 Jira Server 版本），請改為在此 Webhook 上開啟「接受未簽名的交付」。",
         "setupStepsJiraStep3": "在“問題相關事件”下，選取“已更新”，以便傳送問題狀態變更。",
+        "setupStepsJiraMilestones": "如果此專案從 Jira 同步里程碑，也請檢查版本和衝刺事件。",
         "setupStepsJiraStep4": "保存 webhook。使用下面的「發送測試 webhook」來驗證管道。",
         "setupStepsGithubStep1": "在您的 GitHub 儲存庫中，前往「設定」→「Webhooks」→「新增 webhook」。",
         "setupStepsGithubStep2": "將以下 URL 貼到「有效負載 URL」欄位中。將內容類型設定為 application/json。",
         "setupStepsGithubStep3": "將以下秘密貼到「秘密」欄位中。",
         "setupStepsGithubStep4": "選擇「讓我選擇單一事件」，然後勾選「Issues」和「Issue comments」。",
+        "setupStepsGithubMilestones": "如果此專案從 GitHub 同步里程碑，也請檢查「里程碑」。",
         "setupStepsGithubStep5": "點選「新增 webhook」。使用下面的「發送測試 webhook」來驗證管道。",
         "setupStepsAdoStep1": "在 Azure DevOps 專案中，前往「專案設定」→「服務掛鉤」→「建立訂閱」。",
         "setupStepsAdoStep2": "選擇 \"Web Hooks\" 作為服務。將觸發條件設置為 \"Work item created\"，然後對第二個訂閱重複這些步驟，使用 \"Work item updated\"。",
@@ -1780,24 +1764,23 @@
         "setupStepsGitlabStep1": "在 GitLab 中，前往您的專案 → 設定 → Webhooks。",
         "setupStepsGitlabStep2": "將下方網址貼到網址列。將下方密鑰貼到密鑰令牌欄中。",
         "setupStepsGitlabStep3": "在“觸發器”下，選取“問題事件”。",
+        "setupStepsGitlabMilestones": "如果此專案從 GitLab 同步里程碑，也請檢查「里程碑事件」。",
         "setupStepsGitlabStep4": "點選「新增 webhook」。使用下面的「發送測試 webhook」來驗證管道。",
         "setupStepsGiteaStep1": "在 Gitea 中，前往您的儲存庫 → 設定 → Webhooks。",
         "setupStepsGiteaStep2": "點擊“新增 Webhook”，然後選擇“Gitea”。",
         "setupStepsGiteaStep3": "將下方 URL 貼到「目標 URL」欄位中。將下方密鑰貼到「密鑰」欄位中。",
         "setupStepsGiteaStep4": "在“觸發條件”下，選擇“問題”。",
+        "setupStepsGiteaMilestones": "如果此專案從 Gitea 同步里程碑，也請選取「議題已設定里程碑」。",
         "setupStepsGiteaStep5": "點擊“新增 Webhook”。使用下面的「發送測試 Webhook」來驗證管道。",
         "deliveriesTab": "送貨",
         "filterConfigPlaceholder": "所有 webhook",
         "filterEventPlaceholder": "所有事件",
         "filterStatusFailed": "失敗的",
-        "filterSinceDefault": "自…",
-        "filterUntilDefault": "直到…",
         "filterReset": "重置篩選器",
         "filterBulkReplayButton": "批量重播 {count, number} 出站失敗",
         "filterBulkReplayHidden": "所有可見的故障都發生在入站端—請重新觸發上游事件。",
         "deliveriesEmpty": "沒有符合這些篩選條件的訂單。",
         "deliveriesResetFilters": "重置篩選器",
-        "deliveriesLoadMore": "加載更多",
         "tableHeaderConfig": "Webhook",
         "tableHeaderEvent": "事件",
         "tableHeaderSubjectRef": "參考",
@@ -1853,11 +1836,12 @@
         "toastReEnableFailed": "重新啟用失敗： {error}",
         "inboundChooserRedmine": "Redmine",
         "inboundRedmineTitle": "Redmine 入站 webhook",
-        "inboundRedmineScopeHint": "redmine_webhook 外掛程式不會對請求進行簽署，因此此 webhook URL 即為憑證 — 請將其視為機密，若已外洩則應輪換。",
-        "setupStepsRedmineStep1": "在您的 Redmine 伺服器上安裝 redmine_webhook 外掛程式（Redmine 沒有內建的 webhook）。",
-        "setupStepsRedmineStep2": "在您的 Redmine 專案中，開啟「設定」→「模組」並啟用 Webhooks。",
-        "setupStepsRedmineStep3": "開啟「設定」→「Webhooks」，貼上上方的 URL，然後儲存。",
-        "setupStepsRedmineStep4": "在 Redmine 中建立或更新問題；已連結問題的狀態將同步至此處。",
+        "inboundRedmineScopeHint": "Redmine 7.0 及更新版本會使用 Webhook 密鑰簽署每次交付。Redmine 6 及更舊版本透過 redmine_webhook 外掛程式傳送，無法簽署：Webhook URL 則是唯一的憑證，因此請保持隱私。",
+        "setupStepsRedmineStep1": "Redmine 7.0 或更新版本：管理員在「管理」→「設定」→「API」下開啟「啟用 Webhook」，並為您的角色授予「使用 Webhook」權限。",
+        "setupStepsRedmineStep2": "開啟「我的帳戶」→「Webhook」並按一下「新增 Webhook」。將下方的 URL 貼入 URL 欄位，並將密鑰貼入密鑰欄位。",
+        "setupStepsRedmineStep3": "選取您的專案，然後選取「議題已建立」和「議題已更新」事件。如果此專案從 Redmine 同步里程碑，也請選取三個版本事件。",
+        "setupStepsRedmineStep4": "儲存 Webhook。使用下方的「傳送測試 Webhook」來驗證管道。",
+        "setupStepsRedmineStep5": "Redmine 6 或更舊版本：改為安裝 redmine_webhook 外掛程式，在專案的「設定」→「模組」下啟用 Webhook，在「設定」→「Webhook」下貼上 URL，然後在此 Webhook 上開啟「接受未簽署的交付」。",
         "inboundChooserMantisbt": "MantisBT",
         "inboundMantisbtTitle": "MantisBT 入站 webhook",
         "inboundMantisbtScopeHint": "MantisBT webhook 外掛程式不會對請求進行簽署，因此此 webhook URL 即為憑證 — 請將其視為機密，若已外洩則應輪換。",
@@ -1874,6 +1858,13 @@
         "setupStepsClickupStep1": "如果您將密鑰留空，TestPlanIt 已經為連結的清單在 ClickUp 中註冊了此 webhook — 無需在 ClickUp 中進行任何設定。",
         "setupStepsClickupStep2": "如果您透過 ClickUp 的建立 Webhook API 自己註冊了 webhook，請確保其端點是下面的 URL，並將其訂閱到 taskStatusUpdated 事件。",
         "setupStepsClickupStep3": "使用下方的「傳送測試 webhook」來驗證管道。輪換密鑰會在 ClickUp 中註冊新的 webhook。",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject 入站 webhook",
+        "inboundOpenprojectScopeHint": "OpenProject 管理員為每個專案或選定的專案新增 webhook。當 webhook 具有簽名密鑰時，OpenProject 會簽署每次交付，並在其彙總期間過後傳送變更：除非管理員變更，否則為 5 分鐘。",
+        "setupStepsOpenprojectStep1": "在 OpenProject 中，管理員開啟「管理」→「API 和 webhook」→「Webhook」並新增 webhook。",
+        "setupStepsOpenprojectStep2": "將下方 URL 貼到「Payload URL」欄位，將密鑰貼到「Signature secret」欄位。",
+        "setupStepsOpenprojectStep3": "在「Enabled events」下，選擇工作包「Created」和「Updated」事件。為所有專案或此 webhook 所屬的專案啟用 webhook。",
+        "setupStepsOpenprojectStep4": "儲存 webhook。使用下方「Send test webhook」來驗證管道。",
         "actions": {
           "description": "TestPlanIt 在此 Webhook 收到事件時所執行的操作。操作按列出的順序執行。",
           "empty": "無操作。事件已記錄，但不會發生任何事情。",
@@ -1882,12 +1873,14 @@
           "dialogDescription": "選擇觸發此操作的事件及其執行的操作。",
           "trigger": {
             "ISSUE_EVENT": "任何問題事件",
-            "ISSUE_STATUS_ENTERED": "問題狀態變更"
+            "ISSUE_STATUS_ENTERED": "問題狀態變更",
+            "ISSUE_CONTENT_CHANGED": "問題文字變更"
           },
           "triggerHelp": {
             "ISSUE_EVENT": "追蹤工具傳送的關於問題的任何事件。",
             "ISSUE_CREATED": "TestPlanIt 之前未見過的問題。",
-            "ISSUE_STATUS_ENTERED": "問題移入所選狀態之一。"
+            "ISSUE_STATUS_ENTERED": "問題移入所選狀態之一。",
+            "ISSUE_CONTENT_CHANGED": "問題的標題或描述 TestPlanIt 已有變更。"
           },
           "outcome": {
             "cases_drafted": "測試案例已草擬",
@@ -1898,8 +1891,22 @@
             "no_target": "沒有儲存庫或預設狀態",
             "draft_failed": "草擬失敗",
             "already_composed": "已為此變更建立運行",
-            "execute_failed": "未要求執行"
+            "execute_failed": "未要求執行",
+            "update_queued": "檢查測試案例",
+            "cases_updated": "測試案例已更新",
+            "no_changes": "無需變更",
+            "up_to_date": "測試案例已是最新版本",
+            "update_failed": "檢查測試案例失敗"
           },
+          "updateCases": "使用 AI 更新測試案例",
+          "updateHelp": "問題編輯完成後，AI 會將每個相關測試案例與新文字進行比較。未經任何人確認的草稿將被重新編寫。每個其他測試案例都會獲得建議的變更供人員應用或駁回。",
+          "updateScope": "要檢查的測試案例",
+          "updateScopeOptions": {
+            "all_linked": "所有連結至問題的測試案例",
+            "ai_drafted": "僅限 AI 草擬的測試案例"
+          },
+          "updateStateHelp": "更新所新增的測試案例狀態。",
+          "updateNotifyHelp": "誰會被告知什麼已變更。如果未選擇任何人，則會通知此問題「草稿」動作的通知對象，或在沒有時通知專案的管理員。每個人的通知喜好設定仍會適用。",
           "dragToReorder": "拖曳以重新排序",
           "requirementsOnly": "僅限需求",
           "requirementsOnlyHelp": "僅限專案將其分類為需求的問題。",
@@ -1910,7 +1917,11 @@
           "notifyHelp": "當草稿準備好審核時，誰會收到通知。每個人的通知偏好設定仍然適用。",
           "draftFolderNote": "由 {webhook} Webhook 自動草擬的測試案例。",
           "draftFolderNoteCases": "由系統使用者草擬；每個案例都連結到其草擬自的問題。",
-          "viewFolder": "檢視資料夾"
+          "viewFolder": "檢視資料夾",
+          "promptConfigNone": "使用範本的或專案的",
+          "promptConfigHelp": "此規則用來產生測試案例的提示詞。若未選擇任何提示詞，則使用範本的配置，然後是專案的配置。",
+          "promptConfigUnavailableHelp": "此提示詞配置已刪除或停用。該動作改為使用範本的或專案的配置。",
+          "updatePromptConfigHelp": "此規則用來檢查測試案例的提示詞，無論其範本為何。若未選擇任何提示詞，則使用各個範本的配置，然後是專案的配置。"
         },
         "codeRepos": {
           "empty": "未連接任何儲存庫以進行影響分析。<link>請先連接一個</link>。",
@@ -1936,8 +1947,7 @@
           "autoExecute": "執行自動化案例",
           "autoExecuteHelp": "執行組合完成後，請求在此目標上自動執行其自動化案例。手動案例保留在執行中供測試人員使用。",
           "autoExecuteNoTargets": "此專案未設定執行目標。<link>新增一個</link>以自動執行執行。",
-          "autoExecuteTargetMissing": "選擇的執行目標已刪除或停用。執行仍會組合，但在您選擇另一個目標之前不會要求執行。",
-          "autoExecuteSaveError": "無法儲存自動執行設定"
+          "autoExecuteTargetMissing": "選擇的執行目標已刪除或停用。執行仍會組合，但在您選擇另一個目標之前不會要求執行。"
         },
         "inboundEmptyState": "尚無入站 Webhook。<link>新增一個</link>以接收來自問題追蹤器的問題更新，或來自連線儲存庫的拉取請求和推送。",
         "inboundChooserBitbucket": "Bitbucket",
@@ -1956,38 +1966,23 @@
       "aiModels": {
         "description": "配置人工智慧模型以實現智慧測試用例生成和分析",
         "availableModelsDescription": "從系統管理員配置的模型中選擇一個預設的 AI 模型用於此專案。",
-        "currentModelSettings": "目前模型設定",
-        "currentModelDescription": "目前啟動的 AI 模型配置詳情： {name}",
         "noModelsAvailable": "目前沒有可用的AI模型。請聯絡您的系統管理員，為您的組織配置AI模型。",
         "monthlyBudget": "每月預算",
-        "model": "模型",
-        "budget": "預算",
-        "streamingTooltip": "啟用即時響應流",
         "systemDefault": "系統預設設定",
-        "setAsDefault": "設定為預設值",
-        "clearDefault": "清除預設設定",
-        "useForProject": "用於專案",
-        "removeModel": "清除預設設定",
-        "removeWarningTitle": "清除預設AI模型將：",
-        "removeWarning1": "除非已配置每個功能的單獨設置，否則禁用 AI 驅動的功能。",
-        "removeWarning2": "移除用於測試用例產生和分析的備用模型",
-        "switchModel": "更改預設值",
-        "switchWarningTitle": "更改預設AI模型將：",
-        "switchWarning1": "改變本項目中人工智慧功能的行為方式",
-        "switchWarning2": "可能會影響生成內容的品質和風格。",
         "modelAssigned": "本項目預設AI模型集",
         "modelAssignError": "設定預設AI模型失敗",
-        "modelRemoved": "預設AI模型已清除",
-        "modelRemoveError": "清除預設AI模型失敗",
-        "confirmRemove": "您確定要將「{name}」清除為該專案的預設值嗎？",
         "confirmSwitch": "您確定要將預設值從“{from}”變更為“{to}”嗎？",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/月"
-        },
         "promptConfig": "提示配置",
         "promptConfigDescription": "選擇此項目要使用的 AI 提示配置。",
         "useSystemDefault": "使用系統預設值",
+        "defaultModel": "預設AI模型",
+        "noModelChosen": "尚未選擇模型。請選擇一個以在此專案的畫面上提供AI動作。",
+        "aiFeatures": {
+          "label": "AI功能",
+          "description": "關閉時，此專案中不會執行任何AI功能，其AI動作將被隱藏。模型設定將被保留。",
+          "turnedOn": "此專案已啟用AI功能",
+          "turnedOff": "此專案已關閉AI功能"
+        },
         "promptConfigChanged": "提示符號配置已成功更新。",
         "featureOverrides": {
           "title": "每個特徵的 LLM 覆蓋",
@@ -2002,11 +1997,13 @@
           "projectOverride": "項目覆蓋",
           "promptConfig": "提示配置",
           "noLlmConfigured": "未配置LLM",
+          "aiOff": "AI已關閉",
           "selectIntegration": "選擇集成方式...",
           "overrideSaved": "功能覆蓋已儲存",
           "overrideCleared": "功能覆蓋已清除",
           "overrideError": "保存功能覆蓋失敗"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {範本 {names} 有其自己的提示詞配置。在其測試案例上的 AI 工作使用該配置，而不是這一個。} other {這些範本有其自己的提示詞配置：{names}。在其測試案例上的 AI 工作使用這些配置，而不是這一個。}}"
       },
       "shares": {
         "title": "管理股份",
@@ -2030,10 +2027,6 @@
           "assignments": "正在使用"
         },
         "versionLabel": "v{version, number}",
-        "assignmentsCount": "{count, plural, =0 {0 個案例} =1 {# 個案例} other {# 個案例}}",
-        "rowsCount": "{count, plural, =0 {0 行} =1 {# 行} other {# 行}}",
-        "columnsCount": "{count, plural, =0 {0 個欄} =1 {# 個欄} other {# 個欄}}",
-        "actionsMenuLabel": "開啟資料集操作",
         "actionOpen": "開啟編輯器",
         "openLink": "打開",
         "create": {
@@ -2066,13 +2059,11 @@
           "saving": "儲存",
           "savedHint": "所有變更已儲存至版本 {version, number}",
           "unsavedHint": "未儲存的更改",
-          "currentVersionLabel": "v{version, number} （目前）",
-          "currentVersionInitialLabel": "目前的",
-          "historicalVersionLabel": "v{version, number}",
           "historicalReadOnlyBanner": "您正在查看版本 {version, number}。編輯此版本將建立一個基於此版本的新分支。",
           "branchingBanner": "儲存作業將會建立一個從 v{version, number} 分支出來的新版本。",
           "saveError": "無法保存資料集",
-          "validationError": "部分資料無效，請在儲存前檢查。"
+          "validationError": "部分資料無效，請在儲存前檢查。",
+          "conflict": "此資料集的版本 {version, number} 在您編輯時已被保存。您可以放棄您的更改並載入該版本，或使用您的版本覆蓋它。它將保留在版本歷史記錄中。"
         },
         "saveSuccess": "已儲存版本 {version, number}",
         "saveSuccessBranched": "已儲存版本 {newVersion, number} （分支自 v{fromVersion, number}）",
@@ -2083,9 +2074,7 @@
           "historicalItemLabel": "v{version, number}",
           "historicalItemBy": "作者： {name}",
           "noVersionsYet": "暫無已儲存版本"
-        },
-        "datasetTabSharedReadOnlyHint": "版本 {version, number}的唯讀視圖。切換到目前版本進行編輯。",
-        "datasetTabSharedEditorHint": "完成後點選「儲存」。每次儲存都會建立一個新版本。"
+        }
       },
       "quickScript": {
         "description": "啟用 QuickScript 並連接程式碼庫，以進行 AI 輔助測試產生。",
@@ -2118,7 +2107,6 @@
           "assignedLabel": "已指派模板",
           "selectPlaceholder": "選擇要分配的模板…",
           "defaultLabel": "預設模板",
-          "defaultPlaceholder": "無（使用全域預設值）",
           "assigned": "已分配",
           "save": "儲存範本作業",
           "saved": "模板分配已儲存",
@@ -2164,7 +2152,6 @@
           "pathLabel": "路徑",
           "patternLabel": "圖案",
           "previewFiles": "預覽檔案",
-          "scanningRepo": "正在掃描儲存庫檔案… ({seconds}s)",
           "title": "路徑模式",
           "truncatedBadge": "結果可能不完整（提供者限制）"
         },
@@ -2177,8 +2164,6 @@
         },
         "refreshComplete": "快取已重新整理：{fileCount} 個檔案",
         "refreshInProgress": "快取重新整理仍在背景執行中。完成後將在此處更新。",
-        "refreshRateLimited": "快取已刷新：列出了 {fileCount} 個檔案，快取了 {contentCached}/{fileCount} 個內容（速率受限——請再次刷新以完成）",
-        "refreshSuccess": "快取已重新整理：{fileCount} 個檔案（已快取 {contentCached} 個內容）",
         "repository": {
           "branchLabel": "分支",
           "branchesTruncatedHint": "顯示前 {count, number} 個分支。輸入以搜尋整個儲存庫。",
@@ -2280,7 +2265,7 @@
         "editWindow": {
           "label": "結果編輯視窗",
           "description": "結果記錄後，仍可在一段時間內進行編輯。視窗關閉後，修改需要重新嘗試。系統管理員始終可以進行編輯。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeInheritNoLimit": "繼承系統預設值（無限制）",
           "modeDisable": "停用此項目的編輯功能",
           "modeCustom": "自訂視窗",
@@ -2298,7 +2283,7 @@
         "abandonedRuns": {
           "label": "廢棄自動化清理",
           "description": "在自動化執行被關閉為廢棄之前，等待下一個結果的時長。手動執行不受影響。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeInheritOff": "繼承系統預設值（關閉）",
           "modeDisable": "停用此項目的此功能",
           "modeCustom": "自訂閒置門檻",
@@ -2317,7 +2302,7 @@
           "description": "審查者在此項目上撤銷自己決定的時間長度。系統管理員不受此限制的約束。",
           "systemLockedTitle": "系統範圍內已停用撤銷功能",
           "systemLockedDescription": "管理員已為每個項目關閉復審決定的撤銷功能。無法在此處變更此設定。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeDisable": "停用此項目的決定撤銷功能",
           "modeCustom": "自訂視窗",
           "minutesBefore": "限制",
@@ -2428,11 +2413,11 @@
           "scanCancelled": "上次掃描已取消"
         },
         "bulk": {
-          "label": "{count, plural, other {所有 # 個儲存庫：}}",
-          "scanRecentHint": "在{count, plural, other {所有 # 個連線的儲存庫}}中重新掃描最近的提交。",
-          "scanFullHint": "逐一檢查{count, plural, other {所有 # 個連線的儲存庫}}的分支上的每個提交，並為現有票證補填腳釘。",
-          "scanFullConfirm": "這將逐一檢查{count, plural, other {所有 # 個連線的儲存庫}}的分支上的每個提交。儲存庫會逐個掃描，因此可能需要很長時間，且每次檢查都會透過提供者的 API 讀取提交，這會佔用其速率限制。",
-          "checkStaleHint": "根據各分支尖端檢查{count, plural, other {所有 # 個連線的儲存庫}}的代碼腳釘。",
+          "label": "{count, plural, =1 {您的儲存庫：} other {所有 # 個儲存庫：}}",
+          "scanRecentHint": "在{count, plural, =1 {連線的儲存庫} other {所有 # 個連線的儲存庫}}中重新掃描最近的提交。",
+          "scanFullHint": "逐一檢查{count, plural, =1 {連線的儲存庫} other {所有 # 個連線的儲存庫}}的分支上的每個提交，並為現有工單補填釘選。",
+          "scanFullConfirm": "這將逐一檢查{count, plural, =1 {連線的儲存庫} other {所有 # 個連線的儲存庫}}的分支上的每個提交。儲存庫會逐個掃描，因此可能需要很長時間，且每次檢查都會透過提供者的 API 讀取提交，這會佔用其速率限制。",
+          "checkStaleHint": "根據各分支尖端檢查{count, plural, =1 {連線的儲存庫} other {所有 # 個連線的儲存庫}}的代碼釘選。",
           "removeStaleHint": "移除{repos, plural, other {# 個儲存庫}}中的{count, plural, other {# 個陳舊代碼釘選}}。",
           "removeConfirm": "移除最後一次檢查無法在分支尖端找到的{count, plural, other {# 個代碼釘選}}，跨越{repos, plural, other {# 個儲存庫}}？",
           "queued": "已排入{count, plural, other {# 個儲存庫}}的佇列。{skipped, plural, =0 {} other { # 個已在執行中。}}",
@@ -2474,30 +2459,34 @@
       },
       "access": {
         "editButton": "編輯項目存取權限",
-        "adminOnlyNote": "只有系統管理員可以修改專案存取權限。"
+        "adminOnlyNote": "專案存取是由系統管理員和在此專案中擁有專案存取控制角色的使用者進行變更。",
+        "saveError": "無法儲存某些專案存取變更。",
+        "lockedRow": "只有系統管理員可以變更此存取。",
+        "sourceColumn": "存取來源",
+        "sourceUserOverride": "使用者覆寫",
+        "usersTabNote": "只有直接新增到此專案的使用者才會列在這裡。其他人可透過群組或專案的預設存取取得存取權；「存取」頁面上的清單會顯示所有人。",
+        "sourceHelp": {
+          "userOverride": "為此使用者在此專案上所做的設定。它決定了哪個角色適用於他們。它不會移除其群組或專案預設允許的內容；只有「無存取權」會這樣做。",
+          "group": "此使用者在此專案上沒有自己的設定。他們從群組 {group} 在此處獲得其角色。",
+          "projectDefault": "此使用者或其任何群組在此專案上都沒有設定。專案的預設存取決定其角色。",
+          "systemAdmin": "系統管理員對每個專案都具有完整存取權，無論此處設定為何。",
+          "systemProjectAdmin": "作為此專案成員的系統專案管理員對其具有完整存取權。"
+        }
       }
     },
     "matrix": {
-      "metaTitle": "矩陣視圖",
       "pageTitle": "參數化測試迭代矩陣",
       "loading": "載重矩陣…",
       "loadError": "無法載入矩陣視圖。請重試或縮小篩選範圍。",
-      "cellCapShort": "此矩陣將產生 {cells, number} 個單元格，超出 {threshold, number} 個單元格的限制。請縮小篩選範圍以繼續。",
       "caseColumnHeader": "案例/參數行",
       "cellSummary": "{pass, number} 通過， {fail, number} 失敗， {notRun, number} 未運行",
       "popoverTitle": "{count, plural, =1 {# 迭代次數} other {# 迭代次數}}",
-      "iterationUnlabeled": "迭代 #{index, number}",
       "popoverInflightHint": "飛行中的迭代一旦記錄下來，就會顯示在這裡。",
       "popoverNoTimestamp": "—",
-      "filterStatus": "{count, plural, =0 {狀態} one {狀態 (#)} other {狀態 (#)}}",
-      "filterConfig": "{count, plural, =0 {配置} one {配置 (#)} other {配置 (#)}}",
-      "filterDataset": "{count, plural, =0 {資料集} other {資料集 (#)}}",
       "filterDatasetLabel": "數據集",
       "filterStatusPlaceholder": "任何狀態",
       "filterConfigPlaceholder": "任何配置",
       "filterDatasetPlaceholder": "任何資料集",
-      "filterDateFrom": "從",
-      "filterDateTo": "到",
       "configNone": "（無配置）",
       "clearFilter": "清除",
       "resetFilters": "重置篩選器",
@@ -2578,7 +2567,6 @@
       "reopen": "重新開放"
     },
     "dates": {
-      "pickStartDate": "選擇開始日期",
       "pickCompletionDate": "揀貨完成日期",
       "selectDate": "選擇日期...",
       "completionWarning": "警告：這將標記該里程碑已完成"
@@ -2649,6 +2637,8 @@
       "kindRelease": "發行版本",
       "kindSprint": "衝刺",
       "searchPlaceholder": "搜尋發行版本和衝刺……",
+      "searchPlaceholderReleases": "搜尋版本……",
+      "searchPlaceholderSprints": "搜尋衝刺……",
       "emptyFiltered": "沒有符合您篩選條件的里程碑。",
       "partialWarning": "部分 {provider} 專案無法取得：",
       "importing": "正在從 {provider} 匯入 {count, plural, other {# 個里程碑}}……",
@@ -2658,15 +2648,15 @@
     "sync": {
       "managedByJira": "由 {provider} 管理",
       "lastSynced": "上次同步時間 {time}",
-      "providerJira": "吉拉",
-      "providerGitHub": "GitHub",
       "sourceBadge": "{provider} · {kind} · {state}",
-      "syncNow": "立即同步",
       "unlinkMenuItem": "取消與 {provider} 的連結",
       "unlinkConfirmTitle": "取消連結里程碑？",
       "unlinkConfirmDescription": "這將停止與追蹤器的同步：欄位將重新變為可編輯，已同步的問題連結將變為手動（由您保留或移除），日後可透過重新匯入此產物來重新連結。",
       "unlinkSuccess": "里程碑已與追蹤器取消連結。",
       "unlinkError": "取消連結里程碑失敗。",
+      "syncNow": "立即同步",
+      "syncSuccess": "Milestone 已與 {provider} 同步。",
+      "syncError": "無法同步 Milestone。",
       "sourceRemoved": "來源已在 {provider} 中移除",
       "mergedInto": "已合併至 {target}"
     },
@@ -2697,29 +2687,23 @@
       "columnCoverage": "涵蓋範圍",
       "columnSource": "來源",
       "sourceSynced": "已同步",
-      "coveragePassed": "通過",
-      "coverageFailed": "失敗",
-      "coverageInProgress": "進行中",
-      "coverageNotRun": "未執行",
       "coverageUncovered": "未涵蓋",
       "filterAllCoverage": "所有涵蓋範圍",
       "filterAllSources": "所有來源",
       "filterAllTypes": "所有類型",
       "empty": "尚無問題連結至此里程碑。",
       "emptyFiltered": "沒有符合目前篩選條件的問題。",
-      "managedByJira": "由 Jira 管理 — 請在 Jira 中的版本/衝刺中移除它",
       "linkSuccess": "問題已連結至此里程碑。",
       "linkError": "將問題連結至此里程碑失敗。",
       "unlinkSuccess": "問題已從此里程碑移除。",
       "unlinkError": "從此里程碑移除問題失敗。",
-      "overflowTitle": "Jira 中的更多問題",
-      "overflowDescription": "這些問題位於已連結的 Jira 版本/衝刺中，但尚未連結至此處。",
-      "overflowCapped": "上限為 {cap, number} — Jira 中還有 {overflowTotal, number} 個",
-      "overflowMoreAvailable": "Jira 中還有 {overflowTotal, number} 個可用",
+      "overflowTitle": "{provider} 中的更多問題",
+      "overflowDescription": "這些問題位於連結的 {provider} 發行版或衝刺中，但尚未在此處連結。",
+      "overflowCapped": "上限為 {cap, number} — {provider} 中還有 {overflowTotal, number} 個",
+      "overflowMoreAvailable": "{provider} 中還有 {overflowTotal, number} 個可用",
       "overflowImportAction": "匯入並連結",
       "overflowImportSuccess": "匯入已開始 — 問題將在同步時出現。",
-      "overflowImportError": "從 Jira 匯入成員問題失敗。",
-      "emptyCta": "連結問題以開始使用。",
+      "overflowImportError": "無法從 {provider} 匯入成員問題。",
       "unlinkConfirmTitle": "取消連結問題？",
       "unlinkConfirmDescription": "這將從此里程碑移除問題。問題本身將被保留，可日後重新連結。",
       "totalsUncovered": "{count, plural, other {# 個未涵蓋問題}}",
@@ -2777,8 +2761,7 @@
     "messages": {
       "createSuccess": "會話創建成功",
       "createSuccessMultiple": "{count, number} 會話創建成功",
-      "duplicateSuccess": "會話已成功複製",
-      "duplicateSuccessMultiple": "{count} 會話已成功複製"
+      "restrictedValuesNotCopied": "{count, plural, one {一個受限制的欄位值未被複製。您的角色需要在工作階段受限制欄位上具有新增/編輯權限才能設定它。} other {# 個受限制的欄位值未被複製。您的角色需要在工作階段受限制欄位上具有新增/編輯權限才能設定它們。}}"
     },
     "duplicateDialog": {
       "title": "重複會話",
@@ -2790,8 +2773,7 @@
       "failedToCreate": "建立新會話失敗",
       "failedToCreateVersion": "建立會話版本失敗",
       "nameAlreadyExists": "會話名稱已存在。請選擇一個新名稱。",
-      "createFailed": "建立會話失敗",
-      "duplicateFailed": "會話複製失敗"
+      "createFailed": "建立會話失敗"
     },
     "validation": {
       "nameMinLength": "名稱必須至少包含 2 個字元。",
@@ -2830,7 +2812,6 @@
     "summary": {
       "workDistributionDescription": "預計剩餘總時間：",
       "recentResultsTitle": "近期業績概要",
-      "recentResultsDescription": "會話結果總結。",
       "noRecentResults": "近期未記錄任何會話結果。",
       "completionTrendTitle": "完成趨勢",
       "completionTrendDescription": "每月完成的會話數。",
@@ -2916,12 +2897,6 @@
       "adminAddProject": "添加您的第一個項目即可開始！",
       "footer": "需要獲得存取權限才能查看和參與測試計劃活動。"
     },
-    "getStarted": {
-      "title": "開始使用",
-      "description": "當您準備開始規劃時，新增您自己的專案。",
-      "adminAddProject": "建立您的第一個專案",
-      "footer": "示範專案包含範例資料，您可以隨時探索或移除。"
-    },
     "noProjectAccess": {
       "description": "您無權存取此項目。",
       "contact": "請聯絡您的專案管理員申請存取權限。"
@@ -2932,7 +2907,29 @@
       "activeRuns": "{count, plural, =0 {# 個活動測試執行} =1 {# 個活動測試執行} other {# 個活動測試執行}}",
       "automationRunsInProgress": "{count, plural, =0 {# 個自動化執行進行中} =1 {# 個自動化執行進行中} other {# 個自動化執行進行中}}",
       "activeSessions": "{count, plural, =0 {# 個活動工作階段} =1 {# 個活動工作階段} other {# 個活動工作階段}}",
-      "issues": "{count, plural, =0 {# 問題} =1 {# 問題} other {# 問題}}"
+      "issues": "{count, plural, =0 {# 問題} =1 {# 問題} other {# 問題}}",
+      "assignedToYou": "{count, plural, =1 {# 個指派給您的測試案例正在等待} other {# 個指派給您的測試案例正在等待}}"
+    },
+    "lastActivity": "最後活動",
+    "noActivity": "尚無測試活動",
+    "setupChecklist": {
+      "title": "設定 TestPlanIt",
+      "progress": "{done} 個已完成，共 {total} 個",
+      "items": {
+        "createProject": "建立您的第一個專案",
+        "inviteTeam": "邀請您的團隊",
+        "connectIssueTracker": "連接問題追蹤器",
+        "connectAiProvider": "連接 AI 提供者",
+        "setUpSso": "設定單一登入"
+      },
+      "open": "開啟",
+      "hint": "勾選您已用其他方式完成或不需要的任何項目。勾選適用於每個管理員。",
+      "hide": "隱藏檢查清單",
+      "hideConfirm": {
+        "title": "隱藏設定檢查清單？",
+        "description": "它將不再出現在您的首頁上。若要將其恢復，請從說明選單中選擇「設定檢查清單」。其他管理員在自行隱藏之前會繼續看到它。"
+      },
+      "demoNote": "示範專案包含您可以隨時探索或移除的範例資料。"
     }
   },
   "users": {
@@ -2941,11 +2938,8 @@
     "profile": {
       "title": "用戶個人資料",
       "edit": {
-        "title": "編輯個人資料",
         "timezonePlaceholder": "選擇或搜尋時區...",
         "timezoneRequired": "必須填寫時區資訊。",
-        "avatarUpdated": "頭像更新成功。",
-        "avatarUpdateError": "頭像更新失敗。",
         "deleteAvatar": "刪除頭像",
         "deleteAvatarConfirm": "您確定要刪除您的 {name}嗎？",
         "emailDisabledForSso": "單一登入 (SSO) 帳戶的電子郵件地址無法變更。請透過您的身分提供者更新電子郵件地址。",
@@ -2989,7 +2983,6 @@
       "notifications": {
         "title": "通知偏好設定",
         "description": "自訂接收通知的方式",
-        "currentGlobal": "目前全域設定： {mode}",
         "mode": {
           "label": "通知模式",
           "useGlobal": "使用全域設定"
@@ -3074,9 +3067,17 @@
             "label": "AI 草擬的測試案例",
             "description": "Webhook 操作為問題草擬了測試案例，並將您指定為審核者。"
           },
+          "CASES_UPDATED": {
+            "label": "問題變更後的測試案例更新",
+            "description": "問題的文字已變更，且 webhook 動作已重新編寫草稿或建議變更您檢查或名字出現在上面的測試案例。"
+          },
           "INTEGRATION_AUTH_EXPIRED": {
             "label": "整合需要重新授權",
             "description": "與整合的連線已過期或被撤銷，需要重新連線。"
+          },
+          "WEBHOOK_ENDPOINT_DISABLED": {
+            "label": "Webhook 端點已禁用",
+            "description": "您管理的專案中的出站 webhook 在連續多次傳遞失敗後已關閉。"
           },
           "SYSTEM_ANNOUNCEMENT": {
             "label": "管理員公告",
@@ -3089,6 +3090,10 @@
           "USER_REGISTERED": {
             "label": "新用戶註冊",
             "description": "新用戶透過表單、SSO 或 SAML 註冊。"
+          },
+          "NEW_RELEASE_AVAILABLE": {
+            "label": "新的 TestPlanIt 版本發佈",
+            "description": "發佈的 TestPlanIt 版本比此執行個體所執行的版本更新。"
           },
           "ALERT_TRIGGERED": {
             "label": "警報",
@@ -3129,7 +3134,6 @@
         "loadMore": "載入中",
         "viewDetails": "查看詳情",
         "columnAction": "操作",
-        "columnTimestamp": "時間戳",
         "allActions": "所有操作",
         "allTypes": "所有類型",
         "noMatchingEntries": "沒有符合所選篩選條件的項目。",
@@ -3137,6 +3141,7 @@
       },
       "trash": {
         "description": "可以從此處還原的已刪除項目。",
+        "truncated": "只列出每種類型最近刪除的 {count, number} 個項目。恢復其中一些以查看舊版本。",
         "empty": "您的垃圾桶中沒有任何內容。您刪除的項目可以在此處還原 {days, plural, one {# 天} other {# 天}}。",
         "disabled": "自助還原已關閉。請要求管理員從 [管理] > [垃圾桶] 還原已刪除的項目。",
         "timeLeftColumn": "剩餘時間",
@@ -3218,6 +3223,32 @@
         "errors": {
           "nameRequired": "令牌名稱為必填項。"
         }
+      },
+      "passkeys": {
+        "title": "通行密鑰",
+        "description": "通行密鑰讓您可以使用裝置的指紋、臉部或 PIN 而非密碼登入。",
+        "add": "新增通行密鑰",
+        "addTitle": "新增通行密鑰",
+        "addDescription": "確認您的身份，然後按照您瀏覽器的提示建立通行密鑰。",
+        "nameLabel": "通行密鑰名稱",
+        "namePlaceholder": "例如：MacBook、Phone",
+        "passwordLabel": "目前密碼",
+        "codeLabel": "驗證器代碼",
+        "noPasskeys": "尚未新增任何通行密鑰。",
+        "removeTitle": "移除通行密鑰？",
+        "removeDescription": "此通行密鑰將不再能登入此帳戶。它也會保留在存放它的裝置或密碼管理員中，直到在該處被刪除。",
+        "disabledNotice": "通行密鑰登入已關閉。在管理員重新開啟之前，無法新增或使用通行密鑰。",
+        "notSupported": "此瀏覽器不支援通行密鑰。",
+        "errors": {
+          "invalidPassword": "目前密碼不正確。",
+          "passwordNotSet": "在新增通行密鑰之前，請先設定密碼。",
+          "tooManyAttempts": "嘗試次數過多。請稍後重試。",
+          "limitReached": "此帳戶已達到通行密鑰的最大數量。移除一個即可新增另一個。",
+          "alreadyRegistered": "此裝置已為此帳戶設有通行密鑰。",
+          "registrationFailed": "無法新增通行密鑰。請重試。",
+          "unavailable": "此帳戶不可用通行密鑰。",
+          "removeFailed": "無法移除通行密鑰。"
+        }
       }
     },
     "access": {
@@ -3261,7 +3292,16 @@
       "metadataRegion": "測試用例元數據",
       "versionCreated": "版本 {version}",
       "latestVersionUpdated": "版本 {version, number}（最新）",
-      "historyView": "測試用例歷史記錄視圖"
+      "historyView": "測試用例歷史記錄視圖",
+      "loadFromVersion": "從版本載入值",
+      "loadConfirmTitle": "將版本 {version} 載入表單？",
+      "loadConfirmDescription": "您未保存的編輯將被版本 {version} 中的值替換。",
+      "loadConfirmAction": "載入版本",
+      "loadedFromVersion": "表單包含此測試案例的版本 {version}。工作流狀態和資料夾保持不變。在您保存之前，沒有任何內容會被保存，保存會建立新版本。",
+      "fieldValuesNotRecorded": "該版本未記錄其自訂欄位值，因此欄位保留測試案例目前擁有的值。",
+      "skippedFields": "{count, plural, one {欄位 {fields} 不在此範本中，因此未載入其值。} other {欄位 {fields} 不在此範本中，因此未載入其值。}}",
+      "skippedTags": "{count, plural, one {標籤 {tags} 已不存在，未被載入。} other {標籤 {tags} 已不存在，未被載入。}}",
+      "skippedIssues": "{count, plural, one {該版本中的 # 個連結問題無法再連結，未被載入。} other {該版本中的 # 個連結問題無法再連結，未被載入。}}"
     },
     "auditLog": {
       "description": "此測試案例的所有變更記錄。"
@@ -3289,22 +3329,16 @@
       "removedFromCase": "已從測試案例中移除",
       "confirmDelete": "確認刪除步驟 {number, number}？",
       "createSharedSteps": "建立共享 {number, plural, one {步驟} other {步驟}}",
-      "sharedStepsName": "共享步驟名稱",
       "sharedStepsDescription": "輸入您新分享的步驟 {number, plural, one {的名稱} other {步驟}}。這將包括 {number, plural, one {# 已選步驟} other {# 已選步驟}}。",
       "notifications": {
         "noStepsSelectedOrNameEmptyWarning": "請選擇步驟並輸入名稱以建立共用步驟。",
-        "failedToCreateSharedStepGroupError": "建立共用步驟失敗，請重試。",
-        "sharedStepGroupCreatedSuccess": "共享步驟創建成功！",
-        "genericSharedStepCreationError": "建立共用步驟時發生未知錯誤。請重試。",
         "errorCreatingSharedGroup": "建立共用步驟失敗，請重試。",
         "sharedGroupCreatedSuccess": "共享步驟組創建成功！",
         "failedToCreateSharedGroupError": "建立共用群組失敗，請重試。"
       },
       "selectSharedStepsTitle": "選擇共享步驟",
       "selectSharedStepsDescription": "選擇要新增至測試案例中的共用步驟。",
-      "sharedStepsListPlaceholder": "正在加載共享步驟...",
       "sharedStepsNamePlaceholder": "輸入名稱以標識共享步驟",
-      "noSharedStepsFound": "未找到此項目的共用步驟。",
       "sharedStepGroupTitle": "共享步驟： {name}",
       "confirmDeleteSharedStepBlock": "您確定要從此測試案例中移除共享步驟區塊「{name}」嗎？這不會刪除共用步驟組本身。",
       "removeBlockButton": "移除障礙物",
@@ -3313,7 +3347,6 @@
       "searchSharedStepsPlaceholder": "選擇共享步驟...",
       "stepsCountLabel": "{count, plural, =0 {# 步驟} =1 {# 步驟} other {# 步驟}}",
       "reviewSelectedStepsTitle": "回顧選定步驟",
-      "noStepsInSelectedGroup": "所選組沒有步驟。",
       "sharedGroupSuffix": "（共同步驟）",
       "unnamedSharedGroup": "未命名的共享步驟",
       "noStepsInSelectedSharedGroup": "所選共用群組沒有步驟。",
@@ -3324,8 +3357,6 @@
       }
     },
     "testCase": {
-      "toggleAutomated": "切換自動測試",
-      "editAttachmentsIndividually": "單獨編輯附件。",
       "automatedStatus": "自動化測試是 {status}"
     },
     "templateNotAssignedWarning": "此測試案例使用了範本“{templateName}”，但該範本目前未指派給專案“{projectName}”。您可能需要將此範本指派給項目，或修改測試案例以使用其他範本。",
@@ -3356,12 +3387,10 @@
     },
     "dragDrop": {
       "move": "移動",
-      "promptTitle": "你想做什麼？",
       "copying": "正在複製…",
       "copyComplete": "{count, plural, =1 {已複製 1 個案例至 {folder}} other {已複製 # 個案例至 {folder}}}{dest, select, samename {} crossProject { ，位於 {projectName}} other {}}",
       "moveComplete": "{count, plural, =1 {已移動 1 個案例至 {folder}} other {已移動 # 個案例至 {folder}}}{dest, select, samename {} crossProject { ，位於 {projectName}} other {}}",
       "copyError": "{count, plural, =1 {複製 1 個案例至 {folder} 失敗} other {複製 # 個案例至 {folder} 失敗}}{dest, select, samename {} crossProject { ，位於 {projectName}} other {}}",
-      "moveError": "{count, plural, =1 {移動 1 個案例至 {folder} 失敗} other {移動 # 個案例至 {folder} 失敗}}{dest, select, samename {} crossProject { ，位於 {projectName}} other {}}",
       "copyAlreadyRunning": "另一份拷貝正在處理中，請稍候。",
       "currentSuffix": "（當前的）",
       "moveDisabledSameFolder": "案例已在此資料夾中",
@@ -3407,12 +3436,12 @@
       "testResultHistoryDescription": "查看此測試案例的測試結果歷史記錄",
       "viewElapsedTimeReport": "經過時間報表",
       "noTestResults": "未找到此測試案例的測試結果",
+      "resultLinkNotFound": "找不到關聯的結果。它可能已被刪除。",
       "unknownRun": "未知運行",
       "currentRunBadge": "目前的",
       "currentRunTooltip": "您正在檢視的測試執行",
       "attempt": "試圖",
       "invalidProject": "無效項目",
-      "noSearchResults": "沒有符合您搜尋條件的案例。",
       "bulkEdit": "批次編輯",
       "createTestRun": "建立測試運行",
       "addToRunDraftBlocked": "如果此專案的「從測試執行中排除草稿案例」選項已啟用，則無法將草稿案例新增至運行。",
@@ -3446,7 +3475,7 @@
         "errors": {
           "templateRequired": "需要選擇模板",
           "folderRequired": "此導入位置需要選擇資料夾。",
-          "fileRequired": "需要 CSV 或 Markdown 檔案。",
+          "fileRequired": "需要CSV、Markdown或TestRail XML檔案",
           "markdownParseFailed": "解析 Markdown 文件失敗",
           "markdownLlmFailed": "AI解析不可用，使用標準解析器",
           "validationTitle": "匯入驗證失敗",
@@ -3490,7 +3519,13 @@
         },
         "page2": {
           "title": "將 CSV 欄位對應到字段",
+          "titleMarkdown": "將 Markdown 欄位對應至範本欄位",
+          "titleTestRail": "將 TestRail 欄位對應至範本欄位",
+          "titleTestLink": "將 TestLink 欄位對應到範本欄位",
           "description": "將 CSV 檔案中的每一列對應到範本中的一個字段，或選擇忽略它。",
+          "descriptionMarkdown": "將 Markdown 檔案中找到的每個欄位對應至範本中的欄位，或選擇忽略它。",
+          "descriptionTestRail": "將每個 TestRail 欄位對應至範本中的欄位，或選擇忽略它。",
+          "descriptionTestLink": "將每個 TestLink 欄位對應到範本中的欄位，或選擇忽略它。",
           "ignoreColumn": "忽略列",
           "requiredFieldsWarning": "{count, plural, one {# 必填欄位為} other {# 必填欄位為}} 未對映",
           "caseIdHint": "此ID必須是數字案例ID — 此專案中的相符案例將被覆寫。其他列將以新ID建立。"
@@ -3519,6 +3554,40 @@
             "noStepColumn": "已啟用多行模式，但未偵測到步驟列。預期列類型為：步驟內容、步驟、步驟、操作、描述（不區分大小寫）。每個 CSV 行將作為單獨的測試案例匯入。",
             "noKeyColumn": "已啟用多行模式，但未對應 ID 或名稱列。請在上一步對應 ID 或名稱列，以便將行分組到案例中。",
             "noGrouping": "已啟用多行模式，但未對任何行進行分組。每行都有不同的 ID/名稱，因此每一行都將成為單獨的測試案例。對於後續行，請將 ID 和名稱留空，或在屬於相同測試案例的行中重複使用相同的 ID/名稱。"
+          }
+        },
+        "testRail": {
+          "summary": "{cases, plural, one {TestRail套件「{suite}」包含# 個測試案例，位於{sections, plural, one {# 個部分} other {# 個部分}}中。} other {TestRail套件「{suite}」包含# 個測試案例，位於{sections, plural, one {# 個部分} other {# 個部分}}中。}}",
+          "summaryUnnamed": "{cases, plural, one {此 TestRail 套件在 {sections, plural, one {# 區段} other {# 區段}} 中包含 # 個測試案例。} other {此 TestRail 套件在 {sections, plural, one {# 區段} other {# 區段}} 中包含 # 個測試案例。}}",
+          "notIncluded": "此匯出僅包含測試案例和部分。不包括附件、影像、測試執行、結果、使用者和案例歷史記錄。範本和欄位不會由匯入建立，因此請在匯入前設定範本。",
+          "unrecognizedFields": "{count, plural, one {欄位{fields}的結構此匯入不知道。其值以純文字匯入。} other {欄位{fields}的結構此匯入不知道。其值以純文字匯入。}}",
+          "suiteFolder": "將區段放在新資料夾中",
+          "suiteFolderName": "資料夾名稱",
+          "templateFilter": {
+            "label": "TestRail範本",
+            "all": "所有範本（{count, number}）",
+            "option": "{name}（{count, number}）",
+            "help": "每次匯入都會將案例對應到一個範本。如果TestRail範本需要不同的範本，請為每個範本執行一次匯入。"
+          },
+          "imageMarker": "[影像未匯入]",
+          "imagesReplaced": "{count, plural, one {文字中# 個影像指向TestRail，無法匯入。已取代為「{marker}」。} other {文字中# 個影像指向TestRail，無法匯入。每個都已取代為「{marker}」。}}",
+          "variables": "{count, plural, one {# 個測試案例在其步驟中使用 TestRail 變數。每個變數都會成為測試案例的參數。這些值不在檔案中，因此請在匯入後將其新增至測試案例的資料集。} other {# 個測試案例在其步驟中使用 TestRail 變數。每個變數都會成為其測試案例的參數。這些值不在檔案中，因此請在匯入後將其新增至每個測試案例的資料集。}}",
+          "unreadEstimates": "{count, plural, one {# 個測試案例的預估值無法讀取，保留為空白。} other {# 個測試案例的預估值無法讀取，保留為空白。}}",
+          "errors": {
+            "invalidXml": "此檔案無法讀取為XML。",
+            "notASuite": "此 XML 檔案不是 TestRail 或 TestLink 匯出檔。在 TestRail 中，開啟套件的測試用例頁面並將其匯出為 XML。在 TestLink 中，將測試專案或測試套件匯出為 XML。",
+            "noCases": "此TestRail匯出不包含任何測試案例。"
+          }
+        },
+        "testLink": {
+          "summary": "{cases, plural, one {此 TestLink 匯出檔包含 # 個測試用例，位於 {suites, plural, =0 {無測試套件} one {# 個測試套件} other {# 個測試套件}}。} other {此 TestLink 匯出檔包含 # 個測試用例，位於 {suites, plural, =0 {無測試套件} one {# 個測試套件} other {# 個測試套件}}。}}",
+          "notIncluded": "匯出檔包含每個測試用例的最新版本。測試計畫、建置、執行、使用者和舊版本不在檔案中。範本和欄位不由匯入建立，因此請在匯入前設定範本。",
+          "attachments": "{count, plural, one {匯出檔包含 # 個附加到測試用例的檔案。當 Attachments 欄位對應到 Attachments 時，將匯入它。} other {匯出檔包含 # 個附加到測試用例的檔案。當 Attachments 欄位對應到 Attachments 時，將匯入它們。}}",
+          "suiteAttachments": "{count, plural, one {附加到測試套件的 # 個檔案未匯入。} other {附加到測試套件的 # 個檔案未匯入。}}",
+          "relations": "{count, plural, one {匯出檔包含 # 個測試用例之間的關係。未匯入。} other {匯出檔包含 # 個測試用例之間的關係。未匯入。}}",
+          "errors": {
+            "noCases": "此 TestLink 匯出檔不包含任何測試用例。",
+            "attachmentUpload": "無法上傳附加檔案 \"{name}\"。未匯入任何內容。"
           }
         }
       }
@@ -3549,6 +3618,49 @@
       "bannerAction": "繼續編輯",
       "bannerDiscard": "放棄它們"
     },
+    "caseChanged": {
+      "title": "此測試案例已被更改",
+      "description": "在您編輯時，有人更新了此測試案例。您可以放棄您的變更並重新加載測試案例，或保存您的變更以覆蓋目前的版本。",
+      "keepEditing": "繼續編輯",
+      "reload": "放棄我的變更並重新加載",
+      "overwrite": "覆蓋"
+    },
+    "suggestions": {
+      "updateTitle": "AI 建議變更此測試案例",
+      "retireTitle": "AI 建議刪除此測試案例",
+      "unreviewedDraft": "AI 編寫了此測試案例，但還沒有人確認過",
+      "issueChanged": "{issue} 在此測試案例編寫後已變更。",
+      "issueChangedList": "相關問題已變更，且此測試案例尚未針對新文字進行檢查",
+      "issueChangedUnchecked": "{issue} 在此測試案例上次針對其進行檢查後已變更。該測試案例尚未針對新文字進行檢查。",
+      "retireDescription": "問題不再要求此測試案例測試的內容。",
+      "stale": "此測試案例自建議變更後已被編輯，因此無法按原樣應用該建議。",
+      "name": "名稱",
+      "steps": "步驟",
+      "step": "步驟 {number}",
+      "expectedResult": "預期結果：{text}",
+      "review": "檢查變更",
+      "hide": "隱藏變更",
+      "apply": "套用",
+      "dismiss": "駁回",
+      "regenerate": "再次建議",
+      "applied": "已套用建議的變更。",
+      "appliedExceptRestricted": "{count, plural, one {建議的更改已應用，受限欄位 {fields} 除外，您沒有權限編輯該欄位。} other {建議的更改已應用，受限欄位 {fields} 除外，您沒有權限編輯這些欄位。}}",
+      "retired": "測試案例已刪除。",
+      "dismissed": "建議已駁回。",
+      "regenerated": "新建議已準備好。",
+      "nothingToChange": "測試案例不再需要變更。",
+      "markAligned": "標記為最新版本",
+      "markedAligned": "測試案例標記為與問題最新版本相同。",
+      "markAlignedFailed": "無法將測試案例標記為最新版本。",
+      "errors": {
+        "not_found": "建議不再存在。",
+        "gone": "測試案例或其問題不再存在。",
+        "not_pending": "建議已決定。",
+        "stale": "自建議變更後，測試案例已變更。",
+        "no_llm": "此專案沒有有效的 AI 模型。",
+        "failed": "無法處理建議。請重試。"
+      }
+    },
     "templateSwitch": {
       "title": "切換模板？",
       "description": "\"{templateName}\" 不包括 {count, plural, =1 {此欄位} other {這些欄位}}，所以您對 {count, plural, =1 {它} other {它們}} 的變更將被捨棄:",
@@ -3575,7 +3687,7 @@
       "activeRunWarningMessage": "此測試案例屬於 {count, plural, =1 {# 活動測試運行} other {# 活動測試運行}}。刪除它會將這些運行標記為已刪除。"
     },
     "deleteFolder": {
-      "confirmMessage": "{count, plural, =0 {刪除此資料夾也將刪除所有子資料夾。您確定嗎？} other {刪除此資料夾也將刪除此資料夾及所有子資料夾中的 # 個測試案例。您確定嗎？}}",
+      "confirmMessage": "{count, plural, =0 {刪除此資料夾也將刪除所有子資料夾。您確定嗎？} =1 {刪除此資料夾也將刪除此資料夾及所有子資料夾中的 1 個測試案例。您確定嗎？} other {刪除此資料夾也將刪除此資料夾及所有子資料夾中的 # 個測試案例。您確定嗎？}}",
       "warning": "此資料夾及其所有測試案例將從專案中移除。這些測試案例的歷史資料（包括結果）仍將保留在專案中。",
       "confirm": "確認刪除資料夾",
       "success": "資料夾及其所有子資料夾/案例已成功刪除。"
@@ -3586,9 +3698,11 @@
       }
     },
     "views": {
+      "label": "檢視",
       "byAutomation": "自動化",
       "byParameterized": "參數化",
       "byReview": "審查",
+      "bySuggestion": "建議的變更",
       "allTemplates": "所有模板",
       "allStates": "所有州",
       "allCreators": "所有創作者",
@@ -3601,10 +3715,7 @@
       "anyIssue": "任何問題",
       "noIssues": "沒問題"
     },
-    "noFoldersTitle": "暫無資料夾",
-    "noFoldersDescription": "首先創建你的第一個資料夾來整理你的測試案例。",
     "noFoldersOrCasesNoPermission": "沒有要顯示的資料夾或測試案例。",
-    "createFirstFolder": "創建你的第一個資料夾",
     "bulkEdit": {
       "title": "大量編輯 {count, plural, one {# 個案例} other {# 個案例}}",
       "description": "正在編輯 {count, plural, one {# 已選案例} other {# 已選案例}}。選取欄位即可啟用編輯。",
@@ -3623,19 +3734,13 @@
         }
       },
       "errors": {
-        "fetchErrorTitle": "載入案例時出錯",
-        "fetchErrorDescription": "無法載入所選案例的資料。請關閉此視窗並重試。",
-        "updateErrorTitle": "更新失敗",
-        "updateFailed": "儲存變更時發生錯誤。請檢查數據並重試。",
-        "fetchError": "取得案例數據時出錯。"
+        "updateFailed": "儲存變更時發生錯誤。請檢查數據並重試。"
       },
       "success": {
-        "casesUpdated": "{count, number} 案例已成功更新"
+        "casesUpdated": "{count, number} 案例已成功更新",
+        "casesDeleted": "{count, plural, one {刪除 # 個案例。} other {刪除 # 個案例。}}"
       },
       "validationError": "驗證錯誤",
-      "stepsCannotBeBulkEdited": "步驟無法批次編輯",
-      "stepsInfoTitle": "步驟資訊",
-      "stepsCannotBeBulkEditedInfo": "步驟無法批次編輯。請逐一編輯各個案例來修改步驟。",
       "confirmDeleteCases": "您確定要刪除 {count, plural, one {# 已選案例} other {# 已選案例}}嗎？此操作無法撤銷。",
       "replaceAll": "全部替換",
       "searchReplace": "搜尋和替換",
@@ -3696,7 +3801,6 @@
         "single": "每個案例單行",
         "multi": "每步多行"
       },
-      "comingSoon": "即將推出",
       "exportError": "匯出失敗，請重試。"
     },
     "quickScript": {
@@ -3777,19 +3881,13 @@
       "loadingDetails": "正在加載案例詳情…",
       "caseDetailsError": "案例詳情加載失敗。",
       "sourceLabel": "來源",
-      "fieldValuesLabel": "欄位值",
       "lastRunLabel": "最後一次",
-      "noFieldValues": "無字段值",
       "noLastRun": "從未運行",
-      "stepExpectedResult": "{step} → {result}",
-      "runStatusDate": "{status} — {date}",
       "noFolder": "沒有資料夾",
       "duplicateWarning": "發現可能重複項",
       "duplicateWarningDescription": "{count, plural, one {# 現有案例} other {# 現有案例}} 可能涵蓋類似功能",
       "duplicateWarningReview": "審查",
-      "importWarning": "可能重複",
       "importWarningTooltip": "此案例名稱與 {count, plural, other {# 個現有案例}} 相似：{names}",
-      "importIntraWarning": "導入過程中出現重複項",
       "importIntraWarningTooltip": "此匯入中的行 {rows} 具有相同或非常相似的名稱",
       "checkingDuplicates": "正在檢查重複…"
     },
@@ -3819,12 +3917,8 @@
         "currentFolder": "目前資料夾",
         "fromIssue": "從問題",
         "fromDocument": "從文件",
-        "documentTitle": "文件標題",
-        "documentTitlePlaceholder": "請輸入您的需求文件標題",
         "documentDescription": "需求文件",
         "documentDescriptionPlaceholder": "請將需求文件內容貼到此處…",
-        "documentPriority": "優先權（可選）",
-        "selectPriority": "選擇優先級",
         "saveDocument": "儲存文件要求",
         "fromUrl": "來自 URL",
         "recentGenerations": "最近的從 URL 產生測試案例的作業",
@@ -3891,15 +3985,11 @@
         "title": "審查產生的測試用例",
         "description": "查看 AI 產生的測試案例，進行必要的修改，並選擇要匯入的用例。",
         "selected": "{count, number} 中的 {total, number} 已選",
-        "moreSteps": "……以及 {count, plural, one {# 更多步驟} other {# 更多步驟}}",
         "templateFields": "模板欄位：",
-        "moreFields": "……以及 {count, plural, one {# 更多欄位} other {# 更多欄位}}",
-        "crawledUrls": "{count, plural, one {# 已抓取頁數} other {# 已抓取頁數}}",
         "spaWarning": "此頁面可能需要 JavaScript 渲染。結果可能不完整。",
         "filterByPage": "按頁面篩選",
         "allPages": "所有頁面（{pages, plural, other {# 頁}}，{cases, plural, other {# 個案例}}）"
       },
-      "generatingLegacy": "利用人工智慧產生測試用例…",
       "expandProgress": "{done, number} 的 {total, number} 生成",
       "import": "{count, plural, =0 {匯入測試案例} =1 {匯入 1 個測試案例} other {匯入 # 個測試案例}}",
       "stage": "{count, plural, =0 {舞台測試案例} =1 {舞台 1 個測試案例} other {舞台 # 個測試案例}}",
@@ -3941,11 +4031,6 @@
         "repositoryNotFound": "項目倉庫未找到。請聯絡管理員。",
         "workflowNotConfigured": "專案工作流程未配置。請檢查項目設定。",
         "authenticationError": "身份驗證錯誤。請刷新頁面後重試。",
-        "caseCreationFailed": "建立測試案例失敗： {name}",
-        "caseAlreadyExists": "此資料夾中已存在測試案例「{name}」。",
-        "invalidTemplateConfig": "測試案例「{name}」的範本配置無效。",
-        "nameTooLong": "測試案例名稱「{name}」過長，請使用較短的名稱。",
-        "caseCreationError": "創造「{name}」失敗： {error}",
         "templateNotFound": "找不到所選模板。請刷新頁面重試。",
         "repositoryConfigError": "專案倉庫配置錯誤。請聯絡您的管理員。",
         "workflowConfigError": "專案工作流程配置錯誤。請檢查項目設定。",
@@ -3953,9 +4038,7 @@
         "validationFailed": "數據驗證失敗。請檢查測試用例內容並重試。",
         "databaseError": "資料庫連線錯誤，請稍後再試。",
         "genericImportError": "導入失敗： {error}",
-        "networkRoutingError": "網路路由或伺服器設定問題 - 收到的是 HTML 錯誤頁面而不是 API 回應",
         "invalidSourceConfig": "無效的來源配置",
-        "failedToCreateCaseVersion": "建立案例版本失敗",
         "noUrlProvided": "請輸入要從中產生測試案例的 URL",
         "urlFetchFailed": "無法從提供的URL取得內容。請檢查URL並重試。",
         "llm": {
@@ -4161,7 +4244,6 @@
       "startLine": "開始行",
       "symbolHint": "聲明按名稱在檔案中定位。",
       "symbolNoneDetected": "未檢測到符號，輸入名稱。",
-      "symbolPlaceholder": "functionName",
       "symbolSelectPlaceholder": "選擇或輸入符號……",
       "updateSuccess": "已更新釘選",
       "updateFailed": "無法更新釘選",
@@ -4188,9 +4270,6 @@
     "add": {
       "button": "添加標籤",
       "title": "新增標籤",
-      "fields": {
-        "name_error": "標籤名稱為必填項"
-      },
       "errors": {
         "nameExists": "已存在同名標籤"
       }
@@ -4230,6 +4309,7 @@
     },
     "preview": {
       "unavailable": "無法預覽",
+      "blocked": "此檔案無法預覽，因為它儲存在另一個主機上。",
       "tooLarge": "此檔案太大，無法預覽。",
       "empty": "此文件似乎是空的。",
       "download": "下載以檢視",
@@ -4298,8 +4378,7 @@
       "filterEntityTypeRun": "測試運行",
       "filterAllProjects": "所有項目",
       "actionRevert": "撤銷決定",
-      "revertedBadge": "已撤銷",
-      "revertedBadgeTooltip": "{count, plural, other {之前撤銷了 # 次}}"
+      "revertedBadgeTooltip": "{count, plural, =1 {之前撤銷過一次} other {之前撤銷了 # 次}}"
     },
     "requester": {
       "openButton": "請求審核",
@@ -4317,9 +4396,7 @@
       "cannotSelfAssign": "你不能給自己分配評論；請選擇其他使用者或角色。",
       "defaultComment": "請檢查從 {fromState} 到 {toState}的過渡。",
       "defaultCommentRole": "請求 {roleName} 群組批准從 {fromState} 過渡到 {toState}。",
-      "ineligibleAssigneeError": "此使用者/角色無權審核此區域的評論。請選擇其他人。",
-      "ineligibleAssigneeErrorUser": "{name} 無法審核此區域的評論。請選擇其他使用者或角色。",
-      "ineligibleAssigneeErrorRole": "{roleName} 角色無權審查此區域的評論。請選擇其他角色或使用者。"
+      "ineligibleAssigneeError": "此使用者/角色無權審核此區域的評論。請選擇其他人。"
     },
     "bulkRequester": {
       "saveAndRequestButton": "儲存並請求審核",
@@ -4358,8 +4435,7 @@
       "rejectSuccess": "審核被駁回。",
       "ineligibleError": "您已不再具備對此複審請求作出決定的資格。",
       "alreadyDecidedError": "本次審查結果已確定。",
-      "decideError": "無法記錄您的決定。請稍後再試。",
-      "panelSummary": "來自 {requesterName}的審核請求：過渡到 {targetStateName}"
+      "decideError": "無法記錄您的決定。請稍後再試。"
     },
     "revert": {
       "confirm": "撤銷決定",
@@ -4380,6 +4456,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}：{caseName}",
+      "lead": "{caseName} 在測試執行 {runName} 中被記錄為 {status}。",
+      "linkLabel": "在 TestPlanIt 中查看結果",
+      "saveAndReport": "保存並報告問題",
+      "moreSaveActions": "更多保存選項",
+      "prefillFailed": "結果已保存，但無法從中填充問題表單。您仍可以從結果中報告問題。"
+    },
     "bulk": {
       "completeTitle": "完成 {count, plural, other {# 個測試運行}}",
       "completeDescription": "您確定要完成 {count, plural, other {這些測試運行}} 嗎？",
@@ -4402,9 +4486,13 @@
     "dependencies": {
       "blocked": "已屏蔽",
       "blockedBy": "被屏蔽直到 {count, plural, one {此案例通過} other {這些案例通過}}在此執行中：",
-      "blockedNotice": "此測試案例無法執行，直到 {count, plural, one {其相依的案例已} other {其所有 # 個相依的案例都}} 在此執行中通過。",
+      "blockedNotice": "此測試案例無法執行，直到 {count, plural, =1 {其相依的案例已} other {其所有 # 個相依的案例都}} 在此執行中通過。",
       "notInRun": "{count, plural, one {此案例相依的 # 個案例不在} other {此案例相依的 # 個案例不在}}此執行中且不會屏蔽執行：",
       "unblocked": "此案例相依的所有案例都已在此執行中通過。"
+    },
+    "pagingFiltered": {
+      "some": "{total, plural, other {在此執行回合中逐頁瀏覽 # 個案例中篩選後的 {count} 個。}}",
+      "all": "{total, plural, =1 {在此執行回合中逐頁瀏覽唯一的案例，已根據測試執行案例清單進行篩選。} other {在此執行回合中逐頁瀏覽所有篩選後的 # 個案例。}}"
     },
     "completedEvidence": {
       "hint": "此執行已完成。您仍可以附加檔案和連結，以及將問題連結到它。已存在的內容無法變更或移除。",
@@ -4432,11 +4520,16 @@
       "existingLabel": "現有任務",
       "existingOnlyUnassigned": "僅填補未指派的案例",
       "existingReassignAll": "重新指派所有項目",
+      "onlyManualLabel": "僅限手動案例",
+      "onlyManualHint": "將自動化案例排除在指派之外。",
+      "executionInFlightHint": "自動化執行仍在進行中，尚未報告結果的自動化案例也會被指派。",
       "previewTitle": "預覽",
       "previewNoUsers": "選擇團隊成員以預覽分配結果。",
       "previewUser": "團隊成員",
       "previewCases": "案例",
-      "previewSkipped": "{count, plural, other {# 個案例已跳過}}（已指派或已完成）",
+      "previewSkippedStatus": "{count, plural, one {# 個案例因為其狀態未被選中而被排除。} other {# 個案例因為其狀態未被選中而被排除。}}",
+      "previewSkippedAutomated": "{count, plural, one {# 個自動化案例被排除。} other {# 個自動化案例被排除。}}",
+      "previewSkippedAssigned": "{count, plural, one {# 個案例因為已經被指派而被排除。} other {# 個案例因為已經被指派而被排除。}}",
       "confirming": "指派中…",
       "success": "已將 {count, plural, other {# 個案例}} 分配給 {users, plural, other {# 位成員}}",
       "errorGeneric": "分配任務失敗",
@@ -4480,17 +4573,12 @@
         "noMatchesDescription": "測試運行名稱和描述與任何測試案例都不符。請返回上一步，添加更具體的詳細信息，例如功能名稱、組件名稱或測試案例中出現的關鍵字。",
         "maxResultsTitle": "最大測試案例匹配數",
         "maxResultsDescription": "搜尋條件匹配了大量測試案例。為了獲得更精準的結果，請回到上一步，為測試運行添加更具體的詳細資訊。",
-        "batchSize": "批量大小",
-        "batchSizeAll": "所有案例（單一請求）",
-        "batchSizePercent": "{percent}% ({count} 個案例)",
-        "requestsNeeded": "{count, plural, =1 {# 會發出 AI 請求} other {# 將發出 AI 請求}}",
-        "batchNote": "所有批次的結果將合併。"
+        "batchSize": "批量大小"
       },
       "loading": {
         "batch": "正在處理批次 {current} ，共 {total}",
         "analyzing": "分析測試用例…",
         "progress": "分析了 {analyzed, number} 中的 {total, number} 個測試案例...",
-        "waitingForAi": "正在等待 AI 回應（批次 {batch} ，共 {total} 批次）...",
         "selectedSoFar": "{count, plural, =1 {# 目前已選取的測試案例數} other {# 目前已選取的測試案例數}}",
         "resolving_integration": "解決人工智慧整合問題…",
         "fetching_cases": "正在獲取測試案例..."
@@ -4513,7 +4601,6 @@
       },
       "actions": {
         "start": "分析測試用例",
-        "startBatched": "分析測試案例（{count, plural, one {# 批次} other {# 批次數}}）",
         "accept": "新增到選擇"
       },
       "errors": {
@@ -4538,13 +4625,8 @@
     "summary": {
       "title": "測試運行總結",
       "description": "查看測試運行摘要",
-      "activeRunsAndEstTime": "活躍運行次數及預計時間",
-      "activeRunsLabel": "運行",
-      "totalEstTime": "預計總時間",
-      "responsibleUsers": "負責任的用戶",
       "allActiveRuns": "所有正在進行的運行",
       "recentResultsTitle": "近期手動結果",
-      "recentResultsDescription": "查看測試運行的最新結果",
       "recentAutomatedResultsTitle": "近期自動結果",
       "noRecentAutomatedResults": "未找到最近的自動搜尋結果。",
       "automationRunsInProgress": "{count, plural, =1 {# 個自動化執行進行中} other {# 個自動化執行進行中}}",
@@ -4567,13 +4649,11 @@
       "fields": {
         "duplicateScope": {
           "label": "待復現的測試案例",
-          "allCases": "所有測試用例",
-          "specificStatuses": "具有特定狀態的測試案例"
+          "allCases": "所有測試用例"
         },
         "statusesToInclude": {
           "label": "測試用例包括",
           "description": "選擇要包含在重複測試運行中的測試案例的狀態。",
-          "noStatuses": "本次測試運行未發現任何特定狀態，或結果仍在載入中。",
           "noStatusesRecorded": "本次運行未記錄任何具體狀態。複製操作將包含所有測試案例（通常標記為“未測試”）。"
         },
         "copyAssignments": {
@@ -4654,9 +4734,7 @@
         "previousAnalysisPlaceholder": "選擇分析……",
         "previousAnalysisOption": "{sha} · {date} · {count, plural, one {# 個受影響的測試} other {# 個受影響的測試}}",
         "sameCommit": "基本和頭部是同一提交。",
-        "swapped": "基本和頭部已交換，以便變更向前讀取。",
-        "loadingCommits": "載入提交……",
-        "noCommits": "未找到任何提交。"
+        "swapped": "基本和頭部已交換，以便變更向前讀取。"
       },
       "diff": {
         "summary": "{files, plural, one {# 個檔案} other {# 個檔案}} 已變更 · +{additions, number} −{deletions, number}",
@@ -4664,13 +4742,9 @@
         "noChanges": "這些提交之間沒有變更。",
         "statusModified": "已修改",
         "statusRenamed": "已重新命名",
-        "showPatch": "顯示變更",
-        "hidePatch": "隱藏變更",
-        "largePatch": "大型補丁（{lines, number} 行）",
         "showFullPatch": "顯示完整補丁",
         "binary": "二進位檔案",
         "noPatch": "補丁不可用",
-        "pinnedFiles": "{count, plural, one {# 個釘選} other {# 個釘選}}",
         "loading": "比較提交……"
       },
       "loading": {
@@ -4756,7 +4830,6 @@
       },
       "actions": {
         "analyze": "分析",
-        "reanalyze": "再次分析",
         "refine": "返回變更",
         "accept": "{count, plural, one {新增 # 個案例} other {新增 # 個案例}}",
         "cancelAnalysis": "取消分析"
@@ -4783,9 +4856,9 @@
       "description": "最值得運行的案例，預設情況下風險最高優先。此次運行中已包含的案例除外。",
       "minimumScore": "最低風險分數",
       "showing": "{shown, plural, one {已載入 # 個案例} other {已載入 # 個案例}}，共 {total, plural, one {# 個符合} other {# 個符合}}",
-      "loadedSelected": "{shown, plural, =2 {兩個已載入的案例已選中} one {已載入的案例已選中} other {所有 # 個已載入的案例已選中}}。",
-      "selectAllMatches": "{total, plural, =2 {選擇兩個符合項} one {選擇唯一的符合項} other {選擇全部 # 個符合項}}",
-      "allMatchesSelected": "{total, plural, =2 {兩個符合項已選中} one {唯一的符合項已選中} other {全部 # 個符合項已選中}}。",
+      "loadedSelected": "{shown, plural, =2 {兩個已載入的案例已選中} =1 {已載入的案例已選中} other {所有 # 個已載入的案例已選中}}。",
+      "selectAllMatches": "{total, plural, =2 {選擇兩個符合項} =1 {選擇唯一的符合項} other {選擇全部 # 個符合項}}",
+      "allMatchesSelected": "{total, plural, =2 {兩個符合項已選中} =1 {唯一的符合項已選中} other {全部 # 個符合項已選中}}。",
       "noneMatch": "在此分數或以上沒有評分的案例。",
       "caseColumn": "測試用例",
       "scoreColumn": "風險分數",
@@ -4796,6 +4869,12 @@
     }
   },
   "admin": {
+    "newRelease": {
+      "available": "TestPlanIt {version} 可用。此執行個體執行 {currentVersion}。",
+      "onLine": "{version} 是您目前分支上的最新版本。",
+      "releaseNotes": "版本說明",
+      "howToUpgrade": "如何升級"
+    },
     "menu": {
       "header": "主要的",
       "fields": "田野",
@@ -4812,6 +4891,7 @@
       "codeRepositories": "程式碼庫",
       "sso": "驗證",
       "security": "安全",
+      "attachments": "附件",
       "trash": "垃圾",
       "shares": "管理股份",
       "elasticsearch": "搜尋引擎",
@@ -4830,8 +4910,18 @@
     },
     "imports": {
       "description": "將外部測試管理工具中的資料匯入TestPlanIt。",
-      "tabs": {
-        "testmoJson": "Testmo JSON"
+      "sources": {
+        "heading": "選擇要匯入的來源",
+        "importingFrom": "正在從 {source} 匯入",
+        "change": "選擇另一個來源",
+        "testmo": {
+          "title": "Testmo",
+          "description": "上傳 Testmo 的 JSON 匯出檔案。"
+        },
+        "qase": {
+          "title": "Qase",
+          "description": "使用 API 權杖連線到 Qase，並選擇要轉移的專案。"
+        }
       },
       "testmo": {
         "intro": "上傳 Testmo JSON 匯出檔案以分析其內容並準備遷移映射。",
@@ -4850,13 +4940,6 @@
         "analyzing": "分析中…",
         "reset": "結果清晰",
         "job": {
-          "discoveringDatasets": "發現數據集…",
-          "scanningFile": "正在掃描 testmo 匯出檔案...",
-          "datasetsProcessed": "{processed, number} 資料集{processed, plural, one {} other {s}} 已處理",
-          "datasetsProcessedWithTotal": "已處理 {processed, number}/{total, number} 個資料集{total, plural, other {}}",
-          "rowsProcessed": "{value, number} 行已處理",
-          "itemsProcessed": "已處理 {processed, number} 項中的 {total, number} 項",
-          "analysisInProgress": "分析導出…",
           "cancel": "取消導入",
           "cancelRequested": "取消請求",
           "processingRate": "速度：",
@@ -4888,12 +4971,9 @@
         "mappingDescription": "查看分析詳情並將 Testmo 實體對應到現有的 TestPlanIt 記錄，或選擇建立新記錄。",
         "mappingAnalysisError": "我們無法產生映射分析。請重試。",
         "mappingLoading": "建築測繪分析…",
-        "mappingSummaryHeading": "偵測到的實體",
-        "mappingSummaryPending": "{count, plural, =1 {# 待處理} other {# 待處理}}",
         "mappingOutstandingTitle": "解決未解決的映射問題",
         "mappingOutstandingDescription": "在開始導入之前，請完成剩餘的映射。",
         "mappingOutstandingItem": "{count, plural, =1 {# 未解決方案} other {# 未解決方案}} 在 {label}",
-        "mappingSummaryTemplateFields": "模板字段",
         "mappingDatasetLabels": {
           "field_values": "欄位值",
           "repository_case_values": "儲存庫案例值",
@@ -4962,7 +5042,7 @@
           "issue_targets": "將 Testmo 問題目標對應到 TestPlanIt 整合（Jira、GitHub 等）。"
         },
         "mappingDatasetDefaultDescription": "在 Testmo 匯出中偵測到評論 {dataset}。",
-        "mappingDatasetCount": "{count, number} 記錄{count, plural, one {} other {s}} 檢測到",
+        "mappingDatasetCount": "{count, plural, one {# 筆記錄已偵測} other {# 筆記錄已偵測}}",
         "mappingDatasetNoEntitiesTitle": "地圖上沒有任何東西。",
         "mappingDatasetNoEntitiesDescription": "此資料集無需映射。準備好後，請繼續處理下一個資料集。",
         "mappingDatasetUnsupportedTitle": "無需映射",
@@ -4970,7 +5050,6 @@
         "mappingDatasetEmptyTitle": "未保存任何資料集",
         "mappingDatasetEmptyDescription": "分析過程中未保留任何用於配置的資料集。如果您需要其他數據，請上傳其他匯出檔案。",
         "importProgressTitle": "導入進度",
-        "importProgressDescription": "{count, plural, =0 {所有記錄均已匯入（涵蓋所有追蹤實體）。} =1 {還剩 1 筆記錄（涵蓋所有追蹤實體）。} other {還剩 # 筆記錄（涵蓋所有追蹤實體）。}}",
         "importProgressTotalRemaining": "{count, plural, =0 {沒有剩餘記錄} =1 {剩餘 1 筆記錄} other {剩餘 # 筆記錄}}",
         "importProgressProcessed": "{processed, number}/{total, number} 記錄已匯入",
         "importProgressAria": "匯入已完成 {percent, number}%",
@@ -4995,7 +5074,6 @@
         "jobLoadFailed": "我們無法載入該導入作業。",
         "uploadProgressAnalyzing": "上傳完成。正在分析文件…",
         "uploadProgressComplete": "上傳完成",
-        "etaLabel": "預計抵達時間： {time}",
         "startImportButton": "開始導入",
         "workflowCreate": {
           "nameLabel": "工作流程名稱",
@@ -5005,18 +5083,11 @@
           "typeLabel": "工作流程類型",
           "scopeLabel": "工作流程範圍"
         },
-        "mappingDatasets": "需要審核的資料集",
         "mappingImportConfiguration": "導入配置",
         "mappingExportConfiguration": "匯出配置",
         "mappingImportConfigurationFailed": "我們無法導入該設定檔。請確認其為有效的 JSON 格式，然後再試一次。",
-        "mappingInvalidConfiguration": "配置必須為有效的JSON格式。",
-        "mappingSaveFailed": "配置儲存失敗，請重試。",
         "mappingSaveConfiguration": "儲存配置",
-        "mappingSavingConfiguration": "正在儲存…",
-        "mappingStartImport": "開始後台導入",
-        "mappingStartingImport": "開始導入…",
         "mappingImportFailed": "後台導入失敗，請稍後再試。",
-        "mappingImportDisabled": "啟動後台導入前請儲存配置。",
         "mappingImportInProgress": "後台導入進行中",
         "mappingImportInProgressDescription": "導入進程正在處理配置。您可以在上方監控狀態。",
         "mapping": {
@@ -5076,11 +5147,7 @@
           "templateFieldTargetResult": "結果字段",
           "templateFieldSelectPlaceholder": "選擇字段",
           "templateFieldNoExistingTargets": "沒有可對應的字段。",
-          "templateFieldTypePlaceholder": "選擇字段類型",
           "templateFieldRestrictedLabel": "受限字段",
-          "templateFieldOptionsLabel": "下拉選項",
-          "templateFieldOptionsPlaceholder": "每行輸入一個選項",
-          "templateFieldOptionsHint": "每個選項之間以新行隔開。",
           "templateFieldOptionsListLabel": "選項",
           "templateFieldOptionsCheckedLabel": "預設選取",
           "templateFieldOptionsMinValueLabel": "最小值",
@@ -5133,7 +5200,6 @@
           "milestoneNamePlaceholder": "輸入里程碑類型名稱",
           "milestoneDefaultLabel": "預設里程碑類型",
           "milestoneIconRequired": "選擇一個圖標",
-          "statusColorPlaceholder": "顏色十六進位代碼（可選）",
           "issueTargetSelectPlaceholder": "選擇集成方式...",
           "noIssueTargetsAvailable": "目前沒有可用的整合方案。",
           "issueTargetNamePlaceholder": "整合名稱...",
@@ -5166,6 +5232,213 @@
         "nextSteps": "後台匯入完成後，您可以查看從目標專案遷移的資料。",
         "nextStepsDescription": "後台導入是異步運行的。您可以監控上方的狀態或刷新頁面查看更新。"
       },
+      "qase": {
+        "intro": "使用 API 權杖連線到 Qase，選擇要轉移的專案，TestPlanIt 會為您複製其資料供您在匯入前檢閱。",
+        "steps": {
+          "connect": "連線到 Qase",
+          "fetch": "擷取資料",
+          "mapping": "設定對應",
+          "import": "監控匯入"
+        },
+        "tokenLabel": "Qase API 權杖",
+        "tokenHelp": "在 Qase 中您的設定檔的 API 權杖下建立權杖。TestPlanIt 會以加密方式儲存，並在匯入結束時刪除。",
+        "hostLabel": "Qase API 主機",
+        "hostHelp": "除非您在自己的網域上使用 Qase Enterprise，否則請保持原樣。",
+        "connect": "連線",
+        "connecting": "正在連接……",
+        "projectsHeading": "要匯入的專案",
+        "projectsEmpty": "此權杖無法讀取任何 Qase 專案。",
+        "projectCounts": "{cases, plural, one {# 個測試案例} other {# 個測試案例}} · {suites, plural, one {# 個測試套件} other {# 個測試套件}} · {runs, plural, one {# 次測試執行} other {# 次測試執行}}",
+        "fetch": "擷取資料",
+        "fetching": "正在啟動……",
+        "fetchDescription": "TestPlanIt 正在從 Qase 複製選定的專案。尚未有任何內容新增到您的專案中。",
+        "fetchReady": "資料已複製並準備好進行對應。",
+        "fetchCanceled": "此擷取已取消，複製的資料已移除。",
+        "fetchFailed": "從 Qase 擷取失敗。",
+        "entityColumn": "資料",
+        "countColumn": "記錄",
+        "countOfTotal": "{fetched, number} 個(共 {total, number} 個)",
+        "entities": {
+          "user": "使用者",
+          "custom_field": "自訂欄位",
+          "shared_parameter": "共用參數",
+          "suite": "測試套件",
+          "shared_step": "共用步驟",
+          "case": "測試案例",
+          "milestone": "里程碑",
+          "environment": "環境",
+          "configuration": "組態群組",
+          "run": "測試執行",
+          "result": "結果",
+          "defect": "缺陷"
+        },
+        "status": {
+          "QUEUED": "已排隊",
+          "RUNNING": "正在執行",
+          "READY": "已準備",
+          "COMPLETED": "已完成",
+          "FAILED": "失敗",
+          "CANCELED": "已取消"
+        },
+        "cancel": "取消擷取",
+        "cancelImport": "取消匯入",
+        "cancelRequested": "已要求取消",
+        "retry": "重試",
+        "startOver": "開始新的匯入",
+        "previousHeading": "先前的匯入",
+        "previousPlaceholder": "選擇先前的匯入",
+        "previousEmpty": "未找到您帳戶的先前匯入。",
+        "deleteJob": "刪除匯入",
+        "deleteConfirmTitle": "刪除此匯入？",
+        "deleteConfirmDescription": "從 Qase 為此匯入複製的資料將被移除。已匯入 TestPlanIt 的任何內容都會保留。",
+        "errors": {
+          "unauthorized": "Qase 拒絕了 API 權杖。請檢查該權杖是否完整複製且尚未被撤銷。",
+          "invalid_host": "Qase API 主機無效。輸入一個主機，例如 api.qase.io。",
+          "rate_limited": "已達到 Qase 的速率限制。請稍候一分鐘後重試。",
+          "request_failed": "無法連線到 Qase。請稍待片刻後重試。",
+          "bad_response": "Qase 傳送的回應 TestPlanIt 無法讀取。",
+          "generic": "發生錯誤。請重試。"
+        },
+        "continueToMapping": "繼續進行對應",
+        "importDescription": "TestPlanIt 正在將資料寫入您的專案中。您可以離開此頁面；匯入會繼續執行。",
+        "importCompleted": "匯入已完成。從 Qase 複製的資料和 API 權杖已被移除。",
+        "importCanceled": "此匯入已取消。已匯入的內容仍在 TestPlanIt 中；複製的資料和 API 權杖已被移除。",
+        "importFailed": "匯入已停止",
+        "importedColumn": "已匯入",
+        "importEntities": {
+          "folders": "資料夾",
+          "sharedSteps": "共用步驟",
+          "cases": "測試案例",
+          "milestones": "里程碑",
+          "runs": "測試執行",
+          "results": "結果",
+          "issues": "問題",
+          "files": "檔案和影像"
+        },
+        "warningsHeading": "{count, plural, one {# 個項目需要您的注意} other {# 個項目需要您的注意}}",
+        "warnings": {
+          "option_unmatched": "\"{subject}\" 沒有符合的選項；該值保持為空。",
+          "image_failed": "\"{subject}\" 中的影像無法複製。",
+          "attachment_failed": "附件 \"{subject}\" 無法複製。",
+          "case_failed": "測試案例 \"{subject}\" 未被匯入。",
+          "shared_step_missing": "\"{subject}\" 使用的共用步驟在 Qase 中找不到，已略過。",
+          "shared_step_files_skipped": "附加到共用步驟 \"{subject}\" 的檔案未被複製。",
+          "parameter_rows_skipped": "\"{subject}\" 有太多參數組合；其參數在匯入時沒有列。",
+          "storage_not_configured": "未設定檔案儲存空間，所以附件和影像未被複製。",
+          "run_failed": "測試執行 \"{subject}\" 未被匯入。",
+          "run_case_missing": "測試執行 \"{subject}\" 包含未匯入的測試案例；該案例已從執行中略過。",
+          "result_failed": "\"{subject}\" 的結果未被匯入。",
+          "result_skipped": "\"{subject}\" 的結果已略過，因為其測試執行或測試案例未匯入。",
+          "issue_failed": "問題 \"{subject}\" 未被匯入。"
+        },
+        "mapping": {
+          "description": "選擇 Qase 資料的每個部分的位置。在您啟動匯入前，不會寫入任何內容。",
+          "back": "返回擷取的資料",
+          "loadFailed": "無法載入對應。",
+          "columnQase": "在 Qase 中",
+          "columnTestPlanIt": "在 TestPlanIt 中",
+          "columnAction": "動作",
+          "noStorageTitle": "附件將不會被複製",
+          "noStorageDescription": "此安裝未設定檔案儲存空間，所以 Qase 資料中的附件和影像無法複製。",
+          "projectsTitle": "專案",
+          "projectsDescription": "每個 Qase 專案會匯入到新的 TestPlanIt 專案或已存在的專案中。新專案會獲得每個工作流狀態、狀態和里程碑類型以及預設範本。",
+          "projectActionLabel": "{name} 的動作",
+          "projectCreate": "建立新專案",
+          "projectExisting": "使用現有專案",
+          "projectNameLabel": "{name} 的新專案名稱",
+          "projectPickerLabel": "{name} 的 TestPlanIt 專案",
+          "projectPlaceholder": "選擇專案",
+          "statusesTitle": "測試案例狀態",
+          "statusesDescription": "每個 Qase 狀態都會成為工作流狀態。您選擇的狀態將被新增到上述專案，如果還沒有的話。",
+          "statusPickerLabel": "{name} 的工作流狀態",
+          "statusPlaceholder": "選擇狀態",
+          "templateTitle": "範本",
+          "templateDescription": "所有匯入的測試案例都使用一個範本。下面的欄位如果不存在，將被新增到該範本中。",
+          "templateActionLabel": "範本選擇",
+          "templateCreate": "建立新範本",
+          "templateExisting": "使用現有範本",
+          "templateNameLabel": "範本名稱",
+          "templatePickerLabel": "現有範本",
+          "templatePlaceholder": "選擇範本",
+          "fieldsTitle": "欄位",
+          "fieldsDescription": "為每個 Qase 欄位選擇目的地。現有欄位必須有相同的類型。",
+          "fieldActionLabel": "{name} 的動作",
+          "fieldCreate": "建立新欄位",
+          "fieldExisting": "使用現有欄位",
+          "fieldSkip": "不匯入",
+          "fieldNameLabel": "{name} 的新欄位名稱",
+          "fieldPickerLabel": "{name} 的現有欄位",
+          "fieldPlaceholder": "選擇欄位",
+          "fieldUnmatchedOptions": "{count, plural, one {此欄位沒有名為 {options} 的選項；該值將保持為空。} other {此欄位沒有名為 {options} 的選項；這些值將保持為空。}}",
+          "resultStatusesTitle": "結果狀態",
+          "resultStatusesDescription": "每個 Qase 結果狀態都會成為 TestPlanIt 狀態，在結果和步驟結果上。您選擇的狀態將被新增到上述專案中。",
+          "resultStatusActionLabel": "{name} 的動作",
+          "resultStatusCreate": "建立新狀態",
+          "resultStatusExisting": "使用現有狀態",
+          "resultStatusNameLabel": "{name} 的新狀態名稱",
+          "resultStatusPickerLabel": "{name} 的 TestPlanIt 狀態",
+          "resultStatusPlaceholder": "選擇狀態",
+          "runStatesTitle": "測試執行",
+          "runStatesDescription": "選擇匯入的測試執行取得的工作流狀態。在 Qase 中完成的執行會匯入為已完成。",
+          "runStates": {
+            "active": "在 Qase 中仍然開啟的執行",
+            "completed": "在 Qase 中完成的執行"
+          },
+          "milestonesTitle": "里程碑",
+          "milestonesDescription": "Qase 里程碑沒有類型。選擇匯入它們時使用的里程碑類型。",
+          "milestoneTypeLabel": "里程碑類型",
+          "milestoneTypePlaceholder": "選擇里程碑類型",
+          "issueTrackersTitle": "問題追蹤器",
+          "issueTrackersDescription": "Qase 缺陷以及連結到測試案例和測試執行的追蹤器問題會匯入為問題整合的問題。新整合沒有連線詳細資料；管理員稍後會進行設定。您選擇的整合將被新增到上述專案中。",
+          "issueTrackerDefects": "Qase 缺陷",
+          "issueTrackerLinked": "連結的 {name} 問題",
+          "issueTrackerCreate": "建立新整合",
+          "issueTrackerExisting": "使用現有整合",
+          "issueTrackerActionLabel": "{name} 的動作",
+          "issueTrackerPickerLabel": "{name} 的整合",
+          "issueTrackerPlaceholder": "選擇整合",
+          "issueTrackerNameLabel": "{name} 的新整合名稱",
+          "usersTitle": "使用者",
+          "usersDescription": "匯入的測試案例、測試執行和結果會被歸功於您選擇或建立的使用者。若使用現有使用者且沒有選擇，會被歸功於您。新使用者會取得隨機密碼，並透過重設密碼或單一登入來登入。",
+          "userActionLabel": "{name} 的動作",
+          "userCreate": "建立新使用者",
+          "userExisting": "使用現有使用者",
+          "userAccessLabel": "{name} 的存取權",
+          "userRoleLabel": "{name} 的角色",
+          "userRolePlaceholder": "選擇角色",
+          "userEmailInUse": "具有此電子郵件地址的使用者已存在，將被使用。",
+          "userPickerLabel": "{name} 的 TestPlanIt 使用者",
+          "userPlaceholder": "我",
+          "problems": {
+            "project_unmapped": "選擇專案。",
+            "project_name_missing": "為新專案命名。",
+            "project_name_taken": "具有此名稱的專案已存在。使用現有專案或選擇另一個名稱。",
+            "user_email_missing": "輸入電子郵件地址。",
+            "user_email_invalid": "輸入有效的電子郵件地址。",
+            "user_email_reused": "另一個新使用者已有此電子郵件地址。",
+            "user_role_missing": "選擇角色。",
+            "result_status_unmapped": "選擇狀態。",
+            "result_status_name_missing": "為新狀態命名。",
+            "result_status_name_taken": "具有此名稱的狀態已存在。使用現有狀態或選擇另一個名稱。",
+            "milestone_type_missing": "選擇里程碑類型。",
+            "issue_tracker_unmapped": "選擇整合。",
+            "issue_tracker_name_missing": "為新整合命名。",
+            "issue_tracker_name_taken": "具有此名稱的整合已存在。使用現有整合或選擇另一個名稱。",
+            "status_unmapped": "選擇狀態。",
+            "template_missing": "為新範本命名或選擇現有範本。",
+            "template_name_taken": "具有此名稱的範本已存在。使用現有範本或選擇另一個名稱。",
+            "field_unmapped": "選擇欄位。",
+            "field_type_mismatch": "所選欄位的類型不同。",
+            "field_target_reused": "此欄位已是另一個 Qase 欄位的目的地。",
+            "field_name_missing": "為新欄位命名。",
+            "field_name_taken": "具有此名稱的欄位已存在。使用現有欄位或選擇另一個名稱。"
+          },
+          "problemsSummary": "{count, plural, one {上方的 # 項選擇仍需要您的注意。} other {上方的 # 項選擇仍需要您的注意。}}",
+          "start": "開始匯入",
+          "starting": "正在啟動……",
+          "startFailed": "無法啟動匯入。請重試。"
+        }
+      },
       "comingSoon": {
         "description": "導入 TestRail、Zephyr 和其他工具的功能已列入開發計劃。"
       },
@@ -5180,7 +5453,7 @@
       "sections": {
         "providers": {
           "title": "登入提供者",
-          "addSaml": "新增 SAML 提供者",
+          "add": "新增提供者",
           "samlBadge": "SAML",
           "description": "配置使用者如何登入您的應用程式"
         }
@@ -5206,6 +5479,9 @@
         "magicLink": {
           "title": "魔法連結認證",
           "description": "啟用或停用基於電子郵件的無密碼身份驗證"
+        },
+        "passkeys": {
+          "title": "通行密鑰"
         }
       },
       "providers": {
@@ -5213,8 +5489,7 @@
         "delete": "刪除提供者",
         "entryPoint": "入口點： ",
         "autoProvision": "自動配置： ",
-        "defaultAccess": "預設存取權限： ",
-        "configurationMessage": "SAML配置尚未設定。請點選設定按鈕進行配置。"
+        "defaultAccess": "預設存取權限： "
       },
       "samlConfiguration": {
         "title": "配置 SAML 提供者",
@@ -5286,7 +5561,9 @@
         "magicLinkDisabled": "Magic Link 身份驗證已停用",
         "magicLinkCreated": "Magic Link 提供者創建",
         "magicLinkUpdateFailed": "更新 Magic Link 提供者失敗",
-        "samlConfigSaved": "SAML 設定已成功儲存",
+        "passkeysEnabled": "通行密鑰登入已啟用",
+        "passkeysDisabled": "通行密鑰登入已停用",
+        "passkeysUpdateFailed": "無法更新通行密鑰設定",
         "configureFirst": "請先配置提供程序，然後再啟用它。",
         "domainRestrictionEnabled": "已啟用電子郵件網域限制",
         "domainRestrictionDisabled": "電子郵件網域限制已停用",
@@ -5304,13 +5581,15 @@
         "defaultAccessUpdated": "預設存取等級已更新",
         "defaultAccessUpdateFailed": "更新預設存取等級失敗",
         "emailVerificationEnabled": "新用戶現在需要進行電子郵件驗證。",
-        "emailVerificationDisabled": "新用戶不再需要進行電子郵件驗證。",
         "emailVerificationDisabledAndVerified": "已停用電子郵件驗證，並驗證了 {count, plural, other {# 個使用者帳戶}}",
         "emailVerificationUpdateFailed": "電子郵件驗證設定更新失敗",
         "emailServerNotConfigured": "無法啟用電子郵件驗證：電子郵件伺服器未配置",
         "openRegistrationEnabled": "自助註冊功能現已啟用。",
         "openRegistrationDisabled": "自助註冊功能現已關閉",
-        "openRegistrationUpdateFailed": "更新自助註冊設定失敗"
+        "openRegistrationUpdateFailed": "更新自助註冊設定失敗",
+        "magicLinkRegistrationEnabled": "通過魔法連結註冊已啟用",
+        "magicLinkRegistrationDisabled": "通過魔法連結註冊已停用",
+        "magicLinkRegistrationUpdateFailed": "更新魔法連結註冊設定失敗"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5358,10 +5637,6 @@
           "issuer": "發行人（實體 ID）",
           "callbackUrl": "ACS（回呼）URL",
           "logoutUrl": "SLO 登出 URL（可選）",
-          "entryPointPlaceholder": "https://your-idp.com/sso/saml",
-          "issuerPlaceholder": "urn:你的身分提供者:實體ID",
-          "certPlaceholder": "-----開始憑證-----...",
-          "logoutUrlPlaceholder": "https://your-idp.com/slo/saml",
           "instructions": {
             "title": "配置 SAML：",
             "step1": "請聯絡您的 SAML 身分提供者管理員",
@@ -5419,10 +5694,78 @@
         "allowOpenRegistration": {
           "title": "允許自助註冊",
           "description": "停用此功能後，新使用者無法直接註冊或透過單一登入 (SSO) 建立帳戶。現有用戶仍然可以登入。"
+        },
+        "magicLinkRegistration": {
+          "title": "通過魔法連結註冊",
+          "needsOpenRegistration": "開啟允許自助註冊以使用此功能。",
+          "needsMagicLink": "開啟魔法連結登入提供者以使用此功能。",
+          "needsEmailServer": "電子郵件伺服器未配置,因此無法發送登入代碼。",
+          "needsDeviceBound": "當 PASSWORDLESS_DEVICE_BOUND 設定為 false 時不可用。"
         }
       },
       "errors": {
         "invalidProvider": "無效的提供者或不是 SAML 提供者。"
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP 目錄",
+        "created": "LDAP 目錄已新增",
+        "saved": "LDAP 目錄已儲存",
+        "saveFailed": "無法儲存 LDAP 目錄",
+        "invalidProvider": "此登入提供者不是 LDAP 目錄。",
+        "required": "輸入名稱、伺服器 URL 和搜尋基礎。",
+        "title": "設定 LDAP 目錄",
+        "description": "{name} 的登入設定",
+        "nameDescription": "顯示在登入按鈕上，因此請為每個目錄指定使用者能辨認的名稱。",
+        "connection": {
+          "title": "連線",
+          "description": "TestPlanIt 連線到目錄的方式。連線始終加密，且伺服器憑證始終經過驗證。",
+          "url": "伺服器 URL",
+          "urlDescription": "使用 ldaps://host:636，或使用 StartTLS 的 ldap://host:389。",
+          "startTls": "使用 StartTLS",
+          "startTlsDescription": "ldap:// 伺服器必需。連線在傳送任何內容之前會加密。",
+          "caCertificate": "CA 憑證",
+          "caCertificateDescription": "簽署伺服器憑證之授權單位的 PEM 憑證。當由公開授權單位簽署時，請保持空白。",
+          "bindDn": "繫結 DN",
+          "bindDnDescription": "搜尋登入人員的帳戶。保持空白可匿名搜尋。",
+          "bindPassword": "繫結密碼"
+        },
+        "search": {
+          "title": "使用者搜尋",
+          "description": "如何在目錄中找到輸入的使用者名稱，以及它屬於哪個 TestPlanIt 使用者。",
+          "searchBase": "搜尋基礎",
+          "searchBaseDescription": "在此處及其下方的每一個層級搜尋人員。",
+          "loginAttribute": "登入屬性",
+          "loginAttributeDescription": "保存人員輸入的使用者名稱的屬性：OpenLDAP 為 uid，Active Directory 為 sAMAccountName 或 userPrincipalName。",
+          "userFilter": "使用者篩選",
+          "userFilterDescription": "選擇性。項目也必須符合此篩選，例如 (objectClass=person)。",
+          "emailAttributeDescription": "此屬性中的電子郵件會命名已登入的 TestPlanIt 使用者。"
+        },
+        "provisioningDescription": "目錄接受的人員若沒有 TestPlanIt 帳戶，會在首次登入時建立一個帳戶。",
+        "test": {
+          "title": "測試連線",
+          "description": "在不儲存設定的情況下嘗試這些設定。沒有人登入。",
+          "username": "要查詢的使用者名稱 (選擇性)",
+          "testing": "正在測試……",
+          "connected": "已透過加密連線連線",
+          "bound": "目錄已接受繫結帳戶",
+          "boundAnonymous": "正在匿名搜尋",
+          "searchBaseFound": "已找到搜尋基礎",
+          "lookupFound": "找到 {dn}",
+          "lookupEmail": "電子郵件：{email}",
+          "lookupNoEmail": "此項目沒有電子郵件，所以此人無法登入。",
+          "detail": "詳細資料：{detail}",
+          "failed": {
+            "invalid_config": "無法使用這些設定。",
+            "connection_failed": "無法連線到目錄，或無法驗證其憑證。",
+            "service_bind_failed": "目錄拒絕繫結帳戶。",
+            "search_failed": "搜尋遭到拒絕或搜尋基礎不存在。",
+            "user_not_found": "沒有項目具有此使用者名稱。",
+            "ambiguous_user": "超過一個項目具有此使用者名稱。",
+            "invalid_credentials": "目錄拒絕密碼。",
+            "bind_refused": "目錄拒絕登入。"
+          }
+        }
       }
     },
     "projects": {
@@ -5435,21 +5778,59 @@
       },
       "add": {
         "button": "新增項目",
-        "title": "新增項目",
-        "defaultFields": "建立專案時，將向專案中新增預設範本、預設里程碑類型以及所有工作流程和狀態。",
-        "selectIssueTracker": "選擇問題追蹤器",
-        "issueTrackerRequired": "需要問題追蹤系統。"
+        "title": "新增項目"
       },
       "wizard": {
         "title": "建立新專案",
-        "description": "建立一個包含所有必要配置的新項目",
-        "steps": {
-          "details": "項目詳情",
-          "workflows": "工作流程、狀態和里程碑類型",
-          "permissions": "使用者與權限"
+        "description": "為專案命名並建立它，或開啟任何部分以變更其開始設定。",
+        "sectionsLabel": "專案設定部分",
+        "sections": {
+          "details": "詳細資料",
+          "rules": "規則",
+          "features": "功能"
+        },
+        "intro": {
+          "details": "只需要名稱。每個其他部分都已有預設值，因此您可以立即建立專案，稍後在其設定中變更任何內容。",
+          "templates": "範本決定測試案例具有哪些欄位。選擇此專案可以使用的範本和新測試案例開始使用的範本。",
+          "workflows": "每個狀態、狀況和里程碑類型最初都被選中。清除此專案不需要的內容；您可以稍後將其加回。設定開始時不包含任何內容。",
+          "integrations": "選擇性。連接問題追蹤器以便結果可以連結到問題，以及連接AI模型以使用AI功能。",
+          "rules": "評論、測試執行和結果的規則。除非您在此處變更它們，否則它們都已關閉或遵循系統原則。",
+          "features": "此專案的選擇性功能。每個功能稍後都可以在專案的設定中開啟或關閉。",
+          "access": "決定誰可以開啟此專案以及以什麼角色。"
+        },
+        "summaries": {
+          "detailsEmpty": "需要名稱",
+          "templates": "{count, plural, one {# 個範本} other {# 個範本}}",
+          "workflowsAll": "所有狀態和狀況",
+          "workflowsSome": "{workflows, plural, one {# 個狀態} other {# 個狀態}}，{statuses, plural, one {# 個狀況} other {# 個狀況}}",
+          "integrationsNone": "未連接任何內容",
+          "aiOff": "AI已關閉",
+          "rulesDefault": "無額外規則",
+          "rulesChanged": "{count, plural, one {# 個規則已變更} other {# 個規則已變更}}",
+          "featuresOn": "已啟用 {on} 項（共 {total} 項）",
+          "accessGlobalRole": "{count, plural, one {全域角色，# 名使用者} other {全域角色，# 名使用者}}",
+          "accessNoAccess": "{count, plural, one {無存取權，# 名使用者} other {無存取權，# 名使用者}}",
+          "accessSpecificRole": "{count, plural, one {{role}，# 名使用者} other {{role}，# 名使用者}}"
+        },
+        "selection": {
+          "count": "已選取 {selected} 項（共 {total} 項）"
+        },
+        "groups": {
+          "caseWorkflows": "測試案例狀態",
+          "caseWorkflowsDescription": "測試案例從初稿到完成所經過的狀態。",
+          "runWorkflows": "測試執行狀態",
+          "runWorkflowsDescription": "測試執行從計畫到完成所經過的狀態。",
+          "sessionWorkflows": "探索式測試工作階段狀態",
+          "sessionWorkflowsDescription": "探索式測試工作階段所經過的狀態。",
+          "statusesDescription": "測試人員可以針對結果記錄的結果，例如通過或失敗。",
+          "issueTrackersDescription": "測試期間發現的問題在此追蹤器中建立並從中連結。一個專案使用一個追蹤器。",
+          "noIssueTrackers": "尚未設定任何問題追蹤器。管理員可以在管理中新增一個，之後您可以將其連接到此專案。",
+          "noAiModels": "尚未設定任何AI模型。管理員可以在管理中新增一個，之後您可以將其連接到此專案。",
+          "issueOnFailureNeedsTracker": "在整合部分選擇問題追蹤器以使用此規則。",
+          "aiRootCausesNeedsAi": "在整合部分開啟AI功能以使用此功能。",
+          "exportTemplatesDescription": "將其保留為空以提供每個匯出範本。指派範本以將匯出對話方塊限制為這些範本。"
         },
         "labels": {
-          "selected": "已選",
           "statuses": "測試狀態",
           "issueTrackers": "問題追蹤器"
         },
@@ -5458,18 +5839,12 @@
           "selectDefaultAccess": "選擇預設存取類型"
         },
         "descriptions": {
-          "templates": "請選擇至少一個範本來定義本項目中的測試案例結構。",
-          "workflows": "配置工作流程、狀態和里程碑類型，以管理專案活動。",
-          "integrations": "可選：連接外部問題追蹤器和人工智慧模型，以增強功能。",
-          "noIntegrations": "目前尚未配置任何整合。您可以跳過此步驟或稍後配置整合。",
-          "aiModels": "啟用人工智慧模型，用於產生測試用例和提供智慧建議。",
-          "permissions": "配置此項目的使用者存取權限和群組權限。",
+          "aiModels": "為此專案的AI功能(如測試案例產生)選擇預設AI模型。",
           "milestoneTypes": "選擇里程碑類型以追蹤專案進度和截止日期。",
           "configurations": "請選擇此項目中可用的配置。專案初始狀態下不包含任何配置，然後根據需要選擇啟用哪些配置。",
           "noConfigurations": "目前尚未定義任何配置。您可以稍後在管理背景新增配置。"
         },
         "actions": {
-          "selectDefault": "使用預設值",
           "create": "創建專案",
           "creating": "建立項目..."
         },
@@ -5488,20 +5863,11 @@
       },
       "edit": {
         "title": "編輯項目",
+        "intro": "開啟任何部分以進行變更。在您選擇保存之前，不會保存任何內容。",
         "labels": {
-          "groupProjectAccess": "小組專案存取權限",
           "groupPermissions": "群組權限",
-          "userPermissions": "使用者權限",
-          "noEffect": "無影響",
-          "access": {
-            "groupsGlobalRole": "集團的全球角色",
-            "groupDefault": "群組預設值",
-            "groupSpecificRole": "特定角色",
-            "groupProjectDefault": "小組項目預設設定",
-            "groupProjectNoAccess": "小組項目無訪問權限",
-            "groupProjectSpecificRole": "小組專案特定角色",
-            "effectiveAccess": "有效獲取"
-          },
+          "membersGet": "成員取得",
+          "noAccessFromGroup": "無法從此群組存取",
           "accessHints": {
             "noAccess": "除非透過直接分配或加入群組等方式明確授予權限，否則使用者將無法存取此項目。",
             "globalRole": "所有擁有網站存取權限的使用者均可查看此項目。他們的權限取決於其全域分配的角色。",
@@ -5509,12 +5875,7 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "選擇預設存取權限",
-          "groupPermissionsUI": "群組權限管理介面放在這裡…",
-          "userPermissionsUI": "使用者權限管理介面將會放在這裡…",
-          "selectAccess": "選擇存取權限...",
-          "selectRole": "選擇角色...",
-          "searchUsersToAdd": "搜尋要新增的用戶..."
+          "selectAccess": "選擇存取權限..."
         },
         "tableHeaders": {
           "globalRole": "全球角色",
@@ -5594,7 +5955,8 @@
           "confirmMessage": "您確定要刪除 <strong>{name}</strong> 嗎？",
           "warning": "結果欄位將從所有模板中移除。此操作無法撤銷。"
         }
-      }
+      },
+      "promptConfigNone": "無（使用專案的）"
     },
     "codeRepositories": {
       "title": "程式碼庫",
@@ -5697,9 +6059,7 @@
         "button": "新增用戶",
         "title": "新增用戶",
         "fields": {
-          "email_invalid": "無效的電子郵件地址",
           "password_error": "需要密碼",
-          "confirmPassword_error": "需要確認密碼",
           "passwordOptionalHelp": "留空則要求使用者透過魔法連結或單一登入登入。"
         }
       },
@@ -5740,19 +6100,12 @@
       "title": "安全",
       "description": "設定登入強制執行、密碼策略、鎖定設定和強制執行措施",
       "passwordPolicyTitle": "密碼原則",
-      "passwordPolicyDescription": "設定用戶密碼要求",
       "lockoutPolicyTitle": "鎖定政策",
-      "lockoutPolicyDescription": "配置登入失敗後帳戶鎖定",
       "enforcementTitle": "執法行動",
-      "enforcementDescription": "強制基於憑證的使用者更改密碼",
       "signInEnforcementTitle": "簽到執法",
-      "signInEnforcementDescription": "要求單一登入並強制執行雙重認證",
       "forceSsoTitle": "強制 SSO 登入",
-      "forceSsoDescription": "停用電子郵件登錄，要求使用者使用單一登入 (SSO)。",
       "force2FANonSSOTitle": "密碼登入需要啟用雙重認證",
-      "force2FANonSSODescription": "使用郵箱/密碼登入的使用者必須設定並使用雙重認證",
       "force2FAAllLoginsTitle": "所有登入均需啟用雙重認證",
-      "force2FAAllLoginsDescription": "所有使用者（包括單一登入使用者）登入後都必須進行雙重認證。",
       "forceSsoEnabled": "全球強制啟用 SSO",
       "forceSsoDisabled": "強制全域禁用 SSO",
       "forceSsoUpdateFailed": "更新強制 SSO 設定失敗",
@@ -5802,7 +6155,6 @@
       "noExpiry": "無有效期限",
       "revokeToken": "撤銷令牌",
       "revokeConfirmTitle": "撤銷 API 令牌",
-      "revokeConfirmMessage": "您確定要撤銷此 API 令牌嗎？此操作無法撤銷。",
       "revokeConfirmDescription": "屬於 {user} 的令牌「{name}」將會立即撤銷，並且不能再用於 API 存取。",
       "revokeSuccess": "API令牌已成功撤銷",
       "revokeError": "撤銷 API 令牌失敗",
@@ -5826,9 +6178,6 @@
       "noTokens": "尚未建立任何 SCIM 令牌。",
       "emptyTitle": "暫無 SCIM 令牌",
       "emptyBody": "鑄造一個令牌，讓你的身分提供者能夠自動在 TestPlanIt 中建立和更新使用者。",
-      "emptyCta": "鑄造你的第一個代幣",
-      "sectionConflicts": "外部ID衝突",
-      "conflictsPlaceholder": "目前沒有衝突。衝突追蹤功能將在後續版本中推出。",
       "conflicts": {
         "title": "外部 ID 衝突日誌",
         "description": "需要係統介入的 SCIM 身分事件（連結、復活、顯示名稱覆蓋、跳過成員）。",
@@ -5912,7 +6261,6 @@
         "networkError": "無法連接到SCIM端點。請重試。"
       },
       "fallbackDefaultTitle": "預設對應存取",
-      "fallbackDefaultDescription": "指派給未被任何群組對應涵蓋的使用者的存取層級。",
       "fallbackDefaultLabel": "預設存取層級",
       "fallbackDefaultSaved": "後備預設值已儲存",
       "rotate": {
@@ -5978,13 +6326,12 @@
         "remindersToggleAriaLabel": "切換評論提醒通知",
         "thresholdLabel": "提醒審稿人",
         "thresholdUnit": "{count, plural, other {天}}",
-        "thresholdHelp": "審核請求最多可以保留多少天才會向審核員發送提醒通知？新請求從提交之日起開始計時。",
         "thresholdUpdateSuccess": "查看提醒設定是否已更新。",
         "thresholdUpdateError": "更新提醒設定失敗，請稍後再試。",
         "revertPolicy": {
           "label": "復審決定的撤銷",
           "modeAria": "撤銷策略模式",
-          "modeNone": "由項目決定（預設 {hours}h）",
+          "modeNone": "專案決定(預設為 {duration})",
           "modeDisabled": "在所有地方都停用撤銷",
           "modeMax": "允許撤銷長達",
           "minutesUnit": "{minutes, plural, other {分鐘}}",
@@ -6006,7 +6353,10 @@
       "editWorkflow": {
         "requiresReviewFeatureDisabled": "系統級已停用審閱工作流程功能。請切換專案的「進階設定」或設定 TESTPLANIT_REVIEW_FEATURE_ENABLED 以重新啟用此功能。",
         "requiresReviewDefaultDisabled": "預設工作流程狀態不需要審核－新實體進入此狀態，且沒有先前的狀態需要控制。",
-        "requiresReviewLabel": "需要審核"
+        "requiresReviewLabel": "需要審核",
+        "aiDraftLabel": "保存未經任何人確認的 AI 草稿",
+        "aiDraftDefaultDisabled": "預設狀態無法保存 AI 草稿：人們編寫的新測試案例會放在其中。",
+        "aiDraftBadge": "AI 草稿"
       },
       "add": {
         "button": "新增工作流程",
@@ -6039,14 +6389,11 @@
       "description": "透過切換每個應用程式區域的權限，定義使用者可以執行哪些操作。",
       "confirmDefaultDescription": "您確定要將此角色設定為預設角色嗎？",
       "defaultWarning": "新使用者將預設被指派此角色。",
-      "defaultLockedDescription": "若要變更預設值，請編輯其他角色並將其設為預設值。",
+      "defaultLockedDescription": "此角色是預設角色，因此開關已鎖定。您仍然可以編輯此處的所有其他內容。若要將另一個角色設定為預設值，請編輯該角色並開啟「預設」。",
       "filterPlaceholder": "篩選角色...",
       "add": {
         "button": "添加角色",
         "title": "新增角色",
-        "fields": {
-          "name_error": "角色名稱為必填項"
-        },
         "errors": {
           "nameExists": "已存在同名角色"
         }
@@ -6056,6 +6403,9 @@
         "permissionsTitle": "權限",
         "areaHeader": "應用領域"
       },
+      "permissionGroups": {
+        "planning": "規劃和報告"
+      },
       "permissionNotices": {
         "addEditTurnedOn": "已為 {area} 開啟「新增/編輯」，因為「完成」需要它。",
         "completeTurnedOff": "已為 {area} 關閉「完成」，因為它需要「新增/編輯」。"
@@ -6063,7 +6413,7 @@
       "delete": {
         "title": "刪除角色",
         "confirmMessage": "您確定要刪除 {name} 角色嗎？",
-        "warning": "此操作無法撤銷。具有此角色的使用者將被指派到預設角色。",
+        "inUseWarning": "此角色仍被分配給使用者、群組或專案。分配給它的所有內容將移至您選擇的角色。",
         "errors": {
           "defaultNotFound": "無法刪除預設角色"
         }
@@ -6113,8 +6463,7 @@
       "edit": {
         "title": "編輯狀態",
         "systemNameHelp": "系統名稱用於標識自動化流程的此狀態。創建後無法更改。",
-        "unmodifiableHelp": "“未測試”狀態是系統狀態，無法修改。",
-        "untestedHelp": "“未測試”這個名稱保留用於系統狀態，不能使用。",
+        "untestedHelp": "這是內建的「未測試」狀態。您可以變更其名稱、別名和顏色。其系統名稱、開關、範圍和專案是固定的。",
         "success": "狀態已成功更新"
       },
       "delete": {
@@ -6129,9 +6478,6 @@
       "fields": {
         "final": "最終的",
         "system": "系統狀態",
-        "forTestCase": "測試用例",
-        "forTestRun": "測試運行",
-        "forSession": "會話",
         "color": "顏色"
       }
     },
@@ -6153,9 +6499,7 @@
       "description": "管理全域應用程式配置",
       "addConfig": "新增應用程式配置",
       "editConfig": "編輯應用程式配置",
-      "keyPlaceholder": "請輸入配置鍵...",
       "valuePlaceholder": "請輸入JSON值...",
-      "currentTranslation": "目前翻譯",
       "filterPlaceholder": "按關鍵字篩選...",
       "errors": {
         "keyRequired": "需要鑰匙",
@@ -6175,7 +6519,6 @@
         "noneAssigned": "未指派到任何專案（您可以稍後從組態管理中指派）。"
       },
       "addConfiguration": "新增配置",
-      "editConfiguration": "編輯配置",
       "filterPlaceholder": "過濾器配置...",
       "allProjects": "所有項目",
       "selectAllTooltip": "選取/取消選取此頁面上的所有配置",
@@ -6183,20 +6526,18 @@
       "deselectAllShiftTooltip": "取消選擇/選擇所有頁面上的所有配置",
       "shiftClickHint": "按住 Shift 鍵可選擇/取消選擇所有頁面",
       "bulkEdit": {
-        "button": "{count, plural, one {編輯 1 個設定} other {編輯 # 個設定}}",
-        "title": "{count, plural, one {編輯 1 個配置上的項目} other {編輯 # 個配置上的項目}}",
+        "button": "{count, plural, =1 {編輯 1 個設定} other {編輯 # 個設定}}",
+        "title": "{count, plural, =1 {編輯 1 個配置上的項目} other {編輯 # 個配置上的項目}}",
         "description": "取代所選配置中的項目分配。配置名稱無法批次編輯。",
-        "applyButton": "{count, plural, one {應用於 1 個配置} other {應用於 # 個配置}}",
-        "deleteButton": "{count, plural, one {刪除 1 個設定} other {刪除 # 個設定}}",
-        "deleteConfirmTitle": "{count, plural, other {刪除 # 個設定？}}",
-        "deleteConfirmMessage": "{count, plural, other {這將刪除 # 個設定。此操作無法復原。}}",
+        "applyButton": "{count, plural, =1 {應用於 1 個配置} other {應用於 # 個配置}}",
+        "deleteButton": "{count, plural, =1 {刪除 1 個設定} other {刪除 # 個設定}}",
+        "deleteConfirmTitle": "{count, plural, =1 {刪除 1 個設定？} other {刪除 # 個設定？}}",
+        "deleteConfirmMessage": "{count, plural, =1 {這將刪除 1 個設定。此操作無法復原。} other {這將刪除 # 個設定。此操作無法復原。}}",
         "applyEnabledLabel": "更改已啟用狀態"
       },
       "categories": {
         "title": "類別",
         "description": "管理全球類別",
-        "editCategory": "編輯類別",
-        "selectCategory": "選擇類別",
         "filterPlaceholder": "篩選類別...",
         "add": {
           "title": "新增類別"
@@ -6216,14 +6557,12 @@
         "title": "組合",
         "description": "管理全域組合",
         "confirmDescription": "將建立以下 {count, number} 個設定：",
-        "addCombination": "新增組合",
-        "editCombination": "編輯組合",
         "selectCombination": "選擇組合",
         "selectCombinationDescription": "請選擇要新增的變體組合。已存在的組合將顯示為停用狀態。",
         "alreadyExists": "（已存在）",
         "reviewTitle": "查看配置",
-        "createButton": "{count, plural, one {建立 1 個設定} other {建立 # 個設定}}",
-        "creating": "{count, plural, one {正在建立 1 個設定...} other {正在建立 # 個設定...}}",
+        "createButton": "{count, plural, =1 {建立 1 個設定} other {建立 # 個設定}}",
+        "creating": "{count, plural, =1 {正在建立 1 個設定...} other {正在建立 # 個設定...}}",
         "allExist": "所有組合都已存在。",
         "selectAtLeast": "請至少選擇一種組合。"
       },
@@ -6268,7 +6607,6 @@
         "deleteGroupDescription": "此操作將刪除該群組及其所有關聯使用者。",
         "confirmMessage": "您確定要刪除此群組嗎？"
       },
-      "noUsersSelected": "暫無用戶選擇。",
       "noUsersAssigned": "此群組暫無使用者。",
       "scimManagedBadge": "SCIM",
       "scimManagedTooltip": "由SCIM管理。請從SCIM管理頁面進行管理。",
@@ -6291,7 +6629,6 @@
       "downgradeConfirmTitle": "確認存取變更",
       "downgradeConfirmDescription": "{count, plural, other {# 位使用者}} 的存取權限將被降低。是否繼續？",
       "downgradeConfirmApplyAnyway": "仍要套用",
-      "downgradeConfirmUserRow": "{name}：{from} → {to}",
       "downgradeConfirmAccessChange": "{from} → {to}"
     },
     "milestones": {
@@ -6302,10 +6639,9 @@
       "confirmDefaultDescription": "您確定要將此里程碑類型設為預設值嗎？",
       "warning": "此里程碑類型將會新增至所有項目。",
       "defaultLockedTitle": "預設里程碑類型",
-      "defaultLockedDescription": "若要變更預設值，請編輯其他里程碑類型並將其設為預設值。",
+      "defaultLockedDescription": "此里程碑類型是預設值，因此開關已鎖定。您仍然可以編輯此處的所有其他內容。若要將另一個里程碑類型設定為預設值，請編輯該里程碑類型並開啟「預設」。",
       "wizard": {
         "selectProjects": "選擇項目",
-        "projectsSelected": "{count, plural, =0 {未選擇專案} other {已選擇 # 個專案}}",
         "createMilestone": "創建里程碑",
         "noCommonTypesTitle": "沒有常見的里程碑類型",
         "noCommonTypesDescription": "所選項目之間沒有任何共同的里程碑類型。請確保所有選定項目至少有一個共同的里程碑類型，或選擇其他項目。"
@@ -6345,48 +6681,27 @@
       "delete": {
         "confirmMessage": "您確定要刪除 {name} 根本原因嗎？",
         "inUse": "{count, plural, one {# 個故障模式正在使用它。} other {# 個故障模式正在使用它。}}",
-        "moveLabel": "{count, plural, one {將該模式移至} other {將這 # 個模式移至}}"
+        "moveLabel": "{count, plural, =1 {將該模式移至} other {將這 # 個模式移至}}"
       }
     },
     "issue_config": {
-      "link_title": "連結問題追蹤器",
-      "link_description": "配置手動連結問題的基本 URL。當僅使用外部 ID 連結問題時，此基本 URL 將會新增至完整連結的前面。",
-      "filter": {
-        "show_inactive": "顯示非活動配置",
-        "search_placeholder": "按配置名稱篩選..."
-      },
       "base_url": "基本 URL",
-      "link_update_success": "鏈路配置已成功更新",
-      "link_update_error": "鏈路配置更新失敗",
       "description": "配置與外部問題追蹤系統的整合。",
       "delete": {
         "title": "刪除問題配置",
         "confirmMessage": "您確定要刪除設定 <bold>{name}</bold> 嗎？",
         "warning": "此操作無法撤銷。目前指派給此追蹤器的所有項目都將重新指派給預設追蹤器。建議您考慮停用此配置。",
-        "cannotDeleteDefault": "預設問題追蹤器無法刪除。",
-        "noDefaultFound": "無法刪除：未找到可重新分配項目的預設問題追蹤器。"
+        "cannotDeleteDefault": "預設問題追蹤器無法刪除。"
       },
       "add": {
         "title": "新增問題追蹤器",
         "description": "為問題追蹤系統建立新配置。",
         "name": "配置名稱",
-        "name_placeholder": "例如，Jira 專案鏈接",
-        "system_type": "系統類型",
-        "select_system_type": "選擇系統類型",
-        "base_url": "包含問題佔位符的基本 URL",
-        "base_url_placeholder": "例如，https://your-tracker.com/issues/'{issueId}'",
-        "create_success": "問題配置已成功創建",
-        "create_error": "建立問題配置時出錯",
-        "setDefaultWarning": "將此項目設為預設值將從目前預設配置中移除預設狀態。"
+        "base_url": "包含問題佔位符的基本 URL"
       },
       "edit": {
         "title": "編輯問題追蹤器",
-        "description": "更新此問題配置的詳細資訊。",
-        "name_placeholder": "輸入配置名稱",
-        "select_project": "選擇項目...",
-        "update_success": "問題配置已成功更新",
-        "update_error": "更新問題配置失敗",
-        "edit_not_supported": "目前不支援編輯此系統類型的配置。"
+        "description": "更新此問題配置的詳細資訊。"
       }
     },
     "issues": {
@@ -6408,6 +6723,75 @@
       "syncSuccessDescription": "問題「{name}」已使用外部系統的最新資訊進行更新。",
       "syncError": "同步問題失敗",
       "syncErrorDescription": "問題同步失敗，請稍後再試。"
+    },
+    "attachments": {
+      "description": "所有附加到此實例上的測試案例、測試運行、結果、會話和問題的檔案和連結。",
+      "filterPlaceholder": "按名稱或附註篩選……",
+      "attachedTo": {
+        "label": "附加到",
+        "sessionResult": "會話結果",
+        "testRunResult": "測試結果",
+        "testRunStepResult": "步驟結果",
+        "junitTestResult": "自動化結果",
+        "issue": "問題或需求"
+      },
+      "status": {
+        "parentDeleted": "父項已刪除",
+        "noParent": "未附加",
+        "fileMissing": "檔案遺失",
+        "otherHost": "在另一台主機上"
+      },
+      "storage": {
+        "tab": "儲存空間",
+        "neverScanned": "儲存空間尚未掃描。掃描會比較儲存空間中的檔案與資料庫，以查找未使用的檔案和遺失檔案的附件。",
+        "summary": "{objects, plural, one {# 個檔案} other {# 個檔案}}在儲存空間中 ({size})。{orphans, plural, =0 {沒有孤立檔案。} one {# 個孤立 ({orphanSize})。} other {# 個孤立 ({orphanSize})。}}",
+        "missingFiles": "{count, plural, other {# 個附件在設定的儲存空間中沒有檔案。}}",
+        "allFolders": "所有資料夾",
+        "status": {
+          "ORPHAN": "孤立",
+          "REFERENCED": "正在使用"
+        },
+        "loadedSelected": "{shown, plural, =1 {已選取已載入的檔案} other {已選取所有 # 個已載入的檔案}}。",
+        "confirmDelete": "{count, plural, =0 {選定的檔案都無法刪除。} =1 {從儲存空間中刪除此檔案（{size}）？此操作無法復原。} other {從儲存空間中刪除 # 個檔案（{size}）？此操作無法復原。}}",
+        "skipped": "{count, plural, one {# 個選定的檔案因為上次掃描未發現其孤立而保持不變。} other {# 個選定的檔案因為上次掃描未發現其孤立而保持不變。}}",
+        "deleted": "{count, plural, other {已從儲存空間中刪除 # 個檔案}}",
+        "scanNotReady": "儲存空間掃描正在執行中或上次掃描未完成，因此在掃描完成前無法刪除任何內容。",
+        "staleScan": "上次掃描完成於 {date}。自那時以來，檔案可能已被使用，刪除操作不會重新檢查。建議在刪除前執行新的掃描。"
+      },
+      "columns": {
+        "sharedFile": "共享檔案"
+      },
+      "sharedFile": {
+        "count": "{count, plural, other {# 個其他附件}}",
+        "hint": "此檔案也儲存在 {count, plural, other {# 個其他附件}}，通常是因為附加到該檔案的記錄被複製了。選擇以列出它們。",
+        "showing": "共享 {name} 檔案的附件"
+      },
+      "detail": {
+        "storageKey": "儲存鍵",
+        "notInStorage": "不在此實例的儲存中",
+        "attachedThrough": "附加透過"
+      },
+      "selection": {
+        "loadedSelected": "{shown, plural, =1 {已選取已載入的附件} other {已選取所有 # 個已載入的附件}}。",
+        "selectAllMatches": "{total, plural, =1 {選擇唯一的符合項} other {選擇全部 # 個符合項}}",
+        "allMatchesSelected": "{total, plural, =1 {唯一的符合項已選取} other {所有 # 個符合項已選中}}。",
+        "tooMany": "最多可以一次選擇 {max} 個。縮小篩選範圍以選擇每個符合項。"
+      },
+      "actions": {
+        "detach": "解除連結",
+        "confirm": {
+          "detach": "{count, plural, =0 {這些附件都未附加到任何項目。} =1 {解除此附件的連結？該附件將從其附加的項目中移除，並在此列表中保留為未附加的附件。} other {解除 # 個附件的連結？它們將從其附加的項目中移除，並在此列表中保留為未附加的附件。}}",
+          "softDelete": "{count, plural, =0 {這些附件已被刪除。} =1 {刪除此附件？該附件將在其附加的項目中隱藏，並可從此列表還原。} other {刪除 # 個附件？它們將在其附加的項目中隱藏，並可從此列表還原。}}",
+          "restore": "{count, plural, =0 {這些附件都未被刪除。} =1 {還原此附件？} other {還原 # 個附件？}}",
+          "purge": "{count, plural, =0 {只有已刪除的附件才能被清除。請先將其刪除。} =1 {永久刪除此附件？此操作無法撤銷。} other {永久刪除 # 個附件？此操作無法撤銷。}}"
+        },
+        "purgeFiles": "{count, plural, =0 {沒有儲存的檔案被刪除。} one {# 個儲存的檔案（{size}）已被刪除。} other {# 個儲存的檔案（{size}）已被刪除。}}",
+        "purgeShared": "{count, plural, other {# 個檔案保留在儲存中，因為其他附件使用它們。}}",
+        "purgeInVersions": "{count, plural, other {# 個檔案顯示在已保存的版本中，這些版本將無法再打開它們。}}",
+        "skipped": "{count, plural, other {# 個已選中的附件保持不變，因為此操作不適用於它們。}}",
+        "done": "{count, plural, other {# 個附件已更新}}",
+        "filesFailed": "{count, plural, other {# 個儲存的檔案無法刪除。}}"
+      }
     },
     "trash": {
       "itemTypes": {
@@ -6515,6 +6899,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "可供以下人員使用",
+      "limitLabel": "限制到選定的項目",
+      "limitDescription": "關閉此選項時，每個項目都可以使用此連線。",
+      "noProjects": "未選定任何項目，因此沒有項目可以使用此連線。",
+      "externalProjectsLabel": "外部項目",
+      "externalProjectsPlaceholder": "所有外部項目",
+      "externalProjectsHelp": "對於每個專案，輸入它可以連結的外部專案名稱，以逗號分隔。使用 * 表示任何文字，如 {example}。保留欄位空白以允許每個外部專案。",
+      "saveFailed": "連線已保存，但其項目列表無法保存。再次打開以重試。",
+      "impact": {
+        "projectLinks": "{count, plural, one {# 個項目將失去此整合。} other {# 個項目將失去此整合。}}",
+        "externalProjectLinks": "{count, plural, one {# 個連結的外部項目將被關閉。} other {# 個連結的外部項目將被關閉。}}",
+        "projectConfigs": "{count, plural, one {# 個 QuickScript 或影響分析配置將停止工作。} other {# 個 QuickScript 或影響分析配置將停止工作。}}",
+        "executionTargets": "{count, plural, one {# 個執行目標將被關閉。} other {# 個執行目標將被關閉。}}"
+      }
+    },
     "integrations": {
       "description": "管理用於問題追蹤的第三方集成",
       "list": {
@@ -6525,20 +6925,17 @@
         "message": "尚未配置任何問題集成"
       },
       "addIntegration": "添加問題集成",
-      "allIntegrations": "所有問題集成",
-      "manageDescription": "配置和管理您的外部服務整合問題",
       "status": {
         "active": "積極的",
         "inactive": "非活躍狀態",
         "awaitingAuthorization": "等待授權"
       },
-      "connectedProjects": "關聯項目",
       "noIntegrations": "未配置任何問題集成",
       "testConnection": "測試連接",
       "testSuccess": "連線成功",
       "testSuccessDescription": "問題集成已正確配置並連接",
-      "testCredentialsSaved": "憑證看起來沒問題",
-      "testCredentialsSavedDescription": "您的 OAuth 客戶端 ID 和密鑰有效。請儲存整合，然後點按「授權」以連接您的帳戶 — OAuth 2.0 是按使用者連接的，因此在至少有一人授權之前，此整合將保持未啟用狀態。",
+      "testCredentialsSaved": "OAuth 認證資料未檢查",
+      "testCredentialsSavedDescription": "此測試無法檢查 OAuth 用戶端 ID 和密鑰。當有人點擊已儲存整合上的「Authorize」並登入時，系統會檢查它們。OAuth 2.0 按使用者連接，因此在至少一個人授權之前，整合保持非作用中。",
       "testFailed": "連線失敗",
       "testFailedDescription": "無法連線到外部服務",
       "testError": "測試錯誤",
@@ -6559,8 +6956,8 @@
         "warningTitle": "此操作將：",
         "warning1": "永久刪除問題整合配置和憑證",
         "warning2": "斷開此問題整合的所有使用者身份驗證令牌",
-        "warning3": "保留資料庫中所有已連結的問題（問題將取消連結）。",
-        "warning4": "首先需要從所有專案中移除該問題整合。"
+        "warning3": "保留其議題和已同步的里程碑及其與測試案例、執行和結果的連結，但使其沒有整合。當通過新的整合再次連接相同的追蹤器時，它們會重新連接。",
+        "warning4": "從使用它的每個專案中移除它，以及每個專案的相關設定。當再次連接追蹤器時，這些設定不會被還原。"
       },
       "deleteSuccess": "問題整合已刪除",
       "deleteSuccessDescription": "問題整合已成功移除。",
@@ -6606,6 +7003,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "連接到 ClickUp 進行任務追蹤和專案管理"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "連接到 OpenProject（雲端或自代管）以進行工作包追蹤"
         }
       },
       "filterPlaceholder": "過濾器整合…",
@@ -6621,14 +7022,11 @@
         "successDescription": "問題整合設定已儲存"
       },
       "editIntegration": "編輯問題集成",
-      "saveIntegration": "保存問題集成",
       "deleteIntegration": "刪除問題集成",
       "config": {
         "name": "問題整合名稱",
         "namePlaceholder": "請為此問題整合輸入名稱",
-        "nameHelp": "用於識別此問題整合的描述性名稱",
         "authType": "身份驗證類型",
-        "authTypeHelp": "選擇如何透過外部服務進行身份驗證",
         "emailPlaceholder": "您的郵件地址@example.com",
         "emailHelp": "您的帳戶電子郵件地址。Jira Cloud 為必填（需與下方的 API 令牌配對使用）。Jira Server / Data Center 不需使用此欄位 — 請留空，並單獨使用 API 令牌欄位（個人存取令牌）或下方的使用者名稱 / 密碼欄位。",
         "apiToken": "API令牌",
@@ -6650,15 +7048,9 @@
         "clientSecretPlaceholder": "請輸入您的 OAuth 用戶端金鑰",
         "clientSecretHelp": "來自您的 OAuth 應用程式的用戶端金鑰",
         "cloudId": "雲端 ID",
-        "cloudIdPlaceholder": "請輸入您的 Atlassian 雲端 ID",
-        "cloudIdHelp": "您的 Atlassian Cloud 實例 ID（可在您的 Jira URL 中找到）",
-        "apiUrl": "API 網址",
-        "apiUrlPlaceholder": "https://api.example.com",
-        "apiUrlHelp": "服務 API 的基本 URL",
         "personalAccessTokenPlaceholder": "請輸入您的個人存取令牌",
         "personalAccessTokenHelp": "具有相應權限的個人存取權令牌",
         "apiKeyPlaceholder": "請輸入您的 API 金鑰",
-        "apiKeyHelp": "用於身份驗證的 API 金鑰",
         "baseUrl": "URL模式",
         "baseUrlPlaceholder": "https://example.com/issues/'{issueId}'",
         "baseUrlHelp": "問題 URL 格式。使用 {issueId} 作為佔位符",
@@ -6674,6 +7066,15 @@
         "githubBaseUrl": "API 基本 URL",
         "githubBaseUrlPlaceholder": "https://github.example.com/api/v3",
         "githubBaseUrlHelp": "GitHub 企業伺服器的完整 GitHub API 根目錄（通常以 /api/v3 結尾）。留空則使用 api.github.com。",
+        "githubAppId": "應用程式 ID",
+        "githubAppIdPlaceholder": "123456",
+        "githubAppIdHelp": "在您的 GitHub 應用程式設定頁面上顯示的應用程式 ID",
+        "githubAppInstallationId": "安裝 ID",
+        "githubAppInstallationIdPlaceholder": "12345678",
+        "githubAppInstallationIdHelp": "安裝設定 URL 末尾的數字",
+        "githubAppPrivateKey": "私密金鑰",
+        "githubAppPrivateKeyPlaceholder": "-----BEGIN RSA PRIVATE KEY-----",
+        "githubAppPrivateKeyHelp": "為 GitHub 應用程式產生的私密金鑰 (.pem) 檔案的內容",
         "giteaInstanceUrlPlaceholder": "https://gitea.example.com",
         "owner": "擁有者",
         "ownerPlaceholder": "使用者名稱或組織",
@@ -6682,7 +7083,6 @@
         "repoPlaceholder": "倉庫名稱",
         "repoHelp": "Gitea 倉庫的名稱",
         "encrypted": "加密",
-        "encryptedHelp": "該欄位已加密並安全儲存。",
         "leaveBlankToKeep": "留空以保留現有值",
         "apiKeyWarningTitle": "每個問題都可能由API令牌所有者報告",
         "apiKeyWarningDescription": "使用API金鑰驗證時，從TestPlanIt建立的每個問題都會由擁有API令牌的帳戶在Jira中報告，除非Jira允許該帳戶設定不同的報告者：",
@@ -6692,6 +7092,7 @@
         "apiKeyWarningPoint4": "在Jira Cloud上，改用OAuth 2.0，以便每個問題都由建立者報告。OAuth 2.0不適用於Jira Server或Data Center。",
         "tokenCreatorNoticeTitle": "問題創建者歸屬",
         "tokenCreatorNoticeDescription": "透過此整合建立的問題始終記錄為擁有此存取權杖的帳戶，而不是建立問題的 TestPlanIt 使用者。此提供者的 API 不允許代表其他使用者設定創建者。",
+        "appCreatorNoticeDescription": "透過此整合建立的議題會記錄為 GitHub 應用程式本身的機器人帳戶，而非建立它們的 TestPlanIt 使用者。",
         "callbackUrlLabel": "回呼 URL（重新導向 URI）",
         "callbackUrlDescription": "請在您提供者的 OAuth 應用程式中，將此確切的 URL 註冊為回呼／重新導向 URI。必須完全相符，否則授權將失敗。",
         "callbackUrlCopied": "已複製",
@@ -6717,6 +7118,12 @@
         "mantisBTUrl": "MantisBT URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "您的 MantisBT 實例的基本 URL",
+        "openProjectApiToken": "OpenProject API Token",
+        "openProjectApiTokenPlaceholder": "輸入您的 OpenProject API token",
+        "openProjectApiTokenHelp": "在「Account settings」→「Access tokens」→「API token」下建立",
+        "openProjectUrl": "OpenProject URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "您的 OpenProject 執行個體的基底 URL",
         "clickupTeamId": "ClickUp 團隊 (工作區) ID",
         "clickupTeamIdPlaceholder": "例如 9013456789",
         "clickupTeamIdHelp": "在 ClickUp URL 中 app.clickup.com/ 之後找到",
@@ -6727,16 +7134,12 @@
       "authType": {
         "api_key": "API金鑰",
         "oauth2": "OAuth 2.0",
-        "personal_access_token": "個人訪問令牌"
+        "personal_access_token": "個人訪問令牌",
+        "github_app": "GitHub 應用程式"
       },
       "validation": {
         "nameRequired": "問題整合名稱為必填項",
-        "clientIdRequired": "需要客戶端 ID",
-        "clientSecretRequired": "需要客戶端密鑰",
-        "cloudIdRequired": "需要 Cloud ID",
-        "apiUrlRequired": "需要提供 API URL",
-        "tokenRequired": "需要個人存取權令牌",
-        "apiKeyRequired": "需要 API 金鑰"
+        "tokenRequired": "需要個人存取權令牌"
       },
       "errors": {
         "updateFailed": "問題整合更新失敗",
@@ -6755,12 +7158,8 @@
         "testing": "正在測試連接..."
       },
       "oauth": {
-        "connectAccount": "連結帳戶",
         "connected": "已連接",
-        "notConnected": "未連接",
-        "authDescription": "您需要使用 {provider} 進行身份驗證才能使用此集成",
-        "authError": "身份驗證失敗",
-        "authErrorDescription": "無法透過外部服務進行身份驗證"
+        "authError": "身份驗證失敗"
       }
     },
     "llm": {
@@ -6805,7 +7204,6 @@
         "monthlyBudgetDescription": "可選的通知消費目標（不會限制使用）",
         "billingPeriodStartDay": "計費週期起始日",
         "billingPeriodStartDayPlaceholder": "1",
-        "billingPeriodStartDayDescription": "帳單週期開始的日期（1-31）。 29-31 使用的是較短月份的最後一天。",
         "defaultTemperature": "預設溫度",
         "defaultMaxTokens": "預設最大令牌數",
         "repoContextBudgetLabel": "儲存庫上下文預算（QuickScript）",
@@ -6837,7 +7235,6 @@
       "edit": {
         "title": "編輯 AI 模型集成",
         "description": "更新 {name} AI 模型整合的配置",
-        "statusDescription": "啟用或停用此集成",
         "apiKeyPlaceholder": "請輸入新的 API 金鑰進行更新...",
         "update": "更新",
         "modelListUpdated": "模型清單已成功更新",
@@ -6884,10 +7281,8 @@
       },
       "budgetAlert": {
         "budgetDisclaimer": "設定每月預算並不能阻止LLM的使用超出預算。預算限制僅供管理員決策參考。",
-        "budgetDisclaimerShort": "預算限制僅供參考，不會限制使用。",
         "spendLabel": "本月支出",
         "spendOfBudget": "{currentSpend} 的 {budgetLimit}",
-        "overBudget": "超出預算",
         "budgetPercentage": "{percentage}已用預算百分比",
         "spendReset": "本月支出已重置",
         "spendSinceReset": "自<date></date>重設後計算。較早的使用情況保留在使用情況報告中。"
@@ -6899,7 +7294,6 @@
       "addPromptConfig": "新增提示配置",
       "filterPlaceholder": "篩選提示配置...",
       "features": "特徵",
-      "featureCount": "{count, plural, one {# 功能} other {# 功能}}",
       "llmIntegration": "LLM整合",
       "modelOverride": "模型覆蓋",
       "modelOverridePlaceholder": "整合預設值",
@@ -6911,7 +7305,6 @@
       "maxOutputTokens": "最大輸出令牌",
       "variables": "變數",
       "insertVariable": "插入變數",
-      "noConfigs": "未找到任何配置。請新增您的第一個配置以開始使用。",
       "add": {
         "title": "新增提示配置",
         "description": "建立一個新的AI提示配置，為每個功能新增提示。預設值已自動套用。"
@@ -6923,7 +7316,7 @@
       "delete": {
         "title": "刪除提示配置",
         "confirmMessage": "您確定要刪除 <strong>{name}</strong>嗎？使用此提示的項目將回退到系統預設值。",
-        "warning": "此操作無法撤銷。所有使用此配置的項目都將恢復為預設提示配置。"
+        "warning": "此動作無法復原。所有使用此配置的專案將還原為預設提示詞配置。使用它的範本將使用其專案的提示詞配置。"
       },
       "llmColumn": "法學碩士",
       "mixedLlms": "{count, number} 法學碩士",
@@ -6943,7 +7336,8 @@
         "automation_candidates": "自動化候選報告",
         "derive_case_steps": "AI 步驟推導",
         "impact_analysis": "影響：受影響測試選擇",
-        "failure_triage": "故障模式：根本原因"
+        "failure_triage": "故障模式：根本原因",
+        "case_upkeep": "問題變更導致的測試案例更新"
       }
     },
     "elasticsearch": {
@@ -7016,6 +7410,7 @@
         "emails": "電子郵件佇列",
         "issue-sync": "問題同步",
         "testmo-imports": "Testmo 匯入",
+        "qase-imports": "Qase 匯入",
         "elasticsearch-reindex": "Elasticsearch 重新索引",
         "audit-logs": "審計日誌",
         "budget-alerts": "預算警報",
@@ -7040,7 +7435,6 @@
       "concurrency": {
         "title": "工作並行",
         "description": "並發性控制每個工作進程同時處理的作業數量。更高的並發性可以提高吞吐量，但會佔用更多系統資源（CPU 和記憶體）。",
-        "configureTitle": "配置並發性",
         "configureDescription": "若要調整並發數，請設定環境變數並重新啟動工作進程。詳情請參閱文件。",
         "envVars": {
           "TESTMO_IMPORT_CONCURRENCY": "Testmo 匯入（預設值：1，佔用大量記憶體）",
@@ -7075,12 +7469,7 @@
         "irreversible": "此操作無法撤銷。請確認是否繼續。"
       },
       "success": {
-        "actionCompleted": "操作完成",
-        "queuePaused": "隊列已暫停",
-        "queueResumed": "隊列已恢復。",
-        "queueCleaned": "隊列已清理完畢",
-        "queueDrained": "隊列已清空",
-        "queueObliterated": "隊列已刪除"
+        "actionCompleted": "操作完成"
       },
       "error": {
         "loadFailed": "隊列載入失敗",
@@ -7106,10 +7495,7 @@
           "finished": "完成的"
         },
         "success": {
-          "actionCompleted": "工作操作已完成",
-          "jobRetried": "任務已重試",
-          "jobPromoted": "職位已晉升",
-          "jobRemoved": "職位已移除"
+          "actionCompleted": "工作操作已完成"
         },
         "error": {
           "loadFailed": "載入作業失敗",
@@ -7124,6 +7510,7 @@
         "cancelJob": {
           "button": "取消作業"
         },
+        "promote": "提升工作",
         "activeJob": {
           "title": "工作程序正在處理此作業",
           "cancelHint": "「取消」會要求工作程序在下次檢查時停止；作業停止後會離開佇列。「強制移除」僅在持有該作業的工作程序消失且其鎖定已過期時才有效。"
@@ -7158,17 +7545,12 @@
       "exportCsv": "匯出 CSV 文件",
       "timeRange": "時間範圍",
       "timeRangeOptions": {
-        "last24h": "過去24小時",
-        "last7d": "過去7天",
-        "last30d": "過去30天",
-        "last90d": "過去90天",
         "allTime": "所有時間"
       },
       "systemActor": "系統",
       "systemActorTooltip": "系統執行的操作，而非登入使用者執行的操作。",
       "sourceScim": "SCIM",
-      "relatedChanges": "相關變更",
-      "groupedEntry": "來自單一操作的分組變更"
+      "relatedChanges": "相關變更"
     }
   },
   "components": {
@@ -7211,7 +7593,7 @@
         "mentionedYouInComment": "在評論中提到了你",
         "inProject": "專案",
         "testRun": "測試運行：",
-        "casesInProject": "{count, plural, =1 {# 案例} other {# 案例}}",
+        "casesInProject": "{count, plural, =1 {# 案例} other {# 案例}} <project></project>",
         "sentBy": "發送者： {name}",
         "milestoneDueSoonTitle": "里程碑即將到來",
         "milestoneOverdueTitle": "里程碑逾期",
@@ -7222,12 +7604,16 @@
         "shareLinkAccessedTitle": "分享連結已訪問",
         "shareLinkAccessedAnonymousViewer": "某人",
         "shareLinkAccessedMessage": "{viewer} 檢視了您分享的報告：\"{shareTitle}\"",
-        "viewedYourSharedLink": "我已查看您分享的鏈接",
         "viewedAt": "查看於",
         "userRegisteredTitle": "新用戶註冊",
         "userRegisteredMessageSso": "{userName} ({userEmail}) 已透過 SSO 註冊",
         "userRegisteredMessageForm": "{userName} ({userEmail}) 已透過註冊表單註冊",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) 已通過魔法連結註冊",
         "viewUserList": "查看使用者列表",
+        "newReleaseTitle": "TestPlanIt {version} 可用",
+        "newReleaseMessage": "您正在執行 {version}。升級前請查看版本說明。",
+        "newReleaseOnLine": "{version} 是您目前分支上的最新版本。",
+        "newReleaseNotesLink": "版本說明",
         "reviewRequestedTitle": "請求審查",
         "reviewApprovedTitle": "審核已獲批准",
         "reviewChangesRequestedTitle": "請求更改",
@@ -7265,6 +7651,23 @@
         "casesDraftedTitle": "AI 草擬的測試案例已就緒",
         "casesDraftedMessage": "{count, plural, other {# 個測試案例}} 已為 {issueKey} 草擬 — 請審核其準確性。",
         "casesDraftedReviewLink": "在 {folderName} 中審核",
+        "casesUpdatedTitle": "問題變更後的測試案例更新",
+        "casesUpdatedIssueChanged": "{issueKey} 的文字已變更。",
+        "casesUpdatedRewritten": "{count, plural, one {# 個 AI 草稿已被重新編寫。} other {# 個 AI 草稿已被重新編寫。}}",
+        "casesUpdatedAdded": "{count, plural, one {# 個測試案例已作為草稿新增。} other {# 個測試案例已作為草稿新增。}}",
+        "casesUpdatedDeleted": "{count, plural, one {# 個 AI 草稿已刪除。系統管理員可以從「管理員 > 垃圾桶」恢復。} other {# 個 AI 草稿已刪除。系統管理員可以從「管理員 > 垃圾桶」恢復。}}",
+        "casesUpdatedSuggested": "{count, plural, one {# 個建議的變更正在等待決定。} other {# 個建議的變更正在等待決定。}}",
+        "casesUpdatedFailedTitle": "無法更新測試案例",
+        "casesUpdatedFailedMessage": "無法根據 {issueKey} 的新文字檢查其測試案例。",
+        "casesUpdatedFailedReason": "原因：{detail}",
+        "casesUpdatedFailedLink": "檢視專案的 webhook",
+        "casesUpdatedReminderTitle": "建議的變更正在等待",
+        "casesUpdatedReminderMessage": "{count, plural, one {# 個 {issueKey} 的建議變更仍在等待決定。} other {# 個 {issueKey} 的建議變更仍在等待決定。}}",
+        "casesUpdatedLink": "檢視測試案例",
+        "webhookEndpointDisabledTitle": "Webhook 端點已禁用",
+        "webhookEndpointDisabledMessage": "Webhook \"{name}\" 在 {projectName} 中由於連續多次傳遞失敗而被禁用。在重新啟用前，不會有任何內容發送到該端點。",
+        "webhookEndpointDisabledSystemMessage": "系統 webhook \"{name}\" 由於連續多次傳遞失敗而被禁用。在重新啟用前，不會有任何內容發送到該端點。",
+        "webhookEndpointDisabledSystemLink": "查看系統 webhook",
         "integrationAuthExpiredTitle": "整合連線已過期",
         "integrationAuthExpiredMessage": "您與「{integrationName}」的連線已過期。請重新連線以繼續問題同步。",
         "integrationAuthExpiredReconnect": "重新連線",
@@ -7281,7 +7684,6 @@
         "alertTriggeredRule": "規則： {ruleName}",
         "alertTriggeredEmailMessage": "警報 \"{ruleName}\" 在專案 \"{projectName}\" 中為 {subjectLabel} \"{subjectName}\" 觸發： {detail}",
         "alertTriggeredEmailMessageSystem": "警報 \"{ruleName}\" 為 {subjectLabel} \"{subjectName}\" 觸發： {detail}",
-        "alertTriggeredReason": "您收到此訊息是因為您已訂閱此警報。",
         "alertSubject": {
           "CASE": "測試案例",
           "RUN": "測試運行",
@@ -7297,8 +7699,8 @@
         },
         "alertMetric": {
           "RESULT_DURATION_DEVIATION": "結果花費 {elapsed}，距離 {baseline} 的基線偏差為 {deviation}%（超過允許的 {threshold}%）。",
-          "CASE_REGRESSED": "案例在通過其上一個 {passedBefore, plural, other {上一個 # 個結果}} 後失敗。",
-          "CASE_RECOVERED": "案例在失敗其上一個 {failedBefore, plural, other {# 個結果}} 後通過。",
+          "CASE_REGRESSED": "此案例在{passedBefore, plural, =1 {上一個結果通過} other {最近 # 個結果均通過}}後失敗。",
+          "CASE_RECOVERED": "此案例在{failedBefore, plural, =1 {上一個結果失敗} other {最近 # 個結果均失敗}}後通過。",
           "RUN_DURATION_DEVIATION": "運行花費 {elapsed}，距離 {baseline} 的基線偏差為 {deviation}%（超過允許的 {threshold}%）。",
           "RUN_NOT_PROGRESSING": "運行已 {idleHours, plural, other {# 小時}} 未有新結果（閾值 {threshold}）。",
           "AUTOMATED_EXECUTION_FAILED": "{target} 上的自動執行以 {status}{error, select, other {： {error}}} 結束",
@@ -7331,13 +7733,14 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} 撤銷了他們在項目「{projectName}」中對 {entityLabel}「{entityName}」的決定——它正在等待審核。",
         "reviewDecisionRevertedTitle": "復審決定已撤銷",
         "reviewDecisionRevertedActionOther": "撤銷了 {deciderName} 對的決定",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} 撤銷了 {deciderName} 在項目「{projectName}」中對 {entityLabel}「{entityName}」的決定——它正在等待審核。"
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} 撤銷了 {deciderName} 在項目「{projectName}」中對 {entityLabel}「{entityName}」的決定——它正在等待審核。",
+        "magicLinkSendCeilingTitle": "魔法連結註冊電子郵件已暫停",
+        "magicLinkSendCeilingMessage": "每小時發送至無帳戶地址的登入電子郵件已達到 {ceiling, number} 的限制。新地址在該小時結束前不會收到電子郵件;現有帳戶不受影響。如果您未預期會有這麼多註冊,可能有人在使用登入表單發送電子郵件。此限制由 PASSWORDLESS_SEND_CEILING_PER_HOUR 設定。"
       }
     },
     "issues": {
       "manage_issues": {
-        "placeholder": "搜尋或連結問題…",
-        "create_label": "連結問題“{name}"
+        "placeholder": "搜尋或連結問題…"
       },
       "create_issue_dialog": {
         "placeholders": {
@@ -7355,16 +7758,8 @@
             "helper": "在外部問題追蹤器中選擇項目"
           }
         },
-        "loading_metadata": "正在加載集成設定...",
-        "errors": {
-          "creation_failed": "建立問題失敗，請重試。"
-        },
         "success": {
-          "created": "問題已成功創建",
-          "external_created": "問題已建立並連結到外部追蹤器"
-        },
-        "warnings": {
-          "external_failed": "問題已在本地創建，但無法與外部追蹤器同步。"
+          "created": "問題已成功創建"
         }
       },
       "integration_auth_prompt": {
@@ -7402,6 +7797,7 @@
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自動將缺少的模板分配給目標項目",
       "templatesMayNotDisplay": "目標項目中將無法使用缺少的模板。案例將被複製，但模板中的欄位可能無法正確顯示。",
+      "parametersNotCopied": "{count, plural, one {# 個案例具有參數。其步驟已轉移，但其參數和資料集未轉移。} other {# 個案例具有參數。其步驟已轉移，但其參數和資料集未轉移。}}",
       "workflowFallback": "目標項目中某些工作流程狀態不可用。這些案例將使用目標項目的預設狀態。",
       "default": "(預設)",
       "conflicts": "適用於所有衝突：",
@@ -7426,16 +7822,9 @@
   },
   "issues": {
     "linkedIssues": "相關問題",
-    "linkedIssuesDescription": "與此項目相關的問題",
     "refreshed": "問題已更新",
-    "refreshedDescription": "相關問題清單已更新",
     "unlinked": "問題未關聯",
-    "unlinkedDescription": "該問題已從此項目中移除。",
     "linked": "相關問題",
-    "linkedDescription": "該問題與此項目有關",
-    "searchAndLink": "搜尋和連結",
-    "createAndLink": "創建和連結",
-    "noLinkedIssues": "沒有相關問題",
     "viewExternal": "在 {provider}中查看",
     "unlink": "取消連結",
     "linkError": "連結問題失敗",
@@ -7450,8 +7839,6 @@
     "alreadyLinked": "已連結",
     "authenticate": "認證",
     "authenticationRequired": "需要身份驗證",
-    "authenticationDescription": "您需要使用 {provider} 進行身份驗證才能搜尋問題。",
-    "searchIn": "在 {provider} 中搜尋",
     "searchPlaceholder": "搜尋問題…",
     "searchIssues": "搜尋問題",
     "searchIssuesDescription": "尋找與此項目相關的內部問題。",
@@ -7468,34 +7855,27 @@
     "createIssueDescription": "建立新問題",
     "createIssueDescriptionWithIntegration": "使用 {provider} 建立新問題",
     "createIssueDescriptionSimpleUrl": "建立新的內部問題（簡單 URL 整合）",
-    "iterationContextHint": "正文會自動填入迭代參數值和深度連結。建立前可依需求進行編輯。",
-    "creatingWith": "創建問題 {provider}",
-    "authenticatedAndReady": "已通過身份驗證，可以建立問題。",
+    "iterationContextHint": "從測試執行中填充。建立前根據需要編輯。",
     "created": "問題已建立",
     "createdInExternal": "問題創建於 {provider}",
     "createdReporterRejected": "Jira無法接受您作為報告者，因此此問題由擁有整合API令牌的帳戶報告。您的TestPlanIt管理員可以在Jira整合設定中查看原因。",
+    "createdAttachmentsFailed": "{count, plural, one {已建立議題，但無法附加 # 個檔案：{names}} other {已建立議題，但無法附加 # 個檔案：{names}}}",
+    "tooManyAttachments": "最多可將 {max, number} 個檔案附加至一個議題。",
     "createdInternal": "本地創建的問題",
     "createdInternalSimpleUrl": "此問題已在內部創建，可透過簡單 URL 連結。",
     "createError": "創建問題失敗",
     "useIntegration": "使用 {provider}",
-    "useIntegrationDescription": "在外部系統中建立問題",
     "externalProject": "外部專案",
     "issueType": "問題類型",
     "selectIssueType": "選擇問題類型",
-    "noIssueTypes": "暫無問題類型",
     "assignees": "受指派人",
     "selectAssignees": "選擇受指派人",
     "assigneesLimit": "最多 {max} 個受指派人",
     "priorityUrgent": "緊迫的",
     "additionalFields": "附加字段",
+    "showMoreFields": "{count, plural, one {顯示 # 個更多欄位} other {顯示 # 個更多欄位}}",
     "createIssueInJira": "在 Jira 中創建問題",
-    "createIssueInJiraDescription": "使用 Jira 的介面建立一個包含所有可用欄位和選項的新問題",
-    "createIssueInJiraFallbackDescription": "在新分頁中開啟 Jira，即可建立預先填入資訊的議題。",
-    "jiraIframeError": "無法載入 Jira 介面。請嘗試在新分頁中開啟。",
-    "jiraIframeFallback": "出於安全考慮，Jira 需要新標籤頁中開啟。請點擊下方按鈕建立您的問題。",
-    "jiraFallbackNote": "在 Jira 中創建問題後，請返回此處繼續將其連結到您的測試案例。",
     "openInNewTab": "在新分頁中開啟",
-    "jiraIframeNote": "在 Jira 中建立問題後，您可以關閉此對話方塊並刷新問題清單。",
     "fillInRequiredFields": "填寫必填欄位以建立新問題",
     "failedToFetchFields": "無法從 Jira 取得問題字段",
     "enterSummary": "請簡要概述該問題。",
@@ -7505,7 +7885,6 @@
     "addLabel": "新增標籤並按 Enter 鍵",
     "labelHint": "空格將被替換為連字號。",
     "labelFormatNote": "標籤中不能包含空格。空格將自動替換為連字號。",
-    "enterIssueKey": "輸入問題編號（例如，PROJ-123）",
     "issueLinkHelp": "輸入現有問題的鍵值以進行鏈接",
     "searchForIssue": "尋找要連結的問題",
     "searchUsers": "搜尋用戶",
@@ -7611,8 +7990,7 @@
       "dialogTitle": "編輯需求",
       "submit": "儲存變更",
       "success": "需求已更新。",
-      "failed": "需求更新失敗。",
-      "lockedTooltip": "此需求是從已連結的追蹤器同步而來。請解除連結以重新命名。"
+      "failed": "需求更新失敗。"
     },
     "delete": {
       "dialogTitle": "刪除需求",
@@ -7620,13 +7998,10 @@
       "confirmWithChildren": "此需求有 {count, plural, one {# 個子項} other {# 個子項}}也將一併刪除，此操作可以復原。",
       "success": "需求已刪除。",
       "failed": "需求刪除失敗。",
-      "undo": "撤銷",
-      "undoSuccess": "需求已還原。",
-      "undoFailed": "需求還原失敗。"
+      "undo": "撤銷"
     },
     "attachments": {
       "empty": "無附件",
-      "uploadSuccess": "附件已上傳。",
       "uploadFailed": "附件上傳失敗。",
       "removeSuccess": "附件已移除。",
       "removeFailed": "附件移除失敗。"
@@ -7680,13 +8055,9 @@
     "coverage": {
       "title": "涵蓋範圍",
       "uncovered": "未涵蓋",
-      "uncoveredTooltip": "沒有測試用例連結到此需求或其任何子項。",
       "statusPassed": "通過",
       "statusFailed": "失敗",
       "statusNotRun": "未執行",
-      "countLabel": "{passed}/{total}",
-      "breakdownTooltip": "通過：{passed} · 失敗：{failed} · 進行中：{inProgress} · 未執行：{notRun}",
-      "showOnlyUncovered": "僅顯示未涵蓋",
       "showOnlyUncoveredUnavailable": "目前無法取得涵蓋範圍資料。",
       "loadFailed": "涵蓋範圍載入失敗。",
       "retry": "重試",
@@ -7803,7 +8174,6 @@
       "deleted": "執行目標已刪除",
       "enabledToast": "目標已啟用",
       "disabledToast": "目標已停用",
-      "revealedSecretTitle": "現在複製簽署密碼",
       "revealedSecretWarning": "此密碼顯示一次。您的接收者使用它來驗證每次分派上的 X-TestPlanIt-Signature 標頭；使用其他方式進行驗證的系統（例如 Jenkins 觸發令牌）可以忽略它。將其儲存在 CI 系統的密碼儲存中；TestPlanIt 無法再次顯示它。",
       "secretCopied": "已複製密碼",
       "errors": {
@@ -7813,6 +8183,7 @@
         "urlBlocked": "Webhook 網址指向私有或內部地址。",
         "repositoryRequired": "選擇程式碼儲存庫。",
         "repositoryNotFound": "程式碼儲存庫不再存在。",
+        "repositoryNotGranted": "此程式碼存放庫不適用於此專案。系統管理員選擇哪些專案可以使用它。",
         "repositoryProviderMismatch": "儲存庫提供者與目標提供者不符。",
         "workflowRequired": "選擇工作流程檔案。",
         "nameTaken": "同名的目標已存在。",
@@ -7915,10 +8286,12 @@
       "SessionResults": "會話結果",
       "Tags": "標籤",
       "SharedSteps": "共同步驟",
+      "Datasets": "數據集",
       "Issues": "問題",
       "Reporting": "報告",
       "Settings": "專案管理",
-      "Alerts": "警報"
+      "Alerts": "警報",
+      "ProjectAccessControl": "專案存取控制"
     },
     "WorkflowType": {
       "NOT_STARTED": "尚未開始",
@@ -7936,7 +8309,6 @@
     "seconds": "{seconds}s",
     "testCases": "{count, plural, one {# 測試案例} other {# 測試案例}}",
     "estimate": "估計： {value}",
-    "partOf": "（ {parent}的一部份）",
     "status": "狀態： {status}",
     "lane": "分道 {number}",
     "worker": "工作者 {id}"
@@ -7977,7 +8349,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## 標籤\n問題在您的追蹤器中攜帶的標籤。操作僅採用至少具有其中一個的問題；將其留空以採用無論其標籤如何的問題。\n\n- Jira、GitHub、GitLab 和 Gitea：問題的標籤\n- Azure DevOps、ClickUp 和 MantisBT：問題的標籤\n- Redmine：問題的類別\n- 匹配忽略大小寫"
+      "labels": "## Labels\n問題在追蹤系統中擁有的標籤。該操作只會擷取至少有一個標籤的問題；保持空白可擷取任何標籤的問題。\n\n- Jira、GitHub、GitLab 和 Gitea：問題的標籤\n- Azure DevOps、ClickUp 和 MantisBT：問題的標籤\n- Redmine：問題的類別\n- OpenProject：工作包的類別和標籤\n- 比對忽略大小寫"
     },
     "auditLogs": "## 稽核記錄\n查看系統範圍內的稽核記錄，以進行安全性和合規性追蹤",
     "statuses": "## 狀態\n管理測試人員在記錄測試結果時指派的狀態，例如通過、失敗和已封鎖。",
@@ -8007,18 +8379,22 @@
     "projectIntegrations": "## 問題整合\n將此專案連接至問題追蹤系統，讓其測試案例、測試運行及會話能夠與外部問題及里程碑建立連結並同步。",
     "projectWebhooks": "## Webhooks\n傳送並接收此專案的事件通知——傳入掛鉤會帶入外部變更，傳出掛鉤會推送測試事件，傳遞記錄則會記錄已傳送的內容。",
     "webhookAllowUnsigned": "## 接受未簽名的交付\n針對 Webhook 沒有「祕密」欄位的 Jira Server 或 Data Center 版本開啟此選項。Webhook URL 是唯一的憑證，因此請保持其隱私性。簽名交付仍會受到驗證。",
+    "webhookAllowUnsignedRedmine": "## 接受未簽署的交付\n針對 Redmine 6 或更舊版本開啟此選項，其中 redmine_webhook 外掛程式傳送其無法簽署的交付。Webhook URL 則是唯一的憑證，因此請保持隱私。已簽署的交付仍會經過驗證。",
+    "webhookAllowUnsignedOpenproject": "## Accept unsigned deliveries\n當 OpenProject webhook 沒有簽名密鑰時，請開啟此功能。Webhook URL 則為唯一的認證資料，所以請保持私密。簽名交付仍會被驗證。",
     "projectAiModels": "## AI 模型\n選擇此專案 AI 輔助功能，例如測試案例產生和自動標記，所使用的 AI 模型與提示詞設定。",
     "projectQuickScript": "## QuickScript\n連接程式碼庫，讓此專案能夠從您的自動化測試檔案產生測試案例，並選擇要包含的分支與路徑。",
     "projectParameters": "## 測試案例參數\n設定此專案的資料驅動測試——包括匯入結果的 JUnit 迭代屬性名稱，以及用於參數化案例的可重複使用資料集。",
     "projectAdvanced": "## 進階\n按專案設定，分組為「一般的」、「評論」、「測試運行」和「結果」。開啟設定的 ? 以了解其功能。開關會在變更時立即儲存；專案代碼和時間視窗設定會用自己的「儲存」按鈕進行儲存。",
     "projectShares": "## 管理分享\n此專案報告的可分享連結，每個連結都有各自的存取層級——公開、需要登入或密碼保護。撤銷連結會中斷其存取權限。",
-    "projectAccess": "## 存取權限\n每個能夠開啟此專案的使用者及其在此專案中可執行操作的角色。使用者的角色來自其個人專案存取設定、所屬群組或專案的預設存取權限，按此順序決定。系統管理員和專案管理員無論角色為何都擁有完整存取權限。存取權限由管理員在 [管理] › [專案] › [編輯專案] 下變更。",
+    "projectAccess": "## 存取\n可以開啟此專案的每位使用者及決定他們在此處可以執行什麼操作的角色。使用者的角色來自他們自己的專案存取設定、他們所屬的群組或專案的預設存取（按此順序）。**存取來源**欄表示適用哪一項：針對該使用者在此專案上所做設定的**使用者覆寫**、群組的名稱或**專案預設**。系統管理員和專案管理員無論角色為何都具有完整存取權。存取是由系統管理員或在此專案中擁有專案存取控制角色的使用者進行變更。只有系統管理員才能分配包含專案管理或專案存取控制的角色、變更專案管理員的存取或變更專案的預設存取。",
     "groups": "## 群組\n群組可讓您一次為多個使用者指派專案存取權限與角色。您可以直接新增成員，或從身分提供者對應群組。",
     "roles": "## 角色\n角色控制使用者可以執行的操作——每個角色會針對各應用程式區域切換權限。您可以直接將角色指派給使用者，或將其設為專案預設值。",
     "sso": "## 驗證\n管理使用者的登入方式，以及是否可以註冊新帳戶。",
     "ssoProviders": "## 登入提供者\n配置使用者如何登入您的應用程式。",
+    "ssoPasskeys": "## 通行密鑰\n有密碼的使用者可以在其設定檔中新增通行密鑰，並使用裝置的指紋、臉部或 PIN 登入。通行密鑰登入視為雙因素驗證。\n\n通行密鑰需要應用程式透過 HTTPS（或在 localhost 上）提供；否則此列將顯示「未設定」。當強制 SSO 登入開啟時，通行密鑰不可用。",
     "ssoRegistration": "## 註冊設定\n控制誰可以註冊新帳戶。",
     "ssoAllowRegistration": "## 允許自行註冊\n停用此功能後，新使用者無法直接註冊或透過 SSO 建立帳戶。現有使用者仍可登入。",
+    "ssoMagicLinkRegistration": "## 通過魔法連結註冊\n無帳戶的電子郵件地址可以通過使用魔法連結登入來註冊。帳戶僅在該人打開電子郵件連結或輸入代碼時建立,因此沒有人會獲得他們不控制的地址的帳戶。\n\n新帳戶將獲得下面的預設存取級別。如果選擇**無存取權**,他們在管理員授予存取權之前不會看到任何專案。\n\n發送至無帳戶地址的電子郵件受每個地址和每小時的限制。",
     "ssoDefaultAccess": "## 預設存取層級\n新使用者註冊時指派的系統存取層級。",
     "ssoRequireEmailVerification": "## 需要電子郵件驗證\n使用者必須先驗證其電子郵件地址才能存取系統。",
     "ssoRestrictDomains": "## 限制電子郵件網域\n僅允許來自特定電子郵件網域的註冊。",
@@ -8050,6 +8426,7 @@
     "elasticsearchConfig": "## Elasticsearch 設定\n為您的部署配置 Elasticsearch 設定。",
     "elasticsearchReindex": "## 重新建立索引資料\n重建搜尋索引以提升搜尋效能。",
     "queues": "## 背景工作佇列\n監控並管理背景作業處理佇列。",
+    "attachments": "## 附件\n附加到測試案例、執行、結果、工作階段和問題的每個檔案和連結。\n\n- **分離**會從其附加的項目中移除附件\n- **刪除**會將其移至垃圾桶並在儲存空間中保留其檔案\n- **清除**會永久移除已刪除的附件並刪除其檔案，除非另一個附件仍在使用該檔案",
     "trash": "## 垃圾桶\n還原或永久清除系統中已軟刪除的記錄。",
     "userTrashWindow": "## 自助還原窗口\n用戶可以從其個人資料的**垃圾桶**部分還原他們自己刪除的項目的天數。將其設置為 **0** 以關閉自助還原。超出窗口範圍的項目將簡單地停止出現在用戶的垃圾桶中 — 不會刪除任何內容，管理員仍然可以在此處還原或刪除任何內容。",
     "systemWebhooks": "## 系統 Webhooks\n用於處理不與單一專案關聯的系統級事件的出站 Webhook 目標－目前是 SCIM 2.0 使用者和群組生命週期事件。請改用專案設定頁面配置入站和專案範圍的出站 Webhook。",
@@ -8072,8 +8449,6 @@
       "overview": "## 專案\n專案是您測試案例、測試運行、會話及里程碑的頂層容器。您可以在此建立並管理每個專案。",
       "settings": {
         "integrations": {
-          "externalProjectHelp": "## 外部項目\n選擇要與此 TestPlanIt 項目關聯的外部系統中的項目或儲存庫。\n\n- 從 TestPlanIt 建立的問題將在此專案中建立。\n- 啟用系統間的問題追蹤整合。\n- 必須在外部系統中擁有對應的權限。",
-          "defaultIssueTypeHelp": "## 預設問題類型\n從 TestPlanIt 建立新問題時將預先選擇的問題類型。\n\n- 預設為最常用的問題類型，節省時間。\n- 建立單一問題時可以覆寫此設定。\n- 必須是所選外部項目的有效問題類型。\n- 如果您的工作流程發生更改，請更新此設定。",
           "automaticSyncHelp": "## 自動同步\n啟用 TestPlanIt 與外部系統之間的問題狀態自動同步。\n\n- 與測試案例關聯的問題將自動更新其狀態。\n- 有助於維持跨系統問題追蹤的一致性。\n- 可能會增加外部服務的 API 使用量。\n- 如果偏好手動控制，可以停用此功能。"
         }
       }
@@ -8163,11 +8538,35 @@
       "name": "## 角色名稱\n一個清晰、簡潔、描述性的名稱或關鍵字，用於所有項目。\n\n- 幫助團隊成員快速找到相關的測試案例、測試運行和會話。",
       "isDefault": "## 預設角色\n指示此角色是否為專案的預設角色。\n\n- 預設角色已預先為新使用者選擇。\n- 可隨時變更。",
       "permissions": {
-        "canAddEdit": "## 新增/編輯\n表示此角色是否可以新增和編輯相關的應用程序區域。\n\n- **自動化執行**授予在 CI 提供程序上啟動、重試和取消自動化執行的權限。記錄結果仍需要**測試執行結果**新增/編輯，從儲存庫啟動也需要**測試執行**新增/編輯，因為它會建立或擴展執行。\n- **故障模式**授予設定或清除故障模式的根本原因或請求 AI 建議的權限、解決、忽略或重新開啟它、編輯其備註、連結和解除連結問題，以及隔離或發佈其測試案例。任何擁有專案存取權的人都可以看到其故障模式；專案管理員管理故障模式設定。\n- **警報**授予在專案中建立警報以及編輯、暫停和刪除您建立的警報的權限。專案管理員管理每個警報和其他使用者的訂閱；任何人都可以跟隨或離開警報。",
-        "canDelete": "## 刪除\n指示此角色是否可以刪除相關的應用程式區域。",
+        "canAddEdit": "## 新增/編輯\n允許此角色在應用程式區域中新增和編輯。每行上的說明會確切說明涵蓋內容。",
+        "canDelete": "## 刪除\n允許此角色在應用程式區域中刪除。每行上的說明會確切說明涵蓋內容。",
         "canClose": "## 關閉\n指示此角色是否可以關閉相關的應用程式區域。",
         "canApprove": "## 批准\n指示此角色是否可以批准相關應用程式領域的審核請求。僅適用於測試案例庫、測試運行和會話。",
-        "canReadSensitive": "## 讀取敏感資料\n指示此角色在讀取受限欄位資料時是否可以查看敏感參數值。如果沒有此權限，敏感值會在資料集行和迭代單元格中顯示為 ●●●●●●，在 issue-prefill 正文和 CSV 匯出中將顯示為 [REDACTED]。僅適用於測試用例受限欄位和測試運行結果受限欄位。"
+        "canReadSensitive": "## 讀取敏感資訊\n表示此角色在讀取受限欄位資料時是否可以檢視敏感參數值。如果未獲得此權限，敏感值在資料集列和迭代儲存格中會顯示為 ●●●●●●，在問題預填本體和 CSV 匯出中會顯示為 [REDACTED]。僅適用於測試案例受限欄位和測試執行結果受限欄位。它遵循套用於檢視中專案使用者的角色，因此使用者可以在一個專案中查看敏感值，但在另一個專案中則無法查看。專案管理員不會自動獲得此權限。"
+      },
+      "areas": {
+        "TestCaseRepository": "## 測試案例儲存庫\n- **新增/編輯**：建立、編輯、複製和移動測試案例和資料夾，包括案例的步驟、欄位值、標籤、連結和問題。也可以匯入或產生案例並要求審核案例。\n- **刪除**：從儲存庫刪除測試案例。\n- **核准**：可被選為測試案例的審核者，並決定其審核要求。專案管理員也需要它。",
+        "TestCaseRestrictedFields": "## 測試案例受限欄位\n- **新增/編輯**：變更標記為「受限」之案例欄位的值。沒有它，這些欄位是唯讀的。\n- **讀取敏感資訊**：查看案例資料集中敏感參數的實際值；否則它們會被遮罩。它是從使用者的全域角色讀取的；在單一專案上指定的角色不會授予它。",
+        "SharedSteps": "## 共用步驟\n- **新增/編輯**：建立和編輯共用步驟群組及其步驟。\n- **刪除**：刪除共用步驟群組及其步驟。\n\n任一個都會在專案功能表中顯示「共用步驟」頁面。",
+        "Datasets": "## 數據集\n- **新增/編輯**：建立和編輯數據集及其列：共用數據集和參數化測試案例的資料列。\n- **刪除**：刪除共用數據集。",
+        "Tags": "## 標籤\n- **新增/編輯**：在標記項目時建立新標籤。\n\n將現有標籤放在項目上需要在該項目自己的區域上進行「新增/編輯」。重新命名和刪除標籤適用於系統管理員。",
+        "TestRuns": "## 測試執行\n- **新增/編輯**：建立和編輯測試執行、新增和指派案例、鎖定執行的組成、匯入自動化結果、連結問題，以及要求執行審核。\n- **刪除**：刪除測試執行。\n- **完成**：完成測試執行。\n- **核准**：可被選為測試執行的審核者，並決定其審核要求。專案管理員也需要它。\n\n執行的建立者可以隨時編輯和刪除自己的執行。",
+        "ClosedTestRuns": "## 已關閉的測試執行\n- **刪除**：從其自己的頁面刪除已完成的測試執行。",
+        "TestRunResults": "## 測試執行結果\n- **新增/編輯**：記錄和編輯結果和步驟結果、設定案例在執行中的狀態，以及連結問題到結果。\n- **刪除**：從「編輯結果」對話框中刪除結果。\n\n執行的建立者和案例的指派人可以在沒有它的情況下記錄結果。已完成執行的結果無法變更，編輯遵循專案的結果編輯視窗。",
+        "TestRunResultRestrictedFields": "## 測試執行結果受限欄位\n- **新增/編輯**：在新增或編輯結果時填入標記為「受限」的結果欄位。\n- **讀取敏感資訊**：查看執行端敏感參數的實際值：迭代值、矩陣及其匯出，以及從失敗迭代預填的問題文字。它是從使用者的全域角色讀取的；在單一專案上指定的角色不會授予它。",
+        "AutomatedExecution": "## 自動化執行\n- **新增/編輯**：在 CI 提供者上啟動、重試和取消自動化執行。\n\n它與**測試執行結果** 「新增/編輯」搭配使用；從儲存庫啟動一個也需要**測試執行** 「新增/編輯」。匯入自動化結果只需要**測試執行** 「新增/編輯」。執行目標由專案管理員管理。",
+        "FailurePatterns": "## 失敗模式\n- **新增/編輯**：設定或清除模式的根本原因或向 AI 請求根本原因、解決、忽略或重新開啟它、編輯其附註、連結和取消連結問題，以及隔離或釋放其測試案例。\n\n任何有權存取專案的人都可以查看其失敗模式。專案管理員管理失敗模式設定。",
+        "Sessions": "## 工作階段\n- **新增/編輯**：建立和編輯工作階段、連結問題，以及要求工作階段審核。\n- **刪除**：刪除工作階段。\n- **完成**：完成工作階段。\n- **核准**：可被選為工作階段的審核者，並決定其審核要求。專案管理員也需要它。\n\n工作階段的建立者可以隨時編輯和刪除自己的工作階段。",
+        "ClosedSessions": "## 已關閉的工作階段\n- **刪除**：從其自己的頁面刪除已完成的工作階段。",
+        "SessionResults": "## 工作階段結果\n- **新增/編輯**：在工作階段中新增和編輯結果，以及連結問題到結果。\n- **刪除**：在工作階段開啟時刪除結果。\n\n結果的作者可以隨時編輯和刪除自己的。",
+        "SessionsRestrictedFields": "## 工作階段受限欄位\n- **新增/編輯**：在記錄或編輯工作階段結果時填入標記為「受限」的結果欄位。",
+        "Milestones": "## 里程碑\n- **新增/編輯**：建立和編輯里程碑，以及在里程碑上連結或取消連結問題。\n- **刪除**：刪除里程碑。\n- **完成**：完成或重新開啟里程碑。完成也需要「新增/編輯」權限。",
+        "Documentation": "## 文件\n- **新增/編輯**：編輯專案的「文件」頁面。\n\n任何有權存取專案的人都可以讀取它。",
+        "Issues": "## 問題\n- **新增/編輯**：建立問題，並將其連結到測試案例、執行、結果、工作階段、里程碑和失敗模式或取消連結。您也可以還原從垃圾桶中刪除的問題。\n\n連結也需要在連結問題的項目上擁有新增/編輯權限。連結需求僅遵循該項目的權限。",
+        "Reporting": "## 報告\n- **新增/編輯**：開啟專案的「報告」頁面、儲存或共用凍結報告、擷取需求可追溯性快照，以及產生「自動化候選項目」報告。\n- **刪除**：刪除已儲存的可追溯性和「自動化候選項目」快照。它也會開啟「報告」頁面。",
+        "Alerts": "## 警示\n- **新增/編輯**：在專案中建立警示，以及編輯、暫停和刪除您建立的警示。\n\n任何人都可以追蹤或離開他們可以看到的警示。專案管理員管理每個警示和其他使用者的訂閱。",
+        "Settings": "## 專案管理\n- **新增/編輯**：讓此角色成為專案管理員角色。在使用者持有該角色的專案中，他們在除了**專案存取控制**外的所有其他區域上獲得「新增/編輯」、「刪除」和「完成」、查看專案的「設定」頁面和稽核記錄，以及管理其整合、Webhook、共用連結和警示。\n- **刪除**：從專案中移除整合。\n\n它不包括**核准**、**讀取敏感資訊**或**專案存取控制**。",
+        "ProjectAccessControl": "## 專案存取控制\n**新增/編輯**允許角色變更誰可以存取使用者持有該角色的專案：新增現有使用者、在該處設定使用者或群組的角色，以及在專案的**設定 > 存取**頁面上移除他們。\n\n- 它僅適用於使用者持有此角色的專案。專案管理員也需要它。\n- 它無法分配包含**專案管理**或**專案存取控制**的角色、變更包含一個的存取、或新增或移除系統專案管理員。那些需要系統管理員。\n- 它無法到達專案的預設存取、角色、群組的成員或使用者的系統存取。"
       }
     },
     "group": {
@@ -8182,7 +8581,8 @@
       "isDefault": "## 預設值\n如果選取此項，則新項目將自動選擇此範本；如果未設定項目特定的預設值，則此範本將作為所有項目的預設範本。所有項目只能有一個預設模板。啟用此選項將停用目前設定為預設範本的任何其他範本。",
       "caseFields": "## 案例欄位\n選擇並排序使用此範本建立或編輯測試案例時可用的自訂欄位。\n\n- 從下拉清單中新增欄位以將其包含在範本中\n- 拖曳以重新排序欄位\n- 順序決定欄位在表單中的顯示方式\n- 只有已啟用的案例欄位才可供選擇\n- 用例欄位定義測試用例的結構和擷取的資料\n- 閃爍圖示切換控制欄位在產生測試案例精靈中是否預設被選取；使用者仍可在該處變更選擇",
       "resultFields": "## 結果欄位\n選擇並排序使用此範本新增測試結果時可用的自訂欄位。\n\n- 從下拉清單中新增欄位以將其包含在範本中。\n- 拖曳以重新排序欄位。\n- 順序決定輸入測試結果時欄位的顯示方式。\n- 只有已啟用的結果欄位才可供選擇。\n- 結果欄位擷取特定於測試執行結果的其他資料。",
-      "projects": "## 關聯項目\n選擇此範本將適用於哪些項目。如果未選擇任何項目，則該範本將全域可用。將範本指派給特定項目後，其使用範圍將僅限於這些項目。"
+      "projects": "## 關聯項目\n選擇此範本將適用於哪些項目。如果未選擇任何項目，則該範本將全域可用。將範本指派給特定項目後，其使用範圍將僅限於這些項目。",
+      "promptConfig": "## 提示詞配置\n當 AI 建立或更新使用此範本的測試案例時所使用的提示詞。\n\n- 範本的配置優先於專案的配置。\n- Webhook 動作可以命名其自己的配置，優先於兩者。\n- 若未選擇任何配置，則適用專案的配置。"
     },
     "llm": {
       "name": "## 整合名稱\n此 LLM 整合的描述性標籤。\n\n- 用於在清單和設定中標識它。\n- 例如：「OpenAI GPT-4o」或「內部 Ollama」。",
@@ -8205,7 +8605,7 @@
     },
     "integration": {
       "name": "## 整合名稱\n用於在整個系統中標識此整合的描述性名稱。\n\n- 必須唯一，以便與其他整合區分開來。\n- 用於專案設定與設定。\n- 應清楚地表明服務和用途。",
-      "authType": "## 驗證類型\n選擇如何與外部服務進行驗證。\n\n- **API 金鑰：** 使用電子郵件和 API 權杖的簡單驗證\n- **OAuth 2.0：** 使用 OAuth 流程的安全驗證\n- **個人存取權杖：** 直接以權杖為基礎的驗證",
+      "authType": "## 驗證類型\n選擇如何向外部服務進行驗證。\n\n- **API 金鑰：** 使用電子郵件和 API 權杖進行簡單驗證\n- **OAuth 2.0：** 使用 OAuth 流程進行安全驗證\n- **個人存取權杖：** 直接的權杖型驗證\n- **GitHub 應用程式：** 作為安裝在您存放庫上的 GitHub 應用程式進行驗證",
       "email": "## 電子郵件地址\n您的外部服務帳號電子郵件地址。\n\n- 用於 API 金鑰驗證\n- 必須與產生 API 令牌的帳戶匹配\n- Jira Cloud 必需；Jira Server / Data Center 留空",
       "apiToken": "## API 令牌\n在外部服務的帳戶設定中產生 API 令牌。\n\n- 通常位於「帳號設定」→「安全性」→「API 令牌」中。\n- 提供安全訪問，無需暴露您的密碼。\n- 可依需要撤銷和重新產生。",
       "username": "## 使用者名稱\n您的 Jira Server / Data Center 帳戶的使用者名稱，用於基本身分驗證。\n\n- 與密碼一起使用\n- 適用於 Jira Cloud 時請留空\n- 使用個人存取令牌進行身分驗證時請留空",
@@ -8227,9 +8627,14 @@
       "redmineUrl": "## Redmine URL\n您的 Redmine 實例的基本 URL。\n\n- 格式：https://redmine.example.com\n- 請勿包含 /issues 或其他路徑\n- 必須可從此伺服器存取",
       "mantisBTApiKey": "## MantisBT API 權杖\n您的個人 REST API 權杖。\n\n- 在您的 MantisBT 帳戶設定 →「API 權杖」下建立一個\n- 範圍限於您使用者的權限；共用整合請使用服務帳戶",
       "mantisBTUrl": "## MantisBT URL\n您的 MantisBT 實例的基本 URL。\n\n- 格式：https://mantisbt.example.com\n- 請勿包含 /api/rest 或其他路徑\n- 必須可從此伺服器存取",
-      "clickupTeamId": "## ClickUp 團隊（工作區）ID\n工作區中任務所屬的 ClickUp 團隊（也稱為工作區）的數字 ID。\n\n- 在 ClickUp URL 中找到：app.clickup.com/{teamId}/...\n- 選擇項目時需要瀏覽空間/資料夾/清單",
+      "openProjectApiToken": "## OpenProject API Token\nTestPlanIt 作為的 OpenProject 使用者的 API token。\n\n- 在「Account settings」→「Access tokens」→「API token」下建立\n- OpenProject 只顯示一次，所以在建立時複製它\n- 必須在「Administration」→「API and webhooks」→「API」下啟用 API token\n- 範圍限於該使用者的權限；請為共用整合使用服務帳戶",
+      "openProjectUrl": "## OpenProject URL\n您的 OpenProject 執行個體的基底 URL。\n\n- 格式：https://openproject.example.com\n- 不包括 /projects 或其他路徑\n- 必須可從此伺服器存取",
+      "clickupTeamId": "## ClickUp Team (Workspace) ID\nClickUp Team（也稱為 Workspace）工作所屬的數值 ID。\n\n- 位於 ClickUp URL：app.clickup.com/'{teamId}'/...\n- 在挑選專案時必須瀏覽 Spaces/Folders/Lists",
       "clickupListId": "## 預設 ClickUp 清單 ID\n預設情況下建立新工作的清單。\n\n- 在 ClickUp URL 中找到，或透過清單的「複製連結」選項\n- 可選 — 可以改為針對每個問題選擇特定清單",
-      "githubBaseUrl": "## API 基本 URL\nGitHub Enterprise Server 的完整 GitHub API 根目錄。\n\n- 通常以 /api/v3 結尾\n- 留空則使用 api.github.com\n- 必須可從此伺服器存取"
+      "githubBaseUrl": "## API 基本 URL\nGitHub Enterprise Server 的完整 GitHub API 根目錄。\n\n- 通常以 /api/v3 結尾\n- 留空則使用 api.github.com\n- 必須可從此伺服器存取",
+      "githubAppId": "## 應用程式 ID\n您的 GitHub 應用程式的數字 ID。\n\n- 在應用程式設定頁面的「一般」下方的頂部顯示\n- 不是用戶端 ID",
+      "githubAppInstallationId": "## 安裝 ID\n識別 GitHub 應用程式的安裝位置。\n\n- 開啟您的組織或帳戶的應用程式安裝設定\n- 此識別碼是該頁面 URL 末尾的數字\n- 一個整合涵蓋一個安裝",
+      "githubAppPrivateKey": "## 私密金鑰\n為 GitHub 應用程式產生的私密金鑰。\n\n- 在應用程式設定頁面的「私密金鑰」下方產生一個\n- 貼上下載的 .pem 檔案的全部內容\n- 以加密方式儲存；編輯時保持空白可保留儲存的金鑰"
     },
     "config": {
       "name": "## 設定名稱\n此組態的清晰、描述性名稱。\n\n- 有助於描述構成配置的變體組合（例如「Chrome，Windows 10」、「Safari/macOS 15.5」、「Edge/Windows 11」等）。",
@@ -8245,7 +8650,6 @@
     "issueConfig": {
       "name": "## 問題配置名稱\n一個清晰、描述性的名稱，在所有項目中使用。\n\n- 有助於描述問題配置（例如 Jira、GitHub 等）。",
       "baseUrl": "## 基本 URL\n問題配置的基本 URL，包括問題佔位符（例如 https://your-jira-instance.atlassian.net/browse/'{issueId}')。",
-      "systemType": "## 系統類型\n問題追蹤系統的類型（例如 LINK Jira 等）。",
       "isActive": "## 活動\n指示此問題配置是否處於作用中狀態。",
       "isDefault": "## 預設值\n指示此問題配置是否為專案的預設配置。\n\n- 預設問題配置已預先選中，適用於新問題。\n- 可隨時變更。",
       "projects": "## 項目\n指示指派給此問題配置的項目。"
@@ -8287,11 +8691,12 @@
       "isEnabled": "## 已啟用\n指示此工作流程是否已啟用。",
       "isActive": "## 活動\n指示此工作流程狀態是否處於作用中且可供使用。\n\n- 更新測試運行、會話或自動化時，可以選擇活動工作流程。\n- 非活動工作流程將會隱藏，但會保留在現有項目中。",
       "requiresReview": "## 需要審核\n啟用後，將測試案例、測試執行或工作階段轉換至此狀態時，需要經過核准的審核請求才能進行。如果沒有獲得核准的請求，則轉換將被封鎖。\n\n- 核准請求即會執行該轉換。審核人員的核准會將測試案例、測試執行或工作階段移動至請求的狀態；請求者不需要手動重複進行狀態變更。\n- 當系統層級功能關閉時，現有待處理的審核會被靜默保留，並在重新啟用後重新出現。\n- 當測試人員從實體詳細資料頁面點選「請求審核」時，系統會選擇審核人員。\n\n若系統層級功能已停用，此開關將被鎖定。請從上方的「審核工作流程」卡片重新啟用此功能，以切換此設定。",
+      "isAiDraft": "## 保存未經任何人確認的 AI 草稿\nwebhook 動作以 AI 草擬的測試案例在此狀態中開始，將測試案例移出狀態將確認草稿。\n\n- 當草稿保留在此處且沒有人保存時，「更新測試案例」動作可能會在問題變更時重新編寫它。\n- 一旦有人將其移出或儲存，AI 只會建議人員應用或駁回的變更。\n- 將測試案例移出的人員會被記錄為其檢查者。\n\n只有測試案例狀態可以標記，永遠不會是預設狀態。",
       "projects": "## 項目\n指示可以使用此工作流程的項目。"
     },
     "testResult": {
       "status": "## 狀態\n選擇測試執行的總體狀態。您選擇的狀態可能會影響專案指標和報告。",
-      "elapsedTime": "## 經過時間\n輸入執行此測試案例所花費的總時間。您可以使用 **s** 表示秒，**m** 表示分鐘，**h** 表示小時（例如，30s、5m、1h 20m）。",
+      "elapsedTime": "## 已用時間\n執行此測試案例所花費的總時間。\n\n對於單個測試案例，時間會在您在測試運行中打開該案例時自動追蹤，並在您在另一個視窗中工作時持續計算。當您離開時暫停時鐘，或自行輸入時間。您可以使用單位，如 **s** 表示秒、**m** 表示分鐘、**h** 表示小時（例如：30s、5m、1h 20m）。\n\n當您一次向多個測試案例添加一個結果時，不會追蹤任何內容：啟動時鐘或輸入時間。",
       "resultData": "## 結果詳情\n提供有關整個測試執行的詳細筆記、觀察結果或任何其他相關資料。這可以包括設定詳情、偏離計畫時所採取的步驟或一般性評論。",
       "evidence": "## 證據/附件\n上傳任何可作為本次測試結果證據的文件（例如，螢幕截圖、日誌、資料檔案）。這些附件將與本次測試結果關聯。",
       "issues": "## 關聯問題\n連結整合問題追蹤系統中與此測試結果相關的任何問題。這有助於追蹤與此測試結果相關的缺陷或任務。",
@@ -8325,6 +8730,7 @@
       "displayName": "## 顯示名稱\n這是將在表單和檢視中向使用者顯示的欄位的易讀名稱。請確保名稱清晰明了且具有描述性。",
       "systemName": "## 系統名稱\n此欄位的唯一標識符，供系統內部使用（例如，在 API 呼叫、資料庫查詢中）。它將根據顯示名稱自動生成，但可以自訂。必須以字母開頭。只能包含字母、數字和底線（不能包含空格或特殊字元）。",
       "hint": "## 提示文字（選用）\n提供簡短的說明或範例，顯示在欄位下方，以指導使用者。這可以闡明預期的輸入或格式。",
+      "generationGuidance": "## AI 生成指引（選用）\nAI 在生成測試案例時的說明，每次均隨此欄位一起傳送。說明欄位的含義、比例中較高的一端，以及如何選擇值。例如：「關鍵是最高等級。使用來源問題的優先順序作為基準。」\n\n與提示不同的是，測試人員永遠看不到此文字。它不會變更欄位的類型或允許的選項。",
       "enabled": "## 啟用\n決定此欄位是否處於活動狀態，並可在範本和測試案例中使用。禁用的欄位將被隱藏，其資料將被保留但不使用。",
       "required": "## 必填\n如果選中，則在使用包含此欄位的範本建立或編輯測試案例時，使用者必須為此欄位提供值。",
       "restricted": "## 受限\n如果選取此項，則只有擁有特殊權限的使用者（例如超級管理員或擁有「案例受限欄位」權限的使用者）才能在案例建立後編輯此欄位的值。其他用戶將只能讀取此欄位。這對於「審核者」或「批准日期」等欄位非常有用，這些欄位在特定階段之後不應由普通使用者變更。",
@@ -8366,6 +8772,12 @@
       "passRate": "## 通過率\n此組結果中通過狀態的比例。",
       "avgElapsed": "## 平均耗時\n此組結果的平均耗時。",
       "sumElapsed": "## 總耗時\n此組結果的耗時總和。",
+      "resultFieldAvg": "## 平均值\n此組中具有值的結果之此結果欄位的平均值。自動化結果沒有結果欄位，不計入。",
+      "resultFieldMedian": "## 中位數\n此組中具有值的結果之此結果欄位的中間值。其中一半較低，一半較高。",
+      "resultFieldP90": "## 90 百分位數\n此組中 90% 的結果所達到或低於的值，在此結果欄位中具有值的結果中。",
+      "resultFieldMin": "## 最小值\n此組中結果之此結果欄位的最低值。",
+      "resultFieldMax": "## 最大值\n此組中結果之此結果欄位的最高值。",
+      "resultFieldCount": "## 具有值的結果\n此組中在此結果欄位中具有數字的結果數。該欄位的其他數字是從這些結果計算出來的。",
       "executionCount": "## 測試執行\n執行的測試總次數。",
       "testCaseCount": "## 測試案例計數\n此組中的測試案例總數。",
       "testRunCount": "## 測試運行次數\n此組的測試運行總數。",
@@ -8478,7 +8890,8 @@
       "startTour": "歡迎導覽",
       "startProjectTour": "專案導覽",
       "startAdminTour": "管理導覽",
-      "startDemoProjectTour": "示範專案導覽"
+      "startDemoProjectTour": "示範專案導覽",
+      "setupChecklist": "設定檢查清單"
     },
     "tour": {
       "mainTour": {
@@ -8491,7 +8904,8 @@
         },
         "project": {
           "title": "專案卡",
-          "content": "點擊項目卡片即可查看其詳細資訊。從說明選單中選擇“專案導覽”，即可獲得專案功能導覽。"
+          "content": "點擊專案卡片以開啟它。在專案內，從說明選單中選擇「專案導覽」以取得其功能的引導式導覽。",
+          "contentWithDemo": "點擊專案卡片以開啟它。當您完成此導覽時，示範專案的導覽隨即開始。這是您可以自由探索的範例專案。"
         },
         "globalFeatures": {
           "title": "全球專題",
@@ -8569,6 +8983,15 @@
         "settings": {
           "title": "項目設定",
           "content": "從這裡管理專案級整合、AI 模型配置和共享連結。"
+        },
+        "requirements": {
+          "content": "將專案必須交付的內容記錄為需求樹狀結構，並將測試案例連結到它們，以查看涵蓋了哪些需求及其通過狀態。"
+        },
+        "triage": {
+          "content": "失敗的結果按其失敗的模式分組。為每個相符的失敗記錄一次根本原因，並在修復原因時隔離不穩定的案例。"
+        },
+        "auditLogs": {
+          "content": "查看在此專案中誰建立、變更或刪除了任何內容及何時進行。"
         }
       },
       "adminTour": {
@@ -8576,69 +8999,13 @@
           "title": "歡迎使用管理員控制功能",
           "content": "透過引導式教學了解 TestPlanIt 的管理功能。您可以透過此中央管理面板管理專案、使用者、配置和系統設定。"
         },
-        "projects": {
-          "title": "專案管理",
-          "content": "管理組織內的所有專案。建立、配置和歸檔項目。設定專案範圍的權限和存取控制。"
-        },
-        "templatesAndFields": {
-          "content": "建立和管理測試用例範本和自訂欄位。定義欄位類型、驗證規則，並組織模板，以確保跨專案的測試案例結構一致。"
-        },
-        "workflows": {
-          "title": "工作流程管理",
-          "content": "定義測試案例工作流程和狀態轉換。配置測試案例如何經歷不同的狀態，例如草稿、審核和批准。"
-        },
-        "statuses": {
-          "title": "測試結果狀態",
-          "content": "配置可用的測試結果狀態，例如通過、失敗、已封鎖和跳過。設定自訂狀態並定義其行為和外觀。"
-        },
-        "milestones": {
-          "content": "定義專案追蹤的里程碑類型。配置發布類型、迭代類別和其他項目里程碑分類。"
-        },
-        "configurations": {
-          "title": "測試配置",
-          "content": "管理測試配置和環境。設定瀏覽器組合、裝置類型、作業系統和其他測試執行上下文。"
-        },
-        "users": {
-          "title": "使用者管理",
-          "content": "管理使用者帳戶、權限和存取等級。建立新使用者、指派角色並配置身份驗證設定。"
-        },
-        "groups": {
-          "title": "集團管理",
-          "content": "將使用者分組，以便更輕鬆地管理權限。建立部門群組、專案團隊和基於角色的存取群組。"
-        },
-        "roles": {
-          "title": "角色管理",
-          "content": "定義使用者角色和權限。配置不同角色在專案和系統管理中可以執行的操作。"
-        },
-        "tags": {
-          "title": "全域標籤",
-          "content": "管理組織範圍內的標籤，用於對測試案例、專案和其他實體進行分類。建立標籤層級結構，並規範跨專案的標籤使用。"
-        },
-        "reports": {
-          "content": "產生跨多個項目的報告。分析整個工作空間內的趨勢、績效指標和組織測試有效性。"
-        },
-        "notifications": {
-          "title": "通知設定",
-          "content": "配置係統級通知偏好設定。設定使用者通知的電子郵件範本、通知規則和預設設定。"
-        },
-        "integrations": {
-          "title": "系統整合",
-          "content": "管理第三方整合和 API 連接。為您的組織配置 Jira、GitHub 和其他外部工具整合。"
-        },
-        "llm": {
-          "title": "AI配置",
-          "content": "配置用於自動產生測試案例和智慧功能的AI模型和設定。管理API金鑰和模型偏好設定。"
-        },
-        "sso": {
-          "title": "單一登入",
-          "content": "設定單一登入 (SSO) 提供者和身分驗證方法。設定 SAML、OAuth 和其他身分提供者集成，以實現無縫用戶存取。"
-        },
-        "appConfig": {
-          "content": "管理全域應用程式設定和系統偏好設定。配置預設值、功能開關和系統級行為。"
-        },
-        "trash": {
-          "title": "系統垃圾",
-          "content": "查看和管理所有項目中已刪除的項目。恢復意外刪除的內容或從系統中永久清除項目。"
+        "sections": {
+          "testManagement": "每個專案的基礎：測試案例記錄的範本和欄位、其移動的工作流程、結果狀態、里程碑類型和組態。",
+          "peopleAndAccess": "誰可以使用此執行個體、他們如何分組，以及每個角色在專案中可能執行的操作。",
+          "authentication": "人員如何登入、密碼和鎖定規則，以及工具和身分提供者使用的權杖和佈建。",
+          "toolsAndIntegrations": "連接問題追蹤器和程式碼存放庫，並選擇 TestPlanIt 傳送到其他工具的內容。",
+          "aiTools": "連接 AI 提供者，並調整它們產生的提示和指令碼範本。",
+          "system": "執行個體範圍的設定、匯入、搜尋、背景工作和變更或刪除內容的記錄。"
         }
       },
       "demoProjectTour": {
@@ -8749,13 +9116,9 @@
       },
       "reportsTabDescription": "查看和分析您項目的預置報告。",
       "reportType": "報告類型",
-      "selectReportType": "選擇報告類型",
       "selectReport": "選擇報告",
       "dimensions": "方面",
-      "dimensionsSubtitle": "尺寸（拖曳重新排序，在下方新增）",
       "metrics": "指標",
-      "addDimension": "添加維度…",
-      "addMetric": "添加指標…",
       "runReport": "運行報告",
       "exportCsv": "匯出 CSV",
       "noResultsFound": "未找到結果。",
@@ -8764,8 +9127,6 @@
       "noDataMatchingCriteriaWithDateFilter": "未找到符合所選維度和指標的資料。請嘗試調整日期範圍篩選器。",
       "noDataAvailable": "本報告暫無可用數據。",
       "generatedAt": "報告生成於",
-      "crossProjectAnalytics": "跨專案分析與報告",
-      "unauthorizedAdmin": "未經授權：需要管理員權限。",
       "title": "報表產生器",
       "description": "建立自訂報告以分析專案數據",
       "crossProjectDescription": "分析工作區中所有項目的數據",
@@ -8940,7 +9301,6 @@
         "newest": "新的",
         "oldest": "老的",
         "noFlakyTests": "未發現符合標準的不穩定測試",
-        "includeFilter": "包括",
         "caseTags": "測試用例標籤",
         "runTags": "測試執行標籤",
         "testRunDeleted": "測試運行已刪除",
@@ -8964,7 +9324,6 @@
         "minExecutionsHelp": "計算有意義的通過率統計資料所需的最少執行次數（3-20）。",
         "lookbackDays": "回顧期",
         "lookbackDaysHelp": "分析執行歷史的天數（30-365）。",
-        "includeFilter": "包括",
         "staleFilter": "陳舊",
         "stale": "陳舊",
         "notStale": "未過期",
@@ -8974,11 +9333,9 @@
         "executions": "執行",
         "passCount": "通行證",
         "failCount": "失敗",
-        "daysSince": "執行完畢至今已過數天",
         "count": "數數",
         "totalTests": "測試用例",
         "noData": "未找到測試用例",
-        "noExecutedTests": "沒有已執行的測試要顯示",
         "healthStatus": {
           "healthy": "健康",
           "stale": "陳舊",
@@ -8987,11 +9344,7 @@
           "alwaysFailing": "總是失敗"
         },
         "chart": {
-          "distribution": "狀態分佈",
-          "healthyRecent": "健康與近期",
-          "unhealthyStale": "需要關注",
-          "daysAxis": "自上次執行以來的天數",
-          "healthScoreAxis": "健康評分"
+          "distribution": "狀態分佈"
         },
         "stats": {
           "totalTests": "總測試次數",
@@ -9119,9 +9472,6 @@
         }
       },
       "issueTestCoverage": {
-        "viewMode": "查看模式",
-        "summaryView": "摘要（按問題）",
-        "detailView": "詳細資訊（按測試用例）",
         "issue": "問題",
         "testCase": "測試用例",
         "testCases": "{count, plural, =1 {測試案例} other {測試案例}}",
@@ -9133,18 +9483,15 @@
         "lastExecuted": "最後執行",
         "notTested": "未經測試",
         "noData": "未發現關聯測試用例有問題。",
-        "noIssuesNeedingAttention": "所有問題都通過了測試——幹得好！",
         "stats": {
           "totalIssues": "問題總數",
           "issuesWithFailures": "失敗",
           "issuesWithFailuresTooltip": "至少有一個測試案例失敗，有問題",
           "issuesWithUntested": "未經測試",
           "issuesWithUntestedTooltip": "至少有一個尚未執行的測試案例有問題。",
-          "issuesAllPassing": "全部透過",
-          "numberOfIssues": "問題數量"
+          "issuesAllPassing": "全部透過"
         },
         "charts": {
-          "passRateDistribution": "考試通過率分佈",
           "linkedTestCases": "關聯測試用例數量",
           "untestedTestCases": "未測試用例數量",
           "testCoverageVsExecution": "測試覆蓋率與執行狀態"
@@ -9178,7 +9525,6 @@
         "otherRoots": "其他（{count, plural, other {# 個層級}}）",
         "snapshotLabel": "快照",
         "snapshotLive": "即時矩陣",
-        "snapshotHelp": "顯示矩陣已儲存的某時間點快照，而非即時資料。快照為不可變的記錄，您可以匯出、分享及比較。",
         "snapshotPlaceholder": "選擇一個快照",
         "snapshotRequirementsCount": "{count, plural, other {# 項需求}}",
         "snapshotUncoveredCount": "{count} 項未覆蓋",
@@ -9309,7 +9655,6 @@
         "triggerPush": "推送",
         "outcomeNotExecuted": "未執行",
         "outcomeNoRun": "無執行",
-        "allRepositories": "所有儲存庫",
         "analysis": "分析",
         "changedFiles": "變更的檔案",
         "changedFilesDetail": "{files, number} 個檔案 · +{additions, number} −{deletions, number}",
@@ -9430,23 +9775,15 @@
     },
     "errors": {
       "adminOnly": "只有專案管理員和管理員才能存取專案報告。",
-      "projectIdRequired": "項目 ID 為必填項",
       "missingRequiredFields": "缺少必填字段",
-      "unsupportedDimension": "不支持的維度： {dimension}",
-      "unsupportedMetric": "不支援的測量： {metric}",
       "atLeastOneDimensionMetricRequired": "至少需要一個維度和一個度量",
-      "atLeastOneMetricRequired": "必須指定至少一項指標。",
-      "projectDimensionsMetricsRequired": "需要項目 ID、維度和指標。",
-      "unsupportedDimensions": "不支持的維度： {dimensions}",
-      "unsupportedMetrics": "不支持的指標： {metrics}",
-      "unexpectedError": "發生意外錯誤。"
+      "atLeastOneMetricRequired": "必須指定至少一項指標。"
     },
     "dimensions": {
       "executor": "執行人",
       "assignedTo": "分配給",
       "executionDate": "執行日期",
       "creationDate": "建立日期",
-      "activityDate": "活動日期",
       "testCase": "測試用例",
       "creator": "創作者",
       "source": "來源",
@@ -9524,6 +9861,14 @@
       "affectedCasesSelected": "已選取受影響的案例",
       "selectionPrecision": "選擇精度 (%)"
     },
+    "resultFieldMetrics": {
+      "avg": "平均值 {field}",
+      "median": "中位數 {field}",
+      "p90": "P90 {field}",
+      "min": "最小值 {field}",
+      "max": "最大值 {field}",
+      "count": "{field} 計數"
+    },
     "drillDown": {
       "title": "詳細記錄",
       "loading": "正在加載記錄...",
@@ -9596,9 +9941,6 @@
           "title": "分享連結已過期",
           "description": "此分享連結已過期，無法再造訪。"
         }
-      },
-      "footer": {
-        "poweredBy": "供電"
       },
       "manageShares": {
         "title": "管理股份",
@@ -9782,7 +10124,6 @@
   "sharedSteps": {
     "filterPlaceholder": "篩選分享步驟...",
     "noGroups": "未找到共享步驟。",
-    "noTestCases": "沒有測試案例使用此共享步驟組。",
     "selectGroupPrompt": "選擇共用步驟群組以查看其步驟。",
     "deleteTitle": "刪除共享步驟組？",
     "deleteDescription": "您確定要刪除此共用步驟組嗎？刪除後，所有使用這些步驟的測試案例中的步驟都將被移除。",
@@ -9951,8 +10292,6 @@
     },
     "startTyping": "開始輸入以進行搜尋",
     "typesSelected": "{count, plural, one {# 模式} other {# 類型}}",
-    "customFieldFilters": "自訂欄位篩選器",
-    "customFiltersApplied": "自訂過濾器",
     "customFields": "自訂字段",
     "addFilter": "新增篩選器",
     "filter": "篩選",
@@ -10017,14 +10356,12 @@
       "junit": "JUnit",
       "hybrid": "混合",
       "automatedOnly": "僅限自動",
-      "archivedOnly": "僅存檔",
       "completedOnly": "僅完成",
       "manualOnly": "限手動",
       "estimateRange": "估算範圍",
       "elapsedRange": "經過時間範圍",
       "minValue": "敏感",
       "maxValue": "最大限度",
-      "dueDateRange": "到期日範圍",
       "milestoneType": "里程碑類型",
       "minutes": "分分鐘",
       "hours": "小時",
@@ -10079,7 +10416,9 @@
     "passwordless": {
       "codeIntro": "在不同裝置上開啟此內容？請在您請求連結的登入畫面上輸入此代碼：",
       "deviceNotice": "此連結會從您請求連結的瀏覽器為您登入。如果您在其他地方開啟它，將顯示上方的代碼，供您在原始視窗中輸入。",
-      "textBody": "登入 TestPlanIt\n\n點擊下方連結以登入：\n{url}\n\n在不同裝置上開啟此內容？請在您請求連結的登入畫面上輸入此代碼：{code}\n\n如果您並未請求此電子郵件，可以安全地忽略它。"
+      "textBody": "登入 TestPlanIt\n\n點擊下方連結以登入：\n{url}\n\n在不同裝置上開啟此內容？請在您請求連結的登入畫面上輸入此代碼：{code}\n\n如果您並未請求此電子郵件，可以安全地忽略它。",
+      "newAddressNotice": "有人要求使用此電子郵件地址登入 TestPlanIt。如果不是您,請忽略此電子郵件:尚未建立任何帳戶。",
+      "newAddressTextBody": "登入 TestPlanIt\n\n按一下下面的連結以登入:\n{url}\n\n在不同裝置上打開?請在您要求連結的登入螢幕上輸入此代碼:{code}\n\n有人要求使用此電子郵件地址登入 TestPlanIt。如果不是您,請忽略此電子郵件:尚未建立任何帳戶。"
     }
   },
   "comments": {
@@ -10129,11 +10468,7 @@
   },
   "autoTag": {
     "actions": {
-      "aiTag": "AI標籤",
-      "tagAll": "全部標記",
       "aiAutoTag": "自動標籤",
-      "tagActions": "標籤操作",
-      "startTagging": "開始標記",
       "selectEntityType": "選擇實體類型",
       "selectProject": "選擇一個項目",
       "entityTypes": {
@@ -10145,11 +10480,8 @@
     "review": {
       "title": "評論標籤建議",
       "description": "點擊標籤可切換是否接受標籤。雙擊可編輯標籤名稱。",
-      "selectEntity": "選擇一個實體以查看標籤建議。",
       "noTagsSelected": "未選擇任何標籤",
-      "footerSummary": "{assignCount, plural, other {# 個標籤}}將被指派，{newCount, plural, other {# 個新標籤}}將被建立",
       "footerAssignCount": "{assignCount, plural, one {# 標籤} other {# 標籤}} 將會被分配",
-      "footerNewCount": "{newCount, plural, one {# 新標籤} other {# 新標籤}} 將創建",
       "newTagsPopoverTitle": "要建立的新標籤",
       "applying": "正在申請…",
       "applySuccess": "{tagCount, plural, other {# 個標籤}}已套用至 {entityCount, plural, other {# 個項目}}",
@@ -10168,7 +10500,6 @@
       "tooltipExisting": "現有標籤",
       "tooltipNew": "將建立新標籤",
       "tooltipAssign": "分配現有標籤",
-      "toggleFailed": "顯示/隱藏失敗的實體",
       "showFailed": "顯示失敗"
     },
     "progress": {
@@ -10306,7 +10637,6 @@
     "datasetRowResultEmpty": "—",
     "pasteCsvPlaceholder": "請在此處貼上 CSV 資料行。第一行將作為標題行。",
     "pasteCsvParseButton": "解析",
-    "pasteCsvReplaceWarning": "現有資料集行（{existingCount}）將會刪除。",
     "cellErrorString": "必填欄位不能為空。",
     "cellErrorInteger": "必須是整數。",
     "cellErrorSelect": "數值必須是以下之一： {allowed}。",
@@ -10340,6 +10670,7 @@
     "importSuccess": "導入 {count, plural, =1 {# 行} other {# 行數}}",
     "addSuccess": "已新增參數「{name}」。",
     "addError": "無法新增參數",
+    "nameInUse": "已存在名為 \"{name}\" 的參數。",
     "updateSuccess": "參數已儲存",
     "deleteSuccess": "參數「{name}」已刪除",
     "toastVersionBumped": "已儲存 · 建立版本 {version}",
@@ -10351,14 +10682,8 @@
     "chooserEmpty": "尚未聲明任何參數。",
     "chooserConfigureLink": "配置參數",
     "autocompleteEmpty": "沒有匹配的參數。請鍵入內容進行搜索，或使用工具列插入參數。",
-    "chipTooltipType": "類型： {type}",
-    "chipTooltipDefault": "預設值： {value}",
-    "chipTooltipNoDefault": "預設值：（無）",
-    "chipTooltipUndeclared": "\"@{name}\" 並非已宣告的參數。請打開“配置參數”來添加它。",
     "editorUndeclaredWarning": "未聲明的引用： {names}。透過配置參數新增它們以啟用迭代替換。",
     "runProgressTitle": "正在為“{runName}”產生迭代",
-    "runProgressDescriptionAsync": "正在背景建立 {count, plural, =1 {# 迭代} other {# 次迭代}} 。您可以繼續工作—完成後我們會通知您。",
-    "runProgressDescriptionSync": "建立 {count, plural, =1 {# 迭代} other {# 迭代次數}}。",
     "runProgressFailed": "無法啟動迭代生成",
     "runHardRefuseTitle": "創建次數過多",
     "runHardRefuseDescription": "本次運行將產生 {count} 次迭代，超過 {cap}次迭代的限制。請減少資料集的行數、取消選擇某些案例，或將其拆分為多次運行。",
@@ -10366,7 +10691,6 @@
     "runPreflightAsync": "將建立 {n, plural, =1 {# 迭代} other {# 迭代}} （後台作業）",
     "runPreflightSoftConfirm": "將建立 {n, plural, =1 {# 迭代} other {# 迭代}} — 需要確認",
     "runPreflightHardRefuse": "無法建立 — {n} 超出 {cap} 上限",
-    "runPreflightTooltip": "{iterations, plural, =1 {# 次疊代} other {# 次疊代}} = {cases, plural, =1 {# 個案例} other {# 個案例}} × {configs, plural, =1 {# 個設定} other {# 個設定}} × 資料集行",
     "runPreflightTooltipHeader": "{iterations, plural, =1 {# 次疊代} other {# 次疊代}}，跨 {cases, plural, =1 {# 個參數化案例} other {# 個參數化案例}} × {configs, plural, =1 {# 個設定} other {# 個設定}}",
     "runPreflightTooltipCaseRow": "{title} — {rows, plural, =1 {# 行} other {# 行數}}",
     "chipClickToReveal": "點擊顯示",
@@ -10378,7 +10702,6 @@
     "iterationAddResult": "新增結果",
     "iterationPassAndNext": "通過和下一個迭代",
     "iterationOtherStatuses": "其他狀態",
-    "iterationAllComplete": "所有迭代完成",
     "hardRefuseTitle": "無法建立－迭代次數過多",
     "hardRefuseDescription": "為維持系統反應速度，測試運行建立次數上限為 {cap} 次。請減少以下貢獻者之一。",
     "hardRefuseColumnCase": "案例",
@@ -10401,15 +10724,12 @@
     "iterationsHeaderCount": "{complete}/{total}",
     "iterationsHeaderCountPending": "0/{total} （生成中）",
     "iterationStatusLegendAria": "狀態圖例",
-    "iterationActionSkipped": "跳過",
     "iterationBulkPickStatusPrompt": "選擇要應用於所選迭代的狀態。",
-    "iterationBulkApplyStatus": "標記為狀態…",
     "iterationSelectAria": "選擇迭代 {n}",
     "iterationRowMenuAria": "迭代 {n} 操作",
     "iterationOverrideValues": "覆蓋值…",
     "iterationSkip": "標記為狀態…",
     "iterationReset": "重置迭代結果",
-    "iterationSelectedCount": "{count} 已選擇",
     "iterationBulkSkip": "標記 {count, plural, =1 {# 迭代次數} other {# 迭代次數}} 狀態 <[⌇⌇3⌇⌇2⌇⌇]>~ 狀態…",
     "iterationIssueTitleSnapshot": "迭代 {n} 的 {total} 問題： {caseName}",
     "iterationIssueTitleCiExtended": "迭代 {n} （CI 擴展）問題： {caseName}",
@@ -10450,13 +10770,6 @@
     "iterationBulkReasonHelp": "記錄在每項結果中。",
     "iterationBulkSuccess": "{count, plural, =1 {# 迭代次數} other {# 迭代次數}} 已標記 {action}",
     "iterationBulkError": "無法標記迭代。",
-    "iterationBulkNa": "標記 N/A",
-    "iterationListLoadError": "無法載入迭代結果。",
-    "iterationResetUntestedMissing": "未測試狀態未找到",
-    "overrideTitle": "覆蓋迭代 {n} 的值",
-    "overrideDescription": "更改僅影響本次迭代。資料集快照和來源資料集保持不變。此操作已記錄在稽核日誌中。",
-    "overrideValidationItem": "@{param}：{message}",
-    "overrideSensitiveDenied": "您沒有權限編輯敏感值。",
     "datasetSourceLocal": "當地的",
     "datasetSourceShared": "共享",
     "datasetSharedRefBadge": "+ 分享引用",
@@ -10564,7 +10877,7 @@
     "deleteRule": "刪除警報",
     "deleteConfirm": "刪除警報 \"{name}\"？其訂閱者將停止接收通知，可以從垃圾桶還原。",
     "pauseTitle": "暫停所有人的此警報？",
-    "pauseConfirm": "\"{name}\" 停止對 {count, plural, =0 {所有人} one {其唯一訂閱者} =2 {其兩個訂閱者} other {其全部 # 個訂閱者}} 觸發，直到有人再次啟用它。要僅停止您自己的通知，改為關閉通知我。",
+    "pauseConfirm": "\"{name}\" 停止對 {count, plural, =0 {所有人} =1 {其唯一訂閱者} =2 {其兩個訂閱者} other {其全部 # 個訂閱者}} 觸發，直到有人再次啟用它。要僅停止您自己的通知，改為關閉通知我。",
     "columns": {
       "name": "規則",
       "condition": "條件",
@@ -10591,7 +10904,6 @@
     },
     "history": "歷史記錄",
     "subscribers": "訂閱者",
-    "subscriberCount": "{count, plural, =0 {沒有訂閱者} one {# 個訂閱者} other {# 個訂閱者}}",
     "toasts": {
       "created": "規則已建立。",
       "updated": "規則已更新。",
@@ -10601,7 +10913,6 @@
       "subscribed": "當此規則觸發時，您將收到通知。",
       "unsubscribed": "您將不再收到此規則的通知。",
       "subscriberAdded": "{name} 已訂閱。",
-      "subscriberRemoved": "{name} 已取消訂閱。",
       "saveError": "無法儲存規則。",
       "subscriptionError": "無法更新訂閱。"
     },
@@ -10623,7 +10934,6 @@
       "scopeRunNamePlaceholder": "例如 每晚",
       "scopePickFolder": "選擇一個資料夾",
       "scopePickTag": "選擇一個標籤",
-      "scopePickCase": "選擇一個測試案例",
       "scopePickMilestone": "選擇一個里程碑",
       "scopeWebhook": "網路鉤子",
       "scopePickWebhook": "選擇一個 Webhook",
@@ -11020,8 +11330,7 @@
     "unclassified": "無根本原因",
     "source": {
       "AI": "AI 建議的根本原因",
-      "labelAI": "人工智慧",
-      "labelMANUAL": "手動"
+      "labelAI": "人工智慧"
     },
     "columns": {
       "classification": "根本原因",
@@ -11093,6 +11402,7 @@
       "enableDescription": "當結果到達時，按例外、訊息和堆疊框架將此專案中的每個自動化失敗分組。",
       "autoClassifyLabel": "使用 AI 建議根本原因",
       "autoClassifyDescription": "要求專案的 AI 模型從根本原因目錄中為每個新故障模式選擇一個根本原因。需要將 AI 模型指派給故障模式：根本原因功能。",
+      "autoClassifyNeedsAi": "此專案的AI功能已關閉。在專案的AI模型設定中開啟它們以使用此功能。",
       "backfillLabel": "分析現有結果",
       "backfillDescription": "對此專案中已記錄的每個自動化失敗進行分組。在背景中執行。",
       "backfillStarted": "分析已啟動",

@@ -512,7 +512,7 @@ export function CommitPickerStep({
             <Label className="flex items-center">
               {t("pick.baseLabel")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
           </div>
@@ -571,7 +571,7 @@ export function CommitPickerStep({
             <Label className="flex items-center">
               {t("pick.headLabel")}
               <sup>
-                <Asterisk className="w-3 h-3 text-destructive" />
+                <Asterisk className="h-3 w-3 text-destructive" />
               </sup>
             </Label>
             <Button

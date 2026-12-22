@@ -5,7 +5,9 @@ import { z } from "zod/v4";
 import { paginatedFindManyWithRelations } from "~/lib/paginatedFindMany";
 import { reviveWhereFromTransport } from "~/lib/repository/whereTransport";
 import { sanitizeSearchCaseIds } from "~/lib/repositoryCaseSearchIds";
+import { withIdTiebreaker } from "~/lib/stableOrderBy";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 // One POST read path for the case table in BOTH of its modes: the client-built
 // predicate `where` (which carries folder scoping) and the Elasticsearch id set
@@ -139,7 +141,7 @@ function serializeCases(cases: Array<Record<string, unknown>> | null) {
   });
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -352,9 +354,10 @@ export async function POST(
     }
 
     if (idsOnly) {
+      // Same tiebreaker as the paged rows, so prev/next follows the table.
       const rows = (await model.findMany({
         where: enforcedWhere,
-        orderBy,
+        orderBy: withIdTiebreaker(orderBy),
         select: idSelect,
       })) as Array<Record<string, unknown>>;
       const ids = rows.map((r) => r.id as number);
@@ -404,3 +407,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

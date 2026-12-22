@@ -59,6 +59,10 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
+vi.mock("~/hooks/useProjectIssueLabels", () => ({
+  useProjectIssueLabels: () => ({ labels: [], colors: {}, settled: true }),
+}));
+
 vi.mock("~/lib/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -153,8 +157,13 @@ vi.mock("@/components/ui/tooltip", () => ({
 }));
 
 vi.mock("@/components/ui/async-combobox", () => ({
-  AsyncCombobox: ({ placeholder }: any) => (
-    <div data-testid="async-combobox">{placeholder}</div>
+  AsyncCombobox: ({ placeholder, fetchOptions }: any) => (
+    <div
+      data-testid="async-combobox"
+      onMouseEnter={() => fetchOptions?.("", 0, 20)}
+    >
+      {placeholder}
+    </div>
   ),
 }));
 
@@ -603,13 +612,61 @@ describe("ProjectIntegrationSettings", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders Requirement Types but not Milestone Sync for GITEA (label-mode requirement classification, no milestone sync)", () => {
-    const giteaProps = {
+  it("offers a default issue type per linked GitHub repository, from the types an issue can be created with", async () => {
+    const githubProps = {
       ...defaultProps,
-      integration: { ...defaultProps.integration, provider: "GITEA" },
+      integration: { ...defaultProps.integration, provider: "GITHUB" },
     };
 
-    render(<ProjectIntegrationSettings {...giteaProps} />);
+    render(<ProjectIntegrationSettings {...githubProps} />);
+
+    const pickers = screen
+      .getAllByTestId("async-combobox")
+      .filter((picker) => picker.textContent === "selectDefaultIssueType");
+    expect(pickers).toHaveLength(2);
+
+    fireEvent.mouseEnter(pickers[0]);
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/integrations/1/create-metadata?projectKey=PA"
+      );
+    });
+  });
+
+  it("reads Jira's default issue type choices from its issue types", async () => {
+    render(<ProjectIntegrationSettings {...defaultProps} />);
+
+    const pickers = screen
+      .getAllByTestId("async-combobox")
+      .filter((picker) => picker.textContent === "selectDefaultIssueType");
+    fireEvent.mouseEnter(pickers[0]);
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/integrations/1/issue-types?projectKey=PA"
+      );
+    });
+  });
+
+  it("offers no default issue type for a tracker without the setting", () => {
+    const gitlabProps = {
+      ...defaultProps,
+      integration: { ...defaultProps.integration, provider: "GITLAB" },
+    };
+
+    render(<ProjectIntegrationSettings {...gitlabProps} />);
+
+    expect(screen.queryByText("selectDefaultIssueType")).toBeNull();
+  });
+
+  it("renders Requirement Types but not Milestone Sync for CLICKUP (no milestone sync)", () => {
+    const clickUpProps = {
+      ...defaultProps,
+      integration: { ...defaultProps.integration, provider: "CLICKUP" },
+    };
+
+    render(<ProjectIntegrationSettings {...clickUpProps} />);
 
     expect(
       screen.queryByTestId("milestone-sync-section")
@@ -695,6 +752,52 @@ describe("ProjectIntegrationSettings", () => {
 
     await waitFor(() => expect(mockUpdatePI).toHaveBeenCalled());
     await waitFor(() => expect(getSaveButton()).toBeDisabled());
+  });
+
+  it("saving linked projects keeps what the other sections saved after the page opened", async () => {
+    mockUpdatePI.mockResolvedValue({});
+    const { rerender } = render(
+      <ProjectIntegrationSettings {...defaultProps} />
+    );
+
+    // A section below saved its own settings since the page opened, and a
+    // mapping's default issue type changed.
+    const savedSince = {
+      milestoneSync: { enabled: true, kinds: ["RELEASE"] },
+      resultComments: { enabled: true },
+    };
+    const loaded = mockFindMany.mock.results[0].value;
+    mockFindMany.mockReturnValue({
+      ...loaded,
+      data: loaded.data.map((mapping: any, index: number) =>
+        index === 0
+          ? {
+              ...mapping,
+              defaultIssueType: "epic-1",
+              defaultIssueTypeName: "Epic",
+            }
+          : mapping
+      ),
+    });
+    rerender(
+      <ProjectIntegrationSettings
+        {...defaultProps}
+        projectIntegration={{
+          ...defaultProps.projectIntegration,
+          config: savedSince,
+        }}
+      />
+    );
+
+    fireEvent.click(
+      within(screen.getByTestId("linked-projects-section")).getByRole(
+        "button",
+        { name: "save" }
+      )
+    );
+
+    await waitFor(() => expect(mockUpdatePI).toHaveBeenCalled());
+    expect(mockUpdatePI.mock.calls[0][0].data.config).toEqual(savedSince);
   });
 
   // --- Test 17 (#501/28-20): one import affordance per mapping, page-wide ---

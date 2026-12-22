@@ -30,6 +30,9 @@ import { useRouter } from "~/lib/navigation";
 import { cn } from "~/utils";
 import { useTagColumns } from "./columns";
 import { apiFetch } from "~/lib/basePath";
+import { CountsLoadingProvider } from "@/components/tables/CountsLoading";
+import { useSystemDefaultAiModel } from "~/hooks/useProjectAi";
+import { projectAiModelId } from "~/utils/projectAi";
 
 const PAGE_SIZE = 50;
 
@@ -63,12 +66,13 @@ function Tags() {
     include: {
       projectLlmIntegrations: {
         where: { isActive: true },
-        select: { id: true },
+        select: { llmIntegrationId: true },
         take: 1,
       },
     },
     orderBy: [{ isCompleted: "asc" }, { name: "asc" }],
   });
+  const { model: systemDefaultAiModel } = useSystemDefaultAiModel();
 
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
@@ -306,16 +310,13 @@ function Tags() {
     }
   }, [status, session, router]);
 
-  const columns = useTagColumns(
-    {
-      name: t("common.name"),
-      testCases: t("common.fields.testCases"),
-      sessions: t("common.fields.sessions"),
-      testRuns: t("common.fields.testRuns"),
-      projects: t("common.fields.projects"),
-    },
-    isLoadingCounts
-  );
+  const columns = useTagColumns({
+    name: t("common.name"),
+    testCases: t("common.fields.testCases"),
+    sessions: t("common.fields.sessions"),
+    testRuns: t("common.fields.testRuns"),
+    projects: t("common.fields.projects"),
+  });
   const [columnVisibility, setColumnVisibility] = useState<
     Record<string, boolean>
   >({});
@@ -377,8 +378,13 @@ function Tags() {
                   <CommandGroup className="max-h-[600px] overflow-y-auto">
                     {(projects || []).map((p) => {
                       const hasLlm =
-                        p.projectLlmIntegrations &&
-                        p.projectLlmIntegrations.length > 0;
+                        projectAiModelId({
+                          aiEnabled: p.aiEnabled,
+                          aiUseSystemDefault: p.aiUseSystemDefault,
+                          ownModelId:
+                            p.projectLlmIntegrations[0]?.llmIntegrationId,
+                          systemDefaultModelId: systemDefaultAiModel?.id,
+                        }) !== null;
                       return (
                         <CommandItem
                           key={p.id}
@@ -431,8 +437,8 @@ function Tags() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full sm:w-1/2 min-w-[250px]">
-              <div className="text-muted-foreground w-full text-nowrap">
+            <div className="flex w-full min-w-[250px] grow flex-col sm:w-1/2">
+              <div className="w-full text-nowrap text-muted-foreground">
                 <Filter
                   key="tag-filter"
                   placeholder={t("tags.filterPlaceholder")}
@@ -443,7 +449,7 @@ function Tags() {
             </div>
 
             {mappedTags.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {t("admin.auditLogs.showing", {
                   loaded: mappedTags.length.toLocaleString(locale),
                   total: (tagsCount ?? mappedTags.length).toLocaleString(
@@ -454,23 +460,25 @@ function Tags() {
             )}
           </div>
           <div className="mt-4 w-full">
-            <DataTable
-              virtualized
-              fillViewport
-              columns={columns as any}
-              data={mappedTags as any}
-              onSortChange={handleSortChange}
-              onSortColumn={handleSortColumn}
-              sortConfig={sortConfig}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-              isLoading={isLoadingTags || isFetchingNextPage || !tagsWhere}
-              hasMore={isCountSort ? false : !!hasNextPage}
-              onLoadMore={fetchNextPage}
-              resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
-              testIdPrefix="tags-table"
-              rowTestIdPrefix="tag-row"
-            />
+            <CountsLoadingProvider value={isLoadingCounts}>
+              <DataTable
+                virtualized
+                fillViewport
+                columns={columns as any}
+                data={mappedTags as any}
+                onSortChange={handleSortChange}
+                onSortColumn={handleSortColumn}
+                sortConfig={sortConfig}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+                isLoading={isLoadingTags || isFetchingNextPage || !tagsWhere}
+                hasMore={isCountSort ? false : !!hasNextPage}
+                onLoadMore={fetchNextPage}
+                resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
+                testIdPrefix="tags-table"
+                rowTestIdPrefix="tag-row"
+              />
+            </CountsLoadingProvider>
           </div>
         </CardContent>
       </Card>

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { Configurations } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { CircleSlash2, SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import React, { useEffect, useMemo, useState } from "react";
@@ -116,7 +117,7 @@ function SelectAllCheckbox({
         >
           <p className="text-xs">{tooltipContent}</p>
           {!isShiftPressed && (
-            <p className="text-xs text-primary-foreground/65 mt-1">
+            <p className="mt-1 text-xs text-primary-foreground/65">
               {tAdmin("shiftClickHint")}
             </p>
           )}
@@ -234,7 +235,7 @@ export const useColumns = (
                   data-testid={`config-variant-${row.original.id}-${variant.id}`}
                 >
                   {!variant.isEnabled && (
-                    <CircleSlash2 className="w-4 h-4 me-1 text-destructive" />
+                    <CircleSlash2 className="me-1 h-4 w-4 text-destructive" />
                   )}
                   {variant.name}
                 </Badge>
@@ -265,12 +266,12 @@ export const useColumns = (
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onEditConfiguration?.(row.original)}
               aria-label={t("actions.edit")}
             >
@@ -278,7 +279,7 @@ export const useColumns = (
             </Button>
             <Button
               variant="destructive"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               onClick={() => onDeleteConfiguration?.(row.original)}
               aria-label={t("actions.delete")}
             >

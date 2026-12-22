@@ -8,6 +8,15 @@ const mocks = vi.hoisted(() => ({
   userHasAreaPermission: vi.fn(),
 }));
 
+const { mockRepositoryGranted } = vi.hoisted(() => ({
+  mockRepositoryGranted: vi.fn().mockResolvedValue(true),
+}));
+// The project is on the repository's list unless a test says otherwise.
+vi.mock("~/lib/services/connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/connectionGrants")>()),
+  codeRepositoryGranted: mockRepositoryGranted,
+}));
+
 vi.mock("next-auth/next", () => ({ getServerSession: mocks.getServerSession }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/db", () => ({
@@ -74,6 +83,19 @@ describe("POST /api/code-repositories/[id]/preview-files permission", () => {
       "Settings",
       "canAddEdit"
     );
+    expect(mocks.repoFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project that is not on a limited repository's list, before the repository is read", async () => {
+    mockRepositoryGranted.mockResolvedValueOnce(false);
+
+    const response = await call({ projectId: 3 });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toMatch(
+      /code repository connection is not available/
+    );
+    expect(mockRepositoryGranted).toHaveBeenCalledWith(expect.anything(), 4, 3);
     expect(mocks.repoFindUnique).not.toHaveBeenCalled();
   });
 

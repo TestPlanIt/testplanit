@@ -1,3 +1,4 @@
+import { uniqueEmail } from "../../../utils/unique-email";
 import { expect, test } from "../../../fixtures";
 
 /**
@@ -17,29 +18,22 @@ import { expect, test } from "../../../fixtures";
 
 test.describe("User Update Operations", () => {
   test.describe("Profile Page Updates", () => {
-    test("User can update their display name", async ({ page }) => {
+    test("User can update their display name", async ({
+      page,
+      adminUserId,
+    }) => {
       const newName = `Updated Name ${Date.now()}`;
       let originalName: string | undefined;
 
       await test.step("Open admin user profile in edit mode", async () => {
-        // Navigate to admin users page and click on admin user to get to profile
-        await page.goto("/en-US/admin/users");
-        await page.waitForLoadState("networkidle");
-
-        // Find admin user row by email and click profile link
-        const adminRow = page
-          .getByRole("row")
-          .filter({ hasText: "admin@example.com" });
-        await expect(adminRow).toBeVisible();
-        const adminProfileLink = adminRow.locator("a").first();
-        await adminProfileLink.click();
+        await page.goto(`/en-US/users/profile/${adminUserId}`);
 
         // Wait for profile page
         await page.waitForURL(/\/users\/profile\//);
         await page.waitForLoadState("networkidle");
 
         // Enter edit mode
-        const editButton = page.getByRole("button", { name: /edit/i });
+        const editButton = page.getByTestId("profile-edit-button");
         await editButton.click();
 
         // Wait for submit button to appear
@@ -67,7 +61,7 @@ test.describe("User Update Operations", () => {
 
       await test.step("Revert display name to original value", async () => {
         // Wait for edit button to be visible before reverting (ensures form is not in submitting state)
-        const editButtonAfterSave = page.getByRole("button", { name: /edit/i });
+        const editButtonAfterSave = page.getByTestId("profile-edit-button");
         await expect(editButtonAfterSave).toBeVisible({ timeout: 10000 });
 
         // Revert name back
@@ -94,31 +88,21 @@ test.describe("User Update Operations", () => {
       });
     });
 
-    test("User can update theme preference", async ({ page }) => {
+    test("User can update theme preference", async ({ page, adminUserId }) => {
       let originalTheme: string | undefined;
 
       await test.step("Open admin user profile in edit mode", async () => {
-        // Navigate to admin users page and click on admin user
-        await page.goto("/en-US/admin/users");
-        await page.waitForLoadState("networkidle");
-
-        // Find admin user row by email and click profile link
-        const adminRow = page
-          .getByRole("row")
-          .filter({ hasText: "admin@example.com" });
-        await expect(adminRow).toBeVisible();
-        const adminProfileLink = adminRow.locator("a").first();
-        await adminProfileLink.click();
+        await page.goto(`/en-US/users/profile/${adminUserId}`);
 
         await page.waitForURL(/\/users\/profile\//);
         await page.waitForLoadState("networkidle");
 
-        // Enter edit mode
-        const editButton = page.getByRole("button", { name: /edit/i });
+        // Enter preferences edit mode
+        const editButton = page.getByTestId("preferences-edit-button");
         await editButton.click();
 
         // Wait for submit button
-        const submitButton = page.getByTestId("profile-submit-button");
+        const submitButton = page.getByTestId("preferences-submit-button");
         await expect(submitButton).toBeVisible();
       });
 
@@ -146,20 +130,22 @@ test.describe("User Update Operations", () => {
         await themeOption.click();
 
         // Save
-        const submitButton = page.getByTestId("profile-submit-button");
+        const submitButton = page.getByTestId("preferences-submit-button");
         await submitButton.click();
         await page.waitForLoadState("networkidle");
 
         // Verify the page reloaded and edit button is back
-        await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
+        await expect(page.getByTestId("preferences-edit-button")).toBeVisible({
           timeout: 10000,
         });
       });
 
       await test.step("Revert theme to original value", async () => {
         // Revert theme back
-        await page.getByRole("button", { name: /edit/i }).click();
-        const submitButtonRevert = page.getByTestId("profile-submit-button");
+        await page.getByTestId("preferences-edit-button").click();
+        const submitButtonRevert = page.getByTestId(
+          "preferences-submit-button"
+        );
         await expect(submitButtonRevert).toBeVisible();
 
         // Find and click the theme select trigger again
@@ -197,31 +183,24 @@ test.describe("User Update Operations", () => {
       });
     });
 
-    test("User can update items per page preference", async ({ page }) => {
+    test("User can update items per page preference", async ({
+      page,
+      adminUserId,
+    }) => {
       let originalValue: string | undefined;
 
       await test.step("Open admin user profile in edit mode", async () => {
-        // Navigate to admin users page and click on admin user
-        await page.goto("/en-US/admin/users");
-        await page.waitForLoadState("networkidle");
-
-        // Find admin user row by email and click profile link
-        const adminRow = page
-          .getByRole("row")
-          .filter({ hasText: "admin@example.com" });
-        await expect(adminRow).toBeVisible();
-        const adminProfileLink = adminRow.locator("a").first();
-        await adminProfileLink.click();
+        await page.goto(`/en-US/users/profile/${adminUserId}`);
 
         await page.waitForURL(/\/users\/profile\//);
         await page.waitForLoadState("networkidle");
 
-        // Enter edit mode
-        const editButton = page.getByRole("button", { name: /edit/i });
+        // Enter preferences edit mode
+        const editButton = page.getByTestId("preferences-edit-button");
         await editButton.click();
 
         // Wait for submit button
-        const submitButton = page.getByTestId("profile-submit-button");
+        const submitButton = page.getByTestId("preferences-submit-button");
         await expect(submitButton).toBeVisible();
       });
 
@@ -258,20 +237,22 @@ test.describe("User Update Operations", () => {
         await itemsPerPageOption.click();
 
         // Save
-        const submitButton = page.getByTestId("profile-submit-button");
+        const submitButton = page.getByTestId("preferences-submit-button");
         await submitButton.click();
         await page.waitForLoadState("networkidle");
 
         // Verify saved
-        await expect(page.getByRole("button", { name: /edit/i })).toBeVisible({
+        await expect(page.getByTestId("preferences-edit-button")).toBeVisible({
           timeout: 10000,
         });
       });
 
       await test.step("Revert items per page to original value", async () => {
         // Revert
-        await page.getByRole("button", { name: /edit/i }).click();
-        const submitButtonRevert = page.getByTestId("profile-submit-button");
+        await page.getByTestId("preferences-edit-button").click();
+        const submitButtonRevert = page.getByTestId(
+          "preferences-submit-button"
+        );
         await expect(submitButtonRevert).toBeVisible();
 
         // Find and click the items per page combobox again
@@ -299,7 +280,7 @@ test.describe("User Update Operations", () => {
   test.describe("Admin User Management", () => {
     test("Admin can toggle user active status", async ({ page, api }) => {
       // Create a test user first
-      const testEmail = `toggle-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("toggle-test");
       const testUser = await api.createUser({
         name: "Toggle Test User",
         email: testEmail,
@@ -316,6 +297,9 @@ test.describe("User Update Operations", () => {
         await test.step("Open admin users page with inactive users shown", async () => {
           await page.goto("/en-US/admin/users");
           await page.waitForLoadState("networkidle");
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Toggle Test User");
 
           // Enable "Show Inactive" so users remain visible when toggled to inactive
           const showInactiveSwitch = page.getByRole("switch", {
@@ -371,7 +355,7 @@ test.describe("User Update Operations", () => {
 
     test("Admin can edit user details via modal", async ({ page, api }) => {
       // Create a test user first
-      const testEmail = `edit-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("edit-test");
       const testUser = await api.createUser({
         name: "Edit Test User",
         email: testEmail,
@@ -383,6 +367,7 @@ test.describe("User Update Operations", () => {
         await test.step("Open edit modal for the test user", async () => {
           await page.goto("/en-US/admin/users");
           await page.waitForLoadState("networkidle");
+          await page.getByPlaceholder("Filter users...").fill("Edit Test User");
 
           // Find the test user row
           const userRow = page.getByRole("row").filter({ hasText: testEmail });
@@ -429,6 +414,7 @@ test.describe("User Update Operations", () => {
           // Reload the page to force a fresh fetch
           await page.reload();
           await page.waitForLoadState("networkidle");
+          await page.getByPlaceholder("Filter users...").fill("Edit Test User");
 
           // Verify update - the updated name should appear in the table
           await expect(
@@ -446,7 +432,7 @@ test.describe("User Update Operations", () => {
 
     test("Admin can soft delete a user", async ({ page, api }) => {
       // Create a test user
-      const testEmail = `delete-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("delete-test");
       const testUser = await api.createUser({
         name: "Delete Test User",
         email: testEmail,
@@ -458,6 +444,9 @@ test.describe("User Update Operations", () => {
         await test.step("Open delete confirmation for the test user", async () => {
           await page.goto("/en-US/admin/users");
           await page.waitForLoadState("networkidle");
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Delete Test User");
 
           // Find the test user row
           const userRow = page.getByRole("row").filter({ hasText: testEmail });
@@ -492,6 +481,9 @@ test.describe("User Update Operations", () => {
           // Reload the page to ensure we see the updated list
           await page.reload();
           await page.waitForLoadState("networkidle");
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Delete Test User");
 
           // User should no longer be visible (soft deleted users are excluded from the default view)
           await expect(
@@ -513,7 +505,7 @@ test.describe("User Update Operations", () => {
       api,
     }) => {
       // Create and delete a test user
-      const testEmail = `restore-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("restore-test");
       const testUser = await api.createUser({
         name: "Restore Test User",
         email: testEmail,
@@ -535,6 +527,9 @@ test.describe("User Update Operations", () => {
         await test.step("Open Add User dialog and fill in deleted user's details", async () => {
           await page.goto("/en-US/admin/users");
           await page.waitForLoadState("networkidle");
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Restore Test User");
 
           // Click Add User button
           const addUserButton = page.getByRole("button", { name: /add user/i });
@@ -592,6 +587,9 @@ test.describe("User Update Operations", () => {
           // Reload page to see restored user
           await page.reload();
           await page.waitForLoadState("networkidle");
+          await page
+            .getByPlaceholder("Filter users...")
+            .fill("Restore Test User");
 
           // Verify the user is now visible in the table (not deleted)
           const userRow = page.getByRole("row").filter({ hasText: testEmail });
@@ -655,7 +653,7 @@ test.describe("User Update Operations", () => {
   test.describe("API Endpoint Direct Tests", () => {
     test("API endpoint handles user basic field updates", async ({ api }) => {
       // Create test user
-      const testEmail = `api-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("api-test");
       const testUser = await api.createUser({
         name: "API Test User",
         email: testEmail,
@@ -688,7 +686,7 @@ test.describe("User Update Operations", () => {
 
     test("API endpoint handles preference updates", async ({ api }) => {
       // Create test user
-      const testEmail = `api-pref-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("api-pref-test");
       const testUser = await api.createUser({
         name: "API Pref Test User",
         email: testEmail,
@@ -727,7 +725,7 @@ test.describe("User Update Operations", () => {
       baseURL,
     }) => {
       // Create a test user
-      const testEmail = `auth-test-${Date.now()}@example.com`;
+      const testEmail = uniqueEmail("auth-test");
       const testUser = await api.createUser({
         name: "Auth Test User",
         email: testEmail,

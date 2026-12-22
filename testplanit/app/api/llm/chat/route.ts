@@ -7,8 +7,9 @@ import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -44,6 +45,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const manager = LlmManager.getInstance(baseDb);
+    const aiGate = await manager.getProjectAiGate(parseInt(projectId));
+    if (!aiGate.enabled) {
+      return NextResponse.json(
+        { error: "AI features are turned off for this project" },
+        { status: 403 }
+      );
+    }
+
     // Then verify the LLM integration exists for this project and get config
     const projectLlmIntegration = await baseDb.projectLlmIntegration.findFirst({
       where: {
@@ -60,14 +70,16 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!projectLlmIntegration) {
+    const usesSystemDefault =
+      !projectLlmIntegration &&
+      aiGate.systemDefaultModelId === parseInt(llmIntegrationId);
+
+    if (!projectLlmIntegration && !usesSystemDefault) {
       return NextResponse.json(
         { error: "LLM integration not found for this project" },
         { status: 404 }
       );
     }
-
-    const manager = LlmManager.getInstance(baseDb);
 
     // Resolve prompt from database (falls back to hard-coded default)
     const resolver = new PromptResolver(baseDb);
@@ -77,8 +89,11 @@ export async function POST(request: NextRequest) {
     );
 
     // Get the configured token limits from the LLM integration
-    const llmProviderConfig =
-      projectLlmIntegration.llmIntegration.llmProviderConfig;
+    const llmProviderConfig = projectLlmIntegration
+      ? projectLlmIntegration.llmIntegration.llmProviderConfig
+      : await baseDb.llmProviderConfig.findFirst({
+          where: { llmIntegrationId: parseInt(llmIntegrationId) },
+        });
     const maxTokens =
       llmProviderConfig?.defaultMaxTokens || resolvedPrompt.maxOutputTokens;
 
@@ -141,3 +156,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

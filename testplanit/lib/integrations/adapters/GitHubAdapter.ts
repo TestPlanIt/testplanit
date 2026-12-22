@@ -1,14 +1,19 @@
 import { RefreshTokenRevokedError } from "../errors";
 import { FIXED_TRACKER_STATUSES } from "../fixedTrackerStatuses";
 import {
-  GITHUB_NOT_PLANNED_STATUS,
+  GITHUB_CLOSE_REASON_STATUSES,
   githubIssueStatus,
 } from "../githubIssueStatus";
+import { parseIssueTemplates } from "../issueTemplateParser";
+import type { IssueTemplateSet } from "../issueTemplates";
 import { tiptapToMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
+import { calendarDateToInstant } from "~/utils/calendarDate";
 import { BaseAdapter } from "./BaseAdapter";
+import { labelColorsOf } from "./labelColors";
 import {
   AuthenticationData,
   CreateIssueData,
+  CreateIssueField,
   CreateIssueMetadata,
   ExternalMilestone,
   IssueAdapterCapabilities,
@@ -16,8 +21,10 @@ import {
   IssueData,
   IssueSearchOptions,
   LinkedIssueRef,
+  NO_ISSUE_TYPE,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { repositoryIssueId } from "../repositoryIssueId";
 import { trackerFetch } from "../trackerFetch";
 
 /**
@@ -56,6 +63,36 @@ const PAGE_SIZE = 100;
 
 /** Repository listings are read up to this many pages (3,000 entries). */
 const MAX_PAGES = 30;
+
+/** An issue's timeline is read up to this many pages (1,000 events). */
+const MAX_TIMELINE_PAGES = 10;
+
+/** A repository's linked Projects are read in pages of this size. */
+const PROJECTS_PAGE_SIZE = 20;
+
+/** A repository's linked Projects are read up to this many pages (100). */
+const MAX_PROJECT_PAGES = 5;
+
+/** A Project's items are read up to this many pages (10,000 items). */
+const MAX_PROJECT_ITEM_PAGES = 100;
+
+/**
+ * A finished read of a Project's items answers membership questions this
+ * long. Long enough for a sync pass to get from one iteration to the next,
+ * short enough that a change made in GitHub shows at the next Sync now.
+ */
+const ITERATION_MEMBERS_TTL_MS = 30 * 1000;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A renewable token is replaced this long before it expires. */
+const TOKEN_RENEWAL_MARGIN_MS = 5 * 60 * 1000;
+
+/** Sent where a request names its media type and REST API version. */
+const GITHUB_REST_HEADERS = {
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+};
 
 function resolveAssignees(data: {
   assigneeIds?: string[];
@@ -103,16 +140,211 @@ function mapGitHubMilestone(
   };
 }
 
-/** Hex colour per label name, or undefined when no label carries one. */
-function labelColorsOf(labels: unknown): Record<string, string> | undefined {
-  if (!Array.isArray(labels)) return undefined;
-  const entries = labels
-    .filter(
-      (label: any) =>
-        label && typeof label === "object" && label.name && label.color
-    )
-    .map((label: any) => [String(label.name), String(label.color)]);
-  return entries.length ? Object.fromEntries(entries) : undefined;
+/**
+ * `owner/repo@<field id>:<iteration id>`, the external id milestone sync
+ * stores for an iteration of a GitHub Project. A Project spans repositories
+ * and issue numbers repeat between them, so an iteration is tracked per
+ * linked repository and holds that repository's issues.
+ */
+function iterationExternalId(
+  owner: string,
+  repo: string,
+  fieldId: string,
+  iterationId: string
+) {
+  return `${owner}/${repo}@${fieldId}:${iterationId}`;
+}
+
+interface IterationRef {
+  owner: string;
+  repo: string;
+  fieldId: string;
+  iterationId: string;
+}
+
+function parseIterationRef(id: string): IterationRef | null {
+  const match = id.match(/^([^/@\s]+)\/([^/@\s]+)@([^:@\s]+):([^:@\s]+)$/);
+  return match
+    ? {
+        owner: match[1],
+        repo: match[2],
+        fieldId: match[3],
+        iterationId: match[4],
+      }
+    : null;
+}
+
+const ITERATION_RAW_STATE: Record<ExternalMilestone["state"], string> = {
+  CLOSED: "completed",
+  ACTIVE: "current",
+  FUTURE: "planned",
+};
+
+/**
+ * An iteration of a Project. GitHub gives it a first day and a length in
+ * days and no state: it is current between its first and last day, and
+ * completed once GitHub lists it as such or its last day is over. The days
+ * are widened to instants because an iteration's dates are shown in the
+ * reader's timezone.
+ */
+function mapProjectIteration(
+  raw: any,
+  context: {
+    owner: string;
+    repo: string;
+    fieldId: string;
+    projectUrl?: string;
+    completed: boolean;
+  }
+): ExternalMilestone | null {
+  if (typeof raw?.id !== "string" || !raw.id) return null;
+  const firstDay =
+    typeof raw.startDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate)
+      ? new Date(`${raw.startDate}T00:00:00Z`)
+      : undefined;
+  const lastDay =
+    firstDay && Number.isInteger(raw.duration) && raw.duration > 0
+      ? new Date(firstDay.getTime() + (raw.duration - 1) * DAY_MS)
+      : undefined;
+
+  const now = Date.now();
+  let state: ExternalMilestone["state"] = "FUTURE";
+  if (context.completed || (lastDay && now >= lastDay.getTime() + DAY_MS)) {
+    state = "CLOSED";
+  } else if (firstDay && now >= firstDay.getTime()) {
+    state = "ACTIVE";
+  }
+
+  return {
+    id: iterationExternalId(
+      context.owner,
+      context.repo,
+      context.fieldId,
+      raw.id
+    ),
+    kind: "ITERATION",
+    name: raw.title || raw.id,
+    startDate: firstDay ? calendarDateToInstant(firstDay) : undefined,
+    endDate: lastDay ? calendarDateToInstant(lastDay) : undefined,
+    state,
+    rawState: ITERATION_RAW_STATE[state],
+    url: context.projectUrl ?? undefined,
+  };
+}
+
+/** GitHub's own words for why a GraphQL query failed. */
+function graphqlErrorText(errors: any[]): string {
+  return errors
+    .map((error) => error?.message)
+    .filter(Boolean)
+    .join("; ");
+}
+
+/** The server does not know a field or argument the query names. */
+function isUnknownSchemaError(error: any): boolean {
+  const code = error?.extensions?.code;
+  return code === "undefinedField" || code === "argumentNotAccepted";
+}
+
+/** The token is not allowed to read what the query asks for. */
+function isAccessError(error: any): boolean {
+  return error?.type === "INSUFFICIENT_SCOPES" || error?.type === "FORBIDDEN";
+}
+
+const PROJECTS_ACCESS_MESSAGE =
+  "GitHub refused access to Projects. A personal access token needs the read:project scope; a GitHub App needs read access to the organization's Projects.";
+
+function lowerCased(value: unknown): string | null {
+  return typeof value === "string" ? value.toLowerCase() : null;
+}
+
+/** An issue field value in the shape the REST API reports it. */
+function restIssueFieldValue(node: any): Record<string, unknown> | null {
+  const name = node?.field?.name;
+  if (typeof name !== "string" || !name) return null;
+  const base = {
+    issue_field_id: Number(node.field.fullDatabaseId),
+    issue_field_name: name,
+  };
+  switch (node.__typename) {
+    case "IssueFieldSingleSelectValue":
+      return {
+        ...base,
+        data_type: "single_select",
+        value: node.name,
+        single_select_option: { name: node.name },
+      };
+    case "IssueFieldMultiSelectValue":
+      return {
+        ...base,
+        data_type: "multi_select",
+        value: node.value,
+        multi_select_options: (node.options ?? []).map((option: any) => ({
+          name: option?.name,
+        })),
+      };
+    case "IssueFieldNumberValue":
+      return { ...base, data_type: "number", value: node.number };
+    case "IssueFieldDateValue":
+      return { ...base, data_type: "date", value: node.value };
+    case "IssueFieldTextValue":
+      return { ...base, data_type: "text", value: node.value };
+    default:
+      return null;
+  }
+}
+
+/**
+ * An issue read through GraphQL, in the shape the REST API reports it, so
+ * one mapping serves both.
+ */
+function restIssueFromGraphql(node: any, apiRoot: string): any {
+  const assignees = (node.assignees?.nodes ?? [])
+    .filter((user: any) => user?.login)
+    .map((user: any) => ({ login: user.login, avatar_url: user.avatarUrl }));
+  // REST lists an issue's field values in the order of their fields' ids.
+  const fieldValues = (node.issueFieldValues?.nodes ?? [])
+    .map(restIssueFieldValue)
+    .filter(Boolean)
+    .sort(
+      (a: any, b: any) => (a.issue_field_id || 0) - (b.issue_field_id || 0)
+    );
+  // REST names an App's bot account `<app>[bot]`; GraphQL leaves that off.
+  const author = node.author?.login
+    ? node.author.__typename === "Bot"
+      ? `${node.author.login}[bot]`
+      : node.author.login
+    : null;
+  return {
+    number: node.number,
+    title: node.title,
+    body: node.body,
+    state: lowerCased(node.state),
+    state_reason: lowerCased(node.stateReason),
+    html_url: node.url,
+    repository_url: node.repository?.nameWithOwner
+      ? `${apiRoot}/repos/${node.repository.nameWithOwner}`
+      : undefined,
+    created_at: node.createdAt,
+    updated_at: node.updatedAt,
+    user: author ? { login: author } : null,
+    assignee: assignees[0] ?? null,
+    assignees,
+    labels: (node.labels?.nodes ?? [])
+      .filter((label: any) => label?.name)
+      .map((label: any) => ({ name: label.name, color: label.color })),
+    milestone: node.milestone
+      ? {
+          number: node.milestone.number,
+          title: node.milestone.title,
+          state: lowerCased(node.milestone.state),
+          due_on: node.milestone.dueOn ?? null,
+        }
+      : null,
+    comments: node.comments?.totalCount,
+    issue_field_values: fieldValues,
+  };
 }
 
 function parseMilestoneNumber(milestone: string | undefined): number | null {
@@ -121,6 +353,246 @@ function parseMilestoneNumber(milestone: string | undefined): number | null {
   }
   const num = Number(milestone);
   return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+/**
+ * A repository's issue fields, the fields pinned to issues without a type,
+ * and the fields pinned to each issue type. Issue fields belong to the
+ * repository's owner; REST lists them per organization only, so the
+ * repository is asked through GraphQL, which answers for organizations and
+ * personal accounts alike.
+ */
+const ISSUE_FIELDS_QUERY = `
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    issueFields(first: 100) { nodes { ...field } }
+    pinnedIssueFields(first: 100) { nodes { ...fieldId } }
+    issueTypes(first: 100) { nodes { name pinnedFields { ...fieldId } } }
+  }
+}
+fragment fieldId on IssueFields {
+  ... on IssueFieldText { fullDatabaseId }
+  ... on IssueFieldNumber { fullDatabaseId }
+  ... on IssueFieldDate { fullDatabaseId }
+  ... on IssueFieldSingleSelect { fullDatabaseId }
+  ... on IssueFieldMultiSelect { fullDatabaseId }
+}
+fragment field on IssueFields {
+  ... on IssueFieldText { fullDatabaseId name dataType }
+  ... on IssueFieldNumber { fullDatabaseId name dataType }
+  ... on IssueFieldDate { fullDatabaseId name dataType }
+  ... on IssueFieldSingleSelect { fullDatabaseId name dataType options { name } }
+  ... on IssueFieldMultiSelect { fullDatabaseId name dataType options { name } }
+}`;
+
+/**
+ * The files in the repository's issue template folder, and in the folder its
+ * owner's `.github` repository keeps for repositories that have none.
+ */
+const ISSUE_TEMPLATES_QUERY = `
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    object(expression: "HEAD:.github/ISSUE_TEMPLATE") { ...templateFiles }
+  }
+  defaults: repository(owner: $owner, name: ".github") {
+    object(expression: "HEAD:.github/ISSUE_TEMPLATE") { ...templateFiles }
+  }
+}
+fragment templateFiles on GitObject {
+  ... on Tree { entries { name object { ... on Blob { text } } } }
+}`;
+
+/**
+ * The iteration fields of the Projects linked to a repository, with their
+ * open and completed iterations.
+ */
+const PROJECT_ITERATIONS_QUERY = `
+query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    projectsV2(first: ${PROJECTS_PAGE_SIZE}, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        url closed
+        fields(first: 100) {
+          nodes {
+            ... on ProjectV2IterationField {
+              id
+              configuration {
+                iterations { id title startDate duration }
+                completedIterations { id title startDate duration }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+/** An iteration field's name and the ids of the iterations it holds. */
+const ITERATION_FIELD_QUERY = `
+query($field: ID!) {
+  node(id: $field) {
+    ... on ProjectV2IterationField {
+      name
+      configuration {
+        iterations { id }
+        completedIterations { id }
+      }
+    }
+  }
+}`;
+
+/** A page of a Project's items: each issue and the iteration it is in. */
+const ITERATION_MEMBERS_QUERY = `
+query($field: ID!, $name: String!, $after: String) {
+  node(id: $field) {
+    ... on ProjectV2IterationField {
+      project {
+        items(first: ${PAGE_SIZE}, after: $after) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            content { ... on Issue { id repository { nameWithOwner } } }
+            fieldValueByName(name: $name) {
+              ... on ProjectV2ItemFieldIterationValue { iterationId }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+const ISSUE_FIELD_VALUES_SELECTION = `
+      issueFieldValues(first: 100) {
+        nodes {
+          __typename
+          ... on IssueFieldTextValue { value field { ... on IssueFieldText { name fullDatabaseId } } }
+          ... on IssueFieldNumberValue { number: value field { ... on IssueFieldNumber { name fullDatabaseId } } }
+          ... on IssueFieldDateValue { value field { ... on IssueFieldDate { name fullDatabaseId } } }
+          ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name fullDatabaseId } } }
+          ... on IssueFieldMultiSelectValue { value options { name } field { ... on IssueFieldMultiSelect { name fullDatabaseId } } }
+        }
+      }`;
+
+/**
+ * Issues by node id. A GitHub Enterprise Server that predates issue fields
+ * is asked without them.
+ */
+function issuesByIdQuery(withIssueFields: boolean): string {
+  return `
+query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Issue {
+      number title body state url createdAt updatedAt
+      ${withIssueFields ? "stateReason(enableDuplicate: true)" : "stateReason"}
+      repository { nameWithOwner }
+      author { __typename login }
+      assignees(first: ${MAX_ASSIGNEES}) { nodes { login avatarUrl } }
+      labels(first: 100) { nodes { name color } }
+      milestone { number title state dueOn }
+      comments { totalCount }${withIssueFields ? ISSUE_FIELD_VALUES_SELECTION : ""}
+    }
+  }
+}`;
+}
+
+/** GitHub takes a select option by its name, so the name is also its id. */
+function fieldOptions(options: unknown): Array<{ id: string; name: string }> {
+  if (!Array.isArray(options)) return [];
+  return options
+    .filter((option: any) => typeof option?.name === "string" && option.name)
+    .map((option: any) => ({ id: option.name, name: option.name }));
+}
+
+function mapIssueField(raw: any, pinnedTo: string[]): CreateIssueField | null {
+  if (raw?.fullDatabaseId == null || !raw.name) return null;
+  const base = {
+    key: String(raw.fullDatabaseId),
+    name: String(raw.name),
+    required: false,
+    pinnedTo,
+  };
+  switch (raw.dataType) {
+    case "TEXT":
+      return { ...base, schema: { type: "string" } };
+    case "NUMBER":
+      return { ...base, schema: { type: "number" } };
+    case "DATE":
+      return { ...base, schema: { type: "date" }, input: "date" };
+    case "SINGLE_SELECT":
+      return {
+        ...base,
+        schema: { type: "option" },
+        allowedValues: fieldOptions(raw.options),
+      };
+    case "MULTI_SELECT":
+      return {
+        ...base,
+        schema: { type: "array" },
+        input: "multiselect",
+        allowedValues: fieldOptions(raw.options),
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The `issue_field_values` of a create call. Issue fields are keyed by
+ * their numeric id; any other custom field key is not one of them.
+ */
+function issueFieldValues(
+  customFields: Record<string, any> | undefined
+): Array<{ field_id: number; value: unknown }> {
+  const values: Array<{ field_id: number; value: unknown }> = [];
+  for (const [key, value] of Object.entries(customFields ?? {})) {
+    if (!/^\d+$/.test(key)) continue;
+    if (value === undefined || value === null || value === "") continue;
+    if (Array.isArray(value) && value.length === 0) continue;
+    values.push({ field_id: Number(key), value });
+  }
+  return values;
+}
+
+/**
+ * An issue's field values by field name. GitHub reports a single select as
+ * its option's id and a multi select as one comma-joined string; both are
+ * read from the option objects sent beside them instead.
+ */
+function readIssueFieldValues(raw: unknown): Record<string, unknown> {
+  if (!Array.isArray(raw)) return {};
+  const values: Record<string, unknown> = {};
+  for (const entry of raw) {
+    const name = entry?.issue_field_name;
+    if (typeof name !== "string" || !name) continue;
+    if (entry.data_type === "single_select") {
+      values[name] = entry.single_select_option?.name ?? entry.value;
+    } else if (
+      entry.data_type === "multi_select" &&
+      Array.isArray(entry.multi_select_options)
+    ) {
+      values[name] = entry.multi_select_options.map(
+        (option: any) => option?.name
+      );
+    } else {
+      values[name] = entry.value;
+    }
+  }
+  return values;
+}
+
+/** The value of the built-in Priority field, GitHub's only notion of one. */
+function readIssuePriority(raw: unknown): string | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const entry = raw.find(
+    (value: any) =>
+      value?.data_type === "single_select" &&
+      typeof value.issue_field_name === "string" &&
+      value.issue_field_name.toLowerCase() === "priority"
+  );
+  const name = entry?.single_select_option?.name;
+  return typeof name === "string" && name ? name : undefined;
 }
 
 /**
@@ -143,6 +615,9 @@ export class GitHubAdapter extends BaseAdapter {
   private resolvedRepos = new Map<string, { owner: string; repo: string }>();
   private clientSecret?: string;
   private redirectUri?: string;
+  // Set when the token belongs to a GitHub App installation.
+  private installation = false;
+  private tokenRenewal: Promise<void> | null = null;
 
   constructor(config: any) {
     super(config);
@@ -181,13 +656,15 @@ export class GitHubAdapter extends BaseAdapter {
       syncIssue: true,
       searchIssues: true,
       webhooks: true,
-      customFields: false, // GitHub doesn't have custom fields like Jira
+      customFields: true,
       attachments: false, // GitHub doesn't support direct attachments on issues
       linkedIssues: true,
       comments: true,
-      // Repository milestones map onto RELEASE; GitHub has no sprint-like
-      // artifact. The `milestone` webhook event keeps synced rows fresh.
-      milestones: { kinds: ["RELEASE"], webhooks: true },
+      // Repository milestones map onto RELEASE and the iterations of the
+      // Projects linked to the repository onto ITERATION. The `milestone`
+      // webhook event keeps synced releases fresh; iterations have no
+      // repository webhook and are refreshed by sync alone.
+      milestones: { kinds: ["RELEASE", "ITERATION"], webhooks: true },
     };
   }
 
@@ -217,8 +694,24 @@ export class GitHubAdapter extends BaseAdapter {
 
     if (authData.type !== "api_key") {
       throw new Error(
-        "GitHub adapter only supports OAuth and Personal Access Token authentication"
+        "GitHub adapter only supports OAuth, Personal Access Token and GitHub App authentication"
       );
+    }
+
+    if (authData.installation) {
+      if (!authData.apiKey) {
+        throw new Error("GitHub App authentication requires an access token");
+      }
+      this.installation = true;
+      // An installation token is nobody's, so /user refuses it.
+      try {
+        await this.makeRequest(
+          `${this.baseUrl}/installation/repositories?per_page=1`
+        );
+      } catch {
+        throw new Error("Invalid GitHub App installation token");
+      }
+      return;
     }
 
     if (!authData.apiKey) {
@@ -331,6 +824,62 @@ export class GitHubAdapter extends BaseAdapter {
     };
   }
 
+  /**
+   * Replaces a renewable token shortly before it expires. A GitHub App
+   * installation token lasts an hour, less than a long sync can take.
+   */
+  private async renewTokenIfDue(): Promise<void> {
+    const auth = this.authData;
+    if (!auth?.renew || !auth.expiresAt) return;
+    const remaining = new Date(auth.expiresAt).getTime() - Date.now();
+    if (remaining > TOKEN_RENEWAL_MARGIN_MS) return;
+    this.tokenRenewal ??= auth
+      .renew()
+      .then((fresh) => {
+        auth.apiKey = fresh.apiKey;
+        auth.expiresAt = fresh.expiresAt;
+      })
+      .finally(() => {
+        this.tokenRenewal = null;
+      });
+    await this.tokenRenewal;
+  }
+
+  protected async makeRequest<T>(
+    url: string,
+    options: RequestInit = {}
+  ): Promise<T> {
+    await this.renewTokenIfDue();
+    return super.makeRequest<T>(url, options);
+  }
+
+  protected async makeBinaryRequest(
+    url: string,
+    maxBytes: number
+  ): Promise<{ buffer: Buffer; contentType?: string }> {
+    await this.renewTokenIfDue();
+    return super.makeBinaryRequest(url, maxBytes);
+  }
+
+  /**
+   * The repositories a GitHub App installation was given. An installation
+   * has no user, so the listing a user token reads does not answer for it.
+   */
+  private async listInstallationRepositories(): Promise<any[]> {
+    const repositories: any[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const body = await this.makeRequest<any>(
+        `${this.baseUrl}/installation/repositories?per_page=${PAGE_SIZE}&page=${page}`
+      );
+      const items: any[] = Array.isArray(body?.repositories)
+        ? body.repositories
+        : [];
+      repositories.push(...items);
+      if (items.length < PAGE_SIZE) break;
+    }
+    return repositories;
+  }
+
   protected buildUrl(path: string): string {
     if (path.startsWith("/repos/") && this.owner && this.repo) {
       // Replace placeholder with actual owner/repo
@@ -352,6 +901,7 @@ export class GitHubAdapter extends BaseAdapter {
     // body builder). Render to GFM markdown before posting to GitHub.
     const assignees = resolveAssignees(data);
     const milestone = parseMilestoneNumber(data.milestone);
+    const fieldValues = issueFieldValues(data.customFields);
     const githubPayload = {
       title: data.title,
       body: renderGitHubDescription(data.description),
@@ -361,6 +911,7 @@ export class GitHubAdapter extends BaseAdapter {
       // Organization issue types are addressed by name; GitHub ignores
       // the field on repositories whose owner has none.
       type: data.issueType || undefined,
+      issue_field_values: fieldValues.length > 0 ? fieldValues : undefined,
     };
 
     const response = await this.makeRequest<any>(
@@ -404,8 +955,9 @@ export class GitHubAdapter extends BaseAdapter {
       updatePayload.milestone = parseMilestoneNumber(data.milestone);
     }
 
+    const { owner, repo, issueNumber } = this.parseIssueRef(issueId);
     const response = await this.makeRequest<any>(
-      this.buildUrl(`/repos/{owner}/{repo}/issues/${issueId}`),
+      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}`,
       {
         method: "PATCH",
         body: JSON.stringify(updatePayload),
@@ -425,6 +977,12 @@ export class GitHubAdapter extends BaseAdapter {
     return this.mapGitHubIssue(response);
   }
 
+  /**
+   * The parent issue, sub-issues, dependencies, "relates to" links and the
+   * issues that mention this one. Each lookup fails on its own, and an issue
+   * linked more than one way is reported once, under the first relationship
+   * in that order.
+   */
   async getLinkedIssues(issueId: string): Promise<LinkedIssueRef[]> {
     let owner: string;
     let repo: string;
@@ -440,38 +998,92 @@ export class GitHubAdapter extends BaseAdapter {
       return [];
     }
 
-    const [subIssuesResult, timelineResult] = await Promise.allSettled([
-      this.fetchSubIssues(owner, repo, issueNumber),
-      this.fetchCrossReferences(owner, repo, issueNumber),
-    ]);
+    const repository = `${owner}/${repo}`;
+    const issueUrl = `${this.baseUrl}/repos/${repository}/issues/${issueNumber}`;
+    const linkList = (
+      path: string,
+      linkType: string,
+      direction: LinkedIssueRef["direction"]
+    ) =>
+      this.fetchIssueLinks(
+        `${issueUrl}/${path}`,
+        repository,
+        linkType,
+        direction
+      );
+    const lookups: Array<{
+      name: string;
+      /** Missing on GitHub Enterprise Server releases older than the feature. */
+      optional?: boolean;
+      load: () => Promise<LinkedIssueRef[]>;
+    }> = [
+      {
+        // Answers 404 for an issue that is nobody's sub-issue.
+        name: "parent",
+        optional: true,
+        load: async () => {
+          const parent = await this.makeRequest<any>(`${issueUrl}/parent`, {
+            headers: GITHUB_REST_HEADERS,
+          });
+          const ref = this.linkedIssueRef(
+            parent,
+            repository,
+            "parent",
+            "inward"
+          );
+          return ref ? [ref] : [];
+        },
+      },
+      {
+        name: "sub_issues",
+        load: () => linkList("sub_issues", "sub_issue", "outward"),
+      },
+      {
+        name: "blocked_by",
+        optional: true,
+        load: () => linkList("dependencies/blocked_by", "blocked_by", "inward"),
+      },
+      {
+        name: "blocking",
+        optional: true,
+        load: () => linkList("dependencies/blocking", "blocking", "outward"),
+      },
+      {
+        name: "relates_to",
+        optional: true,
+        load: () => linkList("relates_to", "relates_to", "outward"),
+      },
+      {
+        name: "timeline",
+        load: () => this.fetchCrossReferences(issueUrl, repository),
+      },
+    ];
 
-    const refs: LinkedIssueRef[] = [];
+    const results = await Promise.allSettled(
+      lookups.map((lookup) => lookup.load())
+    );
 
-    if (subIssuesResult.status === "fulfilled") {
-      refs.push(...subIssuesResult.value);
-    } else {
-      const status = this.parseStatusFromError(subIssuesResult.reason);
+    const refs = new Map<string, LinkedIssueRef>();
+    results.forEach((result, index) => {
+      const lookup = lookups[index];
+      if (result.status === "fulfilled") {
+        for (const ref of result.value) {
+          const identity = ref.id.toLowerCase();
+          if (!refs.has(identity)) refs.set(identity, ref);
+        }
+        return;
+      }
+      const status = this.parseStatusFromError(result.reason);
+      if (lookup.optional && (status === 404 || status === 410)) return;
       const level = status === null || status >= 500 ? "error" : "warn";
       console[level](
-        `[GitHubAdapter] sub_issues failed for %s:`,
+        `[GitHubAdapter] ${lookup.name} failed for %s:`,
         issueId,
-        subIssuesResult.reason
+        result.reason
       );
-    }
+    });
 
-    if (timelineResult.status === "fulfilled") {
-      refs.push(...timelineResult.value);
-    } else {
-      const status = this.parseStatusFromError(timelineResult.reason);
-      const level = status === null || status >= 500 ? "error" : "warn";
-      console[level](
-        `[GitHubAdapter] timeline failed for %s:`,
-        issueId,
-        timelineResult.reason
-      );
-    }
-
-    return refs;
+    return [...refs.values()];
   }
 
   async getIssueComments(issueId: string): Promise<IssueComment[]> {
@@ -491,6 +1103,59 @@ export class GitHubAdapter extends BaseAdapter {
       );
       return [];
     }
+  }
+
+  /**
+   * Writes the one comment an issue holds for `marker`, the text its body
+   * starts with. The newest comment that starts with it is replaced; a
+   * comment is added when there is none, or when the newest cannot be
+   * edited because another account wrote it. Reading the comments throws on
+   * failure, so a failed read never adds a second comment.
+   */
+  async upsertIssueComment(
+    issueId: string,
+    marker: string,
+    body: string
+  ): Promise<{ id?: string; created: boolean; changed: boolean }> {
+    const { owner, repo, issueNumber } = this.parseIssueRef(issueId);
+    const repository = `${this.baseUrl}/repos/${owner}/${repo}`;
+    const comments = await this.listAllPages<any>(
+      `${repository}/issues/${issueNumber}/comments`
+    );
+    const existing = [...comments]
+      .reverse()
+      .find(
+        (comment) =>
+          comment?.id != null &&
+          typeof comment.body === "string" &&
+          comment.body.startsWith(marker)
+      );
+
+    if (existing) {
+      if (existing.body === body) {
+        return { id: String(existing.id), created: false, changed: false };
+      }
+      try {
+        await this.makeRequest(`${repository}/issues/comments/${existing.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ body }),
+        });
+        return { id: String(existing.id), created: false, changed: true };
+      } catch (error) {
+        const status = this.parseStatusFromError(error);
+        if (status !== 403 && status !== 404) throw error;
+      }
+    }
+
+    const created = await this.makeRequest<any>(
+      `${repository}/issues/${issueNumber}/comments`,
+      { method: "POST", body: JSON.stringify({ body }) }
+    );
+    return {
+      id: created?.id != null ? String(created.id) : undefined,
+      created: true,
+      changed: true,
+    };
   }
 
   async searchIssues(options: IssueSearchOptions): Promise<{
@@ -600,8 +1265,9 @@ export class GitHubAdapter extends BaseAdapter {
   }
 
   protected async addComment(issueId: string, comment: string): Promise<void> {
+    const { owner, repo, issueNumber } = this.parseIssueRef(issueId);
     await this.makeRequest(
-      this.buildUrl(`/repos/{owner}/{repo}/issues/${issueId}/comments`),
+      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}/comments`,
       {
         method: "POST",
         body: JSON.stringify({ body: comment }),
@@ -615,9 +1281,11 @@ export class GitHubAdapter extends BaseAdapter {
   async getProjects(): Promise<
     Array<{ id: string; key: string; name: string }>
   > {
-    const repos = await this.listAllPages<any>(`${this.baseUrl}/user/repos`, {
-      sort: "updated",
-    });
+    const repos = this.installation
+      ? await this.listInstallationRepositories()
+      : await this.listAllPages<any>(`${this.baseUrl}/user/repos`, {
+          sort: "updated",
+        });
 
     return repos.map((repo) => ({
       id: repo.full_name,
@@ -671,17 +1339,24 @@ export class GitHubAdapter extends BaseAdapter {
     }
 
     const matches: string[] = [];
-    for (let page = 1; page <= 10; page++) {
-      const repos = await this.makeRequest<any[]>(
-        `${this.baseUrl}/user/repos?per_page=100&page=${page}`
-      );
+    const collect = (repos: any[]) => {
       for (const repo of repos) {
         if (repo.name?.toLowerCase() === projectKey.toLowerCase()) {
           matches.push(repo.full_name);
         }
       }
-      if (repos.length < 100) {
-        break;
+    };
+    if (this.installation) {
+      collect(await this.listInstallationRepositories());
+    } else {
+      for (let page = 1; page <= 10; page++) {
+        const repos = await this.makeRequest<any[]>(
+          `${this.baseUrl}/user/repos?per_page=100&page=${page}`
+        );
+        collect(repos);
+        if (repos.length < 100) {
+          break;
+        }
       }
     }
 
@@ -714,10 +1389,10 @@ export class GitHubAdapter extends BaseAdapter {
    */
   async getIssueTypes(
     projectKey: string
-  ): Promise<Array<{ id: string; name: string }>> {
+  ): Promise<Array<{ id: string; name: string; color?: string }>> {
     const { owner, repo } = await this.resolveRepository(projectKey);
 
-    const labels: Array<{ id: string; name: string }> = [];
+    const labels: Array<{ id: string; name: string; color?: string }> = [];
     for (let page = 1; page <= 3; page++) {
       const pageLabels = await this.makeRequest<any[]>(
         `${this.baseUrl}/repos/${owner}/${repo}/labels?per_page=100&page=${page}`
@@ -726,6 +1401,9 @@ export class GitHubAdapter extends BaseAdapter {
         ...pageLabels.map((label: any) => ({
           id: label.name,
           name: label.name,
+          ...(typeof label.color === "string" && label.color
+            ? { color: label.color }
+            : {}),
         }))
       );
       if (pageLabels.length < 100) {
@@ -741,16 +1419,18 @@ export class GitHubAdapter extends BaseAdapter {
    */
   private async listAllPages<T = any>(
     url: string,
-    query: Record<string, string> = {}
+    query: Record<string, string> = {},
+    init?: RequestInit,
+    maxPages: number = MAX_PAGES
   ): Promise<T[]> {
     const items: T[] = [];
-    for (let page = 1; page <= MAX_PAGES; page++) {
+    for (let page = 1; page <= maxPages; page++) {
       const params = new URLSearchParams({
         ...query,
         per_page: String(PAGE_SIZE),
         page: String(page),
       });
-      const pageItems = await this.makeRequest<T[]>(`${url}?${params}`);
+      const pageItems = await this.makeRequest<T[]>(`${url}?${params}`, init);
       items.push(...pageItems);
       if (pageItems.length < PAGE_SIZE) {
         break;
@@ -784,7 +1464,13 @@ export class GitHubAdapter extends BaseAdapter {
     projectKey: string,
     state: "open" | "closed" | "all" = "open"
   ): Promise<
-    Array<{ id: string; title: string; state: string; dueOn: string | null }>
+    Array<{
+      id: string;
+      title: string;
+      state: string;
+      dueOn: string | null;
+      externalId: string;
+    }>
   > {
     const { owner, repo } = await this.resolveRepository(projectKey);
     const milestones = await this.listAllPages<any>(
@@ -796,16 +1482,21 @@ export class GitHubAdapter extends BaseAdapter {
       title: milestone.title,
       state: milestone.state,
       dueOn: milestone.due_on ?? null,
+      externalId: milestoneExternalId(owner, repo, milestone.number),
     }));
   }
 
   /**
-   * Repository milestones in the provider-neutral shape milestone sync
-   * consumes. GitHub milestones are per repository and addressed by number,
-   * so the external id is `owner/repo#number` — unique across the
-   * integration and enough for `getMilestoneIssues` to find the repository
-   * again. A milestone is ACTIVE while open and CLOSED once closed; GitHub
-   * has no planned-but-not-started state. There are no ITERATION artifacts.
+   * Repository milestones and Project iterations in the provider-neutral
+   * shape milestone sync consumes. GitHub milestones are per repository and
+   * addressed by number, so a RELEASE's external id is `owner/repo#number` —
+   * unique across the integration and enough for `getMilestoneIssues` to
+   * find the repository again. A milestone is ACTIVE while open and CLOSED
+   * once closed; GitHub has no planned-but-not-started state for one.
+   *
+   * Asked for both kinds at once, a failure to read iterations is returned
+   * as a warning beside the releases: Projects need access that milestones
+   * do not. Asked for iterations alone, it is thrown.
    */
   async getExternalMilestones(options: {
     projectKey: string;
@@ -816,24 +1507,283 @@ export class GitHubAdapter extends BaseAdapter {
     items: ExternalMilestone[];
     hasMore: boolean;
     nextPageToken?: string;
+    warnings?: string[];
   }> {
-    if (options.kind === "ITERATION") {
-      return { items: [], hasMore: false };
-    }
     const { owner, repo } = await this.resolveRepository(options.projectKey);
-    const milestones = await this.listAllPages<any>(
-      `${this.baseUrl}/repos/${owner}/${repo}/milestones`,
-      {
-        state: options.includeClosed ? "all" : "open",
-        sort: "due_on",
-        direction: "asc",
+    const includeClosed = options.includeClosed === true;
+    const items: ExternalMilestone[] = [];
+    const warnings: string[] = [];
+
+    if (options.kind !== "ITERATION") {
+      const milestones = await this.listAllPages<any>(
+        `${this.baseUrl}/repos/${owner}/${repo}/milestones`,
+        {
+          state: includeClosed ? "all" : "open",
+          sort: "due_on",
+          direction: "asc",
+        }
+      );
+      items.push(
+        ...milestones.map((milestone) =>
+          mapGitHubMilestone(milestone, owner, repo)
+        )
+      );
+    }
+
+    if (options.kind === "ITERATION") {
+      items.push(
+        ...(await this.getProjectIterations(owner, repo, includeClosed))
+      );
+    } else if (!options.kind) {
+      try {
+        items.push(
+          ...(await this.getProjectIterations(owner, repo, includeClosed))
+        );
+      } catch (error: any) {
+        warnings.push(error?.message ?? "Project iterations could not be read");
+      }
+    }
+
+    return {
+      items,
+      hasMore: false,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+
+  /**
+   * The iterations of the Projects linked to a repository. A Project is
+   * linked from the repository's Projects tab; an iteration field of a
+   * Project that is not linked there is not found. The iterations of a
+   * closed Project count as completed.
+   */
+  private async getProjectIterations(
+    owner: string,
+    repo: string,
+    includeClosed: boolean
+  ): Promise<ExternalMilestone[]> {
+    const items: ExternalMilestone[] = [];
+    let after: string | null = null;
+
+    for (let page = 0; page < MAX_PROJECT_PAGES; page++) {
+      const { data, errors } = await this.graphql(PROJECT_ITERATIONS_QUERY, {
+        owner,
+        name: repo,
+        after,
+      });
+      const projects = data?.repository?.projectsV2;
+      if (!projects) {
+        // A GitHub Enterprise Server without Projects has no iterations.
+        if (errors.some(isUnknownSchemaError)) return [];
+        if (errors.some(isAccessError)) {
+          throw new Error(PROJECTS_ACCESS_MESSAGE);
+        }
+        throw new Error(
+          graphqlErrorText(errors) ||
+            "GitHub returned no Projects for the repository"
+        );
+      }
+
+      for (const project of projects.nodes ?? []) {
+        if (!project || (project.closed && !includeClosed)) continue;
+        for (const field of project.fields?.nodes ?? []) {
+          if (typeof field?.id !== "string" || !field.configuration) continue;
+          const lists: Array<[any[], boolean]> = [
+            [field.configuration.iterations ?? [], false],
+            [field.configuration.completedIterations ?? [], true],
+          ];
+          for (const [iterations, completed] of lists) {
+            for (const iteration of iterations) {
+              const item = mapProjectIteration(iteration, {
+                owner,
+                repo,
+                fieldId: field.id,
+                projectUrl: project.url,
+                completed: completed || project.closed === true,
+              });
+              if (item) items.push(item);
+            }
+          }
+        }
+      }
+
+      if (!projects.pageInfo?.hasNextPage) break;
+      after = projects.pageInfo.endCursor ?? null;
+    }
+
+    return includeClosed
+      ? items
+      : items.filter((item) => item.state !== "CLOSED");
+  }
+
+  // Issues by iteration, per iteration field, from one read of the field's
+  // Project. Kept briefly so refreshing each iteration of a Project in turn
+  // reads the Project once. A read still under way is shared however long
+  // it takes; its age counts from when it finished.
+  private iterationMembers = new Map<
+    string,
+    {
+      loadedAt: number | null;
+      members: Promise<Map<string, Array<{ id: string; repository: string }>>>;
+    }
+  >();
+
+  private loadIterationMembers(
+    fieldId: string
+  ): Promise<Map<string, Array<{ id: string; repository: string }>>> {
+    const cached = this.iterationMembers.get(fieldId);
+    if (
+      cached &&
+      (cached.loadedAt === null ||
+        Date.now() - cached.loadedAt < ITERATION_MEMBERS_TTL_MS)
+    ) {
+      return cached.members;
+    }
+    const entry = {
+      loadedAt: null as number | null,
+      members: this.readIterationMembers(fieldId),
+    };
+    this.iterationMembers.set(fieldId, entry);
+    entry.members.then(
+      () => {
+        entry.loadedAt = Date.now();
+      },
+      () => {
+        if (this.iterationMembers.get(fieldId) === entry) {
+          this.iterationMembers.delete(fieldId);
+        }
       }
     );
+    return entry.members;
+  }
+
+  /**
+   * Every issue of a Project by the iteration the field puts it in. Each
+   * iteration the field holds has an entry, empty when no issue is in it;
+   * an iteration without an entry no longer exists. A Project with more
+   * items than are read is an error: a partial list would read as the rest
+   * having left their iterations.
+   */
+  private async readIterationMembers(
+    fieldId: string
+  ): Promise<Map<string, Array<{ id: string; repository: string }>>> {
+    const field = await this.graphql(ITERATION_FIELD_QUERY, { field: fieldId });
+    const name = field.data?.node?.name;
+    if (typeof name !== "string" || !name) {
+      if (field.errors.some(isAccessError)) {
+        throw new Error(PROJECTS_ACCESS_MESSAGE);
+      }
+      throw new Error(
+        graphqlErrorText(field.errors) ||
+          `GitHub Project iteration field ${fieldId} was not found`
+      );
+    }
+
+    const members = new Map<
+      string,
+      Array<{ id: string; repository: string }>
+    >();
+    const configuration = field.data.node.configuration ?? {};
+    for (const iteration of [
+      ...(configuration.iterations ?? []),
+      ...(configuration.completedIterations ?? []),
+    ]) {
+      if (typeof iteration?.id === "string") members.set(iteration.id, []);
+    }
+
+    let after: string | null = null;
+    for (let page = 0; page < MAX_PROJECT_ITEM_PAGES; page++) {
+      const { data, errors } = await this.graphql(ITERATION_MEMBERS_QUERY, {
+        field: fieldId,
+        name,
+        after,
+      });
+      const items = data?.node?.project?.items;
+      if (!items) {
+        throw new Error(
+          graphqlErrorText(errors) || "GitHub returned no items for the Project"
+        );
+      }
+      for (const item of items.nodes ?? []) {
+        const iterationId = item?.fieldValueByName?.iterationId;
+        const issueId = item?.content?.id;
+        const repository = item?.content?.repository?.nameWithOwner;
+        if (
+          typeof iterationId !== "string" ||
+          typeof issueId !== "string" ||
+          typeof repository !== "string"
+        ) {
+          continue;
+        }
+        const list = members.get(iterationId) ?? [];
+        list.push({ id: issueId, repository: repository.toLowerCase() });
+        members.set(iterationId, list);
+      }
+      if (!items.pageInfo?.hasNextPage) return members;
+      after = items.pageInfo.endCursor ?? null;
+    }
+    throw new Error(
+      `The GitHub Project has more than ${MAX_PROJECT_ITEM_PAGES * PAGE_SIZE} items; its iterations cannot be read in full`
+    );
+  }
+
+  /**
+   * The issues of one repository in an iteration, a page at a time. Pull
+   * requests and draft items are left out. An iteration that no longer
+   * exists is an error, never an empty list, which would read as every
+   * member having left.
+   */
+  private async getIterationIssues(
+    ref: IterationRef,
+    options?: { pageToken?: string; limit?: number }
+  ): Promise<{
+    issues: IssueData[];
+    total?: number;
+    hasMore: boolean;
+    nextPageToken?: string;
+  }> {
+    const members = (await this.loadIterationMembers(ref.fieldId)).get(
+      ref.iterationId
+    );
+    if (!members) {
+      throw new Error(
+        `GitHub Project iteration ${ref.iterationId} was not found`
+      );
+    }
+    const repository = `${ref.owner}/${ref.repo}`.toLowerCase();
+    const ids = members
+      .filter((member) => member.repository === repository)
+      .map((member) => member.id);
+
+    const offset = Math.max(0, Number(options?.pageToken) || 0);
+    const limit = Math.min(PAGE_SIZE, Math.max(1, options?.limit ?? PAGE_SIZE));
+    const pageIds = ids.slice(offset, offset + limit);
+    if (pageIds.length === 0) {
+      return { issues: [], total: ids.length, hasMore: false };
+    }
+
+    let response = await this.graphql(issuesByIdQuery(true), { ids: pageIds });
+    if (!response.data?.nodes && response.errors.some(isUnknownSchemaError)) {
+      response = await this.graphql(issuesByIdQuery(false), { ids: pageIds });
+    }
+    const nodes = response.data?.nodes;
+    if (!Array.isArray(nodes)) {
+      throw new Error(
+        graphqlErrorText(response.errors) ||
+          "GitHub returned no issues for the iteration"
+      );
+    }
+
+    const hasMore = offset + pageIds.length < ids.length;
     return {
-      items: milestones.map((milestone) =>
-        mapGitHubMilestone(milestone, owner, repo)
-      ),
-      hasMore: false,
+      issues: nodes
+        .filter((node) => typeof node?.number === "number")
+        .map((node) =>
+          this.mapGitHubIssue(restIssueFromGraphql(node, this.baseUrl))
+        ),
+      total: ids.length,
+      hasMore,
+      nextPageToken: hasMore ? String(offset + pageIds.length) : undefined,
     };
   }
 
@@ -852,8 +1802,14 @@ export class GitHubAdapter extends BaseAdapter {
     hasMore: boolean;
     nextPageToken?: string;
   }> {
+    if (ref.kind === "ITERATION") {
+      const iteration = parseIterationRef(ref.id);
+      return iteration
+        ? this.getIterationIssues(iteration, options)
+        : { issues: [], hasMore: false };
+    }
     const parsed = parseMilestoneRef(ref.id);
-    if (!parsed || ref.kind !== "RELEASE") {
+    if (!parsed) {
       return { issues: [], hasMore: false };
     }
     const { owner, repo, number } = parsed;
@@ -897,11 +1853,12 @@ export class GitHubAdapter extends BaseAdapter {
   }
 
   /**
-   * The issue types the repository owner's organization defines, by name
-   * — the key GitHub takes on create. A repository owned by a user, or a
-   * GitHub Enterprise Server without the feature, has none: the endpoint
-   * answers 404 and this returns an empty list. Disabled types are left
-   * out because GitHub refuses them on create.
+   * The issue types the repository's owner defines, by name — the key
+   * GitHub takes on create. The repository endpoint answers for
+   * organizations and personal accounts alike; a GitHub Enterprise Server
+   * that predates it is asked through the organization endpoint. An owner
+   * without the feature has none: both answer 404 and this returns an empty
+   * list. Disabled types are left out because GitHub refuses them on create.
    */
   async getOrgIssueTypes(projectKey: string): Promise<
     Array<{
@@ -911,17 +1868,21 @@ export class GitHubAdapter extends BaseAdapter {
       color: string | null;
     }>
   > {
-    const { owner } = await this.resolveRepository(projectKey);
-    let types: any[];
-    try {
-      types = await this.makeRequest<any[]>(
-        `${this.baseUrl}/orgs/${encodeURIComponent(owner)}/issue-types`
-      );
-    } catch (error: any) {
-      if (error?.status === 404) {
-        return [];
+    const { owner, repo } = await this.resolveRepository(projectKey);
+    const endpoints = [
+      `${this.baseUrl}/repos/${owner}/${repo}/issue-types`,
+      `${this.baseUrl}/orgs/${encodeURIComponent(owner)}/issue-types`,
+    ];
+    let types: any[] = [];
+    for (const endpoint of endpoints) {
+      try {
+        types = await this.makeRequest<any[]>(endpoint);
+        break;
+      } catch (error: any) {
+        if (error?.status !== 404) {
+          throw error;
+        }
       }
-      throw error;
     }
     return (Array.isArray(types) ? types : [])
       .filter((type) => type.is_enabled !== false)
@@ -934,6 +1895,118 @@ export class GitHubAdapter extends BaseAdapter {
   }
 
   /**
+   * GraphQL lives beside the REST root: api.github.com/graphql, and
+   * `<host>/api/graphql` on GitHub Enterprise Server (REST is `/api/v3`).
+   */
+  private getGraphqlUrl(): string {
+    if (/\/api\/v3$/.test(this.baseUrl)) {
+      return this.baseUrl.replace(/\/v3$/, "/graphql");
+    }
+    return `${this.baseUrl}/graphql`;
+  }
+
+  /** Runs a GraphQL query and returns its data beside any errors. */
+  private async graphql(
+    query: string,
+    variables: Record<string, unknown>
+  ): Promise<{ data: any; errors: any[] }> {
+    const response = await this.makeRequest<any>(this.getGraphqlUrl(), {
+      method: "POST",
+      body: JSON.stringify({ query, variables }),
+    });
+    return {
+      data: response?.data ?? null,
+      errors: Array.isArray(response?.errors) ? response.errors : [],
+    };
+  }
+
+  /**
+   * Runs a GraphQL query that takes `$owner` and `$name` and selects
+   * `repository`. Answers null when the server does not know a field the
+   * query names, and throws when it returns no repository.
+   */
+  private async queryRepository(
+    query: string,
+    projectKey: string
+  ): Promise<any | null> {
+    const { owner, repo } = await this.resolveRepository(projectKey);
+    const { data, errors } = await this.graphql(query, { owner, name: repo });
+    if (data?.repository) return data;
+
+    if (errors.some((error) => error?.extensions?.code === "undefinedField")) {
+      return null;
+    }
+    throw new Error(
+      graphqlErrorText(errors) || "GitHub returned no repository for the query"
+    );
+  }
+
+  /**
+   * The repository's issue templates and issue forms. A repository with no
+   * template folder of its own uses the one in its owner's `.github`
+   * repository, as GitHub does.
+   */
+  async getIssueTemplates(projectKey: string): Promise<IssueTemplateSet> {
+    const data = await this.queryRepository(ISSUE_TEMPLATES_QUERY, projectKey);
+    const files = (repository: any) =>
+      (repository?.object?.entries ?? [])
+        .filter((entry: any) => typeof entry?.name === "string")
+        .map((entry: any) => ({
+          name: entry.name as string,
+          text: entry.object?.text as string | null | undefined,
+        }));
+    const own = files(data?.repository);
+    return parseIssueTemplates(own.length > 0 ? own : files(data?.defaults));
+  }
+
+  /**
+   * The issue fields of the repository's owner, with the issue types each
+   * is pinned to. A GitHub Enterprise Server that predates issue fields
+   * does not know the query and has none.
+   */
+  async getIssueFields(projectKey: string): Promise<CreateIssueField[]> {
+    const data = await this.queryRepository(ISSUE_FIELDS_QUERY, projectKey);
+    if (!data) return [];
+    const repository = data.repository;
+
+    const pinnedTo = new Map<string, string[]>();
+    const pin = (field: any, typeId: string) => {
+      if (field?.fullDatabaseId == null) return;
+      const key = String(field.fullDatabaseId);
+      pinnedTo.set(key, [...(pinnedTo.get(key) ?? []), typeId]);
+    };
+    const types: any[] = (repository.issueTypes?.nodes ?? []).filter(
+      (type: any) => type?.name
+    );
+    // A token that cannot read the organization gets every type back with
+    // nothing pinned to it. The fields pinned to issues without a type then
+    // stand in for each type.
+    const typePinsKnown = types.some(
+      (type) => (type.pinnedFields ?? []).length > 0
+    );
+    for (const field of repository.pinnedIssueFields?.nodes ?? []) {
+      pin(field, NO_ISSUE_TYPE);
+      if (!typePinsKnown) {
+        for (const type of types) pin(field, type.name);
+      }
+    }
+    for (const type of types) {
+      for (const field of type.pinnedFields ?? []) {
+        pin(field, type.name);
+      }
+    }
+
+    return (repository.issueFields?.nodes ?? [])
+      .map((field: any) =>
+        mapIssueField(field, pinnedTo.get(String(field?.fullDatabaseId)) ?? [])
+      )
+      .filter(
+        (field: CreateIssueField | null): field is CreateIssueField =>
+          field !== null
+      );
+  }
+
+  /**
    * Everything the create form can offer for one repository. The lists
    * are fetched together; one that fails is returned empty so the form
    * still opens with the rest.
@@ -941,25 +2014,42 @@ export class GitHubAdapter extends BaseAdapter {
   async getCreateIssueMetadata(
     projectKey: string
   ): Promise<CreateIssueMetadata> {
-    const [labels, milestones, assignees, issueTypes] = await Promise.all([
-      this.getLabels(projectKey).catch((error) => {
-        console.error("[GitHubAdapter] getLabels failed:", error);
-        return [];
-      }),
-      this.getMilestones(projectKey).catch((error) => {
-        console.error("[GitHubAdapter] getMilestones failed:", error);
-        return [];
-      }),
-      this.getAssignableUsers(projectKey).catch((error) => {
-        console.error("[GitHubAdapter] getAssignableUsers failed:", error);
-        return [];
-      }),
-      this.getOrgIssueTypes(projectKey).catch((error) => {
-        console.error("[GitHubAdapter] getOrgIssueTypes failed:", error);
-        return [];
-      }),
-    ]);
-    return { labels, milestones, assignees, issueTypes };
+    const [labels, milestones, assignees, issueTypes, fields, templateSet] =
+      await Promise.all([
+        this.getLabels(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getLabels failed:", error);
+          return [];
+        }),
+        this.getMilestones(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getMilestones failed:", error);
+          return [];
+        }),
+        this.getAssignableUsers(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getAssignableUsers failed:", error);
+          return [];
+        }),
+        this.getOrgIssueTypes(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getOrgIssueTypes failed:", error);
+          return [];
+        }),
+        this.getIssueFields(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getIssueFields failed:", error);
+          return [];
+        }),
+        this.getIssueTemplates(projectKey).catch((error) => {
+          console.error("[GitHubAdapter] getIssueTemplates failed:", error);
+          return { templates: [], blankIssuesEnabled: true };
+        }),
+      ]);
+    return {
+      labels,
+      milestones,
+      assignees,
+      issueTypes,
+      fields,
+      templates: templateSet.templates,
+      blankIssuesEnabled: templateSet.blankIssuesEnabled,
+    };
   }
 
   /**
@@ -1004,7 +2094,7 @@ export class GitHubAdapter extends BaseAdapter {
     const lowerStatus = status.toLowerCase();
     if (
       lowerStatus === "closed" ||
-      lowerStatus === GITHUB_NOT_PLANNED_STATUS ||
+      GITHUB_CLOSE_REASON_STATUSES.has(lowerStatus) ||
       lowerStatus === "done" ||
       lowerStatus === "resolved"
     ) {
@@ -1044,60 +2134,74 @@ export class GitHubAdapter extends BaseAdapter {
     return { owner, repo, issueNumber };
   }
 
-  private async fetchSubIssues(
-    owner: string,
-    repo: string,
-    issueNumber: string
+  /**
+   * The ref for an issue GitHub returned as linked to one in `repository`.
+   * The id names the issue's own repository, so `getIssue` reaches it even
+   * when it lives somewhere else; the key stays short inside one repository.
+   */
+  private linkedIssueRef(
+    linked: any,
+    repository: string,
+    linkType: string,
+    direction: LinkedIssueRef["direction"]
+  ): LinkedIssueRef | null {
+    if (linked?.number == null) return null;
+    const linkedRepository =
+      (typeof linked.repository?.full_name === "string" &&
+        linked.repository.full_name) ||
+      (typeof linked.repository_url === "string" &&
+        linked.repository_url.match(/\/repos\/([^/]+\/[^/]+)$/)?.[1]) ||
+      repository;
+    return {
+      id: repositoryIssueId(linkedRepository, linked.number),
+      key:
+        linkedRepository.toLowerCase() === repository.toLowerCase()
+          ? `#${linked.number}`
+          : `${linkedRepository}#${linked.number}`,
+      linkType,
+      direction,
+    };
+  }
+
+  /** One of an issue's link lists, each of which is an array of issues. */
+  private async fetchIssueLinks(
+    url: string,
+    repository: string,
+    linkType: string,
+    direction: LinkedIssueRef["direction"]
   ): Promise<LinkedIssueRef[]> {
-    const response = await this.makeRequest<any[]>(
-      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}/sub_issues`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-      }
+    const linked = await this.listAllPages<any>(
+      url,
+      {},
+      { headers: GITHUB_REST_HEADERS }
     );
-    if (!Array.isArray(response)) return [];
-    const refs: LinkedIssueRef[] = [];
-    for (const sub of response) {
-      if (!sub || sub.id == null) continue;
-      refs.push({
-        id: String(sub.id),
-        key: sub.number != null ? `#${sub.number}` : undefined,
-        linkType: "sub_issue",
-        direction: "outward",
-      });
-    }
-    return refs;
+    return linked
+      .map((issue) =>
+        this.linkedIssueRef(issue, repository, linkType, direction)
+      )
+      .filter((ref): ref is LinkedIssueRef => ref !== null);
   }
 
   private async fetchCrossReferences(
-    owner: string,
-    repo: string,
-    issueNumber: string
+    issueUrl: string,
+    repository: string
   ): Promise<LinkedIssueRef[]> {
-    const response = await this.makeRequest<any[]>(
-      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}/timeline`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-      }
+    const events = await this.listAllPages<any>(
+      `${issueUrl}/timeline`,
+      {},
+      { headers: GITHUB_REST_HEADERS },
+      MAX_TIMELINE_PAGES
     );
-    if (!Array.isArray(response)) return [];
     const refs: LinkedIssueRef[] = [];
-    for (const event of response) {
+    for (const event of events) {
       if (event?.event !== "cross-referenced") continue;
-      const ref = event?.source?.issue;
-      if (!ref || ref.id == null) continue;
-      refs.push({
-        id: String(ref.id),
-        key: ref.number != null ? `#${ref.number}` : undefined,
-        linkType: "cross_referenced",
-        direction: "inward",
-      });
+      const ref = this.linkedIssueRef(
+        event?.source?.issue,
+        repository,
+        "cross_referenced",
+        "inward"
+      );
+      if (ref) refs.push(ref);
     }
     return refs;
   }
@@ -1134,7 +2238,7 @@ export class GitHubAdapter extends BaseAdapter {
     } else if (githubIssue.html_url) {
       // Format: https://github.com/owner/repo/issues/123
       const match = githubIssue.html_url.match(
-        /github\.com\/([^/]+)\/([^/]+)\/issues/
+        /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/(?:issues|pull)\/\d+/
       );
       if (match) {
         owner = match[1];
@@ -1143,12 +2247,15 @@ export class GitHubAdapter extends BaseAdapter {
     }
 
     return {
-      id: githubIssue.number.toString(),
+      id:
+        owner && repo
+          ? repositoryIssueId(`${owner}/${repo}`, githubIssue.number)
+          : githubIssue.number.toString(),
       key: `#${githubIssue.number}`,
       title: githubIssue.title,
       description: githubIssue.body,
       status: githubIssueStatus(githubIssue) ?? githubIssue.state,
-      priority: undefined, // GitHub doesn't have priority
+      priority: readIssuePriority(githubIssue.issue_field_values),
       assignee: githubIssue.assignee
         ? {
             id: githubIssue.assignee.login,
@@ -1194,11 +2301,13 @@ export class GitHubAdapter extends BaseAdapter {
           )
         : [],
       labelColors: labelColorsOf(githubIssue.labels),
-      // Store repo context in customFields for sync support
+      // Issue field values by name, plus the repo context sync relies on.
       customFields: {
+        ...readIssueFieldValues(githubIssue.issue_field_values),
         _github_owner: owner,
         _github_repo: repo,
       },
+      project: owner && repo ? { id: `${owner}/${repo}` } : undefined,
       createdAt: new Date(githubIssue.created_at),
       updatedAt: new Date(githubIssue.updated_at),
       url: githubIssue.html_url,

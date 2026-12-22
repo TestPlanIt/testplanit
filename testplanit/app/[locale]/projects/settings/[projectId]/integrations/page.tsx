@@ -21,6 +21,7 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { ProjectIntegrationSettings } from "./project-integration-settings";
+import { availableToProject } from "~/lib/connectionGrantFilter";
 
 export default function ProjectIntegrationsPage() {
   const params = useParams();
@@ -30,6 +31,7 @@ export default function ProjectIntegrationsPage() {
     isLoading: isAuthLoading,
     isAuthenticated,
   } = useRequireAuth();
+  const isSystemAdmin = session?.user?.access === "ADMIN";
   const t = useTranslations("projects.settings.integrations");
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
@@ -85,6 +87,9 @@ export default function ProjectIntegrationsPage() {
       where: {
         isDeleted: false,
         status: "ACTIVE",
+        // A system administrator's own link puts the project on a limited
+        // integration's list, so they are offered every integration.
+        ...(isSystemAdmin ? {} : availableToProject(projectId)),
         provider: {
           in: [
             "JIRA",
@@ -96,6 +101,7 @@ export default function ProjectIntegrationsPage() {
             "MANTISBT",
             "SIMPLE_URL",
             "CLICKUP",
+            "OPENPROJECT",
           ],
         },
       },
@@ -118,6 +124,7 @@ export default function ProjectIntegrationsPage() {
         "MANTISBT",
         "SIMPLE_URL",
         "CLICKUP",
+        "OPENPROJECT",
       ].includes(pi.integration.provider)
   );
 
@@ -157,8 +164,8 @@ export default function ProjectIntegrationsPage() {
   // NOW check if project exists - only after loading is complete
   if (!project) {
     return (
-      <Card className="flex flex-col w-full min-w-[400px] h-full">
-        <CardContent className="flex flex-col items-center justify-center h-full">
+      <Card className="flex h-full w-full min-w-[400px] flex-col">
+        <CardContent className="flex h-full flex-col items-center justify-center">
           <PageTitle className="mb-2">
             {tCommon("errors.projectNotFound")}
           </PageTitle>
@@ -199,7 +206,7 @@ export default function ProjectIntegrationsPage() {
                   currentIntegration={currentIntegration}
                 />
               ) : (
-                <div className="text-center py-8 text-muted-foreground">
+                <div className="py-8 text-center text-muted-foreground">
                   {t("noIntegrationAssigned")}
                 </div>
               )}

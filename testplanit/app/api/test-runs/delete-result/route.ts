@@ -15,6 +15,7 @@ import { userCanDeleteResults } from "~/lib/services/resultGuards";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import { isNotFoundError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Soft-deletes a manual test-run result and re-derives the owning run-case's
@@ -30,12 +31,29 @@ import { authOptions } from "~/server/auth";
  * Routing it through here also gives deletes the permission check and
  * completed-run lock the other result mutations enforce, instead of relying on
  * the schema policy alone.
+ *
+ * Given `iterationId` instead of `resultId`, it removes every live result a
+ * tester recorded on that iteration ("Reset iteration result"), so the
+ * iteration returns to Pending. The results go to the trash like any other.
  */
-const deleteResultSchema = z.object({
-  resultId: z.number().int().positive(),
-});
+const deleteResultSchema = z.union([
+  z.object({ resultId: z.number().int().positive() }),
+  z.object({ iterationId: z.number().int().positive() }),
+]);
 
-export const POST = withAuditContext(async (req: NextRequest) => {
+const TARGET_RUN_CASE_SELECT = {
+  assignedToId: true,
+  testRun: {
+    select: {
+      name: true,
+      createdById: true,
+      projectId: true,
+      isCompleted: true,
+    },
+  },
+} as const;
+
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   try {
     const session = await getServerSession(authOptions);
     const auth = await authenticateRequest(req, session);
@@ -69,33 +87,43 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const existing = await baseDb.testRunResults.findFirst({
-      where: { id: input.resultId, isDeleted: false },
-      select: {
-        id: true,
-        testRunCaseId: true,
-        iterationId: true,
-        testRunCase: {
-          select: {
-            assignedToId: true,
-            testRun: {
-              select: {
-                name: true,
-                createdById: true,
-                projectId: true,
-                isCompleted: true,
-              },
+    const existing =
+      "resultId" in input
+        ? await baseDb.testRunResults.findFirst({
+            where: { id: input.resultId, isDeleted: false },
+            select: {
+              testRunCaseId: true,
+              iterationId: true,
+              testRunCase: { select: TARGET_RUN_CASE_SELECT },
             },
-          },
-        },
-      },
-    });
+          })
+        : await baseDb.testRunCaseIteration
+            .findFirst({
+              where: {
+                id: input.iterationId,
+                isDeleted: false,
+                testRunCase: { isDeleted: false },
+              },
+              select: {
+                id: true,
+                testRunCaseId: true,
+                testRunCase: { select: TARGET_RUN_CASE_SELECT },
+              },
+            })
+            .then((iteration) =>
+              iteration ? { ...iteration, iterationId: iteration.id } : null
+            );
 
     if (!existing) {
-      return NextResponse.json(
-        { error: "Test run result not found", code: "RESULT_NOT_FOUND" },
-        { status: 404 }
-      );
+      return "resultId" in input
+        ? NextResponse.json(
+            { error: "Test run result not found", code: "RESULT_NOT_FOUND" },
+            { status: 404 }
+          )
+        : NextResponse.json(
+            { error: "Iteration not found", code: "ITERATION_NOT_FOUND" },
+            { status: 404 }
+          );
     }
 
     if (
@@ -126,9 +154,21 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     }
 
     // A result whose edit window has closed can no longer be deleted either;
-    // system admins bypass, as for edits.
+    // system admins bypass, as for edits. Resetting an iteration deletes every
+    // live result on it, so each of them has to be in its window.
+    const resultIds =
+      "resultId" in input
+        ? [input.resultId]
+        : (
+            await baseDb.testRunResults.findMany({
+              where: { iterationId: input.iterationId, isDeleted: false },
+              select: { id: true },
+            })
+          ).map((result) => result.id);
     try {
-      await assertResultEditWindowOpen(baseDb, input.resultId, user.access);
+      for (const resultId of resultIds) {
+        await assertResultEditWindowOpen(baseDb, resultId, user.access);
+      }
     } catch (error) {
       if (isEditWindowExpiredError(error)) {
         return NextResponse.json(
@@ -150,10 +190,17 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     await auditedTransaction(async (tx) => {
       // `deletedAt` is stamped by the tpl_stamp_deleted_at_testrunresults
       // BEFORE trigger, so the flag is all this needs to set.
-      await tx.testRunResults.update({
-        where: { id: input.resultId },
-        data: { isDeleted: true },
-      });
+      if ("resultId" in input) {
+        await tx.testRunResults.update({
+          where: { id: input.resultId },
+          data: { isDeleted: true },
+        });
+      } else {
+        await tx.testRunResults.updateMany({
+          where: { iterationId: input.iterationId, isDeleted: false },
+          data: { isDeleted: true },
+        });
+      }
 
       await syncRunCaseStatusAfterResultRemoval(tx, {
         testRunCaseId: existing.testRunCaseId,
@@ -176,3 +223,5 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     );
   }
 });
+
+export const POST = withRequestRouting(handlePOST);

@@ -15,6 +15,7 @@ import {
   withoutForgeApiKey,
 } from "~/lib/integrations/forgeApiKey";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * Settings an OAuth sign-in writes for itself: whether anyone has connected,
@@ -35,7 +36,7 @@ function withStoredSignInSettings(
   return settings;
 }
 
-export const GET = withAuditContext(
+const handleGET = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -99,7 +100,9 @@ export const GET = withAuditContext(
   }
 );
 
-export const PUT = withAuditContext(
+export const GET = withRequestRouting(handleGET);
+
+const handlePUT = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -231,7 +234,9 @@ export const PUT = withAuditContext(
   }
 );
 
-export const DELETE = withAuditContext(
+export const PUT = withRequestRouting(handlePUT);
+
+const handleDELETE = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -304,3 +309,5 @@ export const DELETE = withAuditContext(
     }
   }
 );
+
+export const DELETE = withRequestRouting(handleDELETE);

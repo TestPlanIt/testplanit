@@ -93,6 +93,7 @@ export default function TemplateComponent() {
         caseFields: true,
         resultFields: true,
         projects: { where: { project: { isDeleted: false } } },
+        promptConfig: { select: { id: true, name: true, isDefault: true } },
         defaultForProjects: {
           where: { isDeleted: false },
           select: { id: true, name: true, iconUrl: true },
@@ -290,7 +291,7 @@ export default function TemplateComponent() {
           open={isAlertDialogOpen}
           onOpenChange={setIsAlertDialogOpen}
         >
-          <AlertDialogContent className="sm:max-w-[425px] lg:max-w-[400px] border-destructive">
+          <AlertDialogContent className="border-destructive sm:max-w-[425px] lg:max-w-[400px]">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center">
                 {t("confirmSetAsDefault")}

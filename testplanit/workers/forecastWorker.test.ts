@@ -110,6 +110,16 @@ vi.mock("../lib/services/notificationService", () => ({
 // Threshold loader — default to 1 day; tests override via mockResolvedValueOnce.
 // Value of 0 means reminders are disabled and the worker short-circuits.
 const mockGetReviewReminderThresholdDays = vi.fn().mockResolvedValue(1);
+const mockRunReleaseCheck = vi.fn();
+vi.mock("../lib/services/releaseCheck", () => ({
+  runReleaseCheck: (...args: unknown[]) => mockRunReleaseCheck(...args),
+}));
+
+const mockRemindAboutWaitingSuggestions = vi.hoisted(() => vi.fn());
+vi.mock("../lib/services/caseUpkeep/reminders", () => ({
+  remindAboutWaitingSuggestions: mockRemindAboutWaitingSuggestions,
+}));
+
 vi.mock("../lib/services/reviewReminderConfig", () => ({
   getReviewReminderThresholdDays: (...args: any[]) =>
     mockGetReviewReminderThresholdDays(...args),
@@ -290,6 +300,10 @@ describe("JOB_REVIEW_REMINDERS", () => {
     vi.useFakeTimers();
     vi.setSystemTime(FIXED_NOW);
     mockGetReviewReminderThresholdDays.mockResolvedValue(1);
+    mockRemindAboutWaitingSuggestions.mockResolvedValue({
+      reminders: 0,
+      suggestions: 0,
+    });
     seedContextHappyPath();
   });
 
@@ -306,6 +320,45 @@ describe("JOB_REVIEW_REMINDERS", () => {
     } as unknown as Job;
     await processor(job);
   };
+
+  it("reminds about suggested test case changes with the same threshold and clock", async () => {
+    mockDb.reviewRequest.findMany.mockResolvedValue([]);
+    mockRemindAboutWaitingSuggestions.mockResolvedValue({
+      reminders: 2,
+      suggestions: 3,
+    });
+
+    await runProcessor();
+
+    expect(mockRemindAboutWaitingSuggestions).toHaveBeenCalledTimes(1);
+    expect(mockRemindAboutWaitingSuggestions).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        cutoff: new Date(FIXED_NOW.getTime() - 24 * 60 * 60 * 1000),
+        now: FIXED_NOW,
+        tenantId: undefined,
+      }
+    );
+  });
+
+  it("sends no suggestion reminders when reminders are turned off", async () => {
+    mockGetReviewReminderThresholdDays.mockResolvedValue(0);
+
+    await runProcessor();
+
+    expect(mockRemindAboutWaitingSuggestions).not.toHaveBeenCalled();
+    expect(mockDb.reviewRequest.findMany).not.toHaveBeenCalled();
+  });
+
+  it("still scans review requests when the suggestion reminders fail", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockRemindAboutWaitingSuggestions.mockRejectedValue(new Error("boom"));
+    mockDb.reviewRequest.findMany.mockResolvedValue([]);
+
+    await expect(runProcessor()).resolves.toBeUndefined();
+
+    expect(mockDb.reviewRequest.findMany).toHaveBeenCalledTimes(1);
+  });
 
   it("Test 1: scan predicate filters by status / isDeleted / createdAt / lastRemindedAt", async () => {
     mockDb.reviewRequest.findMany.mockResolvedValue([]);
@@ -795,6 +848,46 @@ describe("JOB_REVIEW_REMINDERS", () => {
       where: { id: "rr-empty" },
       data: { lastRemindedAt: FIXED_NOW },
     });
+  });
+});
+
+describe("JOB_CHECK_FOR_RELEASES", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const runProcessor = async () => {
+    const { processor, JOB_CHECK_FOR_RELEASES } =
+      await import("./forecastWorker");
+    const job = {
+      id: "job-rc-1",
+      name: JOB_CHECK_FOR_RELEASES,
+      data: { tenantId: undefined, actorContext: {} },
+    } as unknown as Job;
+    return processor(job);
+  };
+
+  it("runs the release check against the job's database", async () => {
+    mockRunReleaseCheck.mockResolvedValue({ status: "checked", notified: 2 });
+
+    const result = await runProcessor();
+
+    expect(mockRunReleaseCheck).toHaveBeenCalledWith(mockDb, undefined);
+    expect(result).toMatchObject({ status: "completed", successCount: 2 });
+  });
+
+  it("completes with nothing done when the check is disabled", async () => {
+    mockRunReleaseCheck.mockResolvedValue({ status: "disabled", notified: 0 });
+
+    const result = await runProcessor();
+
+    expect(result).toMatchObject({ status: "completed", successCount: 0 });
+  });
+
+  it("fails the job when the check throws", async () => {
+    mockRunReleaseCheck.mockRejectedValue(new Error("database is down"));
+
+    await expect(runProcessor()).rejects.toThrow("database is down");
   });
 });
 

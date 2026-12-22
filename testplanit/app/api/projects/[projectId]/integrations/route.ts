@@ -4,16 +4,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { syncService } from "~/lib/integrations/services/SyncService";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import {
+  ensureIntegrationGrant,
+  INTEGRATION_NOT_GRANTED_MESSAGE,
+  integrationGrantScope,
+} from "~/lib/services/connectionGrants";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const createProjectIntegrationSchema = z.object({
   integrationId: z.number(),
   config: z.record(z.string(), z.any()).optional(),
 });
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
@@ -53,7 +60,9 @@ export async function GET(
   }
 }
 
-export const POST = withAuditContext(
+export const GET = withRequestRouting(handleGET);
+
+const handlePOST = withAuditContext(
   async (
     request: NextRequest,
     { params }: { params: Promise<{ projectId: string }> }
@@ -103,6 +112,22 @@ export const POST = withAuditContext(
         return NextResponse.json(
           { error: "Integration not found or inactive" },
           { status: 404 }
+        );
+      }
+
+      // A system administrator's own link puts the project on a limited
+      // integration's list; anyone else needs the project to be on it already.
+      if (session.user.access === "ADMIN") {
+        await baseDb.$transaction((tx) =>
+          ensureIntegrationGrant(tx, integration.id, projectId)
+        );
+      } else if (
+        !(await integrationGrantScope(baseDb, integration.id, projectId))
+          .granted
+      ) {
+        return NextResponse.json(
+          { error: INTEGRATION_NOT_GRANTED_MESSAGE },
+          { status: 403 }
         );
       }
 
@@ -198,7 +223,20 @@ export const POST = withAuditContext(
         });
       }
 
-      return NextResponse.json({ projectIntegration });
+      // The assignment stands whether or not the check can be queued.
+      let unlinkedIssueCount = 0;
+      try {
+        ({ unlinkedIssueCount } = await syncService.queueUnlinkedIssueReconnect(
+          session.user.id,
+          validatedData.integrationId,
+          projectId,
+          { dbClient: baseDb }
+        ));
+      } catch (error) {
+        console.error("Failed to queue the unlinked issue check:", error);
+      }
+
+      return NextResponse.json({ projectIntegration, unlinkedIssueCount });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(
@@ -215,3 +253,5 @@ export const POST = withAuditContext(
     }
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

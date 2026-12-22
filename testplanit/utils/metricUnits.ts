@@ -14,8 +14,13 @@
  * - "date":    a timestamp
  * - "currency": a USD dollar amount (LLM provider costs are priced in USD;
  *              local models record 0)
+ * - "number":  a plain number that may have decimals, such as a figure of a
+ *              number result field; null means "no value" and renders "—"
  */
-export type MetricUnit = "count" | "seconds" | "percent" | "date" | "currency";
+import { parseResultFieldMetricId } from "./resultFieldMetrics";
+
+export type MetricUnit =
+  "count" | "seconds" | "percent" | "date" | "currency" | "number";
 
 export const METRIC_UNITS: Record<string, MetricUnit> = {
   // test-execution
@@ -84,5 +89,58 @@ export const METRIC_UNITS: Record<string, MetricUnit> = {
 };
 
 export function metricUnit(metricId: string): MetricUnit | undefined {
+  // Result field metrics are generated per field, so their unit comes from
+  // the figure in the id and never from the field's name.
+  const resultField = parseResultFieldMetricId(metricId);
+  if (resultField) {
+    return resultField.aggregate === "count" ? "count" : "number";
+  }
   return METRIC_UNITS[metricId];
+}
+
+/** Metrics whose values are averages, so they do not add up. */
+export const AVERAGE_METRICS = new Set([
+  "avgElapsed",
+  "avgElapsedTime",
+  "averageElapsed",
+  "averageSteps",
+  "avgStepsPerCase",
+  "averageDuration",
+  "avgLatency",
+]);
+
+/** Days between two moments: the spans of a group's rows do not add up. */
+export const SPAN_METRICS = new Set(["caseCreationSpan"]);
+
+/**
+ * Rates, and averages per case. The rows of a group rest on different numbers
+ * of records, so the group's value is counted again from its records.
+ */
+export function isRatioMetric(metricId: string): boolean {
+  return (
+    metricUnit(metricId) === "percent" ||
+    metricId === "averageSteps" ||
+    metricId === "avgStepsPerCase"
+  );
+}
+
+/** Whether a group's value is the total of its records: counts and sums. */
+export function isTotalMetric(metricId: string): boolean {
+  const unit = metricUnit(metricId);
+  return (
+    (unit === "count" || unit === "seconds" || unit === "currency") &&
+    !AVERAGE_METRICS.has(metricId) &&
+    !SPAN_METRICS.has(metricId)
+  );
+}
+
+/** How many decimals a "number" metric shows on screen. */
+export const NUMBER_METRIC_MAX_FRACTION_DIGITS = 3;
+
+/** A "number" metric's value for display; "—" when there is none. */
+export function formatNumberMetric(value: unknown, locale?: string): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "\u2014";
+  return value.toLocaleString(locale, {
+    maximumFractionDigits: NUMBER_METRIC_MAX_FRACTION_DIGITS,
+  });
 }

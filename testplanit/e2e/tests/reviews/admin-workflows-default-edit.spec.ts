@@ -12,6 +12,8 @@ import { expect, test } from "../../fixtures";
  * Asserts:
  *  - Pre-edit projectWorkflowAssignment count equals post-edit count.
  *  - No error toast surfaces during the save.
+ *  - The save removes no assignment: every project keeps the default
+ *    workflow while the save is in flight.
  */
 
 test.describe("Admin Workflows — default workflow edit-save idempotency", () => {
@@ -25,6 +27,12 @@ test.describe("Admin Workflows — default workflow edit-save idempotency", () =
     let workflowId: number | undefined;
     let workflowName: string | undefined;
     let beforeProjectIds: number[] | undefined;
+    const assignmentDeletes: string[] = [];
+    page.on("request", (sent) => {
+      if (sent.url().includes("/api/model/projectWorkflowAssignment/delete")) {
+        assignmentDeletes.push(sent.url());
+      }
+    });
 
     await test.step("Look up the seeded Draft CASES workflow by name", async () => {
       // Find the seeded "Draft" CASES workflow — the seed file ships it as the
@@ -77,7 +85,12 @@ test.describe("Admin Workflows — default workflow edit-save idempotency", () =
       await page.goto("/en-US/admin/workflows");
       await page.waitForLoadState("networkidle");
 
-      const row = page.locator("tr").filter({ hasText: workflowName! }).first();
+      // By exact name: the seeded AI-draft state's "AI drafts" badge also
+      // contains "Draft".
+      const row = page
+        .locator("tr")
+        .filter({ has: page.getByText(workflowName!, { exact: true }) })
+        .first();
       await expect(row).toBeVisible({ timeout: 10000 });
 
       // The action column renders an icon-only SquarePen button (no
@@ -125,6 +138,10 @@ test.describe("Admin Workflows — default workflow edit-save idempotency", () =
         .catch(() => {});
     });
 
+    await test.step("The save removed no assignment", async () => {
+      expect(assignmentDeletes).toHaveLength(0);
+    });
+
     await test.step("Assert no duplicate projectWorkflowAssignment rows after save", async () => {
       // The regression this guards is DUPLICATE assignment rows for an
       // already-assigned project (the old save upserted unconditionally). The
@@ -139,16 +156,21 @@ test.describe("Admin Workflows — default workflow edit-save idempotency", () =
         {
           params: {
             q: JSON.stringify({
-              where: { workflowId, projectId: { in: beforeProjectIds } },
+              where: { workflowId },
               select: { projectId: true },
             }),
           },
         }
       );
       expect(afterRes.ok()).toBeTruthy();
+      // Filtered here, not in the query: the pre-edit set can be thousands
+      // of ids, which no longer fits in a request URL.
+      const before = new Set(beforeProjectIds);
       const afterProjectIds = (
         ((await afterRes.json())?.data ?? []) as Array<{ projectId: number }>
-      ).map((a) => a.projectId);
+      )
+        .map((a) => a.projectId)
+        .filter((id) => before.has(id));
       const duplicateProjectIds = [
         ...new Set(
           afterProjectIds.filter((id, i) => afterProjectIds.indexOf(id) !== i)

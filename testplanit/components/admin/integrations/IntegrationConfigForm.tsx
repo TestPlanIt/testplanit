@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/form";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -170,6 +171,33 @@ const authTypeFields: Record<string, FieldConfig[]> = {
     [PAT_FIELD],
   [`${IntegrationProvider.GITHUB}_${IntegrationAuthType.OAUTH2}`]:
     OAUTH_CLIENT_FIELDS,
+  [`${IntegrationProvider.GITHUB}_${IntegrationAuthType.GITHUB_APP}`]: [
+    {
+      name: "appId",
+      label: "config.githubAppId",
+      placeholder: "config.githubAppIdPlaceholder",
+      help: "config.githubAppIdHelp",
+      isCredential: false,
+      required: true,
+    },
+    {
+      name: "installationId",
+      label: "config.githubAppInstallationId",
+      placeholder: "config.githubAppInstallationIdPlaceholder",
+      help: "config.githubAppInstallationIdHelp",
+      isCredential: false,
+      required: true,
+    },
+    {
+      name: "privateKey",
+      label: "config.githubAppPrivateKey",
+      placeholder: "config.githubAppPrivateKeyPlaceholder",
+      help: "config.githubAppPrivateKeyHelp",
+      type: "textarea",
+      isCredential: true,
+      required: true,
+    },
+  ],
   [`${IntegrationProvider.GITLAB}_${IntegrationAuthType.PERSONAL_ACCESS_TOKEN}`]:
     [PAT_FIELD],
   [`${IntegrationProvider.GITLAB}_${IntegrationAuthType.OAUTH2}`]:
@@ -179,6 +207,21 @@ const authTypeFields: Record<string, FieldConfig[]> = {
   [`${IntegrationProvider.GITEA}_${IntegrationAuthType.OAUTH2}`]:
     OAUTH_CLIENT_FIELDS,
   [`${IntegrationProvider.CLICKUP}_${IntegrationAuthType.OAUTH2}`]:
+    OAUTH_CLIENT_FIELDS,
+  [`${IntegrationProvider.OPENPROJECT}_${IntegrationAuthType.API_KEY}`]: [
+    {
+      // Stored under `apiToken` so IntegrationManager plumbs it into the
+      // adapter's API-key auth path.
+      name: "apiToken",
+      label: "config.openProjectApiToken",
+      placeholder: "config.openProjectApiTokenPlaceholder",
+      help: "config.openProjectApiTokenHelp",
+      type: "password",
+      isCredential: true,
+      required: true,
+    },
+  ],
+  [`${IntegrationProvider.OPENPROJECT}_${IntegrationAuthType.OAUTH2}`]:
     OAUTH_CLIENT_FIELDS,
 };
 
@@ -347,6 +390,16 @@ const providerFields: Record<IntegrationProvider, FieldConfig[]> = {
       required: false,
     },
   ],
+  [IntegrationProvider.OPENPROJECT]: [
+    {
+      name: "baseUrl",
+      label: "config.openProjectUrl",
+      placeholder: "config.openProjectUrlPlaceholder",
+      help: "config.openProjectUrlHelp",
+      isCredential: false,
+      required: true,
+    },
+  ],
 };
 
 function generateApiKey(): string {
@@ -433,6 +486,7 @@ export function IntegrationConfigForm({
   // Token-based issue trackers always record the token owner as the creator
   const showTokenCreatorNotice =
     authType === IntegrationAuthType.PERSONAL_ACCESS_TOKEN;
+  const showAppCreatorNotice = authType === IntegrationAuthType.GITHUB_APP;
 
   return (
     <div className="space-y-4">
@@ -445,7 +499,7 @@ export function IntegrationConfigForm({
           <AlertDescription className="text-foreground">
             <div className="mt-2 space-y-2">
               <p>{t("config.apiKeyWarningDescription")}</p>
-              <ul className="list-disc list-inside space-y-1 text-sm">
+              <ul className="list-inside list-disc space-y-1 text-sm">
                 <li>{t("config.apiKeyWarningPoint1")}</li>
                 <li>{t("config.apiKeyWarningPoint2")}</li>
                 <li>{t("config.apiKeyWarningPoint3")}</li>
@@ -464,6 +518,15 @@ export function IntegrationConfigForm({
           </AlertDescription>
         </Alert>
       )}
+      {showAppCreatorNotice && (
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertTitle>{t("config.tokenCreatorNoticeTitle")}</AlertTitle>
+          <AlertDescription>
+            <p className="mt-2">{t("config.appCreatorNoticeDescription")}</p>
+          </AlertDescription>
+        </Alert>
+      )}
       {fields.map((field) => {
         const value = getFieldValue(field);
 
@@ -473,7 +536,7 @@ export function IntegrationConfigForm({
               {getFieldLabel(field.label)}
               {field.required && (
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               )}
               {field.help && (
@@ -504,6 +567,20 @@ export function IntegrationConfigForm({
                       ))}
                     </SelectContent>
                   </Select>
+                ) : field.type === "textarea" ? (
+                  <Textarea
+                    rows={4}
+                    className="font-mono text-xs"
+                    placeholder={
+                      isEdit && field.isCredential && !value
+                        ? t("config.leaveBlankToKeep" as any)
+                        : (t as unknown as (key: string) => string)(
+                            field.placeholder
+                          )
+                    }
+                    value={value}
+                    onChange={(e) => handleFieldChange(field, e.target.value)}
+                  />
                 ) : (
                   <Input
                     type={field.type || "text"}
@@ -525,7 +602,7 @@ export function IntegrationConfigForm({
       })}
 
       {isOAuth && (
-        <div className="border-t pt-4 mt-4">
+        <div className="mt-4 border-t pt-4">
           <FormItem>
             <FormLabel>{t("config.callbackUrlLabel")}</FormLabel>
             <FormDescription className="mb-2">
@@ -567,7 +644,7 @@ export function IntegrationConfigForm({
       )}
 
       {provider === IntegrationProvider.JIRA && (
-        <div className="border-t pt-4 mt-4">
+        <div className="mt-4 border-t pt-4">
           <FormItem>
             <FormLabel className="flex items-center">
               {t("config.forgeApiKeyLabel")}

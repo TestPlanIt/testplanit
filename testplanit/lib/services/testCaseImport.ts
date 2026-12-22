@@ -1,3 +1,4 @@
+import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import type { TxClient } from "~/lib/zenstack";
 import {
@@ -7,12 +8,17 @@ import {
 } from "~/zenstack/models";
 import { z } from "zod/v4";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
+import { cleanRowValues } from "~/lib/schemas/datasetRowSchema";
 import {
   coerceCaseFieldValue,
   defaultCaseFieldValue,
   isMissingValue,
 } from "~/lib/services/caseFieldValueCoercion";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
+import {
+  applyLockedRestrictedCaseFields,
+  loadLockedRestrictedCaseFields,
+} from "~/lib/services/lockedRestrictedCaseFields";
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
 import { emptyEditorContent } from "~/app/constants/backend";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
@@ -74,8 +80,8 @@ const FieldMappingSchema = z.object({
 // at the boundary so the modal can author a fully parameterized case in a
 // single round-trip instead of "create case → open Configure Parameters sheet
 // → save params → save dataset".
-const InlineParameterSchema = z.object({
-  name: z.string().min(1).max(64),
+export const InlineParameterSchema = z.object({
+  name: z.string().trim().min(1).max(64),
   type: z.enum(ParameterType),
   required: z.boolean().optional(),
   sensitive: z.boolean().optional(),
@@ -83,7 +89,7 @@ const InlineParameterSchema = z.object({
   allowedValuesJson: z.any().optional(),
 });
 
-const InlineDatasetRowSchema = z.object({
+export const InlineDatasetRowSchema = z.object({
   rowIndex: z.number().int().nonnegative(),
   label: z.string().optional(),
   values: z.record(z.string(), z.any()),
@@ -194,7 +200,11 @@ export interface ImportResult {
 export interface ImportAuthor {
   userId: string;
   userName: string;
-  /** False when the author may not set restricted fields (strict mode). */
+  /**
+   * False when the author may not set restricted fields: such a field then
+   * keeps the value a new case starts with, and in strict mode a different
+   * value is refused. System writers leave it unset.
+   */
   canEditRestrictedFields?: boolean;
   /**
    * The author's system access. A system admin creates a case directly in
@@ -202,9 +212,21 @@ export interface ImportAuthor {
    * remapped to the last state before the gate.
    */
   access?: string | null;
+  /**
+   * False when the author may not create tags: names that match no existing
+   * tag are then left off the case. System writers leave it unset.
+   */
+  mayCreateTags?: boolean;
+  /**
+   * False when the author may not add or edit issues: the cases are then
+   * created without their issue links, and no issue is created for them. A
+   * link to a requirement is kept, as it follows the permission on the case.
+   * System writers leave it unset.
+   */
+  mayEditIssues?: boolean;
 }
 
-function convertStepToTipTap(value: any) {
+export function convertStepToTipTap(value: any) {
   if (typeof value === "string") {
     return ensureTipTapJSON(value);
   }
@@ -298,13 +320,36 @@ export async function persistGeneratedTestCases(
     );
 
     await auditedTransaction(async (tx) => {
+      // The restricted fields this author may not set. Which fields those
+      // are comes from the database, never from the request's own mappings.
+      const lockedFields =
+        author.canEditRestrictedFields === false
+          ? await loadLockedRestrictedCaseFields(tx as any, [
+              ...data.fieldMappings.map((fm) => fm.caseFieldId),
+              ...data.testCases.flatMap((testCase) =>
+                Object.keys(testCase.fieldValuesById ?? {}).map(Number)
+              ),
+            ])
+          : new Map();
+
       // Upsert issue once if needed
       let sharedIssue: {
         id: number;
         name: string;
         externalId: string | null;
       } | null = null;
-      if (data.issue) {
+      const linksIssues = author.mayEditIssues !== false;
+      if (data.issue && !linksIssues) {
+        sharedIssue = await tx.issue.findFirst({
+          where: {
+            externalId: data.issue.externalId,
+            integrationId: data.issue.integrationId,
+            isRequirement: true,
+            isDeleted: false,
+          },
+          select: { id: true, name: true, externalId: true },
+        });
+      } else if (data.issue) {
         // The ninth PROV-06 site: this transaction is opened on the hooked
         // base client (auditedTransaction), which carries side-effect hooks
         // but no policy plugin, so the field-level requirement-lock deny
@@ -339,11 +384,29 @@ export async function persistGeneratedTestCases(
           where: {
             id: data.linkIssueId,
             isDeleted: false,
+            ...(linksIssues ? {} : { isRequirement: true }),
             ...issueInProjectWhere(data.projectId),
           },
           select: { id: true, name: true, externalId: true },
         });
       }
+
+      // The issue ids the cases name that an author without the Issues
+      // permission may still link: the requirements among them.
+      const namedIssueIds = [
+        ...new Set(data.testCases.flatMap((tc) => tc.issueIds ?? [])),
+      ];
+      const linkableIssueIds =
+        linksIssues || namedIssueIds.length === 0
+          ? null
+          : new Set(
+              (
+                await tx.issue.findMany({
+                  where: { id: { in: namedIssueIds }, isRequirement: true },
+                  select: { id: true },
+                })
+              ).map((issue) => issue.id)
+            );
 
       // Upsert all unique tags upfront if autoGenerateTags is enabled
       const tagMap = new Map<string, number>();
@@ -357,6 +420,16 @@ export async function persistGeneratedTestCases(
           }
         }
         for (const tagName of allTagNames) {
+          if (author.mayCreateTags === false) {
+            // Creating a tag takes Add/Edit on Tags; without it only the
+            // tags that already exist are put on the cases.
+            const existing = await tx.tags.findFirst({
+              where: { name: tagName, isDeleted: false },
+              select: { id: true },
+            });
+            if (existing) tagMap.set(tagName, existing.id);
+            continue;
+          }
           const tag = await tx.tags.upsert({
             where: { name: tagName },
             create: { name: tagName, isDeleted: false },
@@ -538,7 +611,9 @@ export async function persistGeneratedTestCases(
 
           // Resolve issue connects: prefer explicit IDs, fall back to sharedIssue
           const issueConnects = testCase.issueIds?.length
-            ? testCase.issueIds.map((id) => ({ id }))
+            ? testCase.issueIds
+                .filter((id) => linkableIssueIds?.has(id) ?? true)
+                .map((id) => ({ id }))
             : sharedIssue
               ? [{ id: sharedIssue.id }]
               : [];
@@ -709,17 +784,20 @@ export async function persistGeneratedTestCases(
             },
           });
 
-          const issuesDataForVersion = testCase.versionIssues?.length
-            ? testCase.versionIssues
-            : linkedIssues.map(
-                (link: {
-                  issue: {
-                    id: number;
-                    name: string;
-                    externalId: string | null;
-                  };
-                }) => link.issue
-              );
+          // The client's list names the issues it asked for; when some were
+          // left off, the version records the links that were made.
+          const issuesDataForVersion =
+            linkableIssueIds === null && testCase.versionIssues?.length
+              ? testCase.versionIssues
+              : linkedIssues.map(
+                  (link: {
+                    issue: {
+                      id: number;
+                      name: string;
+                      externalId: string | null;
+                    };
+                  }) => link.issue
+                );
 
           const tagNamesForVersion = testCase.versionTags?.length
             ? testCase.versionTags
@@ -796,15 +874,8 @@ export async function persistGeneratedTestCases(
               const mapping = fieldMappingsByName.get(fieldName);
               if (!mapping || mapping.fieldType === "Steps") continue;
               if (fieldValue == null) continue;
-              if (
-                strict &&
-                mapping.isRestricted &&
-                author.canEditRestrictedFields === false
-              ) {
-                throw new Error(
-                  `Custom field '${fieldName}' is restricted; you do not have permission to set it.`
-                );
-              }
+              // A restricted field the author may not set is held to its
+              // starting value below, from the database's own field list.
               const coerced = coerceCaseFieldValue(mapping, fieldValue);
               if (!coerced.ok) {
                 if (strict) throw new Error(coerced.error);
@@ -853,21 +924,35 @@ export async function persistGeneratedTestCases(
             }
           }
 
-          if (fieldValueData.length > 0) {
-            await tx.caseFieldValues.createMany({ data: fieldValueData });
+          const heldValues = applyLockedRestrictedCaseFields(
+            lockedFields,
+            fieldValueData,
+            fieldVersionValueData,
+            data.strictFieldValues === true
+          );
+          if (heldValues.values.length > 0) {
+            await tx.caseFieldValues.createMany({ data: heldValues.values });
           }
-          if (fieldVersionValueData.length > 0) {
+          if (heldValues.versionValues.length > 0) {
             await tx.caseFieldVersionValues.createMany({
-              data: fieldVersionValueData,
+              data: heldValues.versionValues,
             });
           }
 
           // 6. Batch create steps
           if (testCase.steps && testCase.steps.length > 0) {
+            const parameterNames = (testCase.parameters ?? []).map(
+              (parameter) => parameter.name
+            );
+            const toStepDocument = (value: unknown) =>
+              linkParameterReferences(
+                convertStepToTipTap(value),
+                parameterNames
+              );
             const stepData = testCase.steps.map((step, stepIndex) => ({
               testCaseId: newCase.id,
-              step: convertStepToTipTap(step.step),
-              expectedResult: convertStepToTipTap(step.expectedResult),
+              step: toStepDocument(step.step),
+              expectedResult: toStepDocument(step.expectedResult),
               order: stepIndex,
               sharedStepGroupId: step.sharedStepGroupId ?? null,
             }));
@@ -884,6 +969,17 @@ export async function persistGeneratedTestCases(
                 );
               }
               seen.add(p.name);
+              if (
+                p.type === "SELECT" &&
+                !(
+                  Array.isArray(p.allowedValuesJson) &&
+                  p.allowedValuesJson.length > 0
+                )
+              ) {
+                throw new Error(
+                  `Parameter "${p.name}" on "${testCase.name}" is a SELECT and needs at least one allowed value`
+                );
+              }
             }
             await tx.testCaseParameter.createMany({
               data: testCase.parameters.map((p, order) => {
@@ -910,9 +1006,23 @@ export async function persistGeneratedTestCases(
             });
 
             if (testCase.datasetRows?.length) {
-              const sortedRows = [...testCase.datasetRows].sort(
-                (a, b) => a.rowIndex - b.rowIndex
-              );
+              const shapes = testCase.parameters.map((p) => ({
+                name: p.name,
+                type: p.type,
+                required: p.required ?? false,
+                allowedValuesJson: p.allowedValuesJson,
+              }));
+              const sortedRows = [...testCase.datasetRows]
+                .sort((a, b) => a.rowIndex - b.rowIndex)
+                .map((row, index) => {
+                  const cleaned = cleanRowValues(shapes, row.values);
+                  if (!cleaned.ok) {
+                    throw new Error(
+                      `Row ${index + 1} of "${testCase.name}" has a value that parameter "${cleaned.parameter}" does not accept`
+                    );
+                  }
+                  return { ...row, values: cleaned.values };
+                });
               const dataset = await tx.dataSet.create({
                 data: {
                   projectId: data.projectId,
@@ -936,7 +1046,7 @@ export async function persistGeneratedTestCases(
                   rowsJson: sortedRows.map((r) => ({
                     rowIndex: r.rowIndex,
                     label: r.label ?? null,
-                    values: r.values,
+                    values: r.values as never,
                   })),
                   rowCount: sortedRows.length,
                   createdById: userId,
@@ -947,7 +1057,7 @@ export async function persistGeneratedTestCases(
                   dataSetId: dataset.id,
                   rowIndex: r.rowIndex,
                   label: r.label ?? null,
-                  valuesJson: r.values,
+                  valuesJson: r.values as never,
                 })),
               });
             }

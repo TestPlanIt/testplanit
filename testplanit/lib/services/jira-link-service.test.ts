@@ -785,6 +785,7 @@ describe("JiraLinkService", () => {
                 "REDMINE",
                 "MANTISBT",
                 "CLICKUP",
+                "OPENPROJECT",
               ],
             },
           },

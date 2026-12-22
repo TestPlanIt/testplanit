@@ -7,6 +7,7 @@ import { baseDb } from "~/lib/db";
 import { isMagicLinkSignInEnabled } from "~/lib/passwordless";
 import { auditAuthEvent } from "~/lib/services/auditLog";
 import { absoluteAppUrl } from "~/lib/appUrl";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const SENT_RESPONSE = {
   success: true,
@@ -28,7 +29,7 @@ const SENT_RESPONSE = {
  * and answers the same whether or not an account exists: the account lookup
  * and the email run after the response.
  */
-export const POST = withAuditContext(async (req: NextRequest) => {
+const handlePOST = withAuditContext(async (req: NextRequest) => {
   let email: unknown;
   let callbackUrl: unknown;
   try {
@@ -173,3 +174,5 @@ async function sendMagicLink({
     console.error("Failed to send magic link:", error);
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

@@ -10,11 +10,9 @@ import {
 import { type LucideIcon, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
-import { formatFilterChipText } from "~/lib/repository/filterChipText";
 import type { FilterDimension } from "~/lib/repository/filterDimensions";
 import type { FilterPredicate } from "~/lib/schemas/repositoryFilterPredicates";
-import { getDateFnsLocale } from "~/utils/locales";
-import { chipOperatorLabelKey } from "./dimensionPresentation";
+import { buildFilterChipText } from "./chipHelpers";
 import { FilterChipEditor } from "./FilterChipEditor";
 import type { FilterValueOption } from "./valueOptions";
 
@@ -66,38 +64,28 @@ export function FilterChip({
 
   const chipText = useMemo(
     () =>
-      formatFilterChipText({
-        dimension,
-        predicate,
-        label,
-        operatorLabel: t(
-          chipOperatorLabelKey(predicate.operator, predicate.values.length)
-        ),
-        options,
-        localeTag: locale,
-        dateLocale: getDateFnsLocale(locale),
-      }),
+      buildFilterChipText({ dimension, predicate, label, options, t, locale }),
     [t, predicate, options, dimension, label, locale]
   );
 
   return (
     <Badge
       variant="outline"
-      className="ps-2 pe-1 py-1 gap-1.5 max-w-full"
+      className="max-w-full gap-1.5 py-1 ps-2 pe-1"
       data-testid={`filter-chip-${predicate.dimension}-${predicate.operator}`}
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="flex items-center min-w-0"
+            className="flex min-w-0 items-center"
             aria-label={t("repository.filterBar.editFilter", {
               name: chipText,
             })}
           >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Icon className="w-3 h-3 shrink-0" />
-              <span className="text-xs truncate max-w-60">{chipText}</span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Icon className="h-3 w-3 shrink-0" />
+              <span className="max-w-60 truncate text-xs">{chipText}</span>
             </div>
           </button>
         </PopoverTrigger>

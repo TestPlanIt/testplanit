@@ -9,11 +9,13 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import type { FieldOptions } from "~/zenstack/models";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod/v4";
+import { FIELD_GUIDANCE_MAX_LENGTH } from "~/lib/llm/constants";
 
 import { DraggableList } from "@/components/DraggableFieldOptions";
 import TipTapEditor from "@/components/tiptap/TipTapEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { emptyEditorContent } from "~/app/constants";
 
 import { Asterisk, Ellipsis } from "lucide-react";
@@ -69,6 +71,7 @@ function buildFormSchema(t: (key: any) => string) {
         message: t("common.fields.options.validation.fieldTypeRequired"),
       }),
       hint: z.string().optional(),
+      generationGuidance: z.string().max(FIELD_GUIDANCE_MAX_LENGTH).optional(),
       isEnabled: z.boolean().default(true).optional(),
       isRequired: z.boolean().default(false).optional(),
       isRestricted: z.boolean().default(false).optional(),
@@ -211,7 +214,7 @@ export function AddCaseFieldModal({
           existingSystemNames.includes(normalizedSystemName)
         ) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["systemName"],
             message: tCommon("fields.options.validation.systemNameError"),
           });
@@ -298,6 +301,7 @@ export function AddCaseFieldModal({
       isEnabled: true,
       typeId: "",
       hint: "",
+      generationGuidance: "",
       dropdownOptions: [],
     },
   });
@@ -371,6 +375,7 @@ export function AddCaseFieldModal({
       isEnabled: true,
       typeId: "",
       hint: "",
+      generationGuidance: "",
       dropdownOptions: [],
       isRequired: false,
       isRestricted: false,
@@ -527,7 +532,7 @@ export function AddCaseFieldModal({
                           data-testid="dropdown-option-input"
                         />
                         {error && (
-                          <div className="text-destructive text-sm">
+                          <div className="text-sm text-destructive">
                             {error}
                           </div>
                         )}
@@ -558,7 +563,7 @@ export function AddCaseFieldModal({
                     ) : option.key === "defaultValue" &&
                       selectedTypeName === "Text Long" ? (
                       <div
-                        className="ring-2 ring-muted rounded-lg min-h-[200px]"
+                        className="min-h-[200px] rounded-lg ring-2 ring-muted"
                         data-testid={`case-field-${option.key}`}
                       >
                         <TipTapEditor
@@ -669,6 +674,7 @@ export function AddCaseFieldModal({
           displayName: data.displayName,
           systemName: data.systemName,
           hint: data.hint,
+          generationGuidance: data.generationGuidance?.trim() || null,
           typeId: data.typeId ? parseInt(data.typeId) : 1,
           isEnabled: data.isEnabled,
           isRequired: data.isRequired,
@@ -740,7 +746,7 @@ export function AddCaseFieldModal({
                   <FormLabel className="flex items-center">
                     {tCommon("fields.displayName")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="caseField.displayName" />
                   </FormLabel>
@@ -763,10 +769,10 @@ export function AddCaseFieldModal({
                   <FormLabel className="flex items-center">
                     <span>{tCommon("fields.systemName")}</span>
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                     <HelpPopover helpKey="caseField.systemName" />
-                    <div className="text-muted-foreground text-sm ms-2">
+                    <div className="ms-2 text-sm text-muted-foreground">
                       {tCommon("fields.hints.systemName")}
                     </div>
                   </FormLabel>
@@ -793,6 +799,30 @@ export function AddCaseFieldModal({
                   <FormControl>
                     <Input
                       placeholder={tCommon("fields.placeholders.hint")}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="generationGuidance"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.generationGuidance")}
+                    <HelpPopover helpKey="caseField.generationGuidance" />
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      data-testid="case-field-generation-guidance"
+                      rows={3}
+                      maxLength={FIELD_GUIDANCE_MAX_LENGTH}
+                      placeholder={tCommon(
+                        "fields.placeholders.generationGuidance"
+                      )}
                       {...field}
                     />
                   </FormControl>
@@ -870,15 +900,15 @@ export function AddCaseFieldModal({
               name="typeId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="whitespace-nowrap items-center flex space-x-2">
+                  <FormLabel className="flex items-center space-x-2 whitespace-nowrap">
                     <div className="flex items-center">
                       <span>{tCommon("fields.fieldType")}</span>
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                       <HelpPopover helpKey="caseField.fieldType" />
                     </div>
-                    <div className="text-muted-foreground text-sm">
+                    <div className="text-sm text-muted-foreground">
                       {tCommon("fields.hints.fieldType")}
                     </div>
                   </FormLabel>
@@ -918,7 +948,7 @@ export function AddCaseFieldModal({
             <DialogFooter>
               {errors.root && (
                 <div
-                  className=" bg-destructive text-destructive-foreground text-sm p-2"
+                  className=" bg-destructive p-2 text-sm text-destructive-foreground"
                   role="alert"
                   data-testid="case-field-form-error"
                 >

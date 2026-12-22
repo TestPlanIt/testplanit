@@ -4,6 +4,8 @@ import type {
 import { proseMirrorToMarkdown } from "../../richText.js";
 import {
   computeStatusRollup,
+  toStatusNames,
+  STATUS_NAME_SELECT,
   type StatusGroup,
   type StatusRollup,
 } from "../runs/shared.js";
@@ -362,5 +364,5 @@ export async function fetchDescendantCounts(
 
 // Re-export shared helpers consumed by list.ts / get.ts so the milestones
 // module is the single import surface for the domain.
-export { computeStatusRollup };
+export { computeStatusRollup, toStatusNames, STATUS_NAME_SELECT };
 export type { StatusGroup, StatusRollup };

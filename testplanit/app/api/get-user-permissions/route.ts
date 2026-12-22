@@ -10,16 +10,22 @@ import {
   type AreaPermissions,
 } from "~/lib/services/areaPermission";
 import { getServerAuthSession } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
+import {
+  isRestrictedFieldsArea,
+  type RestrictedFieldsArea,
+} from "~/lib/utils/restrictedFieldsAreas";
 
 // Define the input schema using Zod
 const PermissionCheckSchema = z.object({
   userId: z.string().min(1),
   projectId: z.int().positive(),
-  area: z.nativeEnum(ApplicationArea).optional(),
+  area: z.enum(ApplicationArea).optional(),
   checkAccessOnly: z.boolean().optional(), // New flag to only check if user has project access
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   // CR-02 fix: require an authenticated caller and refuse to disclose
   // another user's effective role unless the caller is a system ADMIN.
   // The endpoint returns a user's effective project role + access type;
@@ -84,8 +90,24 @@ export async function POST(request: Request) {
     const systemProjectAdminHere =
       isSystemProjectAdmin && resolution.isProjectAdmin;
 
-    const resultData: AreaPermissions | Record<string, AreaPermissions> = area
-      ? areaPermissionsFrom(resolution, area)
+    // Read Sensitive follows the role in this project too. It is answered
+    // only for the areas that carry it, and only when one of them is asked
+    // for: the screens that mask values ask for theirs.
+    const readSensitive =
+      area && isRestrictedFieldsArea(area)
+        ? {
+            canReadSensitive: await userCanReadSensitiveInProject({
+              userId,
+              projectId,
+              area: area as RestrictedFieldsArea,
+            }),
+          }
+        : {};
+
+    const resultData:
+      | (AreaPermissions & { canReadSensitive?: boolean })
+      | Record<string, AreaPermissions> = area
+      ? { ...areaPermissionsFrom(resolution, area), ...readSensitive }
       : Object.fromEntries(
           Object.values(ApplicationArea).map((enumArea) => [
             enumArea,
@@ -145,3 +167,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

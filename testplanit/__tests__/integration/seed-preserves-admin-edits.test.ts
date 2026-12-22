@@ -9,6 +9,7 @@
 //     run __tests__/integration/seed-preserves-admin-edits.test.ts
 
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -121,6 +122,18 @@ describeIntegration("db/seed.ts on an existing install", () => {
       { name: "admin", isDefault: false },
       { name: "user", isDefault: true },
     ]);
+    // Changing who can access a project is opt-in: every role has the row,
+    // no seeded role has the grant.
+    expect(
+      await rows(
+        `select r.name, p."canAddEdit" from "RolePermission" p
+         join "Roles" r on r.id = p."roleId"
+         where p.area = 'ProjectAccessControl' order by r.name`
+      )
+    ).toEqual([
+      { name: "admin", canAddEdit: false },
+      { name: "user", canAddEdit: false },
+    ]);
     expect(
       await rows(
         `select o.name, o."isDefault" from "CaseFieldAssignment" a
@@ -147,6 +160,17 @@ describeIntegration("db/seed.ts on an existing install", () => {
     ).toEqual([ADMIN_EMAIL]);
     expect(await values(`select name from "Projects" where id <> -1`)).toEqual([
       "Demo Project",
+    ]);
+    expect(
+      await rows(
+        `select w.name, w."isEnabled", p.name as project
+         from "ProjectWorkflowAssignment" a
+         join "Workflows" w on w.id = a."workflowId"
+         join "Projects" p on p.id = a."projectId"
+         where w."isAiDraft"`
+      )
+    ).toEqual([
+      { name: "AI-Generated", isEnabled: false, project: "Demo Project" },
     ]);
   });
 
@@ -183,6 +207,8 @@ describeIntegration("db/seed.ts on an existing install", () => {
       update "User" set email = 'owner@example.org' where access = 'ADMIN';
 
       update "PromptConfig" set "isActive" = false where name = 'Default';
+
+      update "Workflows" set "isAiDraft" = false where "isAiDraft";
       update "PromptConfigPrompt" set "systemPrompt" = 'Custom prompt'
         where "promptConfigId" = (select id from "PromptConfig" where name = 'Default');
     `);
@@ -254,5 +280,57 @@ describeIntegration("db/seed.ts on an existing install", () => {
          where c.name = 'Default' group by c."isActive"`
       )
     ).toEqual([{ isActive: false, promptsRestored: true }]);
+    expect(
+      await rows(
+        `select name, "isAiDraft" from "Workflows" where name = 'AI-Generated' or "isAiDraft"`
+      )
+    ).toEqual([{ name: "AI-Generated", isAiDraft: false }]);
+  }, 300_000);
+
+  it("gives an existing install the AI-Generated state once, from its migration", async () => {
+    const migration = readFileSync(
+      path.join(
+        APP_ROOT,
+        "migrations/20261202130000_ai_generated_state_backfill/migration.sql"
+      ),
+      "utf8"
+    );
+    const aiStates = () =>
+      rows(
+        `select name, "isEnabled", "isAiDraft" from "Workflows"
+         where name = 'AI-Generated' or "isAiDraft" order by id`
+      );
+
+    // A case state still named AI-Generated is the admin's choice
+    await db.query(migration);
+    expect(await aiStates()).toEqual([
+      { name: "AI-Generated", isEnabled: false, isAiDraft: false },
+    ]);
+
+    // An install from before the state existed
+    await db.query(`
+      delete from "ProjectWorkflowAssignment" a using "Workflows" w
+        where w.id = a."workflowId" and w.name = 'AI-Generated';
+      delete from "Workflows" where name = 'AI-Generated';
+    `);
+    await db.query(migration);
+    expect(await aiStates()).toEqual([
+      { name: "AI-Generated", isEnabled: false, isAiDraft: true },
+    ]);
+    expect(
+      await values(
+        `select count(*) from "Projects" p
+         where not p."isDeleted" and not exists (
+           select 1 from "ProjectWorkflowAssignment" a
+           join "Workflows" w on w.id = a."workflowId"
+           where a."projectId" = p.id and w."isAiDraft")`
+      )
+    ).toEqual(["0"]);
+
+    await db.query(migration);
+    runSeed();
+    expect(await aiStates()).toEqual([
+      { name: "AI-Generated", isEnabled: false, isAiDraft: true },
+    ]);
   }, 300_000);
 });

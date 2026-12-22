@@ -125,47 +125,51 @@ export function RequirementCoverageOverview({
   const otherGroup = groups.find((group) => group.label === "");
 
   return (
+    // The layout follows the panel's own width, not the window's: the report
+    // settings and the project navigation take a varying share of the window.
+    // Wide: donut, numbers and bars in one row. Medium: the bars move under
+    // the numbers, beside the donut. Narrow: the bars take a row of their own.
     <div
-      className="flex h-full min-h-0 flex-col gap-4 xl:flex-row"
+      className="@container h-full min-h-0"
       data-testid="requirement-coverage-overview"
     >
-      {/* Donut with compact stat rows beside it (operator direction
-          2026-08-30: the donut gets the room, the numbers stay but small).
-          labelScale shrinks the donut's own arc/center text. */}
-      <div className="flex shrink-0 items-start gap-3">
-        <div className="h-full min-h-[220px] w-[280px] shrink-0">
+      <div className="grid h-full min-h-0 grid-cols-[280px_minmax(0,190px)] content-start gap-x-3 gap-y-4 @2xl:grid-cols-[280px_minmax(0,1fr)] @2xl:grid-rows-[auto_minmax(0,1fr)] @4xl:flex @4xl:gap-4">
+        {/* Donut with compact stat rows beside it (operator direction
+            2026-08-30: the donut gets the room, the numbers stay but small).
+            labelScale shrinks the donut's own arc/center text. */}
+        <div className="min-h-[220px] w-[280px] shrink-0 @2xl:row-span-2 @4xl:-me-1">
           <TestRunResultsDonut data={donutData} height={260} labelScale={0.7} />
         </div>
-        <div className="w-[190px] shrink-0 space-y-1">
+        <div className="min-w-0 @4xl:w-[190px] @4xl:shrink-0">
           <RequirementCoverageSummaryTiles
             rows={rows}
             summary={summary.tiles}
-            className="grid-cols-1"
+            className="grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-1"
             compact
           />
         </div>
+
+        {/* One separator between the two graphs, matching the stacking
+            axis: vertical beside the bars in the wide layout, horizontal
+            above them when the panel stacks. */}
+        <Separator orientation="vertical" className="hidden @4xl:block" />
+        <Separator className="col-span-2 @2xl:hidden" />
+
+        <RequirementHierarchyBars
+          heading={tReports("byHierarchy")}
+          groups={realGroups}
+          states={REQUIREMENT_COVERAGE_STATE_ORDER}
+          otherLabel={
+            otherGroup ? tReports("otherRoots", { count: foldedCount }) : null
+          }
+          otherTotal={otherGroup?.total ?? null}
+          className="col-span-2 min-h-0 min-w-0 flex-1 overflow-auto @2xl:col-span-1"
+          containerTestId="requirement-top-hierarchies"
+          barTestIdPrefix="requirement-hierarchy-bar"
+          segmentTestIdPrefix="hierarchy-segment"
+          otherTestId="requirement-hierarchy-other"
+        />
       </div>
-
-      {/* One separator between the two graphs, matching the stacking
-          axis: vertical beside the bars in the wide layout, horizontal
-          above them when the panel stacks. */}
-      <Separator orientation="vertical" className="hidden xl:block" />
-      <Separator className="xl:hidden" />
-
-      <RequirementHierarchyBars
-        heading={tReports("byHierarchy")}
-        groups={realGroups}
-        states={REQUIREMENT_COVERAGE_STATE_ORDER}
-        otherLabel={
-          otherGroup ? tReports("otherRoots", { count: foldedCount }) : null
-        }
-        otherTotal={otherGroup?.total ?? null}
-        className="min-h-0 min-w-0 flex-1 overflow-auto"
-        containerTestId="requirement-top-hierarchies"
-        barTestIdPrefix="requirement-hierarchy-bar"
-        segmentTestIdPrefix="hierarchy-segment"
-        otherTestId="requirement-hierarchy-other"
-      />
     </div>
   );
 }
@@ -220,14 +224,14 @@ export function RequirementHierarchyBars({
               {group.requirementId != null ? (
                 <Link
                   href={`/requirement/${group.requirementId}`}
-                  className="w-[220px] shrink-0 truncate text-xs hover:underline"
+                  className="w-2/5 max-w-[220px] shrink-0 truncate text-xs hover:underline"
                   title={label}
                 >
                   {label}
                 </Link>
               ) : (
                 <span
-                  className="w-[220px] shrink-0 truncate text-xs"
+                  className="w-2/5 max-w-[220px] shrink-0 truncate text-xs"
                   title={label}
                 >
                   {label}
@@ -262,7 +266,7 @@ export function RequirementHierarchyBars({
                     ))}
                 </div>
               </div>
-              <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+              <span className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {group.total.toLocaleString(locale)}
               </span>
             </div>
@@ -273,7 +277,9 @@ export function RequirementHierarchyBars({
             className="flex items-center gap-2 pt-1 text-xs text-muted-foreground"
             data-testid={otherTestId}
           >
-            <span className="w-[220px] shrink-0 truncate">{otherLabel}</span>
+            <span className="w-2/5 max-w-[220px] shrink-0 truncate">
+              {otherLabel}
+            </span>
             <span className="min-w-0 flex-1" />
             <span className="w-14 shrink-0 text-right tabular-nums">
               {otherTotal.toLocaleString(locale)}

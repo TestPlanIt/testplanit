@@ -25,20 +25,22 @@ Choose your test generation source:
 
 **From Issue:**
 
-- Select an existing issue from your integrated tracking system. Supports Jira, GitHub, GitLab, Gitea/Forgejo/Gogs, Azure DevOps, Redmine, MantisBT, and ClickUp.
+- Select an existing issue from your integrated tracking system. Supports Azure DevOps, ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, Jira, MantisBT, OpenProject, and Redmine.
 - The selected issue's title, description, and comment thread are included in the LLM context.
 - Issues directly linked to your selected issue (one hop) are also included automatically — for example, the Stories under an Epic, or the issues an issue blocks / is-blocked-by. Each linked issue contributes its own title, description, and comments to the context.
 - A "Linked issues that will be included" section appears in the issue preview after selection, listing each linked issue's key and link type so you can preview what context the AI will see before generating.
 - Linked-issue traversal is capped at one hop. Issues linked to your linked issues are not followed.
-- Image attachments on the selected issue — screenshots pasted into Jira descriptions and comments, files attached to Azure DevOps work items — are offered as visual context; see [Images as Generation Context](#images-as-generation-context).
+- Image attachments on the selected issue — screenshots pasted into Jira or GitLab descriptions and comments, files attached to Azure DevOps work items, ClickUp tasks, OpenProject work packages, and Gitea, Redmine or MantisBT issues — are offered as visual context; see [Images as Generation Context](#images-as-generation-context).
 - "Linked" means whatever the tracker reports as a linked relationship:
-  - **Jira**: `issuelinks` (blocks/blocked-by, relates-to, duplicates, custom Jira link types), parent/subtask hierarchy, and the Epic-Link custom field
-  - **GitHub**: native sub-issues and timeline cross-references (mentions in other issues or pull requests that link both ways)
   - **Azure DevOps**: every `System.LinkTypes.*` relationship the work item reports — Related, Hierarchy-Forward/Reverse (parent/child), Successor, Predecessor, Affects-Forward/Reverse, Tested-By/Tests, Duplicate-Forward/Reverse
-  - **Redmine**: every relation the issue reports, in either direction
-  - **MantisBT**: the issue's relationships
   - **ClickUp**: task links ("relates to") and dependencies ("waiting on" / "blocking")
-  - **GitLab** and **Gitea / Forgejo / Gogs**: linked issues are not followed; only the selected issue and its comments are included
+  - **Gitea / Forgejo**: issue dependencies, in both directions (the issues it depends on and the issues it blocks). Gogs has no dependencies, so only the selected issue and its comments are included
+  - **GitHub**: the parent issue, native sub-issues, dependencies ("blocked by" and "blocking"), "relates to" links, and timeline cross-references (mentions in other issues or pull requests that link both ways). An issue linked more than one way is listed once
+  - **GitLab**: related issues, and "blocks" / "is blocked by" links on the GitLab tiers that have them
+  - **Jira**: `issuelinks` (blocks/blocked-by, relates-to, duplicates, custom Jira link types), parent/subtask hierarchy, and the Epic-Link custom field
+  - **MantisBT**: the issue's relationships
+  - **OpenProject**: every relation the work package reports, in either direction
+  - **Redmine**: every relation the issue reports, in either direction
 
 **From Document:**
 
@@ -143,17 +145,17 @@ If your team uses the **TestPlanIt for Jira** app, you can generate test cases f
 ### Panel prerequisites
 
 - The **TestPlanIt for Jira** app is installed and configured with your instance URL and a Forge API key — see [Issue Tracking and External Integrations](./integrations.md).
-- Your Jira account's email matches an **active TestPlanIt user** who has access to the target project. Generation and the saved cases are attributed to that user.
+- Your Jira account's email matches an **active TestPlanIt user** who has access to the target project and **Add/Edit** permission on its **Test Case Repository** and on **Issues**: the cases are saved linked to the Jira issue. For an issue TestPlanIt keeps as a requirement, the Test Case Repository permission is enough. Generation and the saved cases are attributed to that user.
 - The target project has an active LLM integration.
 
-The **Generate Test Cases** button only appears when all of the above are met. If your Jira account isn't linked to a TestPlanIt user, or you don't have access to any connected project, the button is hidden.
+The **Generate Test Cases** button only appears when all of the above are met. If your Jira account isn't linked to a TestPlanIt user, or there is no connected project where you have those permissions, the button is hidden.
 
 ### Generating
 
 1. Open a Jira issue and expand the **TestPlanIt** panel.
 2. Click **Generate Test Cases** — available in the panel footer, and on the empty state when no tests are linked to the issue yet.
 3. Configure the generation:
-   - **Project** — defaults to the TestPlanIt project mapped to the issue's Jira project; switch to another connected project you have access to if needed.
+   - **Project** — defaults to the TestPlanIt project mapped to the issue's Jira project; switch to another connected project where you have those permissions if needed.
    - **Template** — the project's default template is preselected.
    - **Destination folder** — choose one of:
      - **Create a new folder** named after the Jira ticket (e.g. `PROJ-123`). This is the default when the issue has no linked test cases yet.
@@ -202,7 +204,7 @@ Screenshots and other images from your source material can be sent to the AI alo
 
 ### Where images come from
 
-- **From Issue**: image attachments on the selected issue — Jira attachments (including screenshots pasted into the description or comments) and files attached to Azure DevOps work items. Images referenced inline in a Jira description render as `[image: filename]` placeholders in the issue preview so you can see where they sit in the text.
+- **From Issue**: image attachments on the selected issue — Jira attachments (including screenshots pasted into the description or comments), files attached to Azure DevOps work items and ClickUp tasks, images uploaded into a GitLab issue's description or comments, files attached to a Gitea issue or its comments, to a Redmine issue, to a MantisBT issue or its notes, and to an OpenProject work package. GitHub has no API for an issue's attachments. Images referenced inline in a Jira description render as `[image: filename]` placeholders in the issue preview so you can see where they sit in the text.
 - **From Document**: images embedded in the requirements editor. The saved preview marks each one as `[image N: filename]` at its position in the text.
 - **From URL**: when screenshot capture is enabled for your installation, the crawler captures a screenshot of each page and offers it as context. Deployments using the official workers image (Docker Compose and Helm) have this on by default — an administrator turns it off with the `CRAWL_SCREENSHOTS=false` environment variable (`workers.crawlScreenshots: false` in Helm). Installations running workers outside the official image enable it with `CRAWL_SCREENSHOTS=true` plus a Chromium executable (see `.env.example`).
 
@@ -241,7 +243,7 @@ The AI populates the fields you selected in Step 2. Fields outside that selectio
 - **Name**: Descriptive, action-oriented test case names
 - **Description**: Detailed test objectives and scope
 - **Steps**: Detailed step/expected result pairs
-- **Priority**: Inferred from source context (when a Priority dropdown field exists)
+- **Priority**: Chosen from the field's options, following the field's [guidance](#field-guidance)
 - **Preconditions**: Required setup or system state
 - **Tags**: Contextually relevant tags (when auto-generate is enabled)
 
@@ -269,6 +271,8 @@ The AI considers:
 - **Existing Test Cases**: Avoids duplication of current test scenarios in the folder
 - **Cases Already Linked to the Source Issue**: Test cases anywhere in the repository that are already linked to the issue you are generating from are included first, ahead of folder cases, so regenerating for an issue extends its coverage instead of repeating it. This applies to any connected issue source — and does not depend on a folder, so it is the context that carries surfaces where no folder is involved, such as the milestone issue list or the Jira panel. A case that is both linked to the issue and in the folder is only sent once.
 - **Related Test Cases Elsewhere in the Project**: When Elasticsearch is configured, test cases from other folders whose names and content resemble the source issue are included after the folder's own cases, as examples of the project's naming, step granularity, and expected-result style. Cases on the selected template rank first. Without Elasticsearch, the newest cases on the selected template stand in. This fills the gap when the destination folder is new or empty, which is common for the Jira panel's "Generated from Jira" folder and for folders that webhook actions draft into. In the two-phase flow (outline, then expand), a few of these cases are also shown in full while each test case's steps are written.
+- **Dropdown and Multi-Select Values of Example Cases**: Wherever existing cases are shown in full, each one lists the options it has in the selected template's Dropdown and Multi-Select fields (for example `Priority: Medium`), so the AI sees how the project sets those fields as well as how it writes steps. A value that is no longer one of the field's options is left out.
+- **The Other Cases in the Same Generation**: In the two-phase flow, each test case is written by its own request. That request lists the titles and summaries of every case being generated and says which one it is writing, so a field's guidance can compare cases ("the main path highest, edge cases lower").
 - **Project Domain**: Understands your application type and testing needs
 - **Template Structure**: Adapts content to fit your specific template fields
 - **Source Issue Comments**: The full comment thread on the selected issue is included alongside its title and description.
@@ -290,6 +294,18 @@ The AI considers:
   - **Number / Integer**: Numeric values
   - **Checkbox**: Boolean true/false values
   - **Date**: ISO date strings (e.g., `2024-01-01`)
+
+### Field Guidance
+
+An administrator can write guidance for the AI on each case field, in **Administration > Templates & Fields**. The guidance is sent with the field in every generation that includes it: the wizard, the Jira issue panel and webhook actions.
+
+Use it to say what a field means and how to choose a value. For example, on a Risk field: "5 is the highest risk. Use 4 or 5 only for cases that touch payments or sign-in."
+
+- Guidance shapes what the AI writes. It does not change the field's type or its allowed options: a dropdown still receives one of its configured options.
+- The built-in **Priority** and **Description** fields come with guidance. Edit or clear it like any other.
+- A field without guidance is filled from its name, type and options alone.
+- The issue's priority is sent with the issue. An issue without one is sent as `PRIORITY: not set`, so guidance can say what to do in that case.
+- When the AI returns a value that matches none of a Dropdown's options, the field gets its default option. A Dropdown without a default option is left empty for you to set in review.
 
 ### Intelligent Tagging
 

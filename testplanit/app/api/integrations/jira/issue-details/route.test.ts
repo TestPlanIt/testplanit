@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getServerSession: vi.fn(),
-  userCanReadTrackerIssue: vi.fn(),
+  trackerIssueReadScope: vi.fn(),
   getAdapter: vi.fn(),
   getIssue: vi.fn(),
 }));
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next-auth", () => ({ getServerSession: mocks.getServerSession }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanReadTrackerIssue: mocks.userCanReadTrackerIssue,
+  trackerIssueReadScope: mocks.trackerIssueReadScope,
 }));
 vi.mock("@/lib/integrations/IntegrationManager", () => ({
   IntegrationManager: {
@@ -31,7 +31,11 @@ describe("GET /api/integrations/jira/issue-details", () => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.getServerSession.mockResolvedValue({ user: { id: "user-1" } });
-    mocks.userCanReadTrackerIssue.mockResolvedValue(true);
+    mocks.trackerIssueReadScope.mockResolvedValue({
+      unrestricted: true,
+      refs: new Set<string>(),
+      defaultRef: null,
+    });
     mocks.getAdapter.mockResolvedValue({ getIssue: mocks.getIssue });
     mocks.getIssue.mockResolvedValue({
       key: "TP-1",
@@ -45,7 +49,7 @@ describe("GET /api/integrations/jira/issue-details", () => {
     const response = await GET(request("?issueKey=TP-1&integrationId=3"));
 
     expect(response.status).toBe(200);
-    expect(mocks.userCanReadTrackerIssue).toHaveBeenCalledWith(
+    expect(mocks.trackerIssueReadScope).toHaveBeenCalledWith(
       { id: "user-1" },
       3,
       "TP-1"
@@ -55,7 +59,7 @@ describe("GET /api/integrations/jira/issue-details", () => {
   });
 
   it("answers 404 and asks the tracker nothing for an issue the user may not read", async () => {
-    mocks.userCanReadTrackerIssue.mockResolvedValue(false);
+    mocks.trackerIssueReadScope.mockResolvedValue(null);
 
     const response = await GET(request("?issueKey=SECRET-1&integrationId=3"));
 
@@ -69,7 +73,7 @@ describe("GET /api/integrations/jira/issue-details", () => {
     const response = await GET(request("?issueKey=TP-1&integrationId=abc"));
 
     expect(response.status).toBe(404);
-    expect(mocks.userCanReadTrackerIssue).not.toHaveBeenCalled();
+    expect(mocks.trackerIssueReadScope).not.toHaveBeenCalled();
     expect(mocks.getAdapter).not.toHaveBeenCalled();
   });
 
@@ -79,6 +83,62 @@ describe("GET /api/integrations/jira/issue-details", () => {
     const response = await GET(request("?issueKey=TP-1&integrationId=3"));
 
     expect(response.status).toBe(401);
-    expect(mocks.userCanReadTrackerIssue).not.toHaveBeenCalled();
+    expect(mocks.trackerIssueReadScope).not.toHaveBeenCalled();
+  });
+
+  describe("an issue TestPlanIt does not hold yet", () => {
+    beforeEach(() => {
+      mocks.trackerIssueReadScope.mockResolvedValue({
+        unrestricted: false,
+        refs: new Set(["TP", "10001"]),
+        defaultRef: null,
+      });
+    });
+
+    it.each([{ key: "TP" }, { id: "10001" }])(
+      "is shown when it belongs to a linked external project (%o)",
+      async (project) => {
+        mocks.getIssue.mockResolvedValue({
+          key: "TP-1",
+          title: "Login fails",
+          description: "",
+          status: "Done",
+          project,
+        });
+
+        const response = await GET(request("?issueKey=TP-1&integrationId=3"));
+
+        expect(response.status).toBe(200);
+        expect((await response.json()).key).toBe("TP-1");
+      }
+    );
+
+    it("answers 404 when it belongs to another external project", async () => {
+      mocks.getIssue.mockResolvedValue({
+        key: "SECRET-1",
+        title: "Rotate the keys",
+        description: "",
+        status: "Open",
+        project: { id: "10002", key: "SECRET" },
+      });
+
+      const response = await GET(request("?issueKey=SECRET-1&integrationId=3"));
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Issue not found" });
+    });
+
+    it("answers a tracker error the same way, so a missing issue and an unlinked one look alike", async () => {
+      mocks.getIssue.mockRejectedValue(
+        new Error("HTTP 404: Issue does not exist")
+      );
+
+      const response = await GET(
+        request("?issueKey=SECRET-999&integrationId=3")
+      );
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Issue not found" });
+    });
   });
 });

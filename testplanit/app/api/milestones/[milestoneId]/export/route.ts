@@ -20,6 +20,7 @@ import {
 } from "~/lib/services/milestoneSummary";
 import { getVisibleMilestone } from "~/lib/services/milestoneAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 export type { MilestoneExportData };
 
@@ -40,7 +41,7 @@ async function buildParentPath(parentId: number | null): Promise<string[]> {
   return path;
 }
 
-export async function GET(
+async function handleGET(
   req: NextRequest,
   { params }: { params: Promise<{ milestoneId: string }> }
 ) {
@@ -284,7 +285,8 @@ export async function GET(
     // indistinguishable from "Not run", despite having real results.
     //
     // latest_result reads the "EffectiveCaseStatus" view; RUN_CASE-sourced
-    // rows are exactly the status-carrying live run-cases. latest_junit stays
+    // rows are exactly the status-carrying live run-cases, and one holding
+    // the Untested status is left out like a status-less one. latest_junit stays
     // hand-rolled because it resolves at a different grain than the view: the
     // latest non-'untested' automated result per CASE across every in-scope
     // run, including results whose case was never added to the run's
@@ -332,7 +334,9 @@ export async function GET(
                 AND ecs."statusSource" = 'RUN_CASE'
                 AND ecs."milestoneId" = ANY(${allMilestoneIds}::int[])
               JOIN "TestRuns" tr ON tr.id = ecs."testRunId"
-              JOIN "Status" s ON s.id = ecs."statusId"
+              JOIN "Status" s
+                ON s.id = ecs."statusId"
+                AND s."systemName" IS DISTINCT FROM 'untested'
               LEFT JOIN "Color" col ON col.id = s."colorId"
               ORDER BY lc."issueId", lc."caseId", ecs."executedAt" DESC NULLS LAST, ecs."testRunCaseId" DESC
             ),
@@ -439,3 +443,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withRequestRouting(handleGET);

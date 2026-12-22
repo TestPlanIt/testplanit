@@ -58,6 +58,27 @@ vi.mock("@/components/tables/DataTable", () => ({
   ),
 }));
 
+// Stand-in for the label filter: two buttons that drive the selection and
+// the match mode, and the offered labels as an attribute.
+vi.mock("@/components/issues/IssueLabelFilter", () => ({
+  IssueLabelFilter: ({ labels, onChange, onMatchChange, testIdPrefix }: any) =>
+    labels.length === 0 ? null : (
+      <div
+        data-testid={`${testIdPrefix}-label-filter`}
+        data-labels={labels.join("|")}
+      >
+        <button
+          data-testid={`${testIdPrefix}-pick-labels`}
+          onClick={() => onChange(["bug", "backend"])}
+        />
+        <button
+          data-testid={`${testIdPrefix}-match-any`}
+          onClick={() => onMatchChange("any")}
+        />
+      </div>
+    ),
+}));
+
 vi.mock("@/components/ui/button", () => ({
   Button: ({ children, onClick, ...props }: any) => (
     <button onClick={onClick} {...props}>
@@ -187,6 +208,75 @@ describe("FoundInTestingIssues", () => {
       ).not.toBeInTheDocument()
     );
     window.localStorage.removeItem("tpi.milestone.foundInTesting.collapsed");
+  });
+
+  describe("label filter", () => {
+    const labelled = [
+      buildIssue({ id: 1, name: "BOTH", data: { labels: ["bug", "backend"] } }),
+      buildIssue({ id: 2, name: "BUG-ONLY", data: { labels: ["bug"] } }),
+      buildIssue({
+        id: 3,
+        name: "BACKEND-ONLY",
+        data: { labels: ["backend"] },
+      }),
+      buildIssue({ id: 4, name: "UNLABELLED" }),
+    ];
+    const rowNames = () =>
+      screen.getAllByTestId("issues-display").map((el) => el.textContent);
+
+    it("is not offered when no issue in the section carries a label", async () => {
+      mockSummary([buildIssue()]);
+
+      renderWithQueryClient(
+        <FoundInTestingIssues milestoneId={42} memberIssueIds={[]} />
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("PROJ-1")).toBeInTheDocument();
+      });
+      expect(
+        screen.queryByTestId("found-in-testing-label-filter")
+      ).not.toBeInTheDocument();
+    });
+
+    it("offers the labels of the section's own issues", async () => {
+      mockSummary(labelled);
+
+      renderWithQueryClient(
+        <FoundInTestingIssues milestoneId={42} memberIssueIds={[]} />
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId("found-in-testing-label-filter")
+        ).toHaveAttribute("data-labels", "backend|bug");
+      });
+    });
+
+    it("keeps the issues that carry every selected label, then any of them", async () => {
+      mockSummary(labelled);
+
+      renderWithQueryClient(
+        <FoundInTestingIssues milestoneId={42} memberIssueIds={[]} />
+      );
+      await waitFor(() => {
+        expect(rowNames()).toHaveLength(4);
+      });
+
+      // Each labelled row shows its labels, filter or no filter.
+      expect(screen.getAllByTestId("issue-labels")).toHaveLength(3);
+
+      fireEvent.click(screen.getByTestId("found-in-testing-pick-labels"));
+      expect(rowNames()).toEqual(["BOTH"]);
+
+      fireEvent.click(screen.getByTestId("found-in-testing-match-any"));
+      expect(rowNames().sort()).toEqual(["BACKEND-ONLY", "BOTH", "BUG-ONLY"]);
+
+      // The header keeps the section's total, not the filtered count.
+      expect(screen.getByTestId("found-in-testing-count")).toHaveTextContent(
+        "4"
+      );
+    });
   });
 
   it("renders the includes-child-milestones caption", async () => {

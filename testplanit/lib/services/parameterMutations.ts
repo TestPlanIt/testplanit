@@ -20,7 +20,10 @@ import type { JsonValue } from "@zenstackhq/orm";
 import type { TxClient } from "~/lib/zenstack";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
-import { rewriteParameterReferences } from "~/lib/services/parameterReferences";
+import {
+  removeParameterValues,
+  rewriteParameterReferences,
+} from "~/lib/services/parameterReferences";
 
 // v3 rejects raw `null` for nullable Json columns on write. A `DbNull` sentinel
 // would satisfy the Json validator, but the model-level @@validate treats it as
@@ -38,6 +41,50 @@ function omitNullJsonFields<T extends object>(d: T): WithoutNullJson<T> {
     if (out[k] === null || out[k] === undefined) delete out[k];
   }
   return out as WithoutNullJson<T>;
+}
+
+/**
+ * Empties the Json columns that `data` sets to null, which the typed write has
+ * to leave out. Runs after that write, as that is what checks the caller's
+ * right to change the parameter.
+ */
+async function clearNullJsonFields(
+  tx: TxClient,
+  parameterId: number,
+  data: { defaultValue?: unknown; allowedValuesJson?: unknown }
+): Promise<void> {
+  if (data.defaultValue === null) {
+    await tx.$executeRaw`
+      UPDATE "TestCaseParameter" SET "defaultValue" = NULL WHERE id = ${parameterId}
+    `;
+  }
+  if (data.allowedValuesJson === null) {
+    await tx.$executeRaw`
+      UPDATE "TestCaseParameter" SET "allowedValuesJson" = NULL WHERE id = ${parameterId}
+    `;
+  }
+}
+
+/** Another parameter of the test case already has the name. */
+export class ParameterNameInUseError extends Error {
+  constructor(readonly parameterName: string) {
+    super(`A parameter named "${parameterName}" already exists`);
+  }
+}
+
+/**
+ * The parameter of the case that holds `name`, deleted ones included: the
+ * unique index on (testCaseId, name) covers them too.
+ */
+async function parameterHoldingName(
+  tx: TxClient,
+  caseId: number,
+  name: string
+): Promise<{ id: number; isDeleted: boolean } | null> {
+  return tx.testCaseParameter.findFirst({
+    where: { testCaseId: caseId, name },
+    select: { id: true, isDeleted: true },
+  });
 }
 
 export interface ParameterMutationSession {
@@ -103,17 +150,37 @@ export async function createParameterInTransaction(
   data: ParameterCreateData,
   session: ParameterMutationSession
 ): Promise<unknown> {
-  // Resurrect-on-collision: a prior soft-deleted parameter with the same
-  // (testCaseId, name) would 23505 a plain create. Upsert overwrites all
-  // fields with the new payload and clears isDeleted so the case picks
-  // up the new definition cleanly.
   const clean = omitNullJsonFields(data);
-  const { testCaseId, name, ...rest } = clean;
-  const created = await tx.testCaseParameter.upsert({
-    where: { testCaseId_name: { testCaseId, name } },
-    create: clean,
-    update: { ...rest, isDeleted: false },
-  });
+  const holder = await parameterHoldingName(tx, caseId, data.name);
+  if (holder && !holder.isDeleted) throw new ParameterNameInUseError(data.name);
+
+  let created: unknown;
+  if (holder) {
+    // The deleted parameter's row is used again, as its name is still taken.
+    // It becomes the new parameter: none of the old settings or values stay.
+    const { testCaseId: _testCaseId, name: _name, ...rest } = clean;
+    await tx.testCaseParameter.update({
+      where: { id: holder.id },
+      data: {
+        description: null,
+        lookupDataSetId: null,
+        required: false,
+        sensitive: false,
+        ...rest,
+        isDeleted: false,
+      },
+    });
+    await clearNullJsonFields(tx, holder.id, {
+      defaultValue: data.defaultValue ?? null,
+      allowedValuesJson: data.allowedValuesJson ?? null,
+    });
+    await removeParameterValues(tx, caseId, data.name);
+    created = await tx.testCaseParameter.findUnique({
+      where: { id: holder.id },
+    });
+  } else {
+    created = await tx.testCaseParameter.create({ data: clean });
+  }
   await updateHasParameters(caseId, tx);
   await bumpVersionAndSnapshot(tx, caseId, session);
   return created;
@@ -139,16 +206,64 @@ export async function updateParameterInTransaction(
     data.name !== existing.name;
 
   if (renaming) {
+    const holder = await parameterHoldingName(tx, caseId, data.name!);
+    if (holder && !holder.isDeleted) {
+      throw new ParameterNameInUseError(data.name!);
+    }
+    if (holder) {
+      // A deleted parameter gives up the name, and the values it left behind.
+      await tx.testCaseParameter.update({
+        where: { id: holder.id },
+        data: { name: `${data.name} (deleted ${holder.id})` },
+      });
+      await removeParameterValues(tx, caseId, data.name!);
+    }
     await rewriteParameterReferences(tx, caseId, existing.name, data.name!);
   }
 
-  const updated = await tx.testCaseParameter.update({
+  await tx.testCaseParameter.update({
     where: { id: paramId },
     data: omitNullJsonFields(data),
+  });
+  await clearNullJsonFields(tx, paramId, data);
+  const updated = await tx.testCaseParameter.findUnique({
+    where: { id: paramId },
   });
   await updateHasParameters(caseId, tx);
   await bumpVersionAndSnapshot(tx, caseId, session);
   return updated;
+}
+
+/** The parameters sent for reordering are not the case's live ones. */
+export class UnknownParametersError extends Error {}
+
+/** Puts the case's parameters in the given order, as one new version. */
+export async function reorderParametersInTransaction(
+  tx: TxClient,
+  caseId: number,
+  orderedIds: number[],
+  session: ParameterMutationSession
+): Promise<void> {
+  const live = await tx.testCaseParameter.findMany({
+    where: { testCaseId: caseId, isDeleted: false },
+    select: { id: true, order: true },
+  });
+  const current = new Map(live.map((p) => [p.id, p.order]));
+  if (
+    orderedIds.length !== live.length ||
+    new Set(orderedIds).size !== orderedIds.length ||
+    !orderedIds.every((id) => current.has(id))
+  ) {
+    throw new UnknownParametersError();
+  }
+  const moved = orderedIds
+    .map((id, order) => ({ id, order }))
+    .filter(({ id, order }) => current.get(id) !== order);
+  if (moved.length === 0) return;
+  for (const { id, order } of moved) {
+    await tx.testCaseParameter.update({ where: { id }, data: { order } });
+  }
+  await bumpVersionAndSnapshot(tx, caseId, session);
 }
 
 export async function softDeleteParameterInTransaction(

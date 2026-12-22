@@ -5,13 +5,14 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 const updateProjectIntegrationSchema = z.object({
   config: z.record(z.string(), z.any()),
 });
 
-export const PATCH = withAuditContext(
+const handlePATCH = withAuditContext(
   async (
     request: NextRequest,
     {
@@ -83,7 +84,9 @@ export const PATCH = withAuditContext(
   }
 );
 
-export const DELETE = withAuditContext(
+export const PATCH = withRequestRouting(handlePATCH);
+
+const handleDELETE = withAuditContext(
   async (
     request: NextRequest,
     {
@@ -137,3 +140,5 @@ export const DELETE = withAuditContext(
     }
   }
 );
+
+export const DELETE = withRequestRouting(handleDELETE);

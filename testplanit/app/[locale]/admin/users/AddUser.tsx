@@ -514,7 +514,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                     <FormLabel className="flex items-center">
                       {tCommon("name")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                       <HelpPopover helpKey="user.name" />
                     </FormLabel>
@@ -533,7 +533,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                     <FormLabel className="flex items-center">
                       {tCommon("fields.email")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                       <HelpPopover helpKey="user.email" />
                     </FormLabel>
@@ -558,11 +558,11 @@ export function AddUser({ open, onClose }: AddUserProps) {
                       {tCommon("fields.password")}
                       {passwordRequired && (
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       )}
                       {!passwordRequired && (
-                        <span className="text-muted-foreground text-xs ms-2">
+                        <span className="ms-2 text-xs text-muted-foreground">
                           {"("}
                           {tCommon("fields.optional")}
                           {")"}
@@ -580,7 +580,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                       />
                     </FormControl>
                     {!passwordRequired && !field.value && (
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-xs text-muted-foreground">
                         {t("fields.passwordOptionalHelp")}
                       </p>
                     )}
@@ -601,11 +601,11 @@ export function AddUser({ open, onClose }: AddUserProps) {
                       {tCommon("fields.confirmPassword")}
                       {passwordRequired && (
                         <sup>
-                          <Asterisk className="w-3 h-3 text-destructive" />
+                          <Asterisk className="h-3 w-3 text-destructive" />
                         </sup>
                       )}
                       {!passwordRequired && (
-                        <span className="text-muted-foreground text-xs ms-2">
+                        <span className="ms-2 text-xs text-muted-foreground">
                           {"("}
                           {tCommon("fields.optional")}
                           {")"}
@@ -630,7 +630,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                 control={form.control}
                 name="isActive"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -649,11 +649,11 @@ export function AddUser({ open, onClose }: AddUserProps) {
                 control={form.control}
                 name="access"
                 render={({ field: _field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                    <FormLabel className="flex whitespace-nowrap items-center">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
+                    <FormLabel className="flex items-center whitespace-nowrap">
                       {tCommon("fields.access")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                       <HelpPopover helpKey="user.access" />
                       <FormControl>
@@ -712,7 +712,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                     <FormLabel className="flex items-center">
                       {tCommon("fields.role")}
                       <sup>
-                        <Asterisk className="w-3 h-3 text-destructive" />
+                        <Asterisk className="h-3 w-3 text-destructive" />
                       </sup>
                       <HelpPopover helpKey="user.role" />
                     </FormLabel>
@@ -856,7 +856,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                 control={form.control}
                 name="isApi"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
                     <FormControl>
                       <Switch
                         checked={field.value}
@@ -867,7 +867,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
                     <FormLabel className="flex items-center">
                       {tCommon("fields.apiAccess")}
                       {accessValue === "ADMIN" && (
-                        <span className="text-muted-foreground text-xs ms-2">
+                        <span className="ms-2 text-xs text-muted-foreground">
                           {"("}
                           {tCommon("fields.requiredForAdmin")}
                           {")"}
@@ -883,7 +883,7 @@ export function AddUser({ open, onClose }: AddUserProps) {
               <DialogFooter>
                 {errors.root && (
                   <div
-                    className="bg-destructive text-destructive-foreground text-sm p-2"
+                    className="bg-destructive p-2 text-sm text-destructive-foreground"
                     role="alert"
                   >
                     {errors.root.message}

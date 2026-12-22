@@ -5,6 +5,7 @@
 
 import type { DbClient } from "~/lib/zenstack";
 import { z } from "zod/v4";
+import { FIELD_GUIDANCE_MAX_LENGTH } from "~/lib/llm/constants";
 import type {
   IssueAdapter,
   IssueComment,
@@ -51,7 +52,7 @@ const llmParameterSchema = z
       val.allowedValuesJson != null && val.allowedValuesJson.length > 0;
     if (isSelect && !hasInline) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message:
           "SELECT parameters require a non-empty allowedValuesJson array",
         path: ["allowedValuesJson"],
@@ -59,7 +60,7 @@ const llmParameterSchema = z
     }
     if (!isSelect && val.allowedValuesJson != null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Non-SELECT parameters must not specify allowedValuesJson",
         path: ["allowedValuesJson"],
       });
@@ -128,6 +129,17 @@ export interface TemplateData {
     type: string;
     required: boolean;
     options?: string[];
+    /**
+     * What an administrator wrote about this field for the model. Set on the
+     * server by `withFieldGuidance`; a value sent by a client is discarded.
+     */
+    guidance?: string;
+    /**
+     * The option an administrator marked as the field's default. Set on the
+     * server by `withFieldGuidance`, and only when it is one of `options`; a
+     * value sent by a client is discarded.
+     */
+    defaultOption?: string;
   }>;
   /**
    * Display names of fields the caller left out of `fields`, named in the
@@ -147,6 +159,8 @@ export interface GenerationContext {
       step: string;
       expectedResult: string;
     }>;
+    /** Option names the case holds in the template's option fields. */
+    fieldValues?: Record<string, string | string[]>;
     source?: ExistingCaseSource;
   }>;
   folderContext: number;
@@ -214,7 +228,69 @@ export interface ExistingTestCaseContext {
   template: string;
   description?: string;
   steps?: Array<{ step: string; expectedResult: string }>;
+  /** Option names the case holds in the template's option fields. */
+  fieldValues?: Record<string, string | string[]>;
   source?: ExistingCaseSource;
+}
+
+/**
+ * A Dropdown or Multi-Select field of the template being generated for.
+ * Example cases show their values in these fields, so the model sees how the
+ * project sets them and not only how it writes steps.
+ */
+export interface OptionFieldRef {
+  id: number;
+  name: string;
+  options: string[];
+}
+
+export function optionFieldsOf(template: TemplateData): OptionFieldRef[] {
+  if (!Array.isArray(template?.fields)) return [];
+  return template.fields
+    .filter(
+      (field) =>
+        Number.isInteger(field.id) &&
+        Array.isArray(field.options) &&
+        field.options.length > 0 &&
+        ["dropdown", "multi-select"].includes(field.type.toLowerCase())
+    )
+    .map((field) => ({
+      id: field.id,
+      name: field.name,
+      options: field.options!,
+    }));
+}
+
+/** The option ids a stored Dropdown (a number) or Multi-Select (an array) value holds. */
+function storedOptionIds(value: unknown): number[] {
+  return [value].flat().filter((id): id is number => Number.isInteger(id));
+}
+
+/**
+ * Names of every option the rows hold in `optionFields`, by option id: one
+ * query for the whole batch of rows.
+ */
+async function loadOptionNames(
+  db: DbClient,
+  rows: Array<Record<string, any>>,
+  optionFields: OptionFieldRef[] | undefined
+): Promise<Map<number, string>> {
+  if (!optionFields || optionFields.length === 0) return new Map();
+  const fieldIds = new Set(optionFields.map((field) => field.id));
+  const optionIds = new Set<number>();
+  for (const row of rows) {
+    for (const cfv of row.caseFieldValues ?? []) {
+      if (!fieldIds.has(cfv.fieldId)) continue;
+      for (const id of storedOptionIds(cfv.value)) optionIds.add(id);
+    }
+  }
+  if (optionIds.size === 0) return new Map();
+  const options: Array<{ id: number; name: string }> =
+    await db.fieldOptions.findMany({
+      where: { id: { in: [...optionIds] } },
+      select: { id: true, name: true },
+    });
+  return new Map(options.map((option) => [option.id, option.name]));
 }
 
 /** Extract plain text from a TipTap JSON or string value. */
@@ -244,12 +320,33 @@ function extractPlainText(value: any): string {
   return "";
 }
 
-/** Map a raw DB case row to the lightweight context shape. */
-function toCaseContext(row: any): ExistingTestCaseContext {
+/**
+ * Map a raw DB case row to the lightweight context shape. With
+ * `optionFields`, the case's values in those fields are kept as option names;
+ * a value that is no longer one of the field's options is left out, so an
+ * example never shows a value the model cannot choose.
+ */
+function toCaseContext(
+  row: any,
+  optionFields?: OptionFieldRef[],
+  optionNames?: Map<number, string>
+): ExistingTestCaseContext {
   const textField = row.caseFieldValues?.find((cfv: any) => {
     const t = cfv.field?.type?.type?.toLowerCase();
     return (t === "text long" || t === "text string") && cfv.value;
   });
+
+  const fieldValues: Record<string, string | string[]> = {};
+  for (const field of optionFields ?? []) {
+    const stored = row.caseFieldValues?.find(
+      (cfv: any) => cfv.fieldId === field.id
+    )?.value;
+    const names = storedOptionIds(stored)
+      .map((id) => optionNames?.get(id))
+      .filter((name): name is string => !!name && field.options.includes(name));
+    if (names.length === 0) continue;
+    fieldValues[field.name] = Array.isArray(stored) ? names : names[0];
+  }
 
   return {
     name: row.name,
@@ -264,6 +361,7 @@ function toCaseContext(row: any): ExistingTestCaseContext {
             expectedResult: extractPlainText(s.expectedResult),
           }))
         : undefined,
+    ...(Object.keys(fieldValues).length > 0 ? { fieldValues } : {}),
   };
 }
 
@@ -283,6 +381,9 @@ function estimateCaseTokens(c: ExistingTestCaseContext): number {
     for (const s of c.steps) {
       chars += s.step.length + s.expectedResult.length;
     }
+  }
+  for (const [name, value] of Object.entries(c.fieldValues ?? {})) {
+    chars += name.length + [value].flat().join(", ").length + 4;
   }
   return Math.ceil(chars / 4);
 }
@@ -307,6 +408,7 @@ function buildCaseSelect(namesOnly: boolean): Record<string, any> {
     caseSelect.caseFieldValues = {
       select: {
         value: true,
+        fieldId: true,
         field: {
           select: { displayName: true, type: { select: { type: true } } },
         },
@@ -364,7 +466,8 @@ export async function fetchIssueLinkedCasesContext(
   projectId: number,
   ref: IssueCaseLinkRef,
   tokenBudget: number,
-  mode: HierarchyContextMode = "full"
+  mode: HierarchyContextMode = "full",
+  optionFields?: OptionFieldRef[]
 ): Promise<{
   cases: ExistingTestCaseContext[];
   caseIds: Set<number>;
@@ -388,13 +491,18 @@ export async function fetchIssueLinkedCasesContext(
     orderBy: { order: "asc" },
     take: 100, // generous upper bound; the token budget trims
   });
+  const optionNames = namesOnly
+    ? undefined
+    : await loadOptionNames(db, rows, optionFields);
 
   const cases: ExistingTestCaseContext[] = [];
   const caseIds = new Set<number>();
   let tokensUsed = 0;
 
   for (const row of rows) {
-    const ctx = namesOnly ? toNameOnlyCaseContext(row) : toCaseContext(row);
+    const ctx = namesOnly
+      ? toNameOnlyCaseContext(row)
+      : toCaseContext(row, optionFields, optionNames);
     ctx.source = "linked";
     const tokens = namesOnly
       ? estimateNameOnlyTokens(ctx)
@@ -459,7 +567,8 @@ export async function fetchRelatedCasesContext(
   tokenBudget: number,
   mode: HierarchyContextMode = "full",
   excludeCaseIds?: Set<number>,
-  maxCases?: number
+  maxCases?: number,
+  optionFields?: OptionFieldRef[]
 ): Promise<ExistingTestCaseContext[]> {
   if (tokenBudget <= 0 || maxCases === 0) return [];
 
@@ -493,12 +602,17 @@ export async function fetchRelatedCasesContext(
   });
   const rank = new Map(ids.map((id, i) => [id, i]));
   rows.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+  const optionNames = namesOnly
+    ? undefined
+    : await loadOptionNames(db, rows, optionFields);
 
   const results: ExistingTestCaseContext[] = [];
   let tokensUsed = 0;
   for (const row of rows) {
     if (results.length >= limit) break;
-    const ctx = namesOnly ? toNameOnlyCaseContext(row) : toCaseContext(row);
+    const ctx = namesOnly
+      ? toNameOnlyCaseContext(row)
+      : toCaseContext(row, optionFields, optionNames);
     ctx.source = "related";
     const tokens = namesOnly
       ? estimateNameOnlyTokens(ctx)
@@ -530,10 +644,15 @@ export async function fetchExistingCasesContext(
   },
   tokenBudget: number,
   mode: HierarchyContextMode = "full",
-  options?: { maxCases?: number }
+  options?: {
+    maxCases?: number;
+    /** The template's option fields, whose values full examples show. */
+    optionFields?: OptionFieldRef[];
+  }
 ): Promise<ExistingTestCaseContext[]> {
   if (tokenBudget <= 0) return [];
   const maxCases = options?.maxCases ?? Number.POSITIVE_INFINITY;
+  const optionFields = options?.optionFields;
 
   const linked = source.issueRef
     ? await fetchIssueLinkedCasesContext(
@@ -541,7 +660,8 @@ export async function fetchExistingCasesContext(
         projectId,
         source.issueRef,
         tokenBudget,
-        mode
+        mode,
+        optionFields
       )
     : { cases: [], caseIds: new Set<number>(), tokensUsed: 0 };
   const results = linked.cases.slice(0, maxCases);
@@ -555,7 +675,8 @@ export async function fetchExistingCasesContext(
       source.folderId,
       tokenBudget - tokensUsed,
       mode,
-      seenIds
+      seenIds,
+      optionFields
     );
     for (const c of hierarchy.cases) {
       if (results.length >= maxCases) break;
@@ -573,7 +694,8 @@ export async function fetchExistingCasesContext(
       tokenBudget - tokensUsed,
       mode,
       seenIds,
-      Number.isFinite(maxCases) ? maxCases - results.length : undefined
+      Number.isFinite(maxCases) ? maxCases - results.length : undefined,
+      optionFields
     );
     results.push(...related);
   }
@@ -603,7 +725,8 @@ export async function fetchHierarchyContext(
   folderId: number,
   tokenBudget: number,
   mode: HierarchyContextMode = "full",
-  excludeCaseIds?: Set<number>
+  excludeCaseIds?: Set<number>,
+  optionFields?: OptionFieldRef[]
 ): Promise<ExistingTestCaseContext[]> {
   const detailed = await fetchHierarchyContextDetailed(
     db,
@@ -611,7 +734,8 @@ export async function fetchHierarchyContext(
     folderId,
     tokenBudget,
     mode,
-    excludeCaseIds
+    excludeCaseIds,
+    optionFields
   );
   return detailed.cases;
 }
@@ -623,7 +747,8 @@ async function fetchHierarchyContextDetailed(
   folderId: number,
   tokenBudget: number,
   mode: HierarchyContextMode = "full",
-  excludeCaseIds?: Set<number>
+  excludeCaseIds?: Set<number>,
+  optionFields?: OptionFieldRef[]
 ): Promise<{
   cases: ExistingTestCaseContext[];
   caseIds: Set<number>;
@@ -705,10 +830,16 @@ async function fetchHierarchyContextDetailed(
       );
     }
 
+    const optionNames = namesOnly
+      ? undefined
+      : await loadOptionNames(db, rows, optionFields);
+
     for (const row of rows) {
       // Already emitted by the issue-linked pass — don't list it twice.
       if (excludeCaseIds?.has(row.id)) continue;
-      const ctx = namesOnly ? toNameOnlyCaseContext(row) : toCaseContext(row);
+      const ctx = namesOnly
+        ? toNameOnlyCaseContext(row)
+        : toCaseContext(row, optionFields, optionNames);
       ctx.source = "hierarchy";
       const tokens = namesOnly
         ? estimateNameOnlyTokens(ctx)
@@ -894,6 +1025,46 @@ export async function fetchLinkedIssuesContext(
 // Prompt builders
 // ---------------------------------------------------------------------------
 
+/** The field's default option, when it has one and it is among its options. */
+function defaultOptionOf(
+  field: TemplateData["fields"][number]
+): string | undefined {
+  return field.defaultOption && field.options?.includes(field.defaultOption)
+    ? field.defaultOption
+    : undefined;
+}
+
+/**
+ * How the issue's priority reads in a prompt. An issue without one says so,
+ * so that field guidance such as "if the issue has none" has something to
+ * match.
+ */
+function issuePriorityText(issue: IssueData): string {
+  return ` | PRIORITY: ${issue.priority?.trim() || "not set"}`;
+}
+
+/**
+ * One field's line in the prompt's field list, with the administrator's
+ * guidance for it on the line below. Guidance is advice about what to write:
+ * the format rules elsewhere in the prompt still decide the value's shape.
+ */
+export function describeField(field: TemplateData["fields"][number]): string {
+  const options = field.options
+    ? ` - options: [${field.options.join(", ")}]`
+    : "";
+  const multiSelect =
+    field.type.toLowerCase() === "multi-select"
+      ? " - provide array of selected options"
+      : "";
+  const guidance = (field.guidance ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, FIELD_GUIDANCE_MAX_LENGTH);
+  return `- ${field.name} (${field.type})${options}${multiSelect}${
+    guidance ? `\n  guidance: ${guidance}` : ""
+  }`;
+}
+
 export function buildSystemPrompt(
   template: TemplateData,
   _context: GenerationContext,
@@ -913,13 +1084,16 @@ export function buildSystemPrompt(
 
       if (field.options && field.options.length > 0) {
         const fieldType = field.type.toLowerCase();
+        // The example shows the field's default option where it has one: the
+        // first option is only first in sort order, and a model copies what
+        // the example shows.
+        const defaultOption = defaultOptionOf(field);
         if (fieldType === "multi-select") {
-          exampleValue = field.options.slice(
-            0,
-            Math.min(3, field.options.length)
-          );
+          exampleValue = defaultOption
+            ? [defaultOption]
+            : field.options.slice(0, Math.min(3, field.options.length));
         } else {
-          exampleValue = field.options[0];
+          exampleValue = defaultOption ?? field.options[0];
         }
       } else {
         const fieldNameLower = field.name.toLowerCase();
@@ -1024,26 +1198,10 @@ export function buildSystemPrompt(
   const exampleStructure = exampleStructureJson.substring(
     exampleStructureJson.indexOf("{")
   );
-  const requiredFieldsList = requiredFields
-    .map(
-      (f) =>
-        `- ${f.name} (${f.type})${f.options ? ` - options: [${f.options.join(", ")}]` : ""}${f.type.toLowerCase() === "multi-select" ? " - provide array of selected options" : ""}`
-    )
-    .join("\n");
-  const optionalFieldsList = optionalFields
-    .map(
-      (f) =>
-        `- ${f.name} (${f.type})${f.options ? ` - options: [${f.options.join(", ")}]` : ""}${f.type.toLowerCase() === "multi-select" ? " - provide array of selected options" : ""}`
-    )
-    .join("\n");
+  const requiredFieldsList = requiredFields.map(describeField).join("\n");
+  const optionalFieldsList = optionalFields.map(describeField).join("\n");
   const stepsInstruction = includeSteps
     ? "\n- For the Steps field in fieldValues, provide an ARRAY of step objects, each with a 'step' and an 'expectedResult' key. Emit one object per individual action — a test case normally needs several. Never return the steps as a string, and never pack a numbered list of actions into a single step object.\n- Start the steps in the application under test. Environment, account, and permission setup are prerequisites, not steps. Keep each case to one scenario, usually no more than about 8 steps; checks that belong to a different scenario (such as comparing with another user role) belong in their own test case."
-    : "";
-  const priorityField = template.fields.find((f) =>
-    f.name.toLowerCase().includes("priority")
-  );
-  const priorityInstruction = priorityField?.options
-    ? `\n- For the ${priorityField.name} field in fieldValues, use ONLY these values: [${priorityField.options.join(", ")}]`
     : "";
   const tagInstructions = autoGenerateTags
     ? '- TAGS: Include 2-4 relevant tags per test case that categorize the test (e.g., "UI", "API", "Security", "Performance", "Integration", "Smoke", "Regression", "Functional", "Edge Case", "Mobile", "Desktop", etc.)'
@@ -1097,7 +1255,9 @@ ${excludedFieldNames.map((name) => `- ${name}`).join("\n")}
       )
       .replace("{{QUANTITY_GUIDANCE}}", quantityGuidance)
       .replace("{{STEPS_INSTRUCTION}}", stepsInstruction)
-      .replace("{{PRIORITY_INSTRUCTION}}", priorityInstruction)
+      // Removed variable: prompts customised before field guidance existed
+      // may still contain it.
+      .replace("{{PRIORITY_INSTRUCTION}}", "")
       .replace("{{TAG_INSTRUCTIONS}}", tagInstructions);
     const languageTail = rendered.includes("LANGUAGE CONSISTENCY")
       ? ""
@@ -1123,7 +1283,7 @@ ADDITIONAL FIELDS (include ALL of these in fieldValues):
 ${optionalFieldsList || "- (none)"}
 
 - Each test case object must contain ONLY: id, name, fieldValues${autoGenerateTags ? ", tags" : ""}. Do NOT include description, priority, automated, steps, or any other top-level keys.
-- ALL data belongs inside fieldValues using the exact field names shown above${stepsInstruction}${priorityInstruction}
+- ALL data belongs inside fieldValues using the exact field names shown above${stepsInstruction}
 - For single-select fields with options, use exactly one of the provided options
 - For multiselect fields, provide an array of 1-3 relevant options from the list
 - CRITICAL: Never create new option values for dropdown/select fields - always use provided options exactly${tagInstructions ? `\n${tagInstructions}` : ""}`;
@@ -1159,15 +1319,12 @@ REQUIREMENTS:
 - Generate ${quantityGuidance} that are SPECIFIC to the provided issue
 - Each test case object must contain ONLY: id, name, fieldValues${autoGenerateTags ? ", tags" : ""}. Do NOT include priority, automated, steps, or any other top-level keys.
 - ALL data belongs inside fieldValues using the exact field names shown above
-- Each test case name should reference the actual feature/functionality being tested${stepsInstruction}${priorityInstruction}
+- Each test case name should reference the actual feature/functionality being tested${stepsInstruction}
 ${languageConsistencyInstruction}
 - CRITICAL: ALL REQUIRED FIELDS must be included in fieldValues with meaningful content
 - IMPORTANT: Include ALL optional fields in fieldValues
-- For every text/textarea field listed above (and ONLY those):
-  * Keep the content short and specific to the issue: write only what a tester needs, with no filler and no restating of the steps
-  * A description field should say in one or two sentences what the test validates
-  * A preconditions field should be a short list of the state, test data, and permissions needed before the first step, one item per line
-  * A post-conditions field should note only system state that matters after the test (such as data to clean up)
+- For every text/textarea field listed above (and ONLY those), keep the content short and specific to the issue: write only what a tester needs, with no filler and no restating of the steps
+- When a field listed above has a "guidance:" line, follow it for that field's content. Guidance never changes the field's type, format or allowed options.
 - For single-select fields with options, use exactly one of the provided options
 - For multiselect fields, provide an array of 1-3 relevant options from the list
 - CRITICAL: Never create new option values for dropdown/select fields - always use provided options exactly
@@ -1210,6 +1367,9 @@ Parameter object shape (per entry in parameters[]):
 - For STRING, INTEGER, BOOLEAN: OMIT "allowedValuesJson" entirely.
 - Mark "sensitive": true ONLY if the parameter carries credentials, tokens,
   PII, or similar — sensitive values render as [REDACTED] in audit logs.
+
+- Use every parameter in the steps: write "@" and its name where its value goes,
+  in "step" or "expectedResult" (e.g., "Log in as @user_role").
 
 Starter dataset row shape (per entry in starterDataset[]):
 {
@@ -1314,13 +1474,19 @@ function splitCasesBySource(cases: PromptCase[] | undefined): {
   return { local, related };
 }
 
-/** Numbered list of cases with description and steps. */
+/** Numbered list of cases with description, option field values and steps. */
 function renderFullCases(cases: PromptCase[]): string {
   let out = "";
   cases.forEach((tc, i) => {
     out += `\n${i + 1}. ${tc.name}`;
     if (tc.description) {
       out += `\n   Description: ${tc.description}`;
+    }
+    const fieldValues = Object.entries(tc.fieldValues ?? {});
+    if (fieldValues.length > 0) {
+      out += `\n   Fields: ${fieldValues
+        .map(([name, value]) => `${name}: ${[value].flat().join(", ")}`)
+        .join("; ")}`;
     }
     if (tc.steps && tc.steps.length > 0) {
       out += `\n   Steps:`;
@@ -1370,10 +1536,7 @@ export function buildUserPrompt(
         issue.description || "No description provided"
       )
       .replace("{{ISSUE_STATUS}}", issue.status)
-      .replace(
-        "{{ISSUE_PRIORITY}}",
-        issue.priority ? ` | PRIORITY: ${issue.priority}` : ""
-      )
+      .replace("{{ISSUE_PRIORITY}}", issuePriorityText(issue))
       .replace("{{COMMENTS_SECTION}}", commentsSection)
       .replace("{{LINKED_ISSUES_SECTION}}", linkedIssuesSection)
       .replace("{{USER_NOTES_SECTION}}", userNotesSection)
@@ -1385,7 +1548,7 @@ export function buildUserPrompt(
 ISSUE DETAILS:
 ${issue.description || "No description provided"}
 
-STATUS: ${issue.status}${issue.priority ? ` | PRIORITY: ${issue.priority}` : ""}`;
+STATUS: ${issue.status}${issuePriorityText(issue)}`;
 
   prompt += commentsSection;
   prompt += linkedIssuesSection;
@@ -1476,7 +1639,7 @@ export function buildOutlineUserPrompt(
 ISSUE DETAILS:
 ${issue.description || "No description provided"}
 
-STATUS: ${issue.status}${issue.priority ? ` | PRIORITY: ${issue.priority}` : ""}`;
+STATUS: ${issue.status}${issuePriorityText(issue)}`;
 
   // Enrich scenario selection with the source issue's comments and one-hop
   // linked issues (title/body/comments). This is where the SET of test cases
@@ -1530,11 +1693,56 @@ export function buildExpandSystemPrompt(
   );
 }
 
+/** Every case of one generation, and which of them an expand call writes. */
+export interface ExpandBatch {
+  outlines: TestCaseOutline[];
+  /** Zero-based position in `outlines` of the case being written. */
+  index: number;
+}
+
+export const EXPAND_BATCH_MAX_CASES = 60;
+export const EXPAND_BATCH_TITLE_MAX_LENGTH = 200;
+export const EXPAND_BATCH_SUMMARY_MAX_LENGTH = 300;
+
+function oneLine(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "";
+  const text = value.replace(/\s+/g, " ").trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+/**
+ * The batch an expand request sent, trimmed to what the prompt will print.
+ * Undefined when there is nothing usable: no list, an entry without a title,
+ * or an index outside the first `EXPAND_BATCH_MAX_CASES` entries. The prompt
+ * is then the same as for a request without a batch.
+ */
+export function sanitizeExpandBatch(
+  batch: unknown,
+  batchIndex: unknown
+): ExpandBatch | undefined {
+  if (!Array.isArray(batch) || batch.length === 0) return undefined;
+  if (typeof batchIndex !== "number" || !Number.isInteger(batchIndex)) {
+    return undefined;
+  }
+  const outlines: TestCaseOutline[] = [];
+  for (const entry of batch.slice(0, EXPAND_BATCH_MAX_CASES)) {
+    const title = oneLine(entry?.title, EXPAND_BATCH_TITLE_MAX_LENGTH);
+    if (!title) return undefined;
+    outlines.push({
+      title,
+      summary: oneLine(entry?.summary, EXPAND_BATCH_SUMMARY_MAX_LENGTH),
+    });
+  }
+  if (batchIndex < 0 || batchIndex >= outlines.length) return undefined;
+  return { outlines, index: batchIndex };
+}
+
 export function buildExpandUserPrompt(
   issue: IssueData,
   outline: TestCaseOutline,
   context: GenerationContext,
-  baseTemplate?: string
+  baseTemplate?: string,
+  batch?: ExpandBatch
 ): string {
   // A few full cases from the project so the written steps match the
   // team's granularity and wording. The expand route fetches these server-
@@ -1546,7 +1754,22 @@ export function buildExpandUserPrompt(
     exemplarsSection += `\n\nMatch the step granularity, wording, and expected-result style of these examples. Do not copy their content — they show how this project writes test cases, not what to test.`;
   }
 
-  const outlineSection = `${exemplarsSection}\n\nTEST CASE TO GENERATE:\nTitle: "${outline.title}"\nSummary: ${outline.summary}\n\nGenerate a complete test case for the title and summary above. The test case must match that title exactly.`;
+  // Each expand call writes one case and would otherwise see only that one.
+  // Guidance that compares cases ("the main path highest, edge cases lower")
+  // needs the rest of the batch to mean anything.
+  let batchSection = "";
+  if (batch && batch.outlines.length > 0) {
+    const number = batch.index + 1;
+    batchSection = `\n\nALL TEST CASES BEING GENERATED FOR THIS ISSUE (you are writing #${number}):`;
+    batch.outlines.forEach((entry, i) => {
+      batchSection += `\n${i + 1}. ${entry.title}${
+        entry.summary ? ` — ${entry.summary}` : ""
+      }`;
+    });
+    batchSection += `\n\nUse this list to judge where this case sits among the others when a field's guidance compares cases. Write only case #${number}.`;
+  }
+
+  const outlineSection = `${exemplarsSection}${batchSection}\n\nTEST CASE TO GENERATE:\nTitle: "${outline.title}"\nSummary: ${outline.summary}\n\nGenerate a complete test case for the title and summary above. The test case must match that title exactly.`;
 
   // Ground each expanded case in the same issue context the outline saw:
   // source comments + one-hop linked issues. The enrichment is fetched once
@@ -1565,10 +1788,7 @@ export function buildExpandUserPrompt(
         issue.description || "No description provided"
       )
       .replace("{{ISSUE_STATUS}}", issue.status)
-      .replace(
-        "{{ISSUE_PRIORITY}}",
-        issue.priority ? ` | PRIORITY: ${issue.priority}` : ""
-      )
+      .replace("{{ISSUE_PRIORITY}}", issuePriorityText(issue))
       .replace("{{COMMENTS_SECTION}}", commentsSection)
       .replace("{{LINKED_ISSUES_SECTION}}", linkedIssuesSection)
       .replace(
@@ -1585,7 +1805,7 @@ export function buildExpandUserPrompt(
 ISSUE DETAILS:
 ${issue.description || "No description provided"}
 
-STATUS: ${issue.status}${issue.priority ? ` | PRIORITY: ${issue.priority}` : ""}`;
+STATUS: ${issue.status}${issuePriorityText(issue)}`;
 
   prompt += commentsSection;
   prompt += linkedIssuesSection;
@@ -1719,7 +1939,14 @@ export function parseAndValidateTestCases(
                 name: `Test case for ${issue.title.substring(0, 50)}`,
                 fieldValues: template.fields.reduce(
                   (acc, field) => {
-                    acc[field.name] = field.options?.[0] || "To be determined";
+                    // An option field takes its default or stays empty: the
+                    // first option would look like a deliberate choice.
+                    if (field.options && field.options.length > 0) {
+                      const defaultOption = defaultOptionOf(field);
+                      if (defaultOption) acc[field.name] = defaultOption;
+                    } else {
+                      acc[field.name] = "To be determined";
+                    }
                     return acc;
                   },
                   {} as Record<string, string>
@@ -1845,29 +2072,7 @@ export function parseAndValidateTestCases(
       );
       liftTopLevelFieldValues(tc, template, validatedFieldValues);
 
-      template.fields.forEach((field) => {
-        if (field.options && validatedFieldValues[field.name]) {
-          const fieldValue = validatedFieldValues[field.name];
-
-          if (Array.isArray(fieldValue)) {
-            validatedFieldValues[field.name] = fieldValue.filter((value) =>
-              field.options!.includes(value)
-            );
-          } else if (
-            typeof fieldValue === "string" &&
-            !field.options.includes(fieldValue)
-          ) {
-            const lowerValue = fieldValue.toLowerCase();
-            const mappedOption = field.options.find(
-              (option) =>
-                option.toLowerCase() === lowerValue ||
-                option.toLowerCase().includes(lowerValue) ||
-                lowerValue.includes(option.toLowerCase())
-            );
-            validatedFieldValues[field.name] = mappedOption || field.options[0];
-          }
-        }
-      });
+      normalizeOptionValues(validatedFieldValues, template);
 
       normalizeStepsFieldValue(validatedFieldValues, template, tc.steps);
 
@@ -2189,6 +2394,41 @@ function stripUnknownFieldValues(
 /**
  * Validate and sanitize a single raw test case object against the template.
  */
+/**
+ * Keep only values the template's option fields offer. A single value that
+ * matches no option, not even loosely, becomes the field's default option; a
+ * field without one is left empty, so the reviewer sees a blank and not a
+ * value that looks chosen.
+ */
+function normalizeOptionValues(
+  fieldValues: Record<string, any>,
+  template: TemplateData
+): void {
+  template.fields.forEach((field) => {
+    if (!field.options || !fieldValues[field.name]) return;
+    const fieldValue = fieldValues[field.name];
+    if (Array.isArray(fieldValue)) {
+      fieldValues[field.name] = fieldValue.filter((value) =>
+        field.options!.includes(value)
+      );
+      return;
+    }
+    if (typeof fieldValue !== "string" || field.options.includes(fieldValue)) {
+      return;
+    }
+    const lowerValue = fieldValue.toLowerCase();
+    const replacement =
+      field.options.find(
+        (option) =>
+          option.toLowerCase() === lowerValue ||
+          option.toLowerCase().includes(lowerValue) ||
+          lowerValue.includes(option.toLowerCase())
+      ) ?? defaultOptionOf(field);
+    if (replacement) fieldValues[field.name] = replacement;
+    else delete fieldValues[field.name];
+  });
+}
+
 export function validateTestCase(
   tc: GeneratedTestCase,
   index: number,
@@ -2199,28 +2439,7 @@ export function validateTestCase(
     template
   );
   liftTopLevelFieldValues(tc, template, validatedFieldValues);
-  template.fields.forEach((field) => {
-    if (field.options && validatedFieldValues[field.name]) {
-      const fieldValue = validatedFieldValues[field.name];
-      if (Array.isArray(fieldValue)) {
-        validatedFieldValues[field.name] = fieldValue.filter((value) =>
-          field.options!.includes(value)
-        );
-      } else if (
-        typeof fieldValue === "string" &&
-        !field.options.includes(fieldValue)
-      ) {
-        const lowerValue = fieldValue.toLowerCase();
-        const mappedOption = field.options.find(
-          (option) =>
-            option.toLowerCase() === lowerValue ||
-            option.toLowerCase().includes(lowerValue) ||
-            lowerValue.includes(option.toLowerCase())
-        );
-        validatedFieldValues[field.name] = mappedOption || field.options[0];
-      }
-    }
-  });
+  normalizeOptionValues(validatedFieldValues, template);
 
   normalizeStepsFieldValue(validatedFieldValues, template, tc.steps);
 

@@ -23,6 +23,10 @@
  *   4. The project default: NO_ACCESS denies · GLOBAL_ROLE uses the user's
  *      global role · SPECIFIC_ROLE uses the project's default role.
  *
+ * One area stands apart: ProjectAccessControl. Only a system ADMIN or the
+ * role resolved in steps 2 to 4 grants it; the project-admin authority of
+ * step 1 and of the project's creator does not.
+ *
  * A resolved role with no RolePermission row for the area grants nothing.
  */
 
@@ -52,6 +56,7 @@ export const ALL_AREA_PERMISSIONS: AreaPermissions = {
 interface RoleWithPermissions {
   id: number;
   name: string;
+  isDeleted?: boolean;
   rolePermissions: Array<
     { area: ApplicationArea } & Record<AreaPermissionKey, boolean>
   >;
@@ -82,6 +87,14 @@ export interface EffectiveProjectAccess {
   /** Set when a group grant decided the role, so the reported access type
    *  names the deciding path rather than the project default. */
   groupAccessType: ProjectAccessType | null;
+  /**
+   * The role of every SPECIFIC_ROLE group grant, when that rung decided.
+   * `effectiveRole` is one of them. The ProjectAccessControl area asks all
+   * of them, as `auth().accessControlProjectIds` does.
+   */
+  groupSpecificRoles?: RoleWithPermissions[];
+  /** The project is soft-deleted. */
+  projectDeleted?: boolean;
   projectDefaultAccessType: ProjectAccessType | null;
   /** False when the user or the project row does not exist. */
   resolved: boolean;
@@ -147,6 +160,8 @@ export async function resolveEffectiveProjectAccess(
       effectiveRole: null,
       userAccessType: null,
       groupAccessType: null,
+      groupSpecificRoles: [],
+      projectDeleted: false,
       projectDefaultAccessType: null,
       resolved: false,
     };
@@ -164,6 +179,8 @@ export async function resolveEffectiveProjectAccess(
       effectiveRole: null,
       userAccessType: userProjectPermission?.accessType ?? null,
       groupAccessType: null,
+      groupSpecificRoles: [],
+      projectDeleted: project.isDeleted === true,
       projectDefaultAccessType: project.defaultAccessType,
       resolved: true,
     };
@@ -175,6 +192,7 @@ export async function resolveEffectiveProjectAccess(
   let effectiveRole: RoleWithPermissions | null = null;
   let accessDenied = false;
   let groupAccessType: ProjectAccessType | null = null;
+  let groupSpecificRoles: RoleWithPermissions[] = [];
 
   // 2. The user's own row.
   if (userProjectPermission) {
@@ -215,6 +233,10 @@ export async function resolveEffectiveProjectAccess(
     if (specific) {
       effectiveRole = (specific.role as RoleWithPermissions | null) ?? null;
       groupAccessType = ProjectAccessType.SPECIFIC_ROLE;
+      groupSpecificRoles = groupPermissions
+        .filter((p) => p.accessType === ProjectAccessType.SPECIFIC_ROLE)
+        .map((p) => p.role as RoleWithPermissions | null)
+        .filter((role): role is RoleWithPermissions => role !== null);
     } else if (global) {
       // A group granted GLOBAL_ROLE access carries the member's own global
       // role onto the project.
@@ -264,6 +286,8 @@ export async function resolveEffectiveProjectAccess(
     effectiveRole,
     userAccessType: userProjectPermission?.accessType ?? null,
     groupAccessType,
+    groupSpecificRoles,
+    projectDeleted: project.isDeleted === true,
     projectDefaultAccessType: project.defaultAccessType,
     resolved: true,
   };
@@ -275,9 +299,33 @@ export function areaPermissionsFrom(
   area: ApplicationArea
 ): AreaPermissions {
   if (!resolution.resolved) return NO_AREA_PERMISSIONS;
-  // Project admins hold every bit on every area, the same way the policies'
-  // adminProjectIds clause sits beside each area's own rule.
-  if (resolution.isSystemAdmin || resolution.isProjectAdmin) {
+  if (resolution.isSystemAdmin) return ALL_AREA_PERMISSIONS;
+  // Managing who has access is granted by the role alone, the same way the
+  // policies read `auth().accessControlProjectIds`: project-admin authority
+  // does not carry it.
+  if (area === ApplicationArea.ProjectAccessControl) {
+    if (
+      resolution.accessDenied ||
+      resolution.projectDeleted ||
+      !resolution.effectiveRole
+    ) {
+      return NO_AREA_PERMISSIONS;
+    }
+    // When group grants decided the role, any of them may carry the area;
+    // a soft-deleted role carries nothing.
+    const groupRoles = resolution.groupSpecificRoles ?? [];
+    const roles =
+      groupRoles.length > 0 ? groupRoles : [resolution.effectiveRole];
+    const granted = roles.some(
+      (role) => !role.isDeleted && permissionsForArea(role, area).canAddEdit
+    );
+    return granted
+      ? { canAddEdit: true, canDelete: false, canClose: false }
+      : NO_AREA_PERMISSIONS;
+  }
+  // Project admins hold every bit on every other area, the same way the
+  // policies' adminProjectIds clause sits beside each area's own rule.
+  if (resolution.isProjectAdmin) {
     return ALL_AREA_PERMISSIONS;
   }
   if (resolution.accessDenied || !resolution.effectiveRole) {
@@ -307,6 +355,23 @@ export async function isProjectAdminFor(
 ): Promise<boolean> {
   const resolution = await resolveEffectiveProjectAccess(userId, projectId, db);
   return resolution.isProjectAdmin;
+}
+
+/**
+ * Whether the user may see who has access to the project: its project admins,
+ * and anyone who may change that access (the ProjectAccessControl area).
+ */
+export async function canViewProjectAccess(
+  userId: string,
+  projectId: number,
+  db: AreaPermissionDb = baseDb
+): Promise<boolean> {
+  const resolution = await resolveEffectiveProjectAccess(userId, projectId, db);
+  return (
+    resolution.isProjectAdmin ||
+    areaPermissionsFrom(resolution, ApplicationArea.ProjectAccessControl)
+      .canAddEdit
+  );
 }
 
 /**

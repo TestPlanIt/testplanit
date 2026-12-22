@@ -24,6 +24,7 @@ import type { RawBuilder } from "kysely";
 
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
+import { iterationStatusMatch } from "./iterationStatusFilter";
 import type { MatrixCellCountResult, MatrixFilters } from "./types";
 
 /**
@@ -90,7 +91,7 @@ function buildFilterPredicates(filters: MatrixFilters): RawBuilder<unknown> {
       SELECT 1 FROM "TestRunCaseIteration" iter
       WHERE iter."testRunCaseId" = trc.id
         AND iter."isDeleted" = false
-        AND iter."statusId" = ANY(${filters.statusIds}::int[])
+        AND ${iterationStatusMatch(filters.statusIds)}
     )`);
   }
 

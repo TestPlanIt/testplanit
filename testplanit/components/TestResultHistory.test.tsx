@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- vi.hoisted for mock variables ---
@@ -1005,5 +1006,397 @@ describe("TestResultHistory — collapsing", () => {
     expect(
       window.localStorage.getItem("case-panel-collapsed:test-result-history")
     ).toBe("false");
+  });
+});
+
+describe("TestResultHistory — showing the current run's result", () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  const expander = (displayId: string) =>
+    screen.getByTestId(`expand-result-${displayId}`);
+
+  it("expands the current run's result and brings it into view", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("junit-10")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      expander("manual-1").closest("tr")
+    );
+  });
+
+  it("picks the latest of the run's results", () => {
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: {
+        ...mockTestCase,
+        testRunCases: [
+          {
+            ...mockTestCase.testRunCases[0],
+            results: [
+              mockManualResult,
+              {
+                ...mockManualResult,
+                id: 2,
+                executedAt: new Date("2024-01-16T10:00:00Z").toISOString(),
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-2")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leaves the history alone without a request", () => {
+    renderWithQueryClient(
+      <TestResultHistory {...defaultProps} currentTestRunId={10} />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("leaves the history alone when the run has no result for the case", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={999}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the result on a new request after the reader collapsed it", async () => {
+    const user = userEvent.setup();
+    const queryClient = createTestQueryClient();
+    const history = (request: number) => (
+      <QueryClientProvider client={queryClient}>
+        <TestResultHistory
+          {...defaultProps}
+          currentTestRunId={10}
+          focusCurrentRunResult={request}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(history(1));
+
+    await user.click(expander("manual-1"));
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    scrollIntoView.mockClear();
+
+    rerender(history(2));
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("opens a collapsed card for the request", () => {
+    window.localStorage.setItem(
+      "case-panel-collapsed:test-result-history",
+      "true"
+    );
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(
+      screen.getByTestId("result-history-collapse-toggle")
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps a collapsed card collapsed without a request", () => {
+    window.localStorage.setItem(
+      "case-panel-collapsed:test-result-history",
+      "true"
+    );
+
+    renderWithQueryClient(
+      <TestResultHistory {...defaultProps} currentTestRunId={10} />
+    );
+
+    expect(
+      screen.getByTestId("result-history-collapse-toggle")
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("TestResultHistory — showing one named result", () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    scrollIntoView.mockClear();
+    vi.mocked(toast.error).mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  const expander = (displayId: string) =>
+    screen.getByTestId(`expand-result-${displayId}`);
+
+  const withTwoResultsInTheRun = () =>
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: {
+        ...mockTestCase,
+        testRunCases: [
+          {
+            ...mockTestCase.testRunCases[0],
+            results: [
+              mockManualResult,
+              {
+                ...mockManualResult,
+                id: 2,
+                executedAt: new Date("2024-01-16T10:00:00Z").toISOString(),
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+    });
+
+  it("expands the named result, not the run's latest one", () => {
+    withTwoResultsInTheRun();
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+        focusResultId="manual-1"
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-2")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      expander("manual-1").closest("tr")
+    );
+  });
+
+  it("finds a result of another run, and without a current run", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        focusCurrentRunResult={1}
+        focusResultId="junit-10"
+      />
+    );
+
+    expect(expander("junit-10")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows no other result in place of one that is not in the history", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+        focusResultId="manual-999"
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    expect(expander("junit-10")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("resultLinkNotFound");
+  });
+
+  it("waits for a refetch before reporting a named result as not found", () => {
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: { ...mockTestCase, testRunCases: [] },
+      isLoading: false,
+      isFetching: true,
+    });
+    const client = new QueryClient();
+    const history = () => (
+      <QueryClientProvider client={client}>
+        <TestResultHistory
+          {...defaultProps}
+          currentTestRunId={10}
+          focusCurrentRunResult={1}
+          focusResultId="manual-1"
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(history());
+    expect(toast.error).not.toHaveBeenCalled();
+
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: mockTestCase,
+      isLoading: false,
+      isFetching: false,
+    });
+    rerender(history());
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the run's latest result is asked for and there is none", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={999}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("goes to the run's latest result once the request stops naming one", () => {
+    withTwoResultsInTheRun();
+    const history = (focusResultId: string | null) => (
+      <QueryClientProvider client={createTestQueryClient()}>
+        <TestResultHistory
+          {...defaultProps}
+          currentTestRunId={10}
+          focusCurrentRunResult={1}
+          focusResultId={focusResultId}
+        />
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(history("manual-1"));
+    expect(expander("manual-2")).toHaveAttribute("aria-expanded", "false");
+
+    rerender(history(null));
+    expect(expander("manual-2")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens a collapsed card for a named result", () => {
+    window.localStorage.setItem(
+      "case-panel-collapsed:test-result-history",
+      "true"
+    );
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        focusCurrentRunResult={1}
+        focusResultId="manual-1"
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("TestResultHistory — copying a result's link", () => {
+  const writeText = vi.fn();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
+  });
+
+  it("copies a link that opens a hand-recorded result in its run", async () => {
+    renderWithQueryClient(<TestResultHistory {...defaultProps} />);
+
+    fireEvent.click(screen.getByTestId("copy-result-link-manual-1"));
+
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/en-US/projects/runs/1/10?selectedCase=42&showResult=manual-1`
+    );
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("messages.linkCopied")
+    );
+  });
+
+  it("copies a link that opens an automated result on its case's page", () => {
+    renderWithQueryClient(<TestResultHistory {...defaultProps} />);
+
+    fireEvent.click(screen.getByTestId("copy-result-link-junit-10"));
+
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/en-US/projects/repository/1/42?showResult=junit-10`
+    );
+  });
+
+  it("offers no link for a case with no result yet, or a result in a deleted run", () => {
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: {
+        ...mockTestCase,
+        junitResults: [],
+        testRunCases: [
+          {
+            ...mockTestCase.testRunCases[0],
+            testRun: {
+              ...mockTestCase.testRunCases[0].testRun,
+              isDeleted: true,
+            },
+          },
+          {
+            id: 300,
+            testRun: {
+              ...mockTestCase.testRunCases[0].testRun,
+              id: 20,
+              name: "Pending Run",
+            },
+            results: [],
+          },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQueryClient(<TestResultHistory {...defaultProps} />);
+
+    expect(screen.getByTestId("expand-result-manual-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("copy-result-link-manual-1")).toBeNull();
+    expect(screen.queryByTestId("copy-result-link-pending-300")).toBeNull();
+  });
+
+  it("says so when the link cannot be copied", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    renderWithQueryClient(<TestResultHistory {...defaultProps} />);
+
+    fireEvent.click(screen.getByTestId("copy-result-link-manual-1"));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("messages.copyFailed")
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

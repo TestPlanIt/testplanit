@@ -13,7 +13,6 @@ export interface MultiMetricDataPoint {
   metricName: string; // The name of the metric (e.g., 'Pass Rate')
   value: number;
   formattedValue: string;
-  color?: string;
 }
 
 interface ReportMultiMetricBarChartProps {
@@ -94,18 +93,11 @@ export const ReportMultiMetricBarChart: React.FC<
       .domain([0, d3.max(data, (d) => d.value) as number])
       .range([chartHeight, 0])
       .nice();
-    // Create a color mapping for groups that have specific colors, fallback to default scheme
-    const defaultColorScale = d3
+    // One colour per metric, shared by the bars and the legend. The groups
+    // are named on the X axis.
+    const metricColorScale = d3
       .scaleOrdinal(d3.schemeTableau10)
-      .domain(mainGroups);
-    const groupColorMap = new Map<string, string>();
-
-    // Build a map of group to color from data
-    data.forEach((d) => {
-      if (d.color && !groupColorMap.has(d.group)) {
-        groupColorMap.set(d.group, d.color);
-      }
-    });
+      .domain(subGroups);
 
     const g = svg
       .append("g")
@@ -137,10 +129,7 @@ export const ReportMultiMetricBarChart: React.FC<
       .attr("y", chartHeight) // Start at bottom
       .attr("width", xSubgroupScale.bandwidth())
       .attr("height", 0) // Start with no height
-      .attr(
-        "fill",
-        (d) => groupColorMap.get(d.group) || defaultColorScale(d.group)
-      )
+      .attr("fill", (d) => metricColorScale(d.metricName))
       .style("opacity", 0); // Start invisible
 
     // Add event handlers to bars before animation
@@ -174,9 +163,6 @@ export const ReportMultiMetricBarChart: React.FC<
       .style("opacity", 1);
 
     // Add legend
-    const metricColorScale = d3
-      .scaleOrdinal(d3.schemeTableau10)
-      .domain(subGroups);
     const legend = svg
       .append("g")
       .attr("class", "legend")

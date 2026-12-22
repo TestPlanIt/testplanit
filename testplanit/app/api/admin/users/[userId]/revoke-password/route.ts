@@ -4,8 +4,9 @@ import { captureAuditEvent } from "~/lib/services/auditLog";
 import { invalidateSessionUserCache } from "~/lib/session-cache";
 import { getServerAuthSession } from "~/server/auth";
 import { db } from "~/server/db";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
-export const POST = withAuditContext(
+const handlePOST = withAuditContext(
   async (
     _request: NextRequest,
     context: { params: Promise<{ userId: string }> }
@@ -77,6 +78,12 @@ export const POST = withAuditContext(
       },
     });
 
+    // A passkey stands in for the password at sign-in, so it goes with it:
+    // revoking leaves the account with no credential of its own.
+    const { count: passkeysRemoved } = await db.passkey.deleteMany({
+      where: { userId },
+    });
+
     // Invalidate session cache immediately
     await invalidateSessionUserCache(userId);
 
@@ -87,9 +94,11 @@ export const POST = withAuditContext(
       entityId: userId,
       entityName: targetUser.email ?? undefined,
       userId: session.user.id,
-      metadata: { revokedBy: session.user.id },
+      metadata: { revokedBy: session.user.id, passkeysRemoved },
     });
 
     return NextResponse.json({ success: true });
   }
 );
+
+export const POST = withRequestRouting(handlePOST);

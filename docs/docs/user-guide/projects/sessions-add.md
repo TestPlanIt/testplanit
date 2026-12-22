@@ -59,4 +59,5 @@ Sessions can be duplicated from the session context menu (three-dot menu on the 
 - The Add Session dialog opens pre-populated with the original session's metadata: name (with " - Duplicate" suffix), template, configuration, milestone, state, assigned user, description, mission, tags, issues, and custom field values.
 - The user can modify any field before submitting.
 - **Session results are NOT copied** — the duplicated session starts fresh with no results.
+- **Restricted custom field values are copied only if your role allows it.** Without Add/Edit on **Sessions Restricted Fields**, the duplicate is created without those values, and a message says how many were left out.
 - Multiple configurations can be selected during duplication, creating one session per configuration.

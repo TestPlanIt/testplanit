@@ -6,6 +6,16 @@ const mocks = vi.hoisted(() => ({
   loadReadableDataset: vi.fn(),
   acquireNextRow: vi.fn(),
   emitAcquired: vi.fn(async (..._args: any[]) => undefined),
+  sensitiveColumnsByDataSet: vi.fn(),
+  userCanReadSensitiveInProject: vi.fn(),
+}));
+
+vi.mock("~/lib/services/sensitiveColumns", () => ({
+  sensitiveColumnsByDataSet: mocks.sensitiveColumnsByDataSet,
+}));
+
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: mocks.userCanReadSensitiveInProject,
 }));
 
 vi.mock("~/lib/services/datasetLease", () => ({
@@ -56,6 +66,65 @@ describe("POST /api/datasets/[dataSetId]/rows/acquire", () => {
     vi.clearAllMocks();
     mocks.resolveLeaseApiUser.mockResolvedValue(okUser);
     mocks.loadReadableDataset.mockResolvedValue({ id: 3, projectId: 42 });
+    mocks.sensitiveColumnsByDataSet.mockResolvedValue(
+      new Map([[3, new Set()]])
+    );
+    mocks.userCanReadSensitiveInProject.mockResolvedValue(false);
+  });
+
+  describe("a dataset with sensitive columns", () => {
+    beforeEach(() => {
+      mocks.sensitiveColumnsByDataSet.mockResolvedValue(
+        new Map([[3, new Set(["password"])]])
+      );
+      mocks.acquireNextRow.mockResolvedValue({
+        id: 9,
+        rowIndex: 0,
+        label: "row-0",
+        valuesJson: { user: "alice", password: "s3cret" },
+        leasedById: "user-1",
+        leasedAt: new Date(),
+        leaseExpiresAt: null,
+        leaseToken: "lease_fixed",
+      });
+    });
+
+    it("refuses a caller without Read Sensitive, and takes no row from the pool", async () => {
+      const res = await POST(...buildReq("3"));
+
+      expect(res.status).toBe(403);
+      const text = await res.text();
+      expect(JSON.parse(text).code).toBe("SENSITIVE_VALUES_NOT_PERMITTED");
+      expect(text).not.toContain("s3cret");
+      expect(mocks.userCanReadSensitiveInProject).toHaveBeenCalledWith({
+        userId: "user-1",
+        projectId: 42,
+        area: "TestCaseRestrictedFields",
+      });
+      expect(mocks.acquireNextRow).not.toHaveBeenCalled();
+      expect(mocks.emitAcquired).not.toHaveBeenCalled();
+    });
+
+    it("leases the row, with its values, to a caller who has it", async () => {
+      mocks.userCanReadSensitiveInProject.mockResolvedValue(true);
+
+      const res = await POST(...buildReq("3"));
+
+      expect(res.status).toBe(200);
+      expect((await res.json()).row.valuesJson).toEqual({
+        user: "alice",
+        password: "s3cret",
+      });
+    });
+  });
+
+  it("does not ask about Read Sensitive for a dataset without sensitive columns", async () => {
+    mocks.acquireNextRow.mockResolvedValue(null);
+
+    const res = await POST(...buildReq("3"));
+
+    expect(res.status).toBe(200);
+    expect(mocks.userCanReadSensitiveInProject).not.toHaveBeenCalled();
   });
 
   it("400 on a non-numeric dataset id", async () => {

@@ -43,3 +43,27 @@ export const tableStyles = {
   /** Resting fill for a nested/detail sub-row, plus its hover state. */
   rowSurfaceNested: "table-row-surface-nested table-row-surface-nested-hover",
 } as const;
+
+/** A compact icon button in an actions cell: `h-auto px-2 py-1` around a 16px icon. */
+const ACTION_BUTTON_PX = 32;
+/** The `gap-1` between the buttons of an actions cell. */
+const ACTION_BUTTON_GAP_PX = 4;
+/** The `px-3` the virtualized engine puts on each side of a cell (the paged engine uses less). */
+const ACTION_CELL_PADDING_PX = 12;
+
+/**
+ * Width of an actions column that shows up to `buttons` icon buttons side by
+ * side. Both engines give a column exactly its `size` and clip what does not
+ * fit, so a narrower column cuts into the first button. Pass `buttonWidth` for
+ * buttons that are not the compact kind (`size="icon"` ones are 36px).
+ */
+export function actionsColumnSize(
+  buttons: number,
+  buttonWidth: number = ACTION_BUTTON_PX
+): number {
+  return (
+    buttons * buttonWidth +
+    Math.max(buttons - 1, 0) * ACTION_BUTTON_GAP_PX +
+    2 * ACTION_CELL_PADDING_PX
+  );
+}

@@ -21,7 +21,8 @@ const SCOPED_NUMBER_RE = /(?<![\w/])((?:[\w.-]+\/)+[\w.-]+)#(\d{1,9})\b/g;
 /** #12 on its own, or AB#12 (Azure DevOps). */
 const HASH_NUMBER_RE = /(?<![\w/#])(?:AB)?#(\d{1,9})\b/g;
 /** Issue URLs pasted into a message. */
-const URL_NUMBER_RE = /\/(?:issues|work_items|_workitems\/edit)\/(\d{1,9})\b/g;
+const URL_NUMBER_RE =
+  /\/(?:issues|work_items|work_packages|_workitems\/edit)\/(\d{1,9})\b/g;
 
 export const MAX_TOKENS_PER_MESSAGE = 20;
 export const MAX_EXACT_FORMS = 200;
@@ -309,7 +310,8 @@ export function importableIssueKeys(
   const kind = (provider ?? "").toUpperCase();
   for (const token of tokens) {
     if (token.number === undefined) {
-      if (kind === "JIRA") out.add(token.exact[0]);
+      // OpenProject shows PROJ-12 when project-based ids are on.
+      if (kind === "JIRA" || kind === "OPENPROJECT") out.add(token.exact[0]);
       continue;
     }
     const scoped = token.exact.find((form) => /\/.*#\d+$/.test(form));
@@ -317,6 +319,7 @@ export function importableIssueKeys(
       case "GITHUB":
       case "REDMINE":
       case "MANTISBT":
+      case "OPENPROJECT":
         out.add(`#${token.number}`);
         break;
       case "GITLAB":

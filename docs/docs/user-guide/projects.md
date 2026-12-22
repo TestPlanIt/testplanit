@@ -11,108 +11,110 @@ To access this page, enter the Administration area and select **Projects** from 
 
 ## Viewing Projects
 
-The main view displays a table of all existing projects in the system. The table includes the following columns:
+The main view displays a table of all existing projects in the system. It shows these columns to begin with:
 
-- **Name:** The unique name of the project.
-- **Members:** A list or count of users assigned to the project.
-- **Groups:** The groups with access to the project.
-- **Milestone Types:** Associated types of milestones used within the project.
-- **Milestones:** A list or count of milestones defined for the project.
-- **Issue Tracker:** The issue integration assigned to the project.
-- **Code Repo:** The code repository connected to the project.
-- **Default LLM:** The default AI model assigned to the project.
-- **Created:** The date and time the project was created.
-- **Completed:** Indicates if the project is marked as complete (e.g., a checkbox or status label).
-- **Completed On:** The date and time the project was marked as complete.
-- **Created By:** The user who originally created the project.
+- **Name:** The project's name, with its description underneath.
+- **Default Project Access:** What every user gets without being added to the project: **User's Global Role**, **No Access**, or the name of a specific role.
+- **Members:** The users with access to the project.
+- **Issue Tracker:** The issue tracker assigned to the project. Rest the pointer on its icon to see the tracker's type.
+- **Default AI Model:** The project's own AI model (rest the pointer on its icon to see the provider), **System Default** for a project that uses the system default model, or **Disabled** when AI features are switched off for the project.
+- **Completed:** A switch that marks the project as complete.
 - **Actions:** Buttons to edit or delete the project.
+
+Use the **Columns** button to show more:
+
+- **Groups:** The groups given access to the project.
+- **Test Cases**, **Test Runs** and **Sessions:** How many of each the project holds. Click a count to list them.
+- **Milestone Types** and **Milestones:** The milestone types and milestones of the project.
+- **Code Repo:** The code repository connected to the project.
+- **Features:** One icon for each feature switched on for the project: Requirements, Reviews, Failure Patterns, Risk Scoring, QuickScript and Impact Analysis. Rest the pointer on an icon to see its name.
+- **Completed On:** The date the project was marked as complete.
+- **Created** and **Created By:** When the project was created, and by whom.
+
+Your choice of columns is remembered in your browser.
 
 You can usually sort the table by clicking on column headers and may use a search or filter bar (if available) to find specific projects.
 
 ## Creating a New Project
 
-The Create Project Wizard guides you through the process of setting up a new project with all necessary configurations.
+Click the **Add Project** button (with a plus icon) to open the **Create New Project** dialog.
 
-### Starting the Wizard
+The dialog lists seven sections down its left side. Each section shows a one-line summary of its current choice, so you can see what the project will start with without opening it. Only the project name is required: every other section already has a default, and **Create Project** is available as soon as the name is valid. Open the sections in any order, or move through them with **Previous** and **Next**. Everything set here can be changed later in the project's settings.
 
-1. Click the "Add Project" button (with a plus icon).
-2. The Create Project Wizard will open, guiding you through multiple steps.
+### Details
 
-### Step 1: Basic Information
+- **Name:** A unique name for the project (required).
+- **Project code:** Shown when [record keys](./record-keys.md) are enabled. A short code used in the keys of the project's records. The dialog offers a suggested code based on the name, and tells you if a code is already used by another project.
+- **Description:** (Optional) A note about the project's purpose.
+- **Icon:** (Optional) An image shown next to the project name throughout the application.
+- **Completed:** Mark the project as finished and set the date it was completed. New projects are active unless you turn this on.
 
-Enter the fundamental details for your project:
+### Templates
 
-- **Project Name:** A unique and descriptive name for the new project (required).
-- **Description:** (Optional) A brief description or note about the project's purpose.
-- **Project Icon:** (Optional) Select an icon to visually identify the project. You can:
-  - Choose from predefined icons
-  - Upload a custom image (PNG, JPG, or GIF)
-  - The icon will appear next to the project name throughout the application
+- **Default Template:** The template new test cases and sessions in the project start with. Keep **Use System Default**, or pick a template (picking one also adds it to the project). You can change it later under **Settings → Advanced → [Default template](./projects/settings/advanced.md#default-template)**.
+- **Templates:** Tick the templates the project can use. The system default template is always included. Rest the pointer on a template's field count to see its fields.
 
-### Step 2: Project Settings
+### Workflows
 
-Configure the project's operational settings:
+Every workflow state, status and milestone type is selected to begin with. Clear the ones the project does not need.
 
-- **Project Status:**
-  - **Active:** The project is currently in progress (default).
-  - **Completed:** Mark the project as finished. When selected, you'll need to provide a completion date.
-- **Completion Date:** (Only visible when project is marked as completed) The date when the project was finished.
+- **Case, run and session workflow states:** The states available to test cases, test runs and sessions. Each group's default state is marked **Default** and cannot be cleared.
+- **Statuses:** The result statuses available in the project. At least one is required.
+- **Milestone Types:** The types of milestone that can be created in the project.
+- **Configurations:** (Optional) Search for and select the [Configurations](./configurations.md) available in the project's run, session and search pickers. New projects start with none.
 
-### Step 3: Access Control
+### Integrations
 
-Set up who can access the project and with what permissions:
+- **Issue Trackers:** (Optional) The issue tracker the project uses. A project uses one tracker. Rest the pointer on a tracker's icon to see its type.
+- **AI Models:**
+  - **AI features:** Turns AI on or off for the whole project. See [AI Models](./projects/settings/ai-models.md#ai-features).
+  - **Default AI Model:** **Use System Default**, or one specific model.
+  - **Prompt Configuration:** **Use System Default**, or one specific [prompt configuration](./prompt-configurations.md).
 
-- **Default Project Access:** Choose the baseline access for every user:
+### Rules
+
+Rules for reviews, test runs and results. They are all off, or follow the system policy, unless you change them. Each one is described under [Advanced Settings](#advanced-settings).
+
+- **Reviews:** The review workflow, and how long a reviewer can undo a decision.
+- **Test runs:** Excluding draft cases, locking a run's composition once execution starts, enforcing test case dependencies, and cleaning up abandoned automated runs.
+- **Results:** Requiring a justification when a result flips, requiring a linked issue on failure (available once an issue tracker is chosen under **Integrations**), and how long a result stays editable.
+
+### Features
+
+- **Requirements:** Off to begin with.
+- **[Failure Patterns](./failure-patterns.md):** On to begin with, with AI root cause suggestions and automatic quarantine release. Root cause suggestions need **AI features** to be on under **Integrations**.
+- **[Risk Scoring](./risk-scores.md):** On to begin with.
+- **[QuickScript](./llm-quickscript.md):** On to begin with. Optionally choose which export templates the project offers and which one is the default; leave both alone to offer every template.
+
+### Access
+
+- **Default Project Access:** The baseline access for every user:
   - **Use Global Role** (default): Every user can access the project, with the permissions of their own global role.
   - **No Access:** Only users and groups you add to the project can access it.
   - **A specific role** (for example, _Tester_): Every user can access the project, with that role's permissions.
-- **User-Specific Permissions:** (Optional) Override default access for individual users.
-- **Group Permissions:** (Optional) Set permissions for user groups.
+- **Users:** (Optional) Give individual users access that differs from the default. The project's creator is listed to begin with.
+- **Groups:** (Optional) Give a group access that differs from the default.
 
 :::warning New projects are visible to everyone by default
 Unless you change **Default Project Access**, a new project uses **Use Global Role**, so every user who can sign in can open it. Choosing a specific role does not restrict the project either. To limit a project to certain people, set **Default Project Access** to **No Access** and add those users or groups. See [Restricted Project (Team-Only Access)](#restricted-project-team-only-access).
-:::
-
-### Step 4: Templates & Workflows
-
-Select the templates and workflows to use with this project:
-
-- **Test Case Template:** Choose the templates that define the structure of test cases. The system default template is always included. Use **Default Template** to pick the template new test cases and sessions in the project start with (choosing one also adds it to the project), or keep **Use System Default**; you can change it later under **Settings → Advanced → [Default template](./projects/settings/advanced.md#default-template)**.
-- **Workflows:** Select which workflows will be available for test execution.
-- **Milestone Types:** Choose the types of milestones that can be created in this project.
-- **Statuses:** Select which test statuses will be available.
-- **Configurations:** (Optional) Tick the [Configurations](./configurations.md) you want available in this project's run, session, and search pickers. New projects start with no Configurations and opt in to the ones they need; you can add or remove assignments later from the Configurations admin page.
-
-### Step 5: Review & Create
-
-Review all your selections before creating the project:
-
-- A summary of all configured settings is displayed.
-- You can go back to any previous step to make changes.
-- Click "Create Project" to finalize the project creation.
-
-:::info Default Associations
-If you skip configuring certain items, the project will automatically be associated with:
-
-- The **default** Test Case Template.
-- All **default** Workflows.
-- The **default** Milestone Type.
-- All **active** Statuses.
-
-These associations can be modified later by visiting the specific administration pages for Templates & Fields, Workflows, Statuses and Milestone Types respectively.
 :::
 
 ## Editing an Existing Project
 
 1. Locate the project you wish to modify in the table.
 2. Click the **Edit** button in the corresponding row.
-3. The **Edit Project** dialog opens with three tabs, pre-filled with the project's current settings:
-   - **Details:** Change the **Icon**, **Name**, **Description**, **Default Project Access**, and **Completed** status (with its **Date**).
-   - **Users:** Add users to the project and set each user's project access.
-   - **Groups:** Set the project access for each group.
-4. Click **Save** to apply the changes.
+3. The **Edit Project** dialog opens with the same seven sections as the **Create New Project** dialog, each filled with the project's current settings and showing a one-line summary of its current choice. Open the sections in any order, or move through them with **Previous** and **Next**. See [Creating a New Project](#creating-a-new-project) for what each section holds.
+4. Click **Save** to apply the changes. Nothing is saved before that, and only what you changed is written. When something still needs an answer, **Save** opens that section and says what.
 
-See [Setting Up Access Control](#setting-up-access-control) for how the three tabs work together.
+When editing a project:
+
+- **Templates, workflow states, statuses, milestone types and configurations:** Clearing one removes it from what the project offers. Records that already use it are not changed. The last template, workflow state or status cannot be cleared.
+- **Items no longer offered:** A template, workflow state, status or export template that was switched off or deleted after it was added to the project is not listed, and saving leaves it as it is.
+- **Issue Trackers:** Choosing a different tracker, or **None**, disconnects the issues linked through the current tracker (the issues themselves are kept) and removes an inbound webhook configured for it. The dialog lists what will happen under the picker before you save.
+
+The same settings can also be changed from the project's own **Settings** pages.
+
+See [Setting Up Access Control](#setting-up-access-control) for how the default access, users and groups work together.
 
 ## Deleting a Project
 
@@ -135,8 +137,8 @@ Every new project starts with **Default Project Access** set to **Use Global Rol
 Adding users or groups to such a project does **not** hide it from anyone else. To restrict a project:
 
 1. Go to **Administration > Projects** and click **Edit** on the project.
-2. On the **Details** tab, set **Default Project Access** to **No Access**.
-3. On the **Users** tab, add the users who should have access, and/or on the **Groups** tab, give the right groups access.
+2. Open the **Access** section and set **Default Project Access** to **No Access**.
+3. Under **Users**, add the users who should have access, and/or under **Groups**, give the right groups access.
 4. Click **Save**.
 
 System administrators (access level `ADMIN`) can always access every project.
@@ -152,7 +154,7 @@ Every project has a default access type that applies to all users unless overrid
 
 - **`SPECIFIC_ROLE`** (shown as the name of a role, such as _Tester_): **Every user with site access can access this project**, with the permissions of the selected role instead of their own global role. Users and groups you add to the project can be given a different role. This setting controls _what_ people can do in the project, not _who_ can see it.
 
-- **`NO_ACCESS`** (shown as **No Access**): **Nobody gets access by default.** Only the project creator, users added on the **Users** tab, members of groups given access on the **Groups** tab, and system administrators can access the project. **This is the only default that restricts who can see a project.**
+- **`NO_ACCESS`** (shown as **No Access**): **Nobody gets access by default.** Only the project creator, users added under **Users**, members of groups given access under **Groups**, and system administrators can access the project. **This is the only default that restricts who can see a project.**
 
 :::tip Choosing a default
 
@@ -176,9 +178,10 @@ Individual users can have explicit permissions that override project defaults:
 Groups can have permissions that apply to all their members:
 
 - **`PROJECT_DEFAULT`**: Inherit from project's default settings
-- **`NO_ACCESS`**: The group grants nothing on this project. It does not block access members get from the project default or another group — to deny a person, set **No Access** on the user
 - **`GLOBAL_ROLE`** (shown as **User's Global Role**): Each member uses their own global role in this project
 - **`SPECIFIC_ROLE`**: All group members get a specific role
+
+A group only grants access. It does not block access members get from the project default or another group — to deny a person, set **No Access** on the user. A group that already shows **No Access** grants nothing on the project, the same as **Project Default**; the option is listed only for such a group.
 
 ### Access Resolution Order
 
@@ -194,22 +197,22 @@ The system evaluates access in this priority order:
 
 ### Setting Up Access Control
 
-When creating or editing a project, you can configure access control through three tabs:
+When creating or editing a project, you configure access control in the dialog's **Access** section, which has three parts:
 
-#### Details Tab
+#### Default Project Access
 
-- Set the **Default Project Access** which determines the baseline permission for all users
+- Determines the baseline permission for all users
 - Choose **No Access**, **Use Global Role**, or a role from the dropdown
-- Only **No Access** keeps the project hidden from users who are not added on the **Users** or **Groups** tab
+- Only **No Access** keeps the project hidden from users who are not added under **Users** or **Groups**
 
-#### Users Tab
+#### Users
 
 - View all system users and their current access settings
 - Override default permissions for specific users
 - Assign users directly to the project
 - Each user shows their effective access based on the combination of project defaults and user-specific overrides
 
-#### Groups Tab
+#### Groups
 
 - Configure permissions for entire groups
 - All members of a group inherit the group's permission settings
@@ -234,9 +237,9 @@ Set `Default Project Access` to **No Access**, then add the people who need acce
 **Steps:**
 
 1. Go to **Administration > Projects** and click **Edit** on the project.
-2. On the **Details** tab, set **Default Project Access** to **No Access**.
-3. On the **Users** tab, use **Add User** to add each person, and choose their project access (their global role or a specific role).
-4. On the **Groups** tab, set the project access for each group whose members should have access.
+2. Open the **Access** section and set **Default Project Access** to **No Access**.
+3. Under **Users**, use **Add User** to add each person, and choose their project access (their global role or a specific role).
+4. Under **Groups**, set the project access for each group whose members should have access.
 5. Click **Save**.
 
 **Key points:**

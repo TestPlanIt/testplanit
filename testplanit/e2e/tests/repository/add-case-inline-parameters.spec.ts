@@ -295,6 +295,75 @@ test.describe("Add Case — Inline Parameters & Dataset", () => {
     });
   });
 
+  test("A SELECT gets its values in the Sheet, and a name loses the spaces around it", async ({
+    api,
+    page,
+  }) => {
+    const { projectId, folderId } = await setupProjectAndFolder(api);
+    const caseName = `Inline Select ${Date.now()}`;
+    const dialog = page.getByTestId("add-case-dialog");
+    await repositoryPage.goto(projectId);
+    await repositoryPage.selectFolder(folderId);
+    await clickOverflowAction(
+      page,
+      "add-case-button",
+      "repository-actions-menu"
+    );
+    await dialog.getByTestId("case-name-input").fill(caseName);
+    await dialog
+      .getByRole("button", { name: /^configure parameters$/i })
+      .first()
+      .click();
+    await page.getByTestId("addcase-inline-dataset-add-parameter").click();
+    await page
+      .getByTestId("addcase-inline-dataset-parameter-name-0")
+      .fill(" browser ");
+    await page.getByTestId("addcase-inline-dataset-parameter-type-0").click();
+    await page.getByRole("option", { name: "SELECT" }).click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+
+    // Without values the case is not saved, and the Sheet opens again.
+    const allowed = page.getByTestId(
+      "addcase-inline-dataset-parameter-values-0"
+    );
+    await page.keyboard.press("Escape");
+    await expect(allowed).toBeHidden();
+    await page.getByTestId("case-submit-button").click();
+    await expect(allowed).toBeVisible();
+    expect(await findCaseIdByName(api, folderId, caseName)).toBeNull();
+
+    await allowed.fill("Chrome\nFirefox");
+    await page.getByTestId("addcase-inline-dataset-add-row").click();
+    await page.getByTestId("addcase-inline-dataset-row-0-col-0").click();
+    await page.getByRole("option", { name: "Firefox" }).click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(allowed).toBeHidden();
+    await page.getByTestId("case-submit-button").click();
+    await expect(dialog).not.toBeVisible({ timeout: 15000 });
+
+    const caseId = await findCaseIdByName(api, folderId, caseName);
+    const db = createRawDbClient();
+    try {
+      const [parameter] = await db.testCaseParameter.findMany({
+        where: { testCaseId: caseId! },
+      });
+      expect(parameter).toMatchObject({
+        name: "browser",
+        type: "SELECT",
+        allowedValuesJson: ["Chrome", "Firefox"],
+      });
+      const rows = await db.dataSetRow.findMany({
+        where: { dataSet: { ownerCaseId: caseId! } },
+      });
+      expect(rows.map((row) => row.valuesJson)).toEqual([
+        { browser: "Firefox" },
+      ]);
+    } finally {
+      await db.$disconnect();
+    }
+  });
+
   test("A parameter can be referenced in a step before the case is saved, and a run shows its value (#902)", async ({
     api,
     page,

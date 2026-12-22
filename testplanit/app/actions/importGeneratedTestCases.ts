@@ -3,6 +3,8 @@
 import { ApplicationArea } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 import {
   persistGeneratedTestCases,
   type ImportInput,
@@ -41,6 +43,22 @@ async function callerMayImport(
       userId,
       projectId,
       ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
+  ) {
+    return false;
+  }
+  // Data rows sent with a new case become a dataset, which takes the
+  // Datasets permission like any other dataset.
+  const createsDataset = (input.testCases ?? []).some(
+    (testCase) => (testCase.datasetRows?.length ?? 0) > 0
+  );
+  if (
+    createsDataset &&
+    !(await userHasAreaPermission(
+      userId,
+      projectId,
+      ApplicationArea.Datasets,
       "canAddEdit"
     ))
   ) {
@@ -94,6 +112,25 @@ export async function importGeneratedTestCases(
     };
   }
 
+  // Tags named on the cases are created as needed, which takes its own
+  // permission; without it only existing tags are used.
+  const mayCreateTags = await userMayCreateTags(session.user.id);
+  // Linking an issue to the cases, or creating one for them, takes Add/Edit
+  // on Issues; without it the cases are created unlinked.
+  const mayEditIssues = await userMayEditIssues(
+    session.user.id,
+    input.projectId
+  );
+
+  // A restricted field takes Add/Edit on Test Case Restricted Fields; without
+  // it such a field keeps the value a new case starts with.
+  const canEditRestrictedFields = await userHasAreaPermission(
+    session.user.id,
+    input.projectId,
+    ApplicationArea.TestCaseRestrictedFields,
+    "canAddEdit"
+  );
+
   // Establish the audit actor frame so trigger-based CDC records who imported.
   // The service mutates through the hooked client; injectAuditGuc reads the
   // actor from this ALS frame, which survives into the $extends hook tx.
@@ -108,6 +145,9 @@ export async function importGeneratedTestCases(
         userId: session.user.id,
         userName: session.user.name || "Unknown User",
         access: session.user.access ?? null,
+        mayCreateTags,
+        mayEditIssues,
+        canEditRestrictedFields,
       })
   );
 }

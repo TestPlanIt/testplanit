@@ -169,6 +169,39 @@ describe("forecastService — soft-deleted cases are ignored", () => {
       });
     });
 
+    it("counts a case holding the Untested status and leaves out a case with a result", async () => {
+      trcFindMany.mockResolvedValue([
+        { repositoryCaseId: 1, status: null },
+        { repositoryCaseId: 2, status: { systemName: "untested" } },
+        { repositoryCaseId: 3, status: { systemName: "passed" } },
+      ]);
+      repoFindMany.mockResolvedValue([
+        { forecastManual: 100, forecastAutomated: null },
+        { forecastManual: 40, forecastAutomated: null },
+      ]);
+      runsFindUnique.mockResolvedValue({
+        forecastManual: null,
+        forecastAutomated: null,
+      });
+      runsUpdate.mockResolvedValue({});
+
+      await updateTestRunForecast(7, {
+        alreadyRefreshedCaseIds: new Set([1, 2, 3]),
+      });
+
+      const sumCall = repoFindMany.mock.calls.find(
+        (c) => c[0]?.select?.forecastManual && !c[0]?.select?.id
+      );
+      expect(sumCall?.[0].where).toEqual({
+        id: { in: [1, 2] },
+        isDeleted: false,
+      });
+      expect(runsUpdate).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: { forecastManual: 140, forecastAutomated: null },
+      });
+    });
+
     // The memberships are read a second time once a case forecast has been
     // refreshed. That read used to drop the filter, so the cases removed from
     // the run came back into its total.

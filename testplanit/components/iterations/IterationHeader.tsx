@@ -38,6 +38,8 @@ export interface IterationHeaderProps {
   isRunCompleted: boolean;
   /** Add/Edit on Test Run Results; skip and reset record results. */
   canRecordResults: boolean;
+  /** Resetting removes results, which takes Delete as well. */
+  canResetResults: boolean;
   /** Move to the iteration before this one. Omit to disable the button. */
   onPrevIteration?: () => void;
   /** Move to the iteration after this one. Omit to disable the button. */
@@ -56,6 +58,7 @@ export function IterationHeader({
   hasResult,
   isRunCompleted,
   canRecordResults,
+  canResetResults,
   onPrevIteration,
   onNextIteration,
   onMenuAction,
@@ -67,7 +70,7 @@ export function IterationHeader({
 
   return (
     <header
-      className="flex items-center justify-between gap-4 ps-4 pe-12 py-3 border-b bg-muted/30"
+      className="flex items-center justify-between gap-4 border-b bg-muted/30 py-3 ps-4 pe-12"
       data-testid="iteration-header"
     >
       <TooltipProvider>
@@ -112,7 +115,7 @@ export function IterationHeader({
           </Tooltip>
         </div>
       </TooltipProvider>
-      <div className="flex items-center gap-3 ms-auto">
+      <div className="ms-auto flex items-center gap-3">
         {status && (
           <span
             className="inline-flex items-center gap-2 text-sm"
@@ -139,7 +142,7 @@ export function IterationHeader({
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               onSelect={() => onMenuAction("override")}
-              disabled={isRunCompleted}
+              disabled={isRunCompleted || !canRecordResults || hasResult}
               data-testid="iteration-header-menu-override-values"
             >
               <Pencil className="me-2 h-4 w-4" />
@@ -158,7 +161,7 @@ export function IterationHeader({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => onMenuAction("reset")}
-                  disabled={isRunCompleted || !canRecordResults}
+                  disabled={isRunCompleted || !canResetResults}
                   className="text-destructive focus:text-destructive-text"
                   data-testid="iteration-header-menu-reset"
                 >

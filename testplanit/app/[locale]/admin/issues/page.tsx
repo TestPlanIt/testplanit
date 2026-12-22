@@ -13,6 +13,11 @@ import {
 } from "~/lib/issues/issueFacetConditions";
 import { useRouter } from "~/lib/navigation";
 
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { IssueListFilters } from "@/components/issues/IssueListFilters";
 import { ColumnSelection } from "@/components/tables/ColumnSelection";
@@ -25,6 +30,7 @@ import { ExtendedIssue, useIssueColumns } from "./columns";
 import { DeleteIssue } from "./DeleteIssue";
 import { EditIssue } from "./EditIssue";
 import { apiFetch } from "~/lib/basePath";
+import { CountsLoadingProvider } from "@/components/tables/CountsLoading";
 
 const PAGE_SIZE = 50;
 
@@ -44,6 +50,9 @@ function IssueList() {
   });
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [statusFilter, setStatusFilter] = useState<IssueFacetValue[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<IssueFacetValue[]>([]);
   const [issueTypeFilter, setIssueTypeFilter] = useState<IssueFacetValue[]>([]);
@@ -346,7 +355,6 @@ function IssueList() {
   );
   const columns = useIssueColumns({
     tCommon,
-    isLoadingCounts,
     onEditIssue: setEditingIssue,
     onDeleteIssue: setDeletingIssue,
   });
@@ -400,32 +408,45 @@ function IssueList() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col grow w-full min-w-[250px]">
-              <div className="flex items-center gap-2 text-muted-foreground w-full flex-wrap">
+            <div className="flex w-full min-w-[250px] grow flex-col">
+              <div
+                ref={filterRowRef}
+                className="flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="issue-filter"
                   placeholder={t("filterPlaceholder")}
                   initialSearchString={searchString}
                   onSearchChange={setSearchString}
-                  className="grow shrink basis-[160px] min-w-[160px] max-w-lg"
+                  className="max-w-lg min-w-[160px] shrink grow basis-[160px]"
                 />
-                <IssueListFilters
-                  statuses={statuses}
-                  priorities={priorities}
-                  issueTypes={issueTypes}
-                  statusFilter={statusFilter}
-                  priorityFilter={priorityFilter}
-                  issueTypeFilter={issueTypeFilter}
-                  onStatusChange={setStatusFilter}
-                  onPriorityChange={setPriorityFilter}
-                  onIssueTypeChange={setIssueTypeFilter}
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    statusFilter.length > 0,
+                    priorityFilter.length > 0,
+                    issueTypeFilter.length > 0,
+                  ]}
                   testIdPrefix="admin-issues"
-                />
+                >
+                  <IssueListFilters
+                    statuses={statuses}
+                    priorities={priorities}
+                    issueTypes={issueTypes}
+                    statusFilter={statusFilter}
+                    priorityFilter={priorityFilter}
+                    issueTypeFilter={issueTypeFilter}
+                    onStatusChange={setStatusFilter}
+                    onPriorityChange={setPriorityFilter}
+                    onIssueTypeChange={setIssueTypeFilter}
+                    testIdPrefix="admin-issues"
+                  />
+                </CollapsibleFilters>
               </div>
             </div>
 
             {mappedIssues.length > 0 && (
-              <p className="text-sm text-muted-foreground shrink-0">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {tGlobal("admin.auditLogs.showing", {
                   loaded: mappedIssues.length.toLocaleString(locale),
                   total: (issuesCount ?? mappedIssues.length).toLocaleString(
@@ -445,25 +466,27 @@ function IssueList() {
             />
           </div>
           <div className="mt-4 w-full">
-            <DataTable
-              virtualized
-              fillViewport
-              columns={columns as any}
-              data={mappedIssues}
-              onSortChange={handleSortChange}
-              onSortColumn={handleSortColumn}
-              onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
-              sortConfig={sortConfig}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-              isLoading={isLoadingIssues || isFetchingNextPage}
-              hasMore={!!hasNextPage}
-              onLoadMore={fetchNextPage}
-              estimateSize={60}
-              resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${sortConfig.column}|${sortConfig.direction}`}
-              testIdPrefix="admin-issues-table"
-              rowTestIdPrefix="admin-issue-row"
-            />
+            <CountsLoadingProvider value={isLoadingCounts}>
+              <DataTable
+                virtualized
+                fillViewport
+                columns={columns as any}
+                data={mappedIssues}
+                onSortChange={handleSortChange}
+                onSortColumn={handleSortColumn}
+                onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
+                sortConfig={sortConfig}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+                isLoading={isLoadingIssues || isFetchingNextPage}
+                hasMore={!!hasNextPage}
+                onLoadMore={fetchNextPage}
+                estimateSize={60}
+                resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${sortConfig.column}|${sortConfig.direction}`}
+                testIdPrefix="admin-issues-table"
+                rowTestIdPrefix="admin-issue-row"
+              />
+            </CountsLoadingProvider>
           </div>
         </CardContent>
       </Card>

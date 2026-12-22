@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { getAutoTagQueue } from "~/lib/queues";
 import { checkAutoTagAccess } from "~/lib/services/autoTagAccess";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const submitSchema = z.object({
   entityIds: z.array(z.number()).min(1),
@@ -13,7 +14,7 @@ const submitSchema = z.object({
   allowNewTags: z.boolean().optional().default(true),
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request", details: parsed.error.flatten() },
+        { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
       );
     }
@@ -74,3 +75,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRequestRouting(handlePOST);

@@ -295,6 +295,7 @@ describe("ClickUpAdapter", () => {
 
       expect(result.createdAt).toEqual(new Date(1700000000000));
       expect(result.updatedAt).toEqual(new Date(1700000100000));
+      expect(result.project).toEqual({ id: "901234567", key: "901234567" });
       expect(result.status).toBe("in progress");
       expect(result.priority).toBe("high");
       expect(result.assignee).toEqual({

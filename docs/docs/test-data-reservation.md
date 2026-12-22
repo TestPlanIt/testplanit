@@ -65,6 +65,8 @@ A successful claim returns the row **including its values** (only the holder tha
 }
 ```
 
+A dataset that has sensitive columns can only be leased by a caller whose role in the dataset's project has **Read Sensitive** on **Test Case Restricted Fields**, or by a system administrator. Any other caller gets `403` with `"code": "SENSITIVE_VALUES_NOT_PERMITTED"`, and no row is taken from the pool. A dataset without sensitive columns can be leased by any project member.
+
 When every row is currently leased, the pool is **exhausted** — the response is `200` so a poller can simply back off and retry:
 
 ```json

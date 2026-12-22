@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 import type { EntityContent, EntityType } from "./types";
 
 /**
@@ -33,6 +34,9 @@ export function extractTiptapText(json: unknown): string {
   if (node.type === "text" && typeof node.text === "string") {
     return node.text;
   }
+
+  const reference = parameterReferenceText(node);
+  if (reference !== null) return reference;
 
   // Recurse into content array
   if (Array.isArray(node.content)) {

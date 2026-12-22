@@ -8,6 +8,7 @@ import {
   type QuickScriptGenerationInput,
 } from "~/lib/services/quickscript-generation";
 import { authOptions } from "~/server/auth";
+import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
 
 interface SingleExportBody {
@@ -28,7 +29,7 @@ interface BatchExportBody {
 
 type ExportStreamBody = SingleExportBody | BatchExportBody;
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -139,3 +140,5 @@ export async function POST(req: NextRequest) {
     },
   });
 }
+
+export const POST = withRequestRouting(handlePOST);

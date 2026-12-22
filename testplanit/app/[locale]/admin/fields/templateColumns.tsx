@@ -3,8 +3,10 @@ import { ProjectListDisplay } from "@/components/tables/ProjectListDisplay";
 import { ResultFieldListDisplay } from "@/components/tables/ResultFieldListDisplay";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 import type { Templates } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -22,6 +24,8 @@ export interface ExtendedTemplates extends Templates {
     resultFieldId: number;
     name: string;
   }[];
+  /** The template's own prompt configuration, when it has one. */
+  promptConfig?: { id: string; name: string; isDefault?: boolean } | null;
 }
 
 export const useColumns = (
@@ -81,6 +85,23 @@ export const useColumns = (
         ),
       },
       {
+        id: "promptConfig",
+        accessorFn: (row) => row.promptConfig?.name ?? "",
+        header: tCommon("fields.promptConfig"),
+        enableResizing: true,
+        size: 180,
+        cell: ({ row }) => (
+          <span data-testid="template-prompt-config-name">
+            {row.original.promptConfig ? (
+              <PromptConfigNameDisplay
+                name={row.original.promptConfig.name}
+                isDefault={row.original.promptConfig.isDefault}
+              />
+            ) : null}
+          </span>
+        ),
+      },
+      {
         id: "isEnabled",
         accessorKey: "isEnabled",
         header: tCommon("fields.enabled"),
@@ -127,12 +148,12 @@ export const useColumns = (
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
-          <div className="bg-primary-foreground whitespace-nowrap flex justify-end gap-1">
+          <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button
               variant="ghost"
-              className="px-2 py-1 h-auto"
+              className="h-auto px-2 py-1"
               data-testid="edit-template-button"
               aria-label={tCommon("actions.edit")}
               onClick={() => onEditTemplate?.(row.original)}
@@ -142,7 +163,7 @@ export const useColumns = (
             {row.original.isDefault ? (
               <Button
                 variant="ghost"
-                className="px-2 py-1 h-auto text-muted-foreground cursor-not-allowed"
+                className="h-auto cursor-not-allowed px-2 py-1 text-muted-foreground"
                 disabled
                 aria-label={tCommon("actions.delete")}
               >
@@ -151,7 +172,7 @@ export const useColumns = (
             ) : (
               <Button
                 variant="destructive"
-                className="px-2 py-1 h-auto"
+                className="h-auto px-2 py-1"
                 data-testid="delete-template-button"
                 onClick={() => onDeleteTemplate?.(row.original)}
               >

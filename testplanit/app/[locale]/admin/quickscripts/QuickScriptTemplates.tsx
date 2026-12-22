@@ -213,9 +213,9 @@ export default function QuickScriptTemplates() {
             )}
           </CardHeader>
           <CardContent>
-            <div className="flex flex-wrap items-center gap-3 mb-4">
-              <div className="relative flex-1 min-w-50">
-                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <div className="relative min-w-50 flex-1">
+                <Search className="absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder={t("filterPlaceholder")}
                   value={filterText}
@@ -231,6 +231,7 @@ export default function QuickScriptTemplates() {
                 <SelectTrigger
                   className="w-40"
                   data-testid="quickscript-templates-filter-framework"
+                  aria-label={t("fields.framework")}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -250,6 +251,7 @@ export default function QuickScriptTemplates() {
                 <SelectTrigger
                   className="w-40"
                   data-testid="quickscript-templates-filter-extension"
+                  aria-label={t("fields.fileExtension")}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -268,6 +270,7 @@ export default function QuickScriptTemplates() {
                 <SelectTrigger
                   className="w-40"
                   data-testid="quickscript-templates-filter-language"
+                  aria-label={tCommon("fields.locale")}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -304,7 +307,7 @@ export default function QuickScriptTemplates() {
                 ))}
               </div>
             ) : groupedByCategory.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="py-8 text-center text-sm text-muted-foreground">
                 {t("noResults")}
               </p>
             ) : (
@@ -369,6 +372,7 @@ export default function QuickScriptTemplates() {
                                 <td className="px-4 py-2">{tmpl.language}</td>
                                 <td className="px-4 py-2 text-center">
                                   <Switch
+                                    aria-label={tCommon("fields.enabled")}
                                     checked={tmpl.isEnabled}
                                     onCheckedChange={(checked) =>
                                       handleToggleEnabled(tmpl.id, checked)
@@ -378,6 +382,7 @@ export default function QuickScriptTemplates() {
                                 </td>
                                 <td className="px-4 py-2 text-center">
                                   <Switch
+                                    aria-label={tCommon("fields.default")}
                                     checked={tmpl.isDefault}
                                     disabled={tmpl.isDefault}
                                     onCheckedChange={(checked) =>
@@ -389,28 +394,31 @@ export default function QuickScriptTemplates() {
                                   <div className="flex justify-end gap-1">
                                     <Button
                                       variant="outline"
-                                      className="px-2 py-1 h-auto"
+                                      className="h-auto px-2 py-1"
                                       data-testid="edit-export-template-button"
                                       onClick={() => setEditingTemplate(tmpl)}
+                                      aria-label={tCommon("actions.edit")}
                                     >
                                       <Edit className="h-5 w-5" />
                                     </Button>
                                     {tmpl.isDefault ? (
                                       <Button
                                         variant="ghost"
-                                        className="px-2 py-1 h-auto text-muted-foreground cursor-not-allowed"
+                                        className="h-auto cursor-not-allowed px-2 py-1 text-muted-foreground"
                                         disabled
+                                        aria-label={tCommon("actions.delete")}
                                       >
                                         <Trash className="h-5 w-5" />
                                       </Button>
                                     ) : (
                                       <Button
                                         variant="destructive"
-                                        className="px-2 py-1 h-auto"
+                                        className="h-auto px-2 py-1"
                                         data-testid="delete-export-template-button"
                                         onClick={() =>
                                           setDeletingTemplate(tmpl)
                                         }
+                                        aria-label={tCommon("actions.delete")}
                                       >
                                         <Trash className="h-5 w-5" />
                                       </Button>
@@ -433,7 +441,7 @@ export default function QuickScriptTemplates() {
           open={isAlertDialogOpen}
           onOpenChange={setIsAlertDialogOpen}
         >
-          <AlertDialogContent className="sm:max-w-[425px] lg:max-w-[400px] border-destructive">
+          <AlertDialogContent className="border-destructive sm:max-w-[425px] lg:max-w-[400px]">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center">
                 {t("confirmSetAsDefault")}

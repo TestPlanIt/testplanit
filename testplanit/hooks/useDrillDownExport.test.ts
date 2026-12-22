@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DRILL_DOWN_MAX_PAGE_SIZE } from "~/lib/types/reportDrillDown";
 import { useDrillDownExport } from "./useDrillDownExport";
 
 // --- Hoisted mocks ---
@@ -173,7 +174,10 @@ describe("useDrillDownExport", () => {
 
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(global.URL.createObjectURL).toHaveBeenCalled();
-    expect(global.URL.revokeObjectURL).toHaveBeenCalled();
+    await vi.waitFor(
+      () => expect(global.URL.revokeObjectURL).toHaveBeenCalled(),
+      { timeout: 2000 }
+    );
   });
 
   it("should log audit export after successful export", async () => {
@@ -216,6 +220,14 @@ describe("useDrillDownExport", () => {
     });
 
     expect(global.fetch).toHaveBeenCalledTimes(2);
+    const pages = (global.fetch as any).mock.calls.map((call: any[]) => {
+      const body = JSON.parse(call[1].body);
+      return [body.offset, body.limit];
+    });
+    expect(pages).toEqual([
+      [0, DRILL_DOWN_MAX_PAGE_SIZE],
+      [DRILL_DOWN_MAX_PAGE_SIZE, DRILL_DOWN_MAX_PAGE_SIZE],
+    ]);
   });
 
   it("should transform testResults records to expected CSV columns", async () => {
@@ -277,6 +289,49 @@ describe("useDrillDownExport", () => {
     expect(mockToHumanReadable).toHaveBeenCalledWith(58.5, {
       isSeconds: true,
     });
+  });
+
+  it("exports a result field's results with their value as a number", async () => {
+    global.fetch = buildFetchMock([
+      {
+        resultFieldValue: 0.9,
+        testRunCase: { repositoryCase: { name: "Answer quality" } },
+        testRun: { name: "Eval run" },
+        executedBy: { name: "Alice" },
+        executedAt: "2024-01-15T10:30:00Z",
+      },
+      {
+        resultFieldValue: 0,
+        testRunCase: { repositoryCase: { name: "Refusal" } },
+        testRun: { name: "Eval run" },
+        executedBy: { name: "Alice" },
+        executedAt: "2024-01-15T10:31:00Z",
+      },
+    ]);
+
+    const { result } = renderHook(() =>
+      useDrillDownExport({
+        context: {
+          ...sampleContext,
+          metricId: "resultField_7_avg",
+          resultFieldName: "Judge score",
+        },
+        t: mockT,
+      })
+    );
+
+    await act(async () => {
+      await result.current.exportToCSV();
+    });
+
+    const csvData = (mockUnparse.mock.calls[0] as any[])[0] as Record<
+      string,
+      any
+    >[];
+    expect(csvData).toHaveLength(2);
+    expect(Object.keys(csvData[0])[0]).toBe("Judge score");
+    expect(csvData.map((row) => row["Judge score"])).toEqual([0.9, 0]);
+    expect(csvData[0][mockT("common.fields.testCases")]).toBe("Answer quality");
   });
 
   it("should transform testRuns records with progress metrics", async () => {

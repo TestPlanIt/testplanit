@@ -9,6 +9,7 @@ const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   MANTISBT: "MantisBT",
   BITBUCKET: "Bitbucket",
   CLICKUP: "ClickUp",
+  OPENPROJECT: "OpenProject",
   LINEAR: "Linear",
 };
 

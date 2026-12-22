@@ -8,6 +8,7 @@ const {
   mockIsProjectAdminFor,
   mockTx,
   mockAuditedTransaction,
+  mockQueueUnlinkedIssueReconnect,
 } = vi.hoisted(() => {
   const mockTx = {
     integrationProject: {
@@ -34,8 +35,22 @@ const {
     mockAuditedTransaction: vi.fn(async (fn: (tx: typeof mockTx) => any) =>
       fn(mockTx)
     ),
+    mockQueueUnlinkedIssueReconnect: vi
+      .fn()
+      .mockResolvedValue({ jobId: null, unlinkedIssueCount: 0 }),
   };
 });
+
+const { mockGrantScope, mockEnsureGrant } = vi.hoisted(() => ({
+  mockGrantScope: vi.fn(),
+  mockEnsureGrant: vi.fn(),
+}));
+// The rules are the real ones; only the two that read the database are stubbed.
+vi.mock("~/lib/services/connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/connectionGrants")>()),
+  integrationGrantScope: mockGrantScope,
+  ensureIntegrationGrant: mockEnsureGrant,
+}));
 
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: mockGetServerAuthSession,
@@ -55,6 +70,9 @@ vi.mock("~/lib/db", () => ({
 }));
 vi.mock("~/lib/services/areaPermission", () => ({
   isProjectAdminFor: mockIsProjectAdminFor,
+}));
+vi.mock("~/lib/integrations/services/SyncService", () => ({
+  syncService: { queueUnlinkedIssueReconnect: mockQueueUnlinkedIssueReconnect },
 }));
 
 import {
@@ -132,6 +150,7 @@ describe("removeIntegrationProjectMapping — default hand-over", () => {
 
 describe("project integration actions — who may manage them", () => {
   beforeEach(() => {
+    mockGrantScope.mockResolvedValue({ granted: true, externalProjects: [] });
     vi.clearAllMocks();
     mockGetServerAuthSession.mockResolvedValue({
       user: { id: "member", access: "USER" },
@@ -205,6 +224,91 @@ describe("project integration actions — who may manage them", () => {
 
     expect(mockIsProjectAdminFor).toHaveBeenCalledWith("member", 12);
     expect(mockTx.projectIntegration.delete).not.toHaveBeenCalled();
+  });
+
+  it("queues a check of the project's unlinked issues after assigning, and reports how many", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    mockQueueUnlinkedIssueReconnect.mockResolvedValueOnce({
+      jobId: "job-1",
+      unlinkedIssueCount: 5,
+    });
+
+    const result = await switchProjectIntegration({
+      projectId: 9,
+      integrationId: 3,
+    });
+
+    expect(result).toMatchObject({ success: true, unlinkedIssueCount: 5 });
+    expect(mockQueueUnlinkedIssueReconnect).toHaveBeenCalledWith(
+      "admin",
+      3,
+      9,
+      expect.objectContaining({ dbClient: expect.anything() })
+    );
+  });
+
+  it("still assigns the integration when the check cannot be queued", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    mockQueueUnlinkedIssueReconnect.mockRejectedValueOnce(
+      new Error("no queue")
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await switchProjectIntegration({
+      projectId: 9,
+      integrationId: 3,
+    });
+
+    expect(result).toMatchObject({ success: true, unlinkedIssueCount: 0 });
+    logged.mockRestore();
+  });
+
+  it("refuses a project that is not on a limited integration's list, before anything changes", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
+    mockIsProjectAdminFor.mockResolvedValue(true);
+    mockFindIntegration.mockResolvedValue({ id: 8, provider: "GITLAB" });
+    mockGrantScope.mockResolvedValue({ granted: false });
+
+    const result = await switchProjectIntegration({
+      projectId: 3,
+      integrationId: 8,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/issue integration is not available/);
+    expect(mockGrantScope).toHaveBeenCalledWith(expect.anything(), 8, 3);
+    expect(mockAuditedTransaction).not.toHaveBeenCalled();
+    expect(mockEnsureGrant).not.toHaveBeenCalled();
+    expect(mockQueueUnlinkedIssueReconnect).not.toHaveBeenCalled();
+  });
+
+  it("puts the project on the integration's list when a system admin links it", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin-1", access: "ADMIN" },
+    });
+    mockFindIntegration.mockResolvedValue({ id: 8, provider: "GITLAB" });
+
+    const result = await switchProjectIntegration({
+      projectId: 3,
+      integrationId: 8,
+    });
+
+    expect(result.success).toBe(true);
+    expect(mockEnsureGrant).toHaveBeenCalledWith(mockTx, 8, 3);
+    // A system admin is not asked whether the project is on the list.
+    expect(mockGrantScope).not.toHaveBeenCalled();
+  });
+
+  it("queues nothing when the assignment is refused", async () => {
+    await switchProjectIntegration({ projectId: 9, integrationId: 3 });
+
+    expect(mockQueueUnlinkedIssueReconnect).not.toHaveBeenCalled();
   });
 
   it("refuses a project id that is not a number", async () => {

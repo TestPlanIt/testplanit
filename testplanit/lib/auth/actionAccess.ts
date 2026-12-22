@@ -1,4 +1,7 @@
-import { isProjectAdminFor } from "~/lib/services/areaPermission";
+import {
+  canViewProjectAccess,
+  isProjectAdminFor,
+} from "~/lib/services/areaPermission";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 
@@ -41,4 +44,21 @@ export async function actionUserAdministering(
   if (!user) return null;
   if (user.access === "ADMIN") return user;
   return (await isProjectAdminFor(user.id, projectId)) ? user : null;
+}
+
+/**
+ * The signed-in user when they may see who has access to `projectId` (its
+ * project admins, and holders of the ProjectAccessControl permission), else
+ * null.
+ */
+export async function actionUserViewingProjectAccess(
+  projectId: unknown
+): Promise<ActionUser | null> {
+  if (typeof projectId !== "number" || !Number.isInteger(projectId)) {
+    return null;
+  }
+  const user = await actionUser();
+  if (!user) return null;
+  if (user.access === "ADMIN") return user;
+  return (await canViewProjectAccess(user.id, projectId)) ? user : null;
 }

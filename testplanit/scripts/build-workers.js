@@ -23,6 +23,7 @@ const entryPoints = [
   "workers/forecastWorker.ts",
   "workers/syncWorker.ts",
   "workers/testmoImportWorker.ts",
+  "workers/qaseImportWorker.ts",
   "workers/elasticsearchReindexWorker.ts",
   "workers/auditLogWorker.ts",
   "workers/autoTagWorker.ts",
@@ -34,6 +35,7 @@ const entryPoints = [
   "workers/magicSelectWorker.ts",
   "workers/impactAnalysisWorker.ts",
   "workers/stepSequenceScanWorker.ts",
+  "workers/storageScanWorker.ts",
   "workers/generateFromUrlWorker.ts",
   "workers/iterationGenerationWorker.ts",
   "workers/scimAccessRecomputeWorker.ts",
@@ -100,7 +102,7 @@ async function build() {
       entryPoints,
       bundle: true, // Bundle to resolve all imports
       platform: "node",
-      target: "node18",
+      target: "node24",
       format: "cjs", // Use CommonJS to avoid ESM import resolution issues
       outdir: distDir,
       sourcemap: true,

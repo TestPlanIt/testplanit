@@ -486,7 +486,7 @@ export function ImpactDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="sm:max-w-[960px] max-h-[90vh] flex flex-col"
+        className="flex max-h-[90vh] flex-col sm:max-w-[960px]"
         data-testid="impact-dialog"
       >
         <DialogHeader>
@@ -514,7 +514,7 @@ export function ImpactDialog({
               <Label htmlFor="impact-repository" className="flex items-center">
                 {tCommon("pageTitles.repository")}
                 <sup>
-                  <Asterisk className="w-3 h-3 text-destructive" />
+                  <Asterisk className="h-3 w-3 text-destructive" />
                 </sup>
               </Label>
               <Select

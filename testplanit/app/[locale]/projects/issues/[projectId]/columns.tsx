@@ -3,6 +3,7 @@ import { stripHtmlTags } from "~/utils/stripHtmlTags";
 import { IssuePriorityDisplay } from "@/components/IssuePriorityDisplay";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
+import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
 import { issueDescriptionText } from "~/utils/issueDescription";
 import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { CountsLoading } from "@/components/tables/CountsLoading";
@@ -20,20 +21,8 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import DOMPurify from "dompurify";
 import { Activity } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
-import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
-
-function resolveIssueUrl(row: ExtendedIssues): string | null {
-  if (row.integration?.provider === "SIMPLE_URL") {
-    const settings =
-      row.integration.settings && typeof row.integration.settings === "object"
-        ? (row.integration.settings as Record<string, unknown>)
-        : null;
-    const baseUrl =
-      typeof settings?.baseUrl === "string" ? settings.baseUrl : undefined;
-    return buildSimpleUrlLink(baseUrl, row.externalId);
-  }
-  return row.externalUrl ?? null;
-}
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 
 export interface ExtendedIssues extends Issue {
   integration?: {
@@ -67,6 +56,7 @@ export function useIssueColumns({
     description: string;
     status: string;
     priority: string;
+    labels: string;
     lastSyncedAt: string;
     testCases: string;
     sessions: string;
@@ -91,6 +81,7 @@ export function useIssueColumns({
     description: tDescription,
     status: tStatus,
     priority: tPriority,
+    labels: tLabels,
     lastSyncedAt: tLastSyncedAt,
     testCases: tTestCases,
     sessions: tSessions,
@@ -124,7 +115,7 @@ export function useIssueColumns({
                 id={row.original.id}
                 name={row.original.name}
                 externalId={row.original.externalId}
-                externalUrl={resolveIssueUrl(row.original)}
+                externalUrl={resolveIssueExternalUrl(row.original)}
                 title={row.original.title}
                 description={row.original.description}
                 status={row.original.externalStatus}
@@ -154,7 +145,7 @@ export function useIssueColumns({
         maxSize: 500,
         cell: ({ row, column }) => {
           const title = row.original.title;
-          const externalUrl = resolveIssueUrl(row.original);
+          const externalUrl = resolveIssueExternalUrl(row.original);
           const hasHtml = title && /<[^>]+>/.test(title);
           const plainText = stripHtmlTags(title);
 
@@ -169,7 +160,7 @@ export function useIssueColumns({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={plainText}
-                className="line-clamp-2 overflow-hidden text-ellipsis text-sm hover:text-primary hover:underline block px-1 -mx-1 py-0.5"
+                className="-mx-1 line-clamp-2 block overflow-hidden px-1 py-0.5 text-sm text-ellipsis hover:text-primary hover:underline"
                 style={{ maxWidth: column.getSize() }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -181,17 +172,20 @@ export function useIssueColumns({
           return (
             <Popover>
               <PopoverTrigger asChild>
-                <div
-                  className="line-clamp-2 overflow-hidden text-ellipsis text-sm cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 py-0.5 transition-colors"
+                <button
+                  type="button"
+                  className="-mx-1 block w-full cursor-pointer rounded px-1 py-0.5 text-start text-sm transition-colors hover:bg-accent/50"
                   style={{ maxWidth: column.getSize() }}
                   title={plainText}
                 >
-                  {plainText}
-                </div>
+                  <span className="line-clamp-2 text-ellipsis">
+                    {plainText}
+                  </span>
+                </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
+              <PopoverContent className="max-h-[400px] w-[500px] overflow-auto">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">{tTitle}</h4>
+                  <h4 className="text-sm font-semibold">{tTitle}</h4>
                   {hasHtml ? (
                     <div
                       className="text-sm [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0"
@@ -249,17 +243,20 @@ export function useIssueColumns({
           return (
             <Popover>
               <PopoverTrigger asChild>
-                <div
-                  className="line-clamp-2 overflow-hidden text-ellipsis text-sm cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 py-0.5 transition-colors"
+                <button
+                  type="button"
+                  className="-mx-1 block w-full cursor-pointer rounded px-1 py-0.5 text-start text-sm transition-colors hover:bg-accent/50"
                   style={{ maxWidth: column.getSize() }}
                   title={plainText}
                 >
-                  {plainText}
-                </div>
+                  <span className="line-clamp-2 text-ellipsis">
+                    {plainText}
+                  </span>
+                </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
+              <PopoverContent className="max-h-[400px] w-[500px] overflow-auto">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">{tDescription}</h4>
+                  <h4 className="text-sm font-semibold">{tDescription}</h4>
                   <IssueDescription
                     description={description}
                     provider={provider}
@@ -304,6 +301,22 @@ export function useIssueColumns({
         },
       },
       {
+        id: "labels",
+        accessorFn: (row) => issueLabelsOf(row.data).join(", "),
+        header: tLabels,
+        enableSorting: false,
+        enableResizing: true,
+        size: 240,
+        minSize: 100,
+        maxSize: 500,
+        cell: ({ row }) => (
+          <IssueLabelsDisplay
+            labels={issueLabelsOf(row.original.data)}
+            colors={issueLabelColorsOf(row.original.data)}
+          />
+        ),
+      },
+      {
         id: "lastSyncedAt",
         accessorKey: "lastSyncedAt",
         accessorFn: (row) => row.lastSyncedAt,
@@ -319,7 +332,7 @@ export function useIssueColumns({
             return <span className="text-muted-foreground">-</span>;
           return (
             <span
-              className="text-sm truncate overflow-hidden block"
+              className="block truncate overflow-hidden text-sm"
               style={{ maxWidth: column.getSize() }}
             >
               <DateFormatter date={lastSyncedAt} formatString="PPp" />
@@ -516,6 +529,7 @@ export function useIssueColumns({
     tDescription,
     tStatus,
     tPriority,
+    tLabels,
     tLastSyncedAt,
     tTestCases,
     tSessions,

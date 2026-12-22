@@ -1,16 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockDb, mockUserHasProjectAccess } = vi.hoisted(() => ({
+const {
+  mockDb,
+  mockUserHasProjectAccess,
+  mockUserHasAreaPermission,
+  mockUserMayEditIssues,
+} = vi.hoisted(() => ({
   mockDb: {
     integration: { findMany: vi.fn() },
     user: { findFirst: vi.fn() },
+    issue: { findFirst: vi.fn() },
   },
   mockUserHasProjectAccess: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
+  mockUserMayEditIssues: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ baseDb: mockDb }));
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mockUserHasProjectAccess,
+}));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mockUserHasAreaPermission,
+}));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: mockUserMayEditIssues,
 }));
 
 import {
@@ -228,6 +242,98 @@ describe("forge-jira-auth", () => {
           email: "ok@x.com",
           access: "MEMBER",
         },
+      });
+      expect(mockUserHasAreaPermission).not.toHaveBeenCalled();
+    });
+
+    describe("for an endpoint that generates test cases for a Jira issue", () => {
+      const request = () =>
+        mockHeaders({
+          "X-Forge-Api-Key": FORGE_KEY,
+          "X-Forge-User-Email": "ok@x.com",
+        });
+      const forIssue = {
+        projectId: 42,
+        generatesCasesFor: { issueId: "10001", issueKey: "ABC-1" },
+      };
+      const REFUSED =
+        "You don't have permission to add test cases and link issues in the selected TestPlanIt project.";
+
+      beforeEach(() => {
+        mockDb.integration.findMany.mockResolvedValue([
+          { id: 3, forgeApiKey: FORGE_KEY },
+        ]);
+        mockDb.user.findFirst.mockResolvedValue({
+          id: "u9",
+          name: "Ok User",
+          email: "ok@x.com",
+          access: "USER",
+        });
+        mockUserHasProjectAccess.mockResolvedValue(true);
+        mockUserHasAreaPermission.mockResolvedValue(true);
+        mockUserMayEditIssues.mockResolvedValue(true);
+        mockDb.issue.findFirst.mockResolvedValue(null);
+      });
+
+      it("403s a project member without Add/Edit on the Test Case Repository", async () => {
+        mockUserHasAreaPermission.mockResolvedValue(false);
+
+        const result = await authenticateForgeWrite(request(), forIssue);
+
+        expect(result).toEqual({ ok: false, status: 403, error: REFUSED });
+        expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+          "u9",
+          42,
+          "TestCaseRepository",
+          "canAddEdit"
+        );
+      });
+
+      it("403s a member who may add cases but not link issues", async () => {
+        mockUserMayEditIssues.mockResolvedValue(false);
+
+        const result = await authenticateForgeWrite(request(), forIssue);
+
+        expect(result).toEqual({ ok: false, status: 403, error: REFUSED });
+        expect(mockUserMayEditIssues).toHaveBeenCalledWith("u9", 42);
+      });
+
+      it("lets that member through when the issue is kept as a requirement", async () => {
+        mockUserMayEditIssues.mockResolvedValue(false);
+        mockDb.issue.findFirst.mockResolvedValue({ id: 77 });
+
+        const result = await authenticateForgeWrite(request(), forIssue);
+
+        expect(result).toMatchObject({ ok: true, integrationId: 3 });
+        expect(mockDb.issue.findFirst).toHaveBeenCalledWith({
+          where: {
+            externalId: "10001",
+            integrationId: 3,
+            isRequirement: true,
+            isDeleted: false,
+          },
+          select: { id: true },
+        });
+      });
+
+      it("lets a member with both permissions through", async () => {
+        const result = await authenticateForgeWrite(request(), forIssue);
+
+        expect(result).toMatchObject({ ok: true, integrationId: 3 });
+        expect(mockDb.issue.findFirst).not.toHaveBeenCalled();
+      });
+
+      it("answers a user without project access before asking about the permissions", async () => {
+        mockUserHasProjectAccess.mockResolvedValue(false);
+
+        const result = await authenticateForgeWrite(request(), forIssue);
+
+        expect(result).toMatchObject({
+          ok: false,
+          status: 403,
+          error: "You don't have access to the selected TestPlanIt project.",
+        });
+        expect(mockUserHasAreaPermission).not.toHaveBeenCalled();
       });
     });
   });

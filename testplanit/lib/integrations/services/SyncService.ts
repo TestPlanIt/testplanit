@@ -4,6 +4,7 @@ import {
   ensureIssueProjectMembership,
   isDetachedRequirement,
   LOCKED_ISSUE_FIELDS,
+  reconnectUnlinkedIssue,
 } from "~/lib/services/linkedIssueUpsert";
 import type { DbClient } from "~/lib/zenstack";
 import { Job, JobsOptions } from "bullmq";
@@ -17,13 +18,20 @@ import { projectIssueUpdateChannel } from "../../webhooks/issueUpdateChannels";
 import type { IssueAdapter, IssueData } from "../adapters/IssueAdapter";
 import { issueCache } from "../cache/IssueCache";
 import { AuthenticationService } from "../AuthenticationService";
+import { usesIntegrationCredentials } from "../authTypes";
 import { integrationManager } from "../IntegrationManager";
+import { isSameIssueUrl } from "../issueUrlForms";
+import {
+  canonicalRepositoryIssueId,
+  hasRepositoryScopedIssueIds,
+} from "../repositoryIssueId";
 import {
   effectiveRequirementTypeIds,
   matchesRequirementDesignation,
   readRequirementTypeConfig,
   resolveEffectiveRequirementFlag,
   type RequirementDesignationInput,
+  type RequirementDesignationMode,
 } from "../requirementTypeConfig";
 import { SYNC_STATUS } from "../syncStatus";
 
@@ -90,6 +98,8 @@ export interface IssueRefreshOutcome {
   addedToProject: boolean;
   /** The tracker status before this refresh (null for a created row). */
   previousStatus: string | null;
+  /** This refresh changed the issue's title, description or note. */
+  contentChanged: boolean;
   status: string | null;
   issueTypeId: string | null;
   labels: string[];
@@ -135,6 +145,8 @@ type InnerRefreshResult = Pick<
  */
 export type SyncedIssueData = {
   labels: string[];
+  /** Hex colour per label name, for trackers that colour their labels. */
+  labelColors?: Record<string, string>;
   components: string[];
   /**
    * Parent issue ref (Jira sub-task/child-of-epic, or the provider's
@@ -159,6 +171,9 @@ export function buildSyncedIssueData(issueData: IssueData): SyncedIssueData {
     : NaN;
   return {
     labels: Array.isArray(issueData.labels) ? issueData.labels : [],
+    ...(issueData.labelColors && Object.keys(issueData.labelColors).length > 0
+      ? { labelColors: issueData.labelColors }
+      : {}),
     components: Array.isArray(issueData.components) ? issueData.components : [],
     ...(issueData.parent ? { parent: issueData.parent } : {}),
     ...(Number.isFinite(createdAtMs)
@@ -296,9 +311,11 @@ export async function resolveSyncedRequirementFlag(
     select: { config: true },
   });
 
+  const config = readRequirementTypeConfig(row?.config);
   return matchesRequirementDesignation(
-    effectiveRequirementTypeIds(readRequirementTypeConfig(row?.config)),
-    designation
+    effectiveRequirementTypeIds(config),
+    designation,
+    config.mode
   );
 }
 
@@ -428,6 +445,19 @@ const IMPORT_MAX_PAGES = 40;
  */
 const TYPED_IMPORT_MAX_PAGES = 20_000;
 
+/**
+ * The part of a tracker search that narrows it to the configured
+ * designations: issue types, or in label mode any of the labels.
+ */
+function designationScope(options: {
+  issueTypeIds?: string[];
+  designationMode?: RequirementDesignationMode;
+}): { issueTypeIds?: string[]; anyOfLabels?: string[] } {
+  return options.designationMode === "label"
+    ? { anyOfLabels: options.issueTypeIds }
+    : { issueTypeIds: options.issueTypeIds };
+}
+
 export interface ProjectImportOptions {
   updatedWithinDays?: number;
   cap?: number;
@@ -439,6 +469,12 @@ export interface ProjectImportOptions {
    * silently don't). See performProjectImport's per-page loop.
    */
   issueTypeIds?: string[];
+  /**
+   * What `issueTypeIds` holds. With "label" the entries are label names: the
+   * search asks the tracker for issues carrying any of them, and the page
+   * predicate matches on labels whatever the issue's type.
+   */
+  designationMode?: RequirementDesignationMode;
   /**
    * D-07: run this import paged to completion instead of the default
    * recency-windowed/capped mode — no recency cutoff (even if
@@ -488,6 +524,115 @@ function resolveImportProjectRef(
     default:
       return mapping.externalProjectId || mapping.externalProjectKey;
   }
+}
+
+export interface UnlinkedIssueReconnectResult {
+  /** Issues the tracker was asked for. */
+  checked: number;
+  reconnected: number;
+  /** Issues left alone: no usable URL, or on a host that never matched. */
+  skipped: number;
+  errors: string[];
+}
+
+/** Misses allowed on one host before its first match. */
+export const UNLINKED_HOST_MISS_LIMIT = 5;
+
+/**
+ * A project's issues that came from a tracker and have no integration now:
+ * a tracker URL, and an id or key to ask the tracker for. Issues in the
+ * Trash are left out: reconnecting is for records in use.
+ */
+function unlinkedIssueWhere(projectId: number) {
+  return {
+    integrationId: null,
+    isDeleted: false,
+    externalUrl: { not: null },
+    OR: [{ externalId: { not: null } }, { externalKey: { not: null } }],
+    ...issueInProjectWhere(projectId),
+  };
+}
+
+function urlHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What to ask the tracker for, most specific first. Providers that number
+ * issues per repository need the repository in the reference: GitLab and
+ * Gitea keep it in the key (`group/project#12`), GitHub in the stored
+ * custom fields.
+ */
+function unlinkedIssueRefs(issue: {
+  externalId: string | null;
+  externalKey: string | null;
+  externalData: unknown;
+}): string[] {
+  const refs: string[] = [];
+  const add = (ref: string | null | undefined) => {
+    if (ref && !refs.includes(ref)) refs.push(ref);
+  };
+  if (issue.externalKey && /^[^#]+\/[^#]+#\d+$/.test(issue.externalKey)) {
+    add(issue.externalKey);
+  }
+  const data =
+    issue.externalData && typeof issue.externalData === "object"
+      ? (issue.externalData as Record<string, unknown>)
+      : {};
+  if (
+    typeof data._github_owner === "string" &&
+    typeof data._github_repo === "string" &&
+    issue.externalId &&
+    /^\d+$/.test(issue.externalId)
+  ) {
+    add(`${data._github_owner}/${data._github_repo}#${issue.externalId}`);
+  }
+  add(issue.externalId);
+  add(issue.externalKey);
+  return refs;
+}
+
+/**
+ * The stored row a fetched issue belongs to. Trackers that number issues per
+ * repository match on the qualified id alone: their keys ("#12") repeat
+ * across the repositories of one integration. `requestedRef` finds a row
+ * still stored under the path it was asked for by, after its repository was
+ * renamed or the issue was moved.
+ */
+async function findSyncedIssue(
+  db: DbClient,
+  provider: string,
+  integrationId: number,
+  issueData: IssueData,
+  requestedRef?: string
+) {
+  if (!hasRepositoryScopedIssueIds(provider)) {
+    return db.issue.findFirst({
+      where: {
+        integrationId,
+        OR: [
+          { externalId: issueData.id },
+          { externalId: issueData.key },
+          { externalKey: issueData.key },
+          { externalKey: issueData.id },
+        ],
+      },
+    });
+  }
+  const stored = await db.issue.findFirst({
+    where: { integrationId, externalId: issueData.id },
+  });
+  if (stored) return stored;
+  const requested = canonicalRepositoryIssueId(requestedRef);
+  if (!requested || requested === issueData.id) return null;
+  return db.issue.findFirst({
+    where: { integrationId, externalId: requested },
+  });
 }
 
 export class SyncService {
@@ -604,6 +749,64 @@ export class SyncService {
       }
     );
     return job.id || null;
+  }
+
+  /**
+   * The issues a project has that carry a tracker URL but no integration:
+   * what deleting an integration leaves behind.
+   */
+  async countUnlinkedIssues(
+    projectId: number,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<number> {
+    const db = serviceOptions.dbClient || defaultDb;
+    return db.issue.count({ where: unlinkedIssueWhere(projectId) });
+  }
+
+  /**
+   * Queue a check of a project's unlinked issues against an integration it
+   * was just connected to. Returns how many issues the queued job will
+   * check, so the caller can tell the user: 0 when the project has none or
+   * the job could not be queued.
+   */
+  async queueUnlinkedIssueReconnect(
+    userId: string,
+    integrationId: number,
+    projectId: number,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<{ jobId: string | null; unlinkedIssueCount: number }> {
+    const unlinkedIssueCount = await this.countUnlinkedIssues(
+      projectId,
+      serviceOptions
+    );
+    if (unlinkedIssueCount === 0) return { jobId: null, unlinkedIssueCount };
+
+    const syncQueue = getSyncQueue();
+    if (!syncQueue) {
+      console.error("Sync queue not initialized");
+      return { jobId: null, unlinkedIssueCount: 0 };
+    }
+
+    const jobData: SyncJobData = {
+      userId,
+      integrationId,
+      projectId: String(projectId),
+      action: "sync",
+      tenantId: getCurrentTenantId(),
+    };
+
+    const job = await enqueueWithAuditContext(
+      syncQueue,
+      "reconnect-unlinked-issues",
+      jobData,
+      {
+        // A retry would ask the tracker for every remaining issue again.
+        attempts: 1,
+        removeOnComplete: true,
+        removeOnFail: false,
+      }
+    );
+    return { jobId: job.id || null, unlinkedIssueCount };
   }
 
   /**
@@ -789,10 +992,7 @@ export class SyncService {
           );
           throw new Error("Authentication token has expired");
         }
-      } else if (
-        integration.authType === "API_KEY" ||
-        integration.authType === "PERSONAL_ACCESS_TOKEN"
-      ) {
+      } else if (usesIntegrationCredentials(integration.authType)) {
         // For API key or PAT, check if integration has credentials
         if (!integration.credentials) {
           throw new Error("Integration is missing credentials");
@@ -906,7 +1106,12 @@ export class SyncService {
 
                   const issueData = await adapter.syncIssue(issueIdentifier);
                   await issueCache.set(integrationId, issueData.id, issueData);
-                  await this.updateExistingIssue(db, integrationId, issueData);
+                  await this.updateExistingIssue(
+                    db,
+                    integrationId,
+                    issueData,
+                    localIssue.id
+                  );
                   projectSynced++;
                 } catch (error: any) {
                   errors.push(
@@ -1026,7 +1231,12 @@ export class SyncService {
               await issueCache.set(integrationId, issueData.id, issueData);
 
               // Update local database
-              await this.updateExistingIssue(db, integrationId, issueData);
+              await this.updateExistingIssue(
+                db,
+                integrationId,
+                issueData,
+                localIssue.id
+              );
               syncedCount++;
             } catch (error: any) {
               errors.push(
@@ -1156,7 +1366,12 @@ export class SyncService {
     // directly (SCALE-01 gap-closure, #501/28-22) — cheaper (one request)
     // and more accurate than paging a sample to infer one. Adapters without
     // a verified count mechanism simply don't implement `countIssues`.
-    if (typeof adapter.countIssues === "function") {
+    // A count probe narrows by issue type only, so in label mode it would
+    // count every issue: the sampled page below answers instead.
+    if (
+      options.designationMode !== "label" &&
+      typeof adapter.countIssues === "function"
+    ) {
       const counted = await adapter.countIssues({
         projectId: projectRef,
         issueTypeIds: options.issueTypeIds,
@@ -1187,7 +1402,7 @@ export class SyncService {
       fullSync: true,
       limit: sampleLimit,
       offset: 0,
-      issueTypeIds: options.issueTypeIds,
+      ...designationScope(options),
     });
 
     // Re-apply the type predicate to the sampled page, exactly as
@@ -1203,10 +1418,14 @@ export class SyncService {
       Array.isArray(options.issueTypeIds) && options.issueTypeIds.length > 0;
     const pageMatches = typeFilterActive
       ? issues.filter((issueData) =>
-          matchesRequirementDesignation(options.issueTypeIds!, {
-            issueTypeId: issueData.issueType?.id,
-            labels: issueData.labels,
-          })
+          matchesRequirementDesignation(
+            options.issueTypeIds!,
+            {
+              issueTypeId: issueData.issueType?.id,
+              labels: issueData.labels,
+            },
+            options.designationMode
+          )
         )
       : issues;
     // A page the filter narrowed proves the tracker's own `total` counted
@@ -1366,7 +1585,7 @@ export class SyncService {
           limit: IMPORT_PAGE_SIZE,
           offset,
           pageToken,
-          issueTypeIds,
+          ...designationScope(options),
         });
         hasMore = result.hasMore;
         offset += result.issues.length;
@@ -1406,10 +1625,14 @@ export class SyncService {
           if (
             issueTypeIds &&
             issueTypeIds.length > 0 &&
-            !matchesRequirementDesignation(issueTypeIds, {
-              issueTypeId: issueData.issueType?.id,
-              labels: issueData.labels,
-            })
+            !matchesRequirementDesignation(
+              issueTypeIds,
+              {
+                issueTypeId: issueData.issueType?.id,
+                labels: issueData.labels,
+              },
+              options.designationMode
+            )
           ) {
             skipped++;
             continue;
@@ -1813,10 +2036,7 @@ export class SyncService {
           );
           throw new Error("Authentication token has expired");
         }
-      } else if (
-        integration.authType === "API_KEY" ||
-        integration.authType === "PERSONAL_ACCESS_TOKEN"
-      ) {
+      } else if (usesIntegrationCredentials(integration.authType)) {
         // For API key or PAT, check if integration has credentials
         if (!integration.credentials) {
           throw new Error("Integration is missing credentials");
@@ -1975,26 +2195,20 @@ export class SyncService {
     const issueData = await adapter.syncIssue(issueIdForSync);
     await issueCache.set(integrationId, issueData.id, issueData);
 
-    // Find existing local issue. The lookup OR-set covers historical
-    // mismatches between externalId / externalKey storage conventions —
-    // matches `updateExistingIssue`'s behaviour exactly.
-    const existingIssue = await db.issue.findFirst({
-      where: {
-        integrationId,
-        OR: [
-          { externalId: issueData.id },
-          { externalId: issueData.key },
-          { externalKey: issueData.key },
-          { externalKey: issueData.id },
-        ],
-      },
-    });
+    const existingIssue = await findSyncedIssue(
+      db,
+      integration.provider,
+      integrationId,
+      issueData,
+      issueIdForSync
+    );
 
     if (existingIssue) {
       const issue = await this.updateExistingIssue(
         db,
         integrationId,
-        issueData
+        issueData,
+        existingIssue.id
       );
       // The row exists because some project imported it first. A second
       // project's import still has to attach the issue to that project,
@@ -2070,6 +2284,7 @@ export class SyncService {
           created: created.created,
           addedToProject: true,
           previousStatus: null,
+          contentChanged: false,
           isRequirement: created.isRequirement,
         },
       };
@@ -2099,10 +2314,15 @@ export class SyncService {
     // Fall back to the legacy lookup path: find a stored Issue and harvest
     // owner/repo from its externalData or externalUrl. Used by manual sync
     // when the caller has only the bare issue number/key.
+    const issueNumber = externalIssueId.replace(/^#/, "");
     const storedIssue = await db.issue.findFirst({
       where: {
         integrationId,
-        OR: [{ externalId: externalIssueId }, { externalKey: externalIssueId }],
+        OR: [
+          { externalId: externalIssueId },
+          { externalKey: externalIssueId },
+          { externalKey: `#${issueNumber}` },
+        ],
       },
     });
 
@@ -2119,7 +2339,7 @@ export class SyncService {
 
     if ((!owner || !repo) && storedIssue?.externalUrl) {
       const urlMatch = storedIssue.externalUrl.match(
-        /github\.com\/([^/]+)\/([^/]+)\/issues/
+        /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/(?:issues|pull)\/\d+/
       );
       if (urlMatch) {
         owner = urlMatch[1];
@@ -2134,8 +2354,157 @@ export class SyncService {
       );
     }
 
-    const issueNumber = externalIssueId.replace(/^#/, "");
     return `${owner}/${repo}#${issueNumber}`;
+  }
+
+  /**
+   * Reconnect a project's unlinked issues to an integration (worker side of
+   * `queueUnlinkedIssueReconnect`).
+   *
+   * Each unlinked issue is asked for by the id or key it was stored under,
+   * and reconnected only when the tracker answers with the very URL the
+   * record holds. That holds for every provider without knowing how any of
+   * them builds a URL, and a wrong tracker can only ever miss.
+   *
+   * Issues are taken host by host. A host that misses
+   * `UNLINKED_HOST_MISS_LIMIT` times before its first match is not this
+   * tracker (or not readable with these credentials) and the rest of it is
+   * left alone, so a project full of issues from some other tracker costs a
+   * handful of requests, not one each.
+   */
+  async performUnlinkedIssueReconnect(
+    integrationId: number,
+    projectId: number,
+    job?: Job,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<UnlinkedIssueReconnectResult> {
+    const db = serviceOptions.dbClient || defaultDb;
+    const result: UnlinkedIssueReconnectResult = {
+      checked: 0,
+      reconnected: 0,
+      skipped: 0,
+      errors: [],
+    };
+
+    const integration = await db.integration.findFirst({
+      where: { id: integrationId, isDeleted: false },
+      select: { id: true },
+    });
+    if (!integration) throw new Error("Integration not found");
+
+    const adapter = await integrationManager.getAdapter(
+      String(integrationId),
+      db
+    );
+    if (!adapter?.getCapabilities().syncIssue) return result;
+
+    const candidates = await db.issue.findMany({
+      where: unlinkedIssueWhere(projectId),
+      select: {
+        id: true,
+        externalId: true,
+        externalKey: true,
+        externalUrl: true,
+        externalData: true,
+      },
+      orderBy: { id: "asc" },
+    });
+
+    const byHost = new Map<string, typeof candidates>();
+    for (const candidate of candidates) {
+      const host = urlHost(candidate.externalUrl);
+      if (!host) {
+        result.skipped++;
+        continue;
+      }
+      const group = byHost.get(host);
+      if (group) group.push(candidate);
+      else byHost.set(host, [candidate]);
+    }
+
+    let visited = result.skipped;
+    for (const group of byHost.values()) {
+      let matches = 0;
+      let misses = 0;
+      for (let i = 0; i < group.length; i++) {
+        if (matches === 0 && misses >= UNLINKED_HOST_MISS_LIMIT) {
+          result.skipped += group.length - i;
+          visited += group.length - i;
+          break;
+        }
+        const candidate = group[i];
+        visited++;
+        result.checked++;
+        if (job) {
+          await job.updateProgress({
+            current: visited,
+            total: candidates.length,
+            percentage: Math.round((visited / candidates.length) * 100),
+            message: `Checking unlinked issue ${visited} of ${candidates.length}`,
+          });
+        }
+
+        let issueData: IssueData | null = null;
+        for (const ref of unlinkedIssueRefs(candidate)) {
+          try {
+            const fetched = await adapter.syncIssue(ref);
+            if (isSameIssueUrl(fetched.url, candidate.externalUrl)) {
+              issueData = fetched;
+              break;
+            }
+          } catch {
+            // Not found, not readable, or not a reference this tracker
+            // understands: all the same answer here.
+          }
+        }
+        if (!issueData) {
+          misses++;
+          continue;
+        }
+        matches++;
+
+        try {
+          const reconnectedId = await reconnectUnlinkedIssue(db, {
+            integrationId,
+            externalId: issueData.id,
+            externalKey: issueData.key,
+            externalUrl: issueData.url,
+            projectId,
+          });
+          // Null when the integration already has its own record of this
+          // issue, or another writer reconnected it meanwhile.
+          if (reconnectedId == null) continue;
+          await issueCache.set(integrationId, issueData.id, issueData);
+          await this.updateExistingIssue(
+            db,
+            integrationId,
+            issueData,
+            reconnectedId
+          );
+          await syncIssueToElasticsearch(reconnectedId, db).catch(
+            (error: any) => {
+              console.error(
+                `Failed to sync reconnected issue ${reconnectedId} to Elasticsearch:`,
+                error
+              );
+            }
+          );
+          await publishIssueUpdate({
+            projectId,
+            issueId: reconnectedId,
+            event: "issue-updated",
+            tenantId: currentTenantScope(),
+          });
+          result.reconnected++;
+        } catch (error: any) {
+          result.errors.push(
+            `Failed to reconnect issue ${candidate.externalKey || candidate.externalId || candidate.id}: ${error.message}`
+          );
+        }
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -2185,7 +2554,7 @@ export class SyncService {
     // 18-04) need to distinguish "newly imported" from "already tracked"
     // for their summary counts. Guarded for db clients/mocks that don't
     // expose findUnique on this model — absence reads as "not found".
-    const existing =
+    const findExisting = async () =>
       typeof db.issue?.findUnique === "function"
         ? await db.issue.findUnique({
             where: {
@@ -2203,6 +2572,18 @@ export class SyncService {
             },
           })
         : null;
+    let existing = await findExisting();
+    // The same tracker issue may already be here from an integration that
+    // was since deleted: reconnect that record instead of adding a second.
+    if (!existing) {
+      const reconnectedId = await reconnectUnlinkedIssue(db, {
+        integrationId,
+        externalId: issueData.id,
+        externalKey: issueData.key,
+        externalUrl: issueData.url,
+      });
+      if (reconnectedId != null) existing = await findExisting();
+    }
 
     // The dedup key (externalId, integrationId) carries no projectId: one
     // row per tracker ticket is shared by every project that imports it.
@@ -2349,46 +2730,28 @@ export class SyncService {
   private async updateExistingIssue(
     db: DbClient,
     integrationId: number,
-    issueData: IssueData
+    issueData: IssueData,
+    existingIssueId: number
   ): Promise<IssueRefreshOutcome> {
-    // Try to find the issue by externalId or externalKey
-    // This handles cases where the database might store either the ID or key
     const existingIssue = await db.issue.findFirst({
-      where: {
-        integrationId,
-        OR: [
-          { externalId: issueData.id },
-          { externalId: issueData.key },
-          { externalKey: issueData.key },
-          { externalKey: issueData.id },
-        ],
-      },
+      where: { id: existingIssueId, integrationId },
     });
 
     if (!existingIssue) {
-      // Debug: Let's see if there are any issues with this key at all
-      const _anyIssueWithKey = await db.issue.findFirst({
-        where: {
-          OR: [
-            { externalId: issueData.id },
-            { externalId: issueData.key },
-            { externalKey: issueData.key },
-            { externalKey: issueData.id },
-            { name: issueData.key },
-          ],
-        },
-        select: {
-          id: true,
-          integrationId: true,
-          externalId: true,
-          externalKey: true,
-          name: true,
-        },
-      });
-
       throw new Error(
         `Issue ${issueData.key || issueData.id} not found in local database. Issues must be created through the UI before they can be synced.`
       );
+    }
+
+    // A second row of this integration can already hold the fetched id (a
+    // duplicate of the same tracker issue). This row then keeps its own id.
+    let externalIdTaken = false;
+    if (existingIssue.externalId !== issueData.id) {
+      const holder = await db.issue.findFirst({
+        where: { integrationId, externalId: issueData.id },
+        select: { id: true },
+      });
+      externalIdTaken = holder != null && holder.id !== existingIssue.id;
     }
 
     // Merge so manual-link writers (jira-link-service writes jiraKey/jiraId/
@@ -2456,6 +2819,7 @@ export class SyncService {
     // released to local ownership the poll keeps only the mirror columns
     // fresh, never the five locally-owned ones.
     const updateData: Record<string, unknown> = { ...issuePayload };
+    if (externalIdTaken) delete updateData.externalId;
     if (isDetachedRequirement(existingIssue)) {
       for (const field of LOCKED_ISSUE_FIELDS) {
         delete updateData[field];
@@ -2466,6 +2830,14 @@ export class SyncService {
       where: { id: existingIssue.id },
       data: updateData,
     });
+    // The database stamps contentUpdatedAt only when the text really changed.
+    const stamped = await db.issue.findUnique({
+      where: { id: existingIssue.id },
+      select: { contentUpdatedAt: true },
+    });
+    const contentChanged =
+      (stamped?.contentUpdatedAt?.getTime() ?? null) !==
+      (existingIssue.contentUpdatedAt?.getTime() ?? null);
 
     // Manually sync to Elasticsearch since enhanced Prisma client bypasses extensions
     await syncIssueToElasticsearch(existingIssue.id, db).catch((error: any) => {
@@ -2528,6 +2900,7 @@ export class SyncService {
       addedToProject: false,
       previousStatus:
         existingIssue.externalStatus ?? existingIssue.status ?? null,
+      contentChanged,
       isRequirement:
         typeof resolvedIsRequirement === "boolean"
           ? resolvedIsRequirement

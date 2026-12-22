@@ -302,7 +302,7 @@ export function RequestReviewSheet({
                   <FormLabel className="flex items-center">
                     {t("common.ui.issues.assignee")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   </FormLabel>
                   <FormControl>
@@ -326,7 +326,7 @@ export function RequestReviewSheet({
                   <FormLabel className="flex items-center">
                     {t("reviews.requester.targetStateLabel")}
                     <sup>
-                      <Asterisk className="w-3 h-3 text-destructive" />
+                      <Asterisk className="h-3 w-3 text-destructive" />
                     </sup>
                   </FormLabel>
                   <FormControl>

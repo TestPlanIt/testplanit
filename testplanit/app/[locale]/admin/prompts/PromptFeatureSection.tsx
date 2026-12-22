@@ -14,6 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { AiModelSelect } from "@/components/AiModelSelect";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Input } from "@/components/ui/input";
 import {
@@ -91,7 +92,7 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
       <AccordionTrigger className="text-sm">
         <span className="flex items-center gap-2">
           {hasErrors && (
-            <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
           )}
           {t(`featureLabels.${feature}` as any) || LLM_FEATURE_LABELS[feature]}
           <span className="text-xs font-normal text-muted-foreground">
@@ -111,46 +112,32 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("llmIntegration")}</FormLabel>
-                <Select
-                  value={field.value ? String(field.value) : ""}
-                  onValueChange={(value) => {
-                    if (value === "__clear__") {
-                      setValue(`prompts.${feature}.llmIntegrationId`, null, {
-                        shouldDirty: true,
-                      });
-                      setValue(`prompts.${feature}.modelOverride`, null, {
-                        shouldDirty: true,
-                      });
-                    } else {
-                      setValue(
-                        `prompts.${feature}.llmIntegrationId`,
-                        parseInt(value),
-                        { shouldDirty: true }
-                      );
-                    }
-                  }}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={tCommon("labels.access.projectDefault")}
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="__clear__">
-                      {t("projectDefault")}
-                    </SelectItem>
-                    {integrations?.map((integration: any) => (
-                      <SelectItem
-                        key={integration.id}
-                        value={String(integration.id)}
-                      >
-                        {integration.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <AiModelSelect
+                    value={field.value ? String(field.value) : ""}
+                    onValueChange={(value) => {
+                      if (value === "__clear__") {
+                        setValue(`prompts.${feature}.llmIntegrationId`, null, {
+                          shouldDirty: true,
+                        });
+                        setValue(`prompts.${feature}.modelOverride`, null, {
+                          shouldDirty: true,
+                        });
+                      } else {
+                        setValue(
+                          `prompts.${feature}.llmIntegrationId`,
+                          parseInt(value),
+                          { shouldDirty: true }
+                        );
+                      }
+                    }}
+                    models={integrations ?? []}
+                    extraOptions={[
+                      { value: "__clear__", label: t("projectDefault") },
+                    ]}
+                    placeholder={tCommon("labels.access.projectDefault")}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}
@@ -210,7 +197,7 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
                 <FormLabel className="flex items-center">
                   {t("systemPrompt")}
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                   <HelpPopover helpKey="promptConfig.systemPrompt" />
                 </FormLabel>
@@ -287,7 +274,7 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
                 <FormLabel className="flex items-center">
                   {t("temperature")}
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                   <HelpPopover helpKey="promptConfig.temperature" />
                 </FormLabel>
@@ -314,7 +301,7 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
                 <FormLabel className="flex items-center">
                   {t("maxOutputTokens")}
                   <sup>
-                    <Asterisk className="w-3 h-3 text-destructive" />
+                    <Asterisk className="h-3 w-3 text-destructive" />
                   </sup>
                   <HelpPopover helpKey="promptConfig.maxOutputTokens" />
                 </FormLabel>

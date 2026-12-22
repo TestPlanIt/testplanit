@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "~/i18n/navigation";
+import { PREVIEW_IMAGE } from "~/lib/linkPreview";
 
 /**
  * The sign-in page is the one app route an anonymous visitor is meant to land
@@ -26,11 +27,13 @@ export async function generateMetadata({
       description,
       type: "website",
       siteName: preview("siteName"),
+      images: [PREVIEW_IMAGE],
     },
     twitter: {
       card: "summary",
       title,
       description,
+      images: [PREVIEW_IMAGE],
     },
   };
 }

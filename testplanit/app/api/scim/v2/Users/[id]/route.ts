@@ -36,10 +36,14 @@ import {
   patchScimUser,
   putScimUser,
 } from "~/lib/scim/services/users";
+import {
+  withPrimaryRequestRouting,
+  withRequestRouting,
+} from "~/lib/db/requestRouting";
 
 /**
  * Inbound SCIM User body shape for PUT (and POST, on the collection sibling
- * route). `.passthrough()` keeps URN-keyed enterprise extension blobs intact
+ * route). `.loose()` keeps URN-keyed enterprise extension blobs intact
  * for the service mapper to round-trip.
  */
 const scimUserBodySchema = z
@@ -53,7 +57,7 @@ const scimUserBodySchema = z
         givenName: z.string().nullable().optional(),
         familyName: z.string().nullable().optional(),
       })
-      .passthrough()
+      .loose()
       .optional(),
     emails: z
       .array(
@@ -63,13 +67,13 @@ const scimUserBodySchema = z
             primary: z.boolean().optional(),
             type: z.string().optional(),
           })
-          .passthrough()
+          .loose()
       )
       .optional(),
     active: z.boolean().optional(),
     password: z.string().optional(),
   })
-  .passthrough();
+  .loose();
 
 /**
  * SCIM PatchOp request body (RFC 7644 §3.5.2). The thin zod gate here only
@@ -89,13 +93,13 @@ const scimPatchSchema = z
             path: z.string().optional(),
             value: z.unknown().optional(),
           })
-          .passthrough()
+          .loose()
       )
       .min(1),
   })
-  .passthrough();
+  .loose();
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -121,7 +125,9 @@ export async function GET(
   }
 }
 
-export async function PUT(
+export const GET = withPrimaryRequestRouting(handleGET);
+
+async function handlePUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -182,7 +188,9 @@ export async function PUT(
   }
 }
 
-export async function PATCH(
+export const PUT = withRequestRouting(handlePUT);
+
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -243,7 +251,9 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+export const PATCH = withRequestRouting(handlePATCH);
+
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
@@ -275,6 +285,10 @@ export async function DELETE(
   }
 }
 
-export async function POST(): Promise<NextResponse> {
+export const DELETE = withRequestRouting(handleDELETE);
+
+async function handlePOST(): Promise<NextResponse> {
   return scimError(405, null, "Method not supported");
 }
+
+export const POST = withRequestRouting(handlePOST);

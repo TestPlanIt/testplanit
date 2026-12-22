@@ -1,7 +1,7 @@
 "use server";
 
 import { ProjectAccessType } from "~/zenstack/models";
-import { actionUserAdministering } from "~/lib/auth/actionAccess";
+import { actionUserViewingProjectAccess } from "~/lib/auth/actionAccess";
 import { baseDb } from "~/lib/db";
 
 export interface UserEffectiveAccess {
@@ -16,7 +16,7 @@ export async function getUserEffectiveProjectAccess(
   projectId: number,
   userId: string
 ): Promise<UserEffectiveAccess | null> {
-  if (!(await actionUserAdministering(projectId))) return null;
+  if (!(await actionUserViewingProjectAccess(projectId))) return null;
   try {
     // Get the project with default settings
     const project = await baseDb.projects.findUnique({
@@ -171,7 +171,7 @@ export async function getBatchUserEffectiveProjectAccess(
   userIds: string[]
 ): Promise<Map<string, UserEffectiveAccess>> {
   const results = new Map<string, UserEffectiveAccess>();
-  if (!(await actionUserAdministering(projectId))) return results;
+  if (!(await actionUserViewingProjectAccess(projectId))) return results;
 
   try {
     // Get the project with default settings

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -91,7 +90,7 @@ describe("ManageExternalIssues — details popover", () => {
     });
     expect(screen.getByText("P1")).not.toHaveAttribute("style");
     expect(screen.getByText("ada")).toBeInTheDocument();
-    expect(screen.getByText("open")).toBeInTheDocument();
+    expect(screen.getByText("Open")).toBeInTheDocument();
   });
 
   it("shows a GitHub description's Markdown formatted, with its line breaks", async () => {

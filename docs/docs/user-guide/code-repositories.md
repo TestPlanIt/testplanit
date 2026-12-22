@@ -56,18 +56,36 @@ Always use `https://` URLs for self-hosted servers. If you enter an `http://` UR
 
 The table lists each repository with these columns:
 
-| Column          | Description                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name**        | The repository's display name.                                                                                                                    |
-| **Provider**    | GitHub, GitLab, Bitbucket, Azure DevOps, or Gitea / Forgejo / Gogs.                                                                               |
-| **Active**      | A toggle that enables or disables the connection.                                                                                                 |
-| **Projects**    | How many projects use the repository (through a QuickScript or Impact Analysis connection, or an execution target). Click the badge to list them. |
-| **Last Tested** | When the connection was last verified, or **Never**.                                                                                              |
-| **Actions**     | Edit and delete.                                                                                                                                  |
+| Column           | Description                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**         | The repository's display name.                                                                                                                    |
+| **Provider**     | GitHub, GitLab, Bitbucket, Azure DevOps, or Gitea / Forgejo / Gogs.                                                                               |
+| **Active**       | A toggle that enables or disables the connection.                                                                                                 |
+| **Projects**     | How many projects use the repository (through a QuickScript or Impact Analysis connection, or an execution target). Click the badge to list them. |
+| **Available to** | **All projects**, or the projects the repository is [limited to](#limiting-a-repository-to-selected-projects). Click the badge to list them.      |
+| **Last Tested**  | When the connection was last verified, or **Never**.                                                                                              |
+| **Actions**      | Edit and delete.                                                                                                                                  |
 
 - **Edit** reopens the connection form. The **provider cannot be changed** after creation — to switch providers, delete the repository and add a new one.
 - **Delete** soft-deletes the repository (it can be restored from [Trash](trash.md)).
 - The **Active** toggle enables or disables the connection without deleting it.
+
+### Limiting a repository to selected projects
+
+A repository is available to every project unless you limit it. In the repository's Add or Edit dialog, turn on **Limit to selected projects** and choose the projects under **Projects**. With no project selected, no project can use the repository.
+
+For a limited repository:
+
+- The repository pickers under **Project Settings → QuickScript**, **Impact Analysis** and **Automated Execution** list it only in the selected projects.
+- Connecting it to any other project is refused, in the app and through the API.
+- A system administrator who connects the repository to a project, under that project's QuickScript, Impact Analysis or Automated Execution settings, adds the project to the list.
+
+When you remove a project from the list, the dialog shows what is affected before you save:
+
+- The project's QuickScript and Impact Analysis connections to the repository stay stored but stop working: files are not refreshed, analyses and scans do not run, and QuickScript generates without repository context. Code Pins and past analyses are kept. The project's QuickScript and Impact Analysis settings say that the repository is not available to the project.
+- The project's execution targets on the repository are switched off, and cannot be switched on while the project is off the list.
+
+Adding the project back makes its connections work again. Its execution targets stay off until someone switches them on.
 
 ### Connection health
 

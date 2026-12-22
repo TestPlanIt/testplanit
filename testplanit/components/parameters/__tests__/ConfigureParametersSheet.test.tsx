@@ -38,8 +38,12 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindMany: (args: any, opts?: any) =>
         mockUseFindManyTestCaseParameter(args, opts),
     },
+    dataSet: { useFindMany: () => ({ data: [] }) },
     dataSetRow: {
       useCount: (args: any, opts?: any) => mockUseCountDataSetRow(args, opts),
+    },
+    repositoryCases: {
+      useFindFirst: () => ({ data: { currentVersion: 3 } }),
     },
     // DatasetTab (Surface F) consumes these — stub to no-op so the Sheet
     // shell test doesn't need to model run history.
