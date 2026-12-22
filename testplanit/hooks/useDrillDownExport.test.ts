@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DRILL_DOWN_MAX_PAGE_SIZE } from "~/lib/types/reportDrillDown";
 import { useDrillDownExport } from "./useDrillDownExport";
 
 // --- Hoisted mocks ---
@@ -219,6 +220,14 @@ describe("useDrillDownExport", () => {
     });
 
     expect(global.fetch).toHaveBeenCalledTimes(2);
+    const pages = (global.fetch as any).mock.calls.map((call: any[]) => {
+      const body = JSON.parse(call[1].body);
+      return [body.offset, body.limit];
+    });
+    expect(pages).toEqual([
+      [0, DRILL_DOWN_MAX_PAGE_SIZE],
+      [DRILL_DOWN_MAX_PAGE_SIZE, DRILL_DOWN_MAX_PAGE_SIZE],
+    ]);
   });
 
   it("should transform testResults records to expected CSV columns", async () => {

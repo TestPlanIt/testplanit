@@ -15,9 +15,10 @@ import { getEnhancedDb } from "~/lib/auth/utils";
 import { resolveViewerProjectScope } from "~/lib/authContext";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
-import type {
-  DrillDownRequest,
-  DrillDownResponse,
+import {
+  DRILL_DOWN_MAX_PAGE_SIZE,
+  type DrillDownRequest,
+  type DrillDownResponse,
 } from "~/lib/types/reportDrillDown";
 import { authOptions } from "~/server/auth";
 import {
@@ -389,7 +390,11 @@ async function reportPost(req: NextRequest) {
 
     // Parse request body
     const body: DrillDownRequest = await req.json();
-    const { context, offset = 0, limit = 50 } = body;
+    const { context, offset = 0 } = body;
+    const limit = Math.min(
+      Math.max(Number(body.limit) || 50, 1),
+      DRILL_DOWN_MAX_PAGE_SIZE
+    );
 
     // Validate required fields
     if (!context || !context.metricId || !context.reportType) {

@@ -6,9 +6,10 @@ import { format } from "date-fns";
 import Papa from "papaparse";
 import { useCallback, useState } from "react";
 import { logDataExport } from "~/lib/services/auditClient";
-import type {
-  DrillDownContext,
-  DrillDownRecord,
+import {
+  DRILL_DOWN_MAX_PAGE_SIZE,
+  type DrillDownContext,
+  type DrillDownRecord,
 } from "~/lib/types/reportDrillDown";
 import { toHumanReadable } from "~/utils/duration";
 import { isResultFieldMetricId } from "~/utils/resultFieldMetrics";
@@ -45,7 +46,7 @@ export function useDrillDownExport({
     async (ctx: DrillDownContext): Promise<DrillDownRecord[]> => {
       const allRecords: DrillDownRecord[] = [];
       let offset = 0;
-      const limit = 500; // Fetch in batches of 500
+      const limit = DRILL_DOWN_MAX_PAGE_SIZE;
       let hasMore = true;
 
       while (hasMore) {

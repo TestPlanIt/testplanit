@@ -634,7 +634,12 @@ export function buildJunitResultQuery(
 
   return {
     where,
-    include: {
+    select: {
+      id: true,
+      time: true,
+      executedAt: true,
+      createdById: true,
+      statusId: true,
       status: {
         include: {
           color: true,

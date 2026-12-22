@@ -55,6 +55,7 @@ import { resolveViewerProjectScope } from "~/lib/authContext";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
 import { getServerSession } from "next-auth";
+import { DRILL_DOWN_MAX_PAGE_SIZE } from "~/lib/types/reportDrillDown";
 import {
   buildJunitResultQuery,
   buildTestExecutionQuery,
@@ -460,6 +461,23 @@ describe("POST /api/report-builder/drill-down", () => {
       const junitArgs = (baseDb as any).jUnitTestResult.findMany.mock
         .calls[0][0];
       expect(junitArgs.skip).toBe(2); // offset 5 - 3 manual rows
+    });
+
+    it("caps one request at DRILL_DOWN_MAX_PAGE_SIZE records", async () => {
+      (baseDb as any).testRunResults.count.mockResolvedValue(0);
+      (baseDb as any).jUnitTestResult.count.mockResolvedValue(50000);
+
+      await POST(
+        createRequest({
+          context: elapsedContext,
+          offset: 0,
+          limit: DRILL_DOWN_MAX_PAGE_SIZE + 1,
+        })
+      );
+
+      const junitArgs = (baseDb as any).jUnitTestResult.findMany.mock
+        .calls[0][0];
+      expect(junitArgs.take).toBe(DRILL_DOWN_MAX_PAGE_SIZE);
     });
 
     it("passes the drill-down context straight to the JUnit builder", async () => {

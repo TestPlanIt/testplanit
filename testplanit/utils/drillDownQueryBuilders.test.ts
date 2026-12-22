@@ -254,6 +254,22 @@ describe("drillDownQueryBuilders", () => {
   });
 
   describe("buildJunitResultQuery", () => {
+    it("reads only the columns the drill-down returns, never the run output", () => {
+      const result = buildJunitResultQuery(createBaseContext({ projectId: 5 }));
+
+      expect(result?.include).toBeUndefined();
+      expect(result?.select).toMatchObject({
+        id: true,
+        time: true,
+        executedAt: true,
+        createdById: true,
+        statusId: true,
+      });
+      for (const column of ["systemOut", "systemErr", "message", "content"]) {
+        expect(result?.select).not.toHaveProperty(column);
+      }
+    });
+
     it("should build basic query with project filter through the suite's run", () => {
       const context = createBaseContext({ projectId: 5 });
       const result = buildJunitResultQuery(context);

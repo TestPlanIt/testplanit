@@ -78,6 +78,12 @@ export interface DrillDownRequest {
 }
 
 /**
+ * The most records one drill-down request returns, and the page size the
+ * CSV export asks for.
+ */
+export const DRILL_DOWN_MAX_PAGE_SIZE = 10000;
+
+/**
  * Base type for drill-down records
  * Extends the DataRow interface requirements from DataTable
  */
