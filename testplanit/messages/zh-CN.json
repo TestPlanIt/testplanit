@@ -1,8 +1,8 @@
 {
   "common": {
-    "name": "姓名",
+    "name": "名称",
     "cancel": "取消",
-    "dismiss": "解雇",
+    "dismiss": "关闭提示",
     "bulk": {
       "selectItem": "选择项目",
       "editAction": "编辑（{count}）",
@@ -16,7 +16,7 @@
       "deleteSuccess": "{count, plural, other {# 个项目已删除}}",
       "partialFailure": "{totalCount} 个项目中有 {failedCount} 个无法更新"
     },
-    "of": "的",
+    "of": "/",
     "on": "在",
     "at": "在",
     "in": "在",
@@ -50,22 +50,22 @@
       "editTestCase": "编辑测试用例",
       "save": "保存",
       "delete": "删除",
-      "create": "创造",
+      "create": "创建",
       "submit": "提交",
       "close": "关闭",
       "done": "完毕",
       "verify": "核实",
-      "signIn": "登入",
-      "signOut": "登出",
-      "signUp": "报名",
+      "signIn": "登录",
+      "signOut": "退出登录",
+      "signUp": "注册",
       "resend": "重新发送",
       "deleting": "正在删除……",
       "next": "下一个",
-      "previous": "以前的",
+      "previous": "上一个",
       "finish": "结束",
       "download": "下载",
       "openLink": "打开链接",
-      "apply": "申请",
+      "apply": "应用",
       "confirm": "确认",
       "confirmDelete": "确认删除",
       "saveChanges": "保存更改",
@@ -80,8 +80,8 @@
       "complete": "完成",
       "back": "后退",
       "clear": "清除",
-      "expand": "扩张",
-      "collapse": "坍塌",
+      "expand": "展开",
+      "collapse": "折叠",
       "addResult": "添加结果",
       "passAndNext": "通过并继续",
       "viewInRepository": "在存储库中查看",
@@ -94,14 +94,14 @@
       "deleteResultConfirmation": "您确定要删除此测试结果吗？此操作无法撤销。",
       "editResult": "编辑测试结果",
       "resultDetails": "结果详情",
-      "actionsLabel": "行动",
+      "actionsLabel": "操作",
       "actionsWithAlerts": "操作（{count, number} 未读）",
       "assign": "分配",
       "assignSelected": "分配 {count, plural, one {# 个用例} other {# 个用例}}",
       "refresh": "刷新",
       "addResultSelected": "将结果添加到 {count, plural, one {# 个用例} other {# 个用例}}",
-      "resultsAdded": "{count, plural, one {# 结果} other {# 结果}} 添加",
-      "resultsAddedDescription": "{count, plural, one {结果已添加到 # 个测试用例} other {结果已添加到 # 个测试用例}} 成功",
+      "resultsAdded": "已添加 {count, plural, one {# 条结果} other {# 条结果}}",
+      "resultsAddedDescription": "已成功为 {count, plural, one {# 个测试用例} other {# 个测试用例}}添加结果。",
       "addingResultsToMultiple": "将结果添加到 {count, plural, one {# 测试用例} other {# 测试用例}}",
       "addedToTestRun": "已添加到测试执行",
       "addedToTestRunDescription": "测试用例已添加到测试执行中。",
@@ -116,9 +116,9 @@
       "clearAll": "全部清除",
       "selectFile": "选择文件",
       "restore": "恢复",
-      "purge": "清除",
+      "purge": "永久删除",
       "previousCase": "上一个用例",
-      "nextCase": "下一个案例",
+      "nextCase": "下一个用例",
       "startTesting": "开始测试",
       "expandLeftPanel": "展开左侧面板",
       "collapseLeftPanel": "折叠左侧面板",
@@ -128,7 +128,7 @@
       "noTagsFound": "未找到标签",
       "duplicate": "复制",
       "exportPdf": "导出PDF",
-      "exportingPdf": "出口...",
+      "exportingPdf": "正在导出……",
       "change": "改变",
       "viewAll": "查看全部",
       "viewSystemOutput": "查看日志",
@@ -138,7 +138,7 @@
       "automated": {
         "details": "自动化测试详情",
         "message": "信息",
-        "line": "线",
+        "line": "行号",
         "testSuite": "测试套件："
       },
       "junit": {
@@ -153,14 +153,14 @@
           "file": {
             "label": "测试结果文件"
           },
-          "import": "进口",
+          "import": "导入",
           "selectFolder": "选择一个文件夹",
           "createNewFolder": "创建新文件夹",
           "createNewFolderNamed": "创建新文件夹： {name}",
           "caseMatching": {
-            "label": "将结果与现有案例关联起来",
+            "label": "将结果关联到已有用例",
             "help": "将每个结果与测试名称或 test_id 属性中的 ID 进行匹配，这样重命名测试就不会创建重复的案例。",
-            "off": "已关闭 — 按姓名和类别匹配",
+            "off": "关闭 ID 匹配，按测试名称和类名匹配",
             "name": "通过测试名称中的 ID",
             "property": "通过 test_id 属性",
             "auto": "自动 — 属性，然后测试名称"
@@ -193,7 +193,7 @@
             "title": "导入成功",
             "description": "测试结果已成功导入。"
           },
-          "fileRequired": "请至少上传一份检测结果文件。"
+          "fileRequired": "请至少上传一个测试结果文件。"
         }
       },
       "testResults": {
@@ -205,14 +205,14 @@
         }
       },
       "confirmRestoreTitle": "确认恢复",
-      "confirmPurgeTitle": "确认清除",
+      "confirmPurgeTitle": "确认永久删除",
       "remove": "消除",
       "reconfigure": "重新配置并重试"
     },
     "permissions": {
       "addEdit": "添加/编辑",
       "approve": "批准",
-      "readSensitive": "请阅读敏感内容"
+      "readSensitive": "查看敏感数据"
     },
     "auth": {
       "internal": "电子邮件/密码",
@@ -224,12 +224,12 @@
       "deleted": "已删除",
       "disabled": "已禁用",
       "noCustomFieldData": "没有其他细节。",
-      "pending": "待办的",
+      "pending": "待处理",
       "uploading": "正在上传...",
       "notApplicable": "不适用",
       "redirecting": "正在重定向...",
       "pendingDelete": "将被删除",
-      "importing": "输入...",
+      "importing": "正在导入……",
       "addingTestCases": "添加测试用例……"
     },
     "priority": {
@@ -302,14 +302,14 @@
       "confirmPassword": "确认密码",
       "token": "令牌",
       "access": "访问权限",
-      "avatar": "阿凡达",
+      "avatar": "头像",
       "steps": "步骤",
       "step": "步",
       "expectedResult": "预期结果",
       "notes": "笔记",
       "estimate": "估计",
       "date": "日期",
-      "size": "尺寸",
+      "size": "大小",
       "created": "创建",
       "template": "模板",
       "mission": "使命",
@@ -317,14 +317,14 @@
       "executedBy": "执行人",
       "editedHeader": "已编辑",
       "iterations": "迭代",
-      "optional": "选修的",
+      "optional": "可选",
       "role": "角色",
       "defaultRole": "默认角色",
       "systemAccess": "系统访问",
       "authMethod": "身份验证方法",
       "dateCreated": "创建日期",
       "apiUser": "API 用户",
-      "unverified": "未经证实",
+      "unverified": "未验证",
       "selfRegistered": "自行注册",
       "role_placeholder": "选择角色",
       "usersCreated": "用户创建",
@@ -342,8 +342,8 @@
       "itemsPerPage": "每页项目数",
       "detailsDisplayMode": "打开详情在",
       "notificationMode": "通知",
-      "value": "价值",
-      "key": "钥匙",
+      "value": "值",
+      "key": "键",
       "isActive": "已启用",
       "members": "成员",
       "milestoneTypes": "里程碑类型",
@@ -354,10 +354,10 @@
       "variants": "变体",
       "emailVerified": "电子邮件已验证",
       "issueTracker": "问题跟踪器",
-      "caseFields": "案例字段",
+      "caseFields": "用例字段",
       "resultFields": "结果字段",
       "displayName": "显示名称",
-      "hint": "暗示",
+      "hint": "提示文本",
       "generationGuidance": "AI生成指导",
       "required": "必需的",
       "restricted": "受限制的",
@@ -367,7 +367,7 @@
       "ended": "结束",
       "startDate": "开始日期",
       "automated": "自动化",
-      "manual": "手动的",
+      "manual": "手动",
       "notAutomated": "非自动化",
       "parameterized": "参数化",
       "notParameterized": "未参数化",
@@ -379,7 +379,7 @@
       "title": "标题",
       "project": "项目",
       "priority": "优先级",
-      "integration": "一体化",
+      "integration": "集成",
       "lastSyncedAt": "上次同步",
       "labels": "标签",
       "externalKey": "外部键",
@@ -389,7 +389,7 @@
       "minIntegerValue": "最小整数值",
       "maxIntegerValue": "最大整数值",
       "defaultValue": "默认值",
-      "checked": "已检查",
+      "checked": "已勾选",
       "version": "版本",
       "issues": "问题",
       "internalIssues": "内部问题",
@@ -398,17 +398,17 @@
       "data": "数据",
       "note": "笔记",
       "externalId": "外部标识",
-      "forecast": "预报",
-      "forecastManual": "预测手册",
-      "forecastAutomated": "预测自动化",
+      "forecast": "预测耗时",
+      "forecastManual": "手动测试预计耗时",
+      "forecastAutomated": "自动化测试预计耗时",
       "executedAt": "执行于",
-      "className": "班级",
-      "suiteName": "套房",
-      "duration": "期间",
+      "className": "类名",
+      "suiteName": "测试套件",
+      "duration": "时长",
       "session": "会话",
       "charter": "宪章",
       "summary": "概括",
-      "progress": "进步",
+      "progress": "进度",
       "assertions": "断言",
       "properties": "特性",
       "systemOutput": "测试用例日志",
@@ -452,7 +452,7 @@
         }
       },
       "placeholders": {
-        "key": "回车键",
+        "key": "输入键名",
         "value": "输入数值",
         "addVariant": "添加变体",
         "addCategory": "添加类别",
@@ -466,8 +466,8 @@
         "fieldType": "（字段类型一旦创建便无法更改）"
       },
       "validation": {
-        "nameRequired": "姓名（必填）",
-        "stateRequired": "州政府要求",
+        "nameRequired": "请填写名称",
+        "stateRequired": "请选择状态",
         "urlRequired": "必须提供网址",
         "invalidUrl": "无效的 URL 格式"
       },
@@ -483,7 +483,7 @@
       "placeholder": "筛选 {item}..."
     },
     "access": {
-      "admin": "行政",
+      "admin": "管理员",
       "projectAdmin": "项目管理员",
       "user": "用户",
       "none": "没有任何"
@@ -494,7 +494,7 @@
       "maxDuration": "持续时间不得超过 {max} 分钟",
       "minLength": "{field} 必须至少包含 {min} 个字符",
       "unique": "{field} 必须唯一",
-      "roleRequired": "需要此职位",
+      "roleRequired": "请选择角色",
       "nameMinLength": "名称必须至少包含 2 个字符",
       "invalidDurationFormat": "时长格式无效。请尝试 30 分钟、1 周或 1 小时 25 分钟等格式。"
     },
@@ -572,14 +572,14 @@
     },
     "placeholders": {
       "email": "电子邮件",
-      "name": "输入姓名",
+      "name": "输入名称",
       "mission": "请描述您的任务……",
       "selectMilestone": "选择里程碑",
       "selectStatus": "选择状态",
       "selectTemplate": "选择模板",
       "duration": "例如 1 小时 30 分钟或 90 分钟",
       "docs": "添加文档……",
-      "selectState": "选择州",
+      "selectState": "选择状态",
       "selectConfiguration": "选择配置",
       "selectConfigurations": "选择配置",
       "selectFolders": "选择文件夹",
@@ -673,7 +673,7 @@
       "contentRequired": "内容为必填项",
       "invalidContentFormat": "无效的内容格式",
       "caseNameRequired": "请输入测试用例的名称",
-      "caseStateRequired": "请选择一个州",
+      "caseStateRequired": "请选择用例状态",
       "caseFolderRequired": "请选择一个文件夹。",
       "estimateTooLarge": "估算值过大",
       "estimateRequiredValid": "需要提供预估时间，且预估时间必须有效（例如，1小时30分钟）。",
@@ -688,15 +688,15 @@
       "roleNameEmpty": "角色名称不能为空",
       "groupNameRequired": "组名称为必填项",
       "templateNameRequired": "请输入模板名称",
-      "caseStateInvalid": "请选择一个有效的州/省",
+      "caseStateInvalid": "请选择有效的用例状态",
       "caseTemplateRequired": "请选择模板",
       "invalidContent": "无效内容",
       "milestoneNameRequired": "请输入里程碑的名称",
       "milestoneTypeRequired": "请选择里程碑类型",
       "testRunNameMinLength": "名称必须至少包含 2 个字符。",
-      "stateRequiredDot": "必须填写州名。",
+      "stateRequiredDot": "请选择状态。",
       "milestoneTypeNameMinLength": "里程碑类型名称必须至少包含 2 个字符。",
-      "workflowScopeRequired": "请为该州选择一个工作流程。",
+      "workflowScopeRequired": "请为此状态选择工作流。",
       "workflowTypeRequired": "请选择工作流程类型",
       "newTestCaseAdded": "新增测试用例",
       "repositoryDeleted": "存储库已删除",
@@ -716,7 +716,7 @@
       "failedToUpdateRepositoryStatus": "更新存储库状态失败"
     },
     "pageTitles": {
-      "appName": "测试计划",
+      "appName": "TestPlanIt",
       "dashboard": "仪表板",
       "twoFactorVerification": "双因素验证",
       "changePassword": "更改密码",
@@ -731,7 +731,7 @@
       "integrations": "集成",
       "quickscript": "QuickScript",
       "advanced": "高级",
-      "reviews": "评论",
+      "reviews": "评审",
       "webhooks": "网络钩子",
       "automation": "自动化执行",
       "shares": "共享",
@@ -821,7 +821,7 @@
       "untested": "未经测试",
       "noResults": "无结果",
       "resultsWithNoElapsedTime": "未记录结果所需时间",
-      "total": "全部的",
+      "total": "总计",
       "noCases": "没有测试用例",
       "unknown": "未知",
       "selectedTestCases": "选定的测试用例",
@@ -890,7 +890,7 @@
       "sort": "排序列",
       "sortAscending": "按升序排列",
       "sortDescending": "按降序排列",
-      "sortNone": "未分类",
+      "sortNone": "未排序",
       "resize": "调整列宽",
       "reorderColumn": "拖动以重新排列列",
       "sortAsc": "升序排列",
@@ -904,11 +904,11 @@
       "morePages": "更多页面",
       "goToPrevious": "返回上一页",
       "goToNext": "前往下一页",
-      "all": "所有项目",
-      "entries": "{count, plural, =1 {# 件数} other {# 件数}}",
+      "all": "全部",
+      "entries": "{count, plural, =1 {# 条} other {# 条}}",
       "pageSize": "页面大小",
       "showing": "显示",
-      "total": "总计 {count, plural, =1 {# 件数} other {# 件数}}",
+      "total": "共 {count, plural, =1 {# 条} other {# 条}}",
       "filtered": "已筛选",
       "loadedOfTotal": "{loaded, number} / {total, number}"
     },
@@ -1070,9 +1070,9 @@
         "loadingProjects": "正在加载项目...",
         "noProjectsFound": "未找到项目。",
         "viewAllProjects": "查看所有项目",
-        "states": "各州",
+        "states": "状态",
         "automationStatus": "自动化状态",
-        "parent": "父母"
+        "parent": "上级项"
       },
       "issues": {
         "errorLoadingDetails": "加载问题详情时出错： ",
@@ -1344,7 +1344,7 @@
   "navigation": {
     "menu": {
       "dashboard": "仪表板",
-      "admin": "行政",
+      "admin": "系统管理",
       "profile": "轮廓"
     },
     "admin": {
@@ -1355,7 +1355,7 @@
         "management": "管理"
       },
       "menu": {
-        "repository": "存储库",
+        "repository": "测试用例库",
         "runs": "测试执行及结果"
       },
       "dropdown": {
@@ -1597,7 +1597,7 @@
         "revealedShownOnceWarning": "立即复制下面的网址和密钥——它们只会显示一次，以后无法找回。",
         "secretMasked": "隐藏 — 旋转查看",
         "allowUnsigned": "接受未签名的交付",
-        "rotateSecret": "旋转秘密",
+        "rotateSecret": "轮换密钥",
         "rotateConfirmTitle": "轮换 webhook 密钥？",
         "rotateConfirm": "轮换密钥将使问题跟踪器端的当前配置失效，直到您在那里更新配置为止。是否继续？",
         "deleteConfirmTitle": "删除 webhook 配置？",
@@ -1608,7 +1608,7 @@
         "saveError": "保存 webhook 配置失败",
         "lastReceived": "最后收到： {timestamp}",
         "lastReceivedLabel": "上次收到时间：",
-        "lastReceivedNever": "尚未发货",
+        "lastReceivedNever": "暂无投递记录",
         "copyUrl": "复制 webhook URL",
         "copySecret": "复制 webhook 密钥",
         "urlCopied": "Webhook URL 已复制到剪贴板",
@@ -1697,22 +1697,22 @@
         "outboundCreateError": "创建出站 webhook 失败。",
         "outboundUrlLabel": "目标网址",
         "outboundSlackHint": "这个网址很敏感——任何拥有它的人都可以向你的频道发布内容。",
-        "outboundHmacSecretsTitle": "签署秘密",
+        "outboundHmacSecretsTitle": "签名密钥",
         "outboundHmacInactiveSecret": "非活跃状态",
-        "outboundHmacRetiringSecret": "退休",
-        "outboundHmacAutoRetireIn": "将在 {days, number} 天后自动退休",
-        "outboundHmacRotateButton": "旋转秘密",
+        "outboundHmacRetiringSecret": "待停用",
+        "outboundHmacAutoRetireIn": "将在 {days, number} 天后自动停用",
+        "outboundHmacRotateButton": "轮换密钥",
         "outboundHmacExtendButton": "延长7天",
-        "outboundHmacRetireNowButton": "现在就退休",
+        "outboundHmacRetireNowButton": "立即停用",
         "outboundRotateConfirmTitle": "轮换签名密钥？",
         "outboundRotateConfirm": "系统会生成一个新的活动密钥。之前的密钥将继续有效签名 7 天，在此期间消费者会进行更新。",
-        "outboundRotateSuccess": "密钥已轮换。新的明文如下所示。",
+        "outboundRotateSuccess": "密钥已轮换。新密钥的明文仅在下方显示一次。",
         "outboundRotateError": "密钥轮换失败。",
-        "outboundRetireConfirmTitle": "现在就此保密吗？",
-        "outboundRetireConfirm": "退役的密钥将立即停止签名。仍在使用旧密钥的用户将拒绝新的有效载荷。",
-        "outboundRetireSuccess": "秘密退休了。",
-        "outboundRetireError": "未能成功退休。",
-        "outboundExtendSuccess": "自动退休期限延长7天。",
+        "outboundRetireConfirmTitle": "确定立即停用旧密钥吗？",
+        "outboundRetireConfirm": "旧密钥将立即停止签名。仍使用旧密钥的接收方将拒绝后续请求。",
+        "outboundRetireSuccess": "已停用旧密钥。",
+        "outboundRetireError": "无法停用旧密钥。",
+        "outboundExtendSuccess": "旧密钥的停用时间已推迟 7 天。",
         "outboundExtendError": "扩展密钥失败。",
         "outboundSendTestButton": "发送测试事件",
         "outboundSendTestQueued": "测试事件已排队——请检查消息的目标位置。",
@@ -1777,7 +1777,7 @@
         "filterEventPlaceholder": "所有事件",
         "filterStatusFailed": "失败的",
         "filterReset": "重置筛选器",
-        "filterBulkReplayButton": "批量重放 {count, number} 出站失败",
+        "filterBulkReplayButton": "重发 {count, number} 条失败的出站请求",
         "filterBulkReplayHidden": "所有可见的故障都发生在入站端——请重新触发上游事件。",
         "deliveriesEmpty": "没有符合这些筛选条件的订单。",
         "deliveriesResetFilters": "重置筛选器",
@@ -1789,7 +1789,7 @@
         "tableHeaderDirection": "方向",
         "tableHeaderActions": "",
         "tableActionViewDetails": "查看详情",
-        "drawerTitle": "配送详情",
+        "drawerTitle": "投递详情",
         "drawerLabelEvent": "事件",
         "drawerLabelDirection": "方向",
         "drawerLabelStatusCode": "状态码",
@@ -1803,15 +1803,15 @@
         "drawerLabelReceivedAt": "收到于",
         "drawerNoError": "—",
         "drawerReplayedFrom": "{id} 的回放",
-        "drawerReplayButton": "重播此球",
-        "drawerInboundReplayNotSupported": "入库交付无法重现——请重新触发上游事件。",
-        "replayConfirmTitle": "重播这次投篮？",
-        "replayConfirm": "这将触发一个真正的 {direction} {adapterType} 请求。",
-        "replayAction": "重播",
-        "bulkReplayConfirmTitle": "重放出站失败？",
-        "bulkReplayConfirm": "重放 {count, number} 出站失败到 {configName}？这将触发 {count, number} 真正的 HTTP 请求。",
+        "drawerReplayButton": "重新发送此请求",
+        "drawerInboundReplayNotSupported": "无法重放入站请求，请在上游系统重新触发事件。",
+        "replayConfirmTitle": "确定重新发送此请求吗？",
+        "replayConfirm": "系统将再次发送实际请求（{direction}，{adapterType}）。",
+        "replayAction": "重新发送",
+        "bulkReplayConfirmTitle": "确定重发失败的出站请求吗？",
+        "bulkReplayConfirm": "确定向 {configName} 重发 {count, number} 条失败的出站请求吗？这将实际发送 {count, number} 个 HTTP 请求。",
         "bulkReplayCapExceeded": "批量重放每次最多只能发送 100 条消息。可以缩小筛选范围或按顺序运行。目前， {count, number} 将被重放。",
-        "bulkReplayAction": "重播 {count, number}",
+        "bulkReplayAction": "重发 {count, number} 条请求",
         "healthBadge": {
           "HEALTHY": "健康",
           "DEGRADED": "降级",
@@ -1820,8 +1820,8 @@
         "healthTooltipHealthy": "上次成功： {lastSuccessAt}",
         "healthTooltipDegraded": "{count, number} 连续失败 · 最后一次失败于 {lastFailureAt}",
         "healthTooltipDisabled": "连续失败 10 次后禁用 · {lastFailureAt}",
-        "activityLabel": "配送活动",
-        "activityLastDispatched": "最后发货",
+        "activityLabel": "投递记录",
+        "activityLastDispatched": "上次发送时间",
         "activityLastSuccess": "最后成功",
         "activityLastFailure": "最后一次失败",
         "reEnable": "重新启用",
@@ -1829,7 +1829,7 @@
         "reEnableConfirm": "请确认上游问题已修复后再重新启用。webhook 将立即恢复发送。",
         "toastReplaySuccess": "重放已排队",
         "toastReplayFailed": "重放失败： {error}",
-        "toastReplayInboundNotSupported": "入库货物无法重现。",
+        "toastReplayInboundNotSupported": "无法重放入站请求。",
         "toastBulkReplaySuccess": "批量重放开始 · 批次 {batchId}",
         "toastBulkReplayFailed": "批量重放失败： {error}",
         "toastReEnableSuccess": "Webhook 已重新启用",
@@ -2044,7 +2044,7 @@
         "delete": {
           "title": "删除“{name}”？",
           "descriptionStage1": "该数据集将从项目中移除。已对其值进行快照的现有测试运行不受影响。",
-          "descriptionStage2": "此数据集被 {count, plural, =1 {# 案例、} other {# 案例和}}案例使用。删除此数据集将从这些案例中移除共享数据集的分配。它们现有的测试运行不受影响（快照是不可变的）。",
+          "descriptionStage2": "有 {count, plural, =1 {# 个用例} other {# 个用例}}正在使用此数据集。删除后，这些用例将解除与该共享数据集的关联。现有测试执行使用不可变快照，不受影响。",
           "confirm": "删除数据集",
           "confirmAnyway": "无论如何都要删除（{count, plural, =1 {# 个用例} other {# 个用例}}）",
           "error": "无法删除数据集"
@@ -2243,7 +2243,7 @@
         "excludeNotStarted": {
           "label": "从测试运行中排除草稿案例",
           "description": "启用此功能后，处于“未开始”工作流状态的测试用例将从“添加用例”选择器中隐藏，并且无法添加到运行中。如果现有用例被还原为“未开始”（例如，被审核和批准拒绝），则会从所有打开的运行中移除，除非该用例已有记录结果；在这种情况下，该用例将保留在运行中，但变为只读。",
-          "enabledToast": "草稿案例将不计入运行次数。",
+          "enabledToast": "已禁止向测试执行中添加草稿用例。",
           "disabledToast": "现在可以将草稿案例添加到运行中",
           "saveError": "更新草稿案例排除设置失败",
           "skippedToast": "{count, plural, =1 {1 个草稿案例因处于“未开始”状态而被跳过} other {# 个草稿案例因处于“未开始”状态而被跳过}}"
@@ -2750,7 +2750,7 @@
       "add": "添加会话",
       "create": "创建新会话",
       "edit": "编辑会话",
-      "complete": "完整会话",
+      "complete": "完成会话",
       "delete": "删除会话",
       "viewSessionDetails": "查看会话"
     },
@@ -2764,7 +2764,7 @@
       "restrictedValuesNotCopied": "{count, plural, one {一个受限字段值未被复制。您的角色需要在会话受限字段上具有添加/编辑权限才能设置。} other {# 个受限字段值未被复制。您的角色需要在会话受限字段上具有添加/编辑权限才能设置它们。}}"
     },
     "duplicateDialog": {
-      "title": "重复会话",
+      "title": "复制会话",
       "description": "创建会话 <nameStyle>{name}</nameStyle> 的副本，包含所有元数据，但不包含任何结果。",
       "templateUnassignedWarning": "原会话使用的模板已不再分配给此项目。新会话将使用 <strong>{name}</strong> 代替。",
       "stateUnassignedWarning": "原会话使用的工作流状态已不再适用于此项目。新会话将改用 <strong>{name}</strong>。"
@@ -2867,14 +2867,14 @@
       "title": "您的仪表盘",
       "users": "有 {count, plural, =1 {# 个用户} other {# 个用户}}",
       "yourProjects": "您的项目",
-      "projects": "您有权访问 {count, plural, =1 {# 项目} other {# 项目集}}",
+      "projects": "您可以访问 {count, plural, =1 {# 个项目} other {# 个项目}}",
       "loading": "正在加载仪表盘...",
       "noItems": "你目前无需处理任何分配给你的任务。",
       "pendingRuns": "待执行测试",
       "activeSessions": "活跃会话",
       "yourActiveSessions": "{count, plural, =0 {无活动会话} =1 {活动会话#} other {活动会话#}}",
-      "yourPendingRuns": "{count, plural, =0 {无待处理的测试执行} =1 {# 活动测试执行} other {# 活动测试执行}}",
-      "yourAssignments": "你的作业",
+      "yourPendingRuns": "{count, plural, =0 {暂无待处理的测试执行} =1 {# 个待处理的测试执行} other {# 个待处理的测试执行}}",
+      "yourAssignments": "我的待办",
       "totalTime": "预计总时间： ",
       "totalWorkEffort": "总工作量： ",
       "scheduleSpan": "日程跨度： "
@@ -2958,8 +2958,8 @@
         "notificationsMoved": "管理通知和警报"
       },
       "assignments": {
-        "title": "作业",
-        "empty": "没有待处理的作业。",
+        "title": "已分配的任务",
+        "empty": "暂无待处理的任务。",
         "reviews": "{count, plural, =1 {# 条评审} other {# 条评审}}",
         "remaining": "剩余",
         "pendingRuns": "{count, plural, =1 {# 个活跃测试执行包含} other {# 个活跃测试执行包含}} {cases, plural, =1 {# 个测试用例} other {# 个测试用例}}"
@@ -3137,7 +3137,7 @@
         "allActions": "所有操作",
         "allTypes": "所有类型",
         "noMatchingEntries": "没有符合所选筛选条件的条目。",
-        "showing": "{loaded} / {total} 条条目"
+        "showing": "{loaded} / {total} 条记录"
       },
       "trash": {
         "description": "已删除的项目仍可从此处恢复。",
@@ -3207,7 +3207,7 @@
         "namePlaceholder": "例如，CI/CD 流水线、CLI 工具",
         "noTokens": "尚未创建任何 API 令牌。",
         "expiryLabel": "到期日期（可选）",
-        "expiryHint": "无需清洗，不会过期。",
+        "expiryHint": "留空则永不过期。",
         "tokenCreated": "令牌已创建",
         "tokenCreatedDescription": "您的API令牌已成功创建。",
         "copyWarning": "立即复制此令牌。您将无法再次查看它！",
@@ -3308,8 +3308,8 @@
     },
     "fields": {
       "optionNotFound": "未找到选项",
-      "hasValue": "有价值",
-      "noValue": "无价值",
+      "hasValue": "有值",
+      "noValue": "无值",
       "hasDate": "有日期",
       "noDate": "无日期",
       "hasText": "有文本",
@@ -3317,7 +3317,7 @@
       "hasLink": "有链接",
       "noLink": "无链接",
       "hasSteps": "有步骤",
-      "noSteps": "无需步骤",
+      "noSteps": "无步骤",
       "unchecked": "未检查",
       "linkedCases": "关联用例",
       "clickToViewFullContent": "点击查看完整内容"
@@ -3329,7 +3329,7 @@
       "removedFromCase": "已从测试用例中移除",
       "confirmDelete": "确认删除步骤 {number, number}？",
       "createSharedSteps": "创建共享 {number, plural, one {步骤} other {步骤}}",
-      "sharedStepsDescription": "输入您新共享的步骤 {number, plural, one {的名称} other {步骤}}。这将包括 {number, plural, one {# 已选步骤} other {# 已选步骤}}。",
+      "sharedStepsDescription": "请为{number, plural, one {新建的共享步骤组} other {新建的共享步骤组}}命名。该组将包含所选的 {number, plural, one {# 个步骤} other {# 个步骤}}。",
       "notifications": {
         "noStepsSelectedOrNameEmptyWarning": "请选择步骤并输入名称以创建共享步骤。",
         "errorCreatingSharedGroup": "创建共享步骤失败，请重试。",
@@ -3422,7 +3422,7 @@
       "selectFolder": "选择要添加或显示测试用例的文件夹。",
       "selectCases": "选择测试用例",
       "noTestCases": "没有要显示的测试用例。",
-      "addCase": "添加案例",
+      "addCase": "添加用例",
       "caseDetails": "测试用例详情",
       "expandDetails": "展开为全宽",
       "collapseDetails": "折叠为分栏视图",
@@ -3446,7 +3446,7 @@
       "createTestRun": "创建测试执行",
       "addToRunDraftBlocked": "如果此项目的“从测试运行中排除草稿案例”选项已启用，则无法将草稿案例添加到运行中。",
       "copyMoveToProject": "复制/移动",
-      "export": "出口",
+      "export": "导出",
       "parameterizedStatusReadOnly": "状态由迭代结果计算得出——点击打开",
       "cannotReorderAcrossPages": "无法跨多个页面重新排列测试用例。要重新排序，请从页面大小菜单中选择“全部”以在一个页面上查看所有用例，或取消选择其他页面上的用例。您仍然可以将选定的用例拖到文件夹中。",
       "exportModal": {
@@ -3500,7 +3500,7 @@
           "parsingMarkdown": "正在解析 Markdown 文件……",
           "useAiParsing": "利用人工智能辅助进行田间测绘",
           "importLocation": {
-            "label": "进口地点",
+            "label": "导入位置",
             "singleFolder": "将所有案例添加到同一个文件夹中",
             "rootFolder": "将所有案例和文件夹添加到根文件夹（需要映射）",
             "topLevel": "将所有案例和文件夹添加到顶层（需要映射）"
@@ -3508,7 +3508,7 @@
           "selectFolder": "选择文件夹",
           "selectFolderPlaceholder": "选择一个文件夹……",
           "delimiters": {
-            "tab": "标签页"
+            "tab": "制表符（Tab）"
           },
           "hasHeaders": "第一行包含列名",
           "template": "存储库案例模板",
@@ -3532,7 +3532,7 @@
         },
         "page3": {
           "title": "田间测绘概要",
-          "mappingSummary": "地图摘要",
+          "mappingSummary": "字段映射摘要",
           "folderSplitMode": {
             "label": "文件夹层级模式",
             "plain": "纯文本（未分割）",
@@ -3597,7 +3597,7 @@
       "name": "测试用例名称",
       "namePlaceholder": "输入测试用例名称",
       "selectTemplate": "选择模板",
-      "selectState": "选择一个州",
+      "selectState": "选择状态",
       "estimatePlaceholder": "输入估价",
       "create": "创建测试用例",
       "successMessage": "新增测试用例",
@@ -3704,7 +3704,7 @@
       "byReview": "审查",
       "bySuggestion": "建议的变更",
       "allTemplates": "所有模板",
-      "allStates": "所有州",
+      "allStates": "所有状态",
       "allCreators": "所有创作者",
       "allCases": "所有案例",
       "allAssignees": "所有受让人",
@@ -3788,7 +3788,7 @@
       },
       "attachmentFormat": {
         "label": "附件格式",
-        "names": "姓名",
+        "names": "文件名",
         "json": "JSON",
         "embedded": "嵌入图片"
       },
@@ -3873,10 +3873,10 @@
       "dismissButton": "非重复项",
       "merging": "合并中……",
       "linking": "正在连接……",
-      "dismissing": "解雇……",
+      "dismissing": "正在排除……",
       "mergeSuccess": "案例合并成功。 {runsTransferred, plural, =0 {未传输任何测试运行} one {已传输的测试运行次#} other {已传输的测试运行次#}}。",
       "linkSuccess": "关联案例。",
-      "dismissSuccess": "该对嫌疑人已被排除。它不会出现在以后的扫描结果中。",
+      "dismissSuccess": "已排除这对用例，后续扫描将不再显示此组合。",
       "resolveError": "解析重复键值对失败，请重试。",
       "loadingDetails": "正在加载用例详情……",
       "caseDetailsError": "用例详情加载失败。",
@@ -4390,7 +4390,7 @@
       "commentLabel": "评论",
       "commentPlaceholder": "请说明您希望审阅者关注哪些方面。",
       "assigneeRequired": "选择受让人。",
-      "targetStateRequired": "选择目标州。",
+      "targetStateRequired": "请选择目标状态。",
       "submitSuccess": "审核请求已创建。",
       "alreadyPendingError": "目前已有针对该实体的审查正在进行中。",
       "cannotSelfAssign": "你不能给自己分配评论；请选择其他用户或角色。",
@@ -4892,8 +4892,8 @@
       "sso": "验证",
       "security": "安全",
       "attachments": "附件",
-      "trash": "垃圾",
-      "shares": "管理股份",
+      "trash": "回收站",
+      "shares": "管理分享链接",
       "elasticsearch": "搜索引擎",
       "queues": "作业队列",
       "auditLogs": "审计日志",
@@ -4938,7 +4938,7 @@
         "fileHelp": "选择您从 Testmo 下载的 JSON 导出文件。",
         "analyze": "分析导出",
         "analyzing": "分析中……",
-        "reset": "结果清晰",
+        "reset": "清除结果",
         "job": {
           "cancel": "取消导入",
           "cancelRequested": "取消请求",
@@ -5055,14 +5055,14 @@
         "importProgressAria": "导入完成 {percent, number}%",
         "importProgressPercentLabel": "{percent, number}%",
         "importDurationLabel": "总耗时：",
-        "activityLogTitle": "进口活动",
+        "activityLogTitle": "导入日志",
         "activityLogDescription": "后台导入步骤的详细日志。时间戳基于服务器时区。",
         "activitySummaryProcessed": "{count, plural, =1 {# 已处理记录数} other {# 已处理记录数}}",
         "activitySummaryCreated": "{count, plural, =1 {# 创建} other {# 创建}}",
         "activitySummaryMapped": "{count, plural, =1 {# 已映射} other {# 已映射}}",
         "activitySummaryUnknown": "导入步骤",
         "activityDefaultMessage": "导入更新",
-        "previousImportsHeading": "查看之前的进口记录",
+        "previousImportsHeading": "查看历史导入记录",
         "previousImportsDescription": "从已完成的导入中加载分析结果，以检查配置或活动日志。",
         "previousImportsRefresh": "刷新列表",
         "previousImportsPlaceholder": "选择之前的导入",
@@ -5169,7 +5169,7 @@
           "templateFieldIssueMissingTarget": "选择目标字段。",
           "templateFieldIssueMissingDetails": "请先提供显示名称、系统名称和字段类型，然后再继续。",
           "noTemplatesAvailable": "暂无模板可用。",
-          "templateColumnFields": "田野",
+          "templateColumnFields": "字段",
           "templateFieldStatusMapped": "已映射",
           "templateFieldStatusCreate": "创建新字段",
           "templateFieldStatusMissing": "未映射",
@@ -5878,7 +5878,7 @@
           "selectAccess": "选择访问权限..."
         },
         "tableHeaders": {
-          "globalRole": "全球角色",
+          "globalRole": "全局角色",
           "projectAccess": "项目访问"
         },
         "messages": {
@@ -6101,8 +6101,8 @@
       "description": "配置登录强制执行、密码策略、锁定设置和强制执行措施",
       "passwordPolicyTitle": "密码策略",
       "lockoutPolicyTitle": "锁定政策",
-      "enforcementTitle": "执法行动",
-      "signInEnforcementTitle": "签到执法",
+      "enforcementTitle": "强制安全措施",
+      "signInEnforcementTitle": "登录策略",
       "forceSsoTitle": "强制 SSO 登录",
       "force2FANonSSOTitle": "密码登录需要启用双因素身份验证",
       "force2FAAllLoginsTitle": "所有登录均需启用双因素身份验证",
@@ -6133,7 +6133,7 @@
       "forceAllUsersDialogTitle": "强制所有用户更改密码",
       "forceAllUsersDialogDescription": "这将要求 {count, number} 基于凭证的用户在下次登录时更改密码。",
       "forceAllUsersDialogWarning": "此操作无法撤销。",
-      "forceAllUsersDialogConfirm": "力变化",
+      "forceAllUsersDialogConfirm": "强制更改密码",
       "saved": "已保存安全设置",
       "saveFailed": "保存安全设置失败",
       "forceAllSuccess": "{count, number} 用户需要更改密码",
@@ -6158,11 +6158,11 @@
       "revokeConfirmDescription": "属于 {user} 的令牌“{name}”将被立即撤销，并且不能再用于 API 访问。",
       "revokeSuccess": "API令牌已成功撤销",
       "revokeError": "撤销 API 令牌失败",
-      "revokeAllTokens": "撤销所有代币",
+      "revokeAllTokens": "撤销所有 API 令牌",
       "revokeAllTitle": "撤销所有 API 令牌",
       "revokeAllDescription": "这将立即撤销所有用户的所有有效 API 令牌。此操作无法撤销，并且可能会中断自动化工作流程。",
-      "revokeAllConfirm": "输入“全部撤销”以确认",
-      "revokeAllPlaceholder": "撤销所有",
+      "revokeAllConfirm": "请输入“REVOKE ALL”以确认",
+      "revokeAllPlaceholder": "REVOKE ALL",
       "revokeAllSuccess": "所有API令牌均已被撤销。",
       "revokeAllError": "撤销所有令牌失败"
     },
@@ -6172,7 +6172,7 @@
     },
     "scim": {
       "description": "通过 SCIM 2.0 将身份提供商的用户配置到 TestPlanIt 中。",
-      "mintCta": "铸造新代币",
+      "mintCta": "创建 SCIM 令牌",
       "filterPlaceholder": "按令牌名称或身份提供商筛选...",
       "showRevoked": "显示撤销",
       "noTokens": "尚未创建任何 SCIM 令牌。",
@@ -6211,7 +6211,7 @@
         "lastSync": "上次同步"
       },
       "status": {
-        "active": "积极的",
+        "active": "有效",
         "expired": "已到期",
         "deactivated": "已停用"
       },
@@ -6232,15 +6232,15 @@
         "expires1y": "1年",
         "expiresCustom": "自定义日期…",
         "expiresCustomLabel": "选择到期日期",
-        "submit": "铸币代币",
-        "submitting": "铸币…",
+        "submit": "创建令牌",
+        "submitting": "正在创建令牌……",
         "errorsNameRequired": "令牌名称为必填项。",
         "errorToast": "无法铸造代币。 {reason}"
       },
       "reveal": {
         "title": "令牌已创建",
         "warning": "立即复制此令牌。TestPlanIt 将不会再次显示它。",
-        "tokenLabel": "SCIM 持有者代币",
+        "tokenLabel": "SCIM Bearer 令牌",
         "copied": "已复制",
         "baseUrlHint": "将此内容粘贴到您的身份提供商 (IdP) 的 SCIM Bearer-token 字段中。基本 URL 为 {baseUrl}。",
         "toast": "令牌已创建。",
@@ -6502,7 +6502,7 @@
       "valuePlaceholder": "请输入JSON值...",
       "filterPlaceholder": "按关键词筛选...",
       "errors": {
-        "keyRequired": "需要钥匙",
+        "keyRequired": "请输入键名",
         "invalidJson": "无效的 JSON 格式"
       },
       "configKeys": {
@@ -6926,7 +6926,7 @@
       },
       "addIntegration": "添加问题集成",
       "status": {
-        "active": "积极的",
+        "active": "已启用",
         "inactive": "非活跃状态",
         "awaitingAuthorization": "等待授权"
       },
@@ -7180,7 +7180,7 @@
         "integrationNamePlaceholder": "请输入此集成的名称……",
         "selectProvider": "选择服务提供商",
         "openai": "OpenAI",
-        "anthropic": "人类学",
+        "anthropic": "Anthropic",
         "azureOpenai": "Azure OpenAI",
         "gemini": "Google Gemini",
         "deepseek": "DeepSeek",
@@ -7354,7 +7354,7 @@
         "checking": "正在检查状态……",
         "disconnected": "断开连接",
         "nodes": "节点",
-        "indices": "指数",
+        "indices": "索引",
         "documents": "文档",
         "error": {
           "title": "连接错误",
@@ -7366,7 +7366,7 @@
         "numberOfReplicas": "副本数量",
         "replicasHelp": "单节点集群设为 0，多节点冗余集群设为 1 或更高。",
         "savedDescription": "配置已保存到数据库",
-        "updated": "指数已更新",
+        "updated": "索引已更新",
         "updatedDescription": "所有现有索引均已使用新的副本设置进行更新。",
         "error": "保存设置时出错",
         "errorDescription": "配置保存失败，请重试。",
@@ -7433,7 +7433,7 @@
         "failed": "失败的"
       },
       "concurrency": {
-        "title": "工作并发",
+        "title": "作业并发数",
         "description": "并发性控制每个工作进程同时处理的作业数量。更高的并发性可以提高吞吐量，但会占用更多系统资源（CPU 和内存）。",
         "configureDescription": "要调整并发数，请设置环境变量并重启工作进程。详情请参阅文档。",
         "envVars": {
@@ -7458,7 +7458,7 @@
           "confirmDescription": "这将从队列中移除已完成和失败的任务。此操作无法撤销。"
         },
         "drain": {
-          "confirmTitle": "排水队列",
+          "confirmTitle": "清空等待中的作业",
           "confirmDescription": "这将从队列中移除所有等待中的任务。正在进行的任务将继续完成。此操作无法撤销。"
         },
         "obliterate": {
@@ -7480,17 +7480,17 @@
         "description": "查看和管理队列中的各个作业",
         "noJobs": "此队列中未找到任何任务",
         "table": {
-          "id": "职位编号",
-          "name": "职位名称",
+          "id": "作业 ID",
+          "name": "作业名称",
           "attempts": "尝试"
         },
         "details": {
-          "title": "职位详情",
+          "title": "作业详情",
           "failedReason": "失败原因",
           "stacktrace": "堆栈跟踪",
-          "data": "工作数据",
+          "data": "作业数据",
           "returnValue": "返回值",
-          "options": "工作选择",
+          "options": "作业选项",
           "processed": "已处理",
           "finished": "完成的"
         },
@@ -7526,7 +7526,7 @@
       "allEntityTypes": "所有实体类型",
       "allUsers": "所有用户",
       "allProjects": "所有项目",
-      "showing": "显示 {loaded} / {total} 条条目",
+      "showing": "已显示 {loaded} / {total} 条记录",
       "viewDetails": "查看详情",
       "detailTitle": "审计日志详情",
       "userInfo": "用户信息",
@@ -7786,7 +7786,7 @@
       "completed": "（完全的）",
       "targetFolder": "目标文件夹",
       "newFolderPlaceholder": "新文件夹名称...",
-      "operation": "手术",
+      "operation": "操作类型",
       "operationCopyDesc": "在目标项目中创建所选案例的副本。原始案例保持不变。",
       "operationMove": "移动",
       "operationMoveDesc": "将选定的案例移动到目标项目。原始案例将从源项目中删除。",
@@ -7809,7 +7809,7 @@
       "sharedStepGroupCreateNew": "创建新的",
       "sharedStepGroupCreateNewDesc": "将创建一个新的共享步骤组。",
       "go": "去",
-      "processing": "加工...",
+      "processing": "正在处理……",
       "progressText": "已处理 {processed, number} 的 {total, number} 个案例",
       "successCount": "{count} 案例 {operation}d 成功",
       "skipped": "已跳过： {count, number}",
@@ -9046,11 +9046,11 @@
           "content": "这里显示所选文件夹的测试用例。每一行都显示用例名称、优先级和自定义字段。点击用例即可查看其完整详情和步骤。"
         },
         "sharedSteps": {
-          "title": "共同步骤",
+          "title": "共享步骤",
           "content": "定义可重用的步骤组，以便多个测试用例可以引用这些步骤。这样可以保持常用步骤的一致性，并便于维护。"
         },
         "sharedStepsPage": {
-          "title": "共同步骤小组",
+          "title": "共享步骤组",
           "content": "每个步骤组都包含一系列有序的步骤。在任何测试用例中引用这些步骤，以保持步骤的简洁性和一致性。"
         },
         "testRuns": {
@@ -9117,7 +9117,7 @@
       "reportsTabDescription": "查看和分析您项目的预置报告。",
       "reportType": "报告类型",
       "selectReport": "选择报告",
-      "dimensions": "方面",
+      "dimensions": "维度",
       "metrics": "指标",
       "runReport": "运行报告",
       "exportCsv": "导出 CSV 文件",
@@ -9132,8 +9132,8 @@
       "crossProjectDescription": "分析工作区中所有项目的数据",
       "selectDimensions": "选择尺寸...",
       "selectMetrics": "选择指标……",
-      "dimensionOrder": "尺寸顺序",
-      "metricOrder": "公制顺序",
+      "dimensionOrder": "维度顺序",
+      "metricOrder": "指标顺序",
       "filtersDescription": "按特定条件筛选报告数据",
       "activeFilters": "启用筛选器：",
       "dateRange": {
@@ -9144,7 +9144,7 @@
           "day": "天",
           "week": "星期",
           "month": "月",
-          "quarter": "四分之一",
+          "quarter": "季度",
           "year": "年"
         },
         "today": "今天",
@@ -9183,10 +9183,10 @@
       },
       "dateGrouping": {
         "label": "按分组",
-        "daily": "日常的",
+        "daily": "按日",
         "weekly": "每周",
         "monthly": "月度",
-        "quarterly": "季刊",
+        "quarterly": "按季度",
         "annually": "每年"
       },
       "filters": {
@@ -9309,8 +9309,8 @@
           "lowPriority": "优先级较低",
           "recencyAxis": "近期失败",
           "flipsAxis": "翻转次数",
-          "oldFailures": "老年人",
-          "recentFailures": "最近的",
+          "oldFailures": "较早",
+          "recentFailures": "近期",
           "failureRate": "故障率",
           "recency": "近期得分",
           "backlogTitle": "低优先级测试",
@@ -9331,9 +9331,9 @@
         "healthScore": "分数",
         "lastExecuted": "最后执行",
         "executions": "执行",
-        "passCount": "通行证",
-        "failCount": "失败",
-        "count": "数数",
+        "passCount": "通过次数",
+        "failCount": "失败次数",
+        "count": "数量",
         "totalTests": "测试用例",
         "noData": "未找到测试用例",
         "healthStatus": {
@@ -9918,7 +9918,7 @@
       },
       "title": {
         "placeholder": "例如，测试执行报告",
-        "leaveEmptyToUse": "留空备用："
+        "leaveEmptyToUse": "留空则使用默认标题："
       },
       "description": {
         "placeholder": "为这份共享报告添加描述……"
@@ -9943,9 +9943,9 @@
         }
       },
       "manageShares": {
-        "title": "管理股份",
+        "title": "管理分享链接",
         "description": "查看和管理此项目的所有共享链接",
-        "adminTitle": "管理所有股份",
+        "adminTitle": "管理所有分享链接",
         "adminDescription": "查看所有项目中的共享链接"
       },
       "shareList": {
@@ -9955,11 +9955,11 @@
           "expires": "过期"
         },
         "status": {
-          "revoked": "撤销",
+          "revoked": "已撤销",
           "expired": "已到期"
         },
         "notifications": {
-          "disabled": "离开"
+          "disabled": "已关闭"
         },
         "empty": {
           "title": "尚未创建任何分享链接。",
@@ -10228,7 +10228,7 @@
         "namePlaceholder": "请输入共享步骤组的名称……",
         "converting": "正在转换...",
         "dismissMatch": "忽略匹配项",
-        "dismissing": "解雇……",
+        "dismissing": "正在忽略……",
         "convertSuccess": "共享步骤组创建成功！",
         "convertError": "转换失败，请重试。",
         "dismissSuccess": "已忽略匹配项。",
@@ -10483,13 +10483,13 @@
       "noTagsSelected": "未选择任何标签",
       "footerAssignCount": "{assignCount, plural, one {# 标签} other {# 标签}} 将被分配",
       "newTagsPopoverTitle": "要创建的新标签",
-      "applying": "正在申请……",
+      "applying": "正在应用……",
       "applySuccess": "{tagCount, plural, one {# 标签} other {# 标签}} 应用于 {entityCount, plural, one {# 实体} other {# 实体集}}",
       "applySuccessNewTags": "{tagCount, plural, other {# 个标签}} 已应用于 {entityCount, plural, other {# 个实体}}，创建了 {newCount, plural, other {# 个新标签}}",
       "applyError": "标签应用失败，请重试。",
       "suggestedTags": "建议标签",
       "noSuggestions": "人工智能无法生成任何标签。",
-      "alreadyApplied": "已申请",
+      "alreadyApplied": "已应用",
       "filterEntities": "筛选实体...",
       "noEntitiesMatch": "没有符合您搜索条件的实体。",
       "tagCount": "{count, plural, one {# 标签} other {# 标签}}",
@@ -10651,12 +10651,12 @@
     "importStep2HeaderCsv": "CSV 列",
     "importStep2HeaderParameter": "范围",
     "importStep2RequiredUnmapped": "必需参数“@{name}”没有映射的 CSV 列。",
-    "importStep2Label": "地图列",
+    "importStep2Label": "映射列",
     "importStep3SummaryOk": "{totalRows, plural, =1 {# 行} other {# 行数}} 已解析，无错误。",
     "importStep3SummaryErrors": "{totalRows, plural, =1 {# 行} other {# 行}} 已解析； {errorCount, plural, =1 {# 行有} other {# 行有}} 错误。",
     "importStep3PreviewLimit": "显示前 {limit} 行。下一步将验证所有行。",
     "importStep3Label": "预览",
-    "importStep4Heading": "确认进口",
+    "importStep4Heading": "确认导入",
     "importStep4Replace": "替换所有现有行",
     "importStep4ReplaceDescription": "现有数据集行（{existingCount}）将被删除。",
     "importStep4Append": "追加到现有行",
@@ -10694,7 +10694,7 @@
     "runPreflightTooltipHeader": "{iterations, plural, =1 {# 迭代次数} other {# 迭代次数}} 跨度 {cases, plural, =1 {# 参数化案例} other {# 参数化案例}} × {configs, plural, =1 {# 配置} other {# 配置项}}",
     "runPreflightTooltipCaseRow": "{title} — {rows, plural, =1 {# 行} other {# 行数}}",
     "chipClickToReveal": "点击显示",
-    "chipCopyValue": "复制价值",
+    "chipCopyValue": "复制值",
     "chipCopyAriaLabel": "将 {label} 的值复制到剪贴板",
     "chipCopiedToast": "已将 @{label} 复制到剪贴板",
     "chipCopyFailedToast": "无法将 @{label} 复制到剪贴板",
@@ -10744,7 +10744,7 @@
     "iterationResultRunDetails": "运行详情",
     "iterationResultLabelHeading": "迭代",
     "iterationResultNoValue": "（无值）",
-    "iterationValuesLabel": "价值观：",
+    "iterationValuesLabel": "参数值：",
     "iterationValueOverridden": "已覆盖",
     "iterationValueSnapshot": "原文： {value}",
     "iterationOverrideBanner": "本次迭代的值在运行创建后被覆盖。原始快照将保留以供审计。",
