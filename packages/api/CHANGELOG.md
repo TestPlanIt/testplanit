@@ -1,5 +1,77 @@
 # @testplanit/api
 
+## 1.2.4
+
+### Patch Changes
+
+- [#814](https://github.com/TestPlanIt/testplanit/pull/814) [`06f8d5a`](https://github.com/TestPlanIt/testplanit/commit/06f8d5a2625553a2c09fbea386974f55fca543bf) Thanks [@therealbrad](https://github.com/therealbrad)! - Add `submitTestResult`, which records a result through `POST /api/test-runs/submit-result`. It sends the result with its custom result field values, step results and linked issues in one request, and can target one dataset row of a parameterized test case with `iterationId`. `createTestResult` is unchanged.
+
+## 1.2.3
+
+### Patch Changes
+
+- [#777](https://github.com/TestPlanIt/testplanit/pull/777) [`4cf27f7`](https://github.com/TestPlanIt/testplanit/commit/4cf27f74d7732e6516223dd3e557889a18f6dc67) Thanks [@therealbrad](https://github.com/therealbrad)! - Respect Playwright's expected status, and stop depending on status names
+
+  - **playwright-reporter**: a `test.fail()` test that passes is now recorded as
+    failed, with the message `Expected to fail, but passed.`. Playwright fails
+    the run for it, but the reporter recorded it as passed.
+  - **playwright-reporter**: the new `expectedFailureStatus` option sets the
+    status recorded for a `test.fail()` test that fails as expected, which
+    Playwright counts as passing. It takes the ID or name of any status in the
+    project, and the result counts as passed, failed or neither according to
+    that status's own settings. Without the option these results are recorded as
+    failed, as before.
+  - **playwright-reporter**, **wdio-reporter**: a project with no status for
+    passed or failed results no longer stops the run from being reported, and a
+    skipped test is no longer recorded as failed when the project has no status
+    for skipped results. A result with no matching status is recorded without
+    one, with a warning, and TestPlanIt counts it from the result itself.
+  - **api**: `getStatusId` falls back to a status's Success, Failure and
+    Completed settings when no status matches `passed`, `failed` or `skipped` by
+    name or alias, so projects with their own statuses resolve. A status whose
+    system name, name or alias is the word now wins over one whose alias only
+    contains it, and `getStatuses` returns statuses in the order set by the
+    administrator.
+
+## 1.2.2
+
+### Patch Changes
+
+- [#754](https://github.com/TestPlanIt/testplanit/pull/754) [`8cbe0bd`](https://github.com/TestPlanIt/testplanit/commit/8cbe0bd2e58c98a21f99daee8ebcd080906a9dba) Thanks [@therealbrad](https://github.com/therealbrad)! - Copy Playwright tags onto test cases
+
+  - **playwright-reporter**: a test's Playwright tags are copied onto the test
+    case the reporter creates for it (`@smoke` becomes a `smoke` tag; tags that
+    do not exist yet are created). On by default with `autoCreateTestCases`;
+    set `captureTags: false` to turn it off. The new `overwriteTags` option makes
+    an existing case's tags match the test's tags on every run, for cases linked
+    by ID and cases matched by auto-create. It removes tags added to the case by
+    hand, and a test with no tags clears the case's tags. A tag that matches
+    `caseIdPattern` links the test to a case and is never copied.
+  - **api**: `setTestCaseTags(caseId, tagIds, { replace })` adds tags to a case,
+    or with `replace` makes the case have exactly those tags.
+
+## 1.2.1
+
+### Patch Changes
+
+- [#751](https://github.com/TestPlanIt/testplanit/pull/751) [`3ea9d86`](https://github.com/TestPlanIt/testplanit/commit/3ea9d86b94be120be3202514be36a938f21b4068) Thanks [@therealbrad](https://github.com/therealbrad)! - Correct the README examples and option tables
+
+  Documentation only; no code changes.
+
+  - **api**: `completeTestRun` examples pass the project ID, `findOrCreateTestCase`
+    returns `{ testCase, action }`, and `listTestRuns` is noted as returning
+    completed runs only.
+  - **mcp-server**: the `whoami` tool is listed under its real name,
+    `testplanit_issues_resolve` is documented, and `TESTPLANIT_API_URL` is shown
+    as optional with its default.
+  - **playwright-reporter**: the `caseIdAnnotation` option is documented, and
+    `caseIdPattern` is described as applying to titles and tags.
+  - **wdio-reporter**: WebdriverIO 10 and Node.js 20 are listed as supported, and
+    `captureSteps` / `overwriteSteps` describe AI-derived steps for Mocha and
+    Jasmine.
+  - API tokens are created from your Profile under API Tokens, with the
+    **Create Token** button.
+
 ## 1.2.0
 
 ### Patch Changes

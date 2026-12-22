@@ -1,5 +1,72 @@
 # @testplanit/wdio-reporter
 
+## 1.2.3
+
+### Patch Changes
+
+- [#777](https://github.com/TestPlanIt/testplanit/pull/777) [`4cf27f7`](https://github.com/TestPlanIt/testplanit/commit/4cf27f74d7732e6516223dd3e557889a18f6dc67) Thanks [@therealbrad](https://github.com/therealbrad)! - Respect Playwright's expected status, and stop depending on status names
+
+  - **playwright-reporter**: a `test.fail()` test that passes is now recorded as
+    failed, with the message `Expected to fail, but passed.`. Playwright fails
+    the run for it, but the reporter recorded it as passed.
+  - **playwright-reporter**: the new `expectedFailureStatus` option sets the
+    status recorded for a `test.fail()` test that fails as expected, which
+    Playwright counts as passing. It takes the ID or name of any status in the
+    project, and the result counts as passed, failed or neither according to
+    that status's own settings. Without the option these results are recorded as
+    failed, as before.
+  - **playwright-reporter**, **wdio-reporter**: a project with no status for
+    passed or failed results no longer stops the run from being reported, and a
+    skipped test is no longer recorded as failed when the project has no status
+    for skipped results. A result with no matching status is recorded without
+    one, with a warning, and TestPlanIt counts it from the result itself.
+  - **api**: `getStatusId` falls back to a status's Success, Failure and
+    Completed settings when no status matches `passed`, `failed` or `skipped` by
+    name or alias, so projects with their own statuses resolve. A status whose
+    system name, name or alias is the word now wins over one whose alias only
+    contains it, and `getStatuses` returns statuses in the order set by the
+    administrator.
+
+- Updated dependencies [[`4cf27f7`](https://github.com/TestPlanIt/testplanit/commit/4cf27f74d7732e6516223dd3e557889a18f6dc67)]:
+  - @testplanit/api@1.2.3
+
+## 1.2.2
+
+### Patch Changes
+
+- [#751](https://github.com/TestPlanIt/testplanit/pull/751) [`3ea9d86`](https://github.com/TestPlanIt/testplanit/commit/3ea9d86b94be120be3202514be36a938f21b4068) Thanks [@therealbrad](https://github.com/therealbrad)! - Correct the README examples and option tables
+
+  Documentation only; no code changes.
+
+  - **api**: `completeTestRun` examples pass the project ID, `findOrCreateTestCase`
+    returns `{ testCase, action }`, and `listTestRuns` is noted as returning
+    completed runs only.
+  - **mcp-server**: the `whoami` tool is listed under its real name,
+    `testplanit_issues_resolve` is documented, and `TESTPLANIT_API_URL` is shown
+    as optional with its default.
+  - **playwright-reporter**: the `caseIdAnnotation` option is documented, and
+    `caseIdPattern` is described as applying to titles and tags.
+  - **wdio-reporter**: WebdriverIO 10 and Node.js 20 are listed as supported, and
+    `captureSteps` / `overwriteSteps` describe AI-derived steps for Mocha and
+    Jasmine.
+  - API tokens are created from your Profile under API Tokens, with the
+    **Create Token** button.
+
+- Updated dependencies [[`3ea9d86`](https://github.com/TestPlanIt/testplanit/commit/3ea9d86b94be120be3202514be36a938f21b4068)]:
+  - @testplanit/api@1.2.1
+
+## 1.2.1
+
+### Patch Changes
+
+- [`2263eb9`](https://github.com/TestPlanIt/testplanit/commit/2263eb9dc5cb698d50099f97b651daf51243dc4f) Thanks [@therealbrad](https://github.com/therealbrad)! - Commands and screenshots go to the right test when tests run in parallel
+
+  With WebdriverIO 10's parallel mode, several tests run at once. The reporter
+  attached every browser command and screenshot to whichever test had started
+  last, so one test's screenshots and AI-derived steps could land on another.
+  On WebdriverIO 10.2 and later it now asks WebdriverIO which test a command
+  belongs to. Earlier versions run tests one at a time and are unchanged.
+
 ## 1.2.0
 
 ### Minor Changes

@@ -1,5 +1,40 @@
 # @testplanit/mcp-server
 
+## 1.2.2
+
+### Patch Changes
+
+- [#751](https://github.com/TestPlanIt/testplanit/pull/751) [`3ea9d86`](https://github.com/TestPlanIt/testplanit/commit/3ea9d86b94be120be3202514be36a938f21b4068) Thanks [@therealbrad](https://github.com/therealbrad)! - Correct the README examples and option tables
+
+  Documentation only; no code changes.
+
+  - **api**: `completeTestRun` examples pass the project ID, `findOrCreateTestCase`
+    returns `{ testCase, action }`, and `listTestRuns` is noted as returning
+    completed runs only.
+  - **mcp-server**: the `whoami` tool is listed under its real name,
+    `testplanit_issues_resolve` is documented, and `TESTPLANIT_API_URL` is shown
+    as optional with its default.
+  - **playwright-reporter**: the `caseIdAnnotation` option is documented, and
+    `caseIdPattern` is described as applying to titles and tags.
+  - **wdio-reporter**: WebdriverIO 10 and Node.js 20 are listed as supported, and
+    `captureSteps` / `overwriteSteps` describe AI-derived steps for Mocha and
+    Jasmine.
+  - API tokens are created from your Profile under API Tokens, with the
+    **Create Token** button.
+
+## 1.2.1
+
+### Patch Changes
+
+- [`2263eb9`](https://github.com/TestPlanIt/testplanit/commit/2263eb9dc5cb698d50099f97b651daf51243dc4f) Thanks [@therealbrad](https://github.com/therealbrad)! - Tools describe whether they read or change data
+
+  Every tool now carries MCP annotations. List, get and count tools are marked
+  read-only, so a client can run them without asking. Tools that create records
+  are marked as additive, and tools that update, remove, unlink, delete or record
+  a review decision are marked destructive, so a client can ask before running
+  them. The four tools that reach outside TestPlanIt (issue resolution and
+  linking by key, script generation, and run execution) are marked open-world.
+
 ## 1.2.0
 
 ### Patch Changes
