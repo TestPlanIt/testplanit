@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreVertical } from "lucide-react";
+import { Loader2, MoreVertical } from "lucide-react";
 
 import {
   Tooltip,
@@ -147,10 +147,26 @@ export interface OverflowAction {
   /** Hides the action entirely (permission gate). */
   hidden?: boolean;
   testId?: string;
-  /** Extra classes for the wide-mode button (e.g. a busy pulse). */
+  /** Shows a spinner in place of the icon while the action runs. */
+  busy?: boolean;
+  /** Extra classes for the wide-mode button. */
   className?: string;
   /** Wide-mode button variant; lets a primary CTA keep its filled look. */
   variant?: "default" | "outline";
+}
+
+function ActionIcon({
+  action,
+  className,
+}: {
+  action: OverflowAction;
+  className: string;
+}) {
+  if (action.busy) {
+    return <Loader2 className={cn(className, "animate-spin")} />;
+  }
+  const Icon = action.icon;
+  return <Icon className={className} />;
 }
 
 /**
@@ -203,7 +219,7 @@ export function ActionOverflow({
                 a.className
               )}
             >
-              <a.icon className="h-4 w-4 shrink-0" />
+              <ActionIcon action={a} className="h-4 w-4 shrink-0" />
               <span className="max-w-0 overflow-hidden text-ellipsis whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
                 {a.label}
               </span>
@@ -256,7 +272,7 @@ export function ActionOverflow({
               a.destructive && "text-destructive"
             )}
           >
-            <a.icon className="me-2 h-4 w-4" />
+            <ActionIcon action={a} className="me-2 h-4 w-4" />
             <span>{a.label}</span>
           </DropdownMenuItem>
         ))}

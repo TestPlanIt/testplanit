@@ -6,6 +6,7 @@
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Drawer,
   DrawerClose,
@@ -15,7 +16,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { Circle, Dot, Download, X } from "lucide-react";
+import { Circle, Dot, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
@@ -214,17 +215,14 @@ export function DrillDownDrawer({
               </DrawerDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button
+              <ExportButton
                 variant="outline"
                 size="sm"
                 onClick={exportToCSV}
-                disabled={isExporting || isLoading || records.length === 0}
-              >
-                <Download className="h-4 w-4" />
-                {isExporting
-                  ? tGlobal("common.actions.exportingPdf")
-                  : tGlobal("admin.auditLogs.exportCsv")}
-              </Button>
+                isExporting={isExporting}
+                disabled={isLoading || records.length === 0}
+                label={tGlobal("admin.auditLogs.exportCsv")}
+              />
               <DrawerClose asChild>
                 <Button variant="ghost" size="icon">
                   <X className="h-5 w-5" />

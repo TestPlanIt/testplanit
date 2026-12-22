@@ -18,7 +18,7 @@ import { useDebounce } from "@/components/Debounce";
 import { ColumnSelection } from "@/components/tables/ColumnSelection";
 import { Filter } from "@/components/tables/Filter";
 import { DataTable } from "@/components/tables/DataTable";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import { SectionHeader } from "@/components/ui/typography";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpPopover } from "@/components/ui/help-popover";
@@ -27,7 +27,6 @@ import { Label } from "@/components/ui/label";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
 import { AuditAction } from "~/zenstack/models";
 import { endOfDay, endOfWeek, format, startOfDay, startOfWeek } from "date-fns";
-import { Download } from "lucide-react";
 import type { Session } from "next-auth";
 import { DateRangePickerField } from "~/components/forms/DateRangePickerField";
 import type { AuditLogUserOption } from "~/lib/services/auditLog/searchAuditLogUsers";
@@ -616,18 +615,15 @@ function AuditLogsContent({ session }: { session: Session }) {
               </CardTitle>
               <HelpPopover helpKey="auditLogs" />
             </SectionHeader>
-            <Button
+            <ExportButton
               variant="outline"
               onClick={handleExportCsv}
-              disabled={isExporting || !totalCount}
+              isExporting={isExporting}
+              disabled={!totalCount}
               aria-label={t("exportCsv")}
-              className="group gap-0 transition-all duration-200 hover:gap-2"
-            >
-              <Download className="h-4 w-4" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
-                {isExporting ? tCommon("actions.exportingPdf") : t("exportCsv")}
-              </span>
-            </Button>
+              label={t("exportCsv")}
+              labelOnHover
+            />
           </div>
         </CardHeader>
         <CardContent>

@@ -17,6 +17,7 @@ import { logDataExport } from "~/lib/services/auditClient";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Command,
   CommandEmpty,
@@ -46,14 +47,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  Asterisk,
-  Check,
-  ChevronsUpDown,
-  Loader2,
-  Sparkles,
-  Star,
-} from "lucide-react";
+import { Asterisk, Check, ChevronsUpDown, Sparkles, Star } from "lucide-react";
 import { cn } from "~/utils";
 import { ExportPreviewPane } from "./ExportPreviewPane";
 import { sanitizeFilename } from "./quickScriptUtils";
@@ -982,25 +976,15 @@ export function QuickScriptModal({
               >
                 {tCommon("cancel")}
               </Button>
-              <Button
+              <ExportButton
                 type="button"
                 onClick={handleExport}
-                disabled={
-                  isExporting ||
-                  !effectiveTemplateId ||
-                  assignmentsExistButEmpty
-                }
+                isExporting={isExporting}
+                disabled={!effectiveTemplateId || assignmentsExistButEmpty}
+                label={tCases("export")}
+                icon={null}
                 data-testid="quickscript-button"
-              >
-                {isExporting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {tCommon("actions.exportingPdf")}
-                  </>
-                ) : (
-                  tCases("export")
-                )}
-              </Button>
+              />
             </DialogFooter>
           </>
         )}

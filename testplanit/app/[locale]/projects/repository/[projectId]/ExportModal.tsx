@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Dialog,
   DialogContent,
@@ -636,17 +637,14 @@ export function ExportModal({
           <Button variant="outline" onClick={onClose} disabled={isExporting}>
             {tGlobal("common.cancel")}
           </Button>
-          <Button
+          <ExportButton
             onClick={handleExportClick}
-            disabled={
-              isExporting || (scope === "selected" && !canExportSelected)
-            }
+            isExporting={isExporting}
+            disabled={scope === "selected" && !canExportSelected}
+            label={tGlobal("repository.cases.export")}
+            icon={null}
             data-testid="export-modal-export-button"
-          >
-            {isExporting
-              ? tGlobal("common.actions.exportingPdf")
-              : tGlobal("repository.cases.export")}
-          </Button>
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

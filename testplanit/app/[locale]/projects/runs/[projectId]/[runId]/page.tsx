@@ -2378,6 +2378,7 @@ export default function TestRunPage() {
                                 : t("common.actions.exportPdf"),
                               onClick: handleExportPdf,
                               disabled: isExportingPdf,
+                              busy: isExportingPdf,
                             },
                             {
                               key: "delete",
@@ -2455,6 +2456,7 @@ export default function TestRunPage() {
                                     : t("common.actions.exportPdf"),
                                   onClick: handleExportPdf,
                                   disabled: isExportingPdf,
+                                  busy: isExportingPdf,
                                 },
                                 {
                                   key: "complete",

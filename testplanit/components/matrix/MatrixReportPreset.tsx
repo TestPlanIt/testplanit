@@ -1,12 +1,12 @@
 "use client";
 
-import { Download, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { MatrixCellCapNotice } from "@/components/matrix/MatrixCellCapNotice";
 import { MatrixGrid } from "@/components/matrix/MatrixGrid";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import { useMatrixAggregation } from "~/hooks/useMatrixAggregation";
 import { useMatrixCsvExport } from "~/hooks/useMatrixCsvExport";
 import { useMatrixFilters } from "~/hooks/useMatrixFilters";
@@ -95,21 +95,18 @@ export function MatrixReportPreset({
       {showTopBar && (
         <div className="flex items-center justify-end gap-2 border-b p-2">
           {!readOnly && (
-            <Button
+            <ExportButton
               variant="ghost"
               size="sm"
+              isExporting={false}
               disabled={!hasData}
               onClick={() => {
                 if (axes) exportCsv(axes, String(projectId));
               }}
-              className="group gap-0 overflow-hidden transition-all hover:gap-2"
+              label={t("exportCsv")}
+              labelOnHover
               data-testid="matrix-preset-export-csv"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all group-hover:max-w-xs">
-                {t("exportCsv")}
-              </span>
-            </Button>
+            />
           )}
           {headerActions}
         </div>

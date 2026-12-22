@@ -7,7 +7,7 @@ import { DateFormatter } from "@/components/DateFormatter";
 import { Loading } from "@/components/Loading";
 import { MatrixReportPreset } from "@/components/matrix/MatrixReportPreset";
 import { DataTable } from "@/components/tables/DataTable";
-import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/ui/export-button";
 import {
   Card,
   CardContent,
@@ -26,7 +26,6 @@ import {
   OnChangeFn,
   VisibilityState,
 } from "@/components/tables/tableFeatures";
-import { Download, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -801,20 +800,14 @@ export function ReportRenderer({
                   </div>
                 )}
                 {onExportCsv && totalCount > 0 && (
-                  <Button
+                  <ExportButton
                     variant="outline"
                     size="sm"
                     onClick={onExportCsv}
-                    disabled={isExportingCsv}
+                    isExporting={Boolean(isExportingCsv)}
+                    label={tReports("exportCsv")}
                     data-testid="report-export-csv-button"
-                  >
-                    {isExportingCsv ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4" />
-                    )}
-                    {tReports("exportCsv")}
-                  </Button>
+                  />
                 )}
               </div>
             </div>

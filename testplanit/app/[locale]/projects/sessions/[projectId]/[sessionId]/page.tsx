@@ -2044,6 +2044,7 @@ export default function SessionPage() {
                               : tCommon("actions.exportPdf"),
                             onClick: handleExportPdf,
                             disabled: isExportingPdf,
+                            busy: isExportingPdf,
                           },
                           {
                             key: "delete",
@@ -2106,6 +2107,7 @@ export default function SessionPage() {
                                   : tCommon("actions.exportPdf"),
                                 onClick: handleExportPdf,
                                 disabled: isExportingPdf,
+                                busy: isExportingPdf,
                               },
                               {
                                 key: "complete",

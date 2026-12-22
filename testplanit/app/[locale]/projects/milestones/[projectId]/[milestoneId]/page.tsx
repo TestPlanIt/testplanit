@@ -1036,9 +1036,9 @@ export default function MilestoneDetailsPage() {
                             : tCommon("actions.exportPdf"),
                           onClick: handleExportPdf,
                           disabled: isExportingPdf,
+                          busy: isExportingPdf,
                           testId: "milestone-export-pdf",
                           hidden: !milestone,
-                          className: isExportingPdf ? "animate-pulse" : "",
                         },
                         {
                           key: "complete",

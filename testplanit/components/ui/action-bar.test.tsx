@@ -106,6 +106,49 @@ describe("ActionOverflow — wide mode", () => {
   });
 });
 
+describe("ActionOverflow — busy actions", () => {
+  const BUSY = [
+    {
+      key: "export",
+      icon: Download,
+      label: "Exporting...",
+      onClick: vi.fn(),
+      disabled: true,
+      busy: true,
+      testId: "export-button",
+    },
+  ];
+
+  it("shows a spinner in place of the icon on the wide button", () => {
+    render(
+      <ActionOverflow compact={false} actions={BUSY} menuLabel="Actions" />
+    );
+
+    const button = screen.getByTestId("export-button");
+    expect(button.querySelector(".animate-spin")).not.toBeNull();
+    expect(button.querySelector(".lucide-download")).toBeNull();
+  });
+
+  it("shows a spinner in place of the icon in the menu", () => {
+    render(
+      <ActionOverflow
+        compact
+        actions={BUSY}
+        menuLabel="Actions"
+        menuTestId="busy-actions-menu"
+      />
+    );
+    fireEvent.pointerDown(
+      screen.getByTestId("busy-actions-menu"),
+      new PointerEvent("pointerdown", { bubbles: true })
+    );
+
+    const item = screen.getByTestId("export-button");
+    expect(item.querySelector(".animate-spin")).not.toBeNull();
+    expect(item.querySelector(".lucide-download")).toBeNull();
+  });
+});
+
 describe("ActionOverflow — compact mode", () => {
   it("renders only the kebab trigger until opened, then menu items with the same testids in reverse order", () => {
     render(
