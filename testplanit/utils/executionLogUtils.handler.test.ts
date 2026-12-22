@@ -56,6 +56,7 @@ vi.mock("~/utils/reportApiUtils", () => ({
 }));
 
 import { handleExecutionLogPOST } from "~/utils/executionLogUtils";
+import { EXECUTION_LOG_MAX_PAGE_SIZE } from "~/utils/serverPagedReports";
 
 const post = (body: Record<string, unknown>) =>
   new NextRequest("http://localhost/api/report-builder/execution-log", {
@@ -101,15 +102,31 @@ describe("handleExecutionLogPOST paging window", () => {
     expect(windowOf(main.text, main.values)).toEqual({ limit: 250, offset: 0 });
   });
 
-  it("keeps the numeric page window clamped to 200 with its offset", async () => {
+  it("serves a numeric page window up to the export page size", async () => {
     await handleExecutionLogPOST(
-      post({ projectId: 1, page: 3, pageSize: 500 }),
+      post({ projectId: 1, page: 3, pageSize: EXECUTION_LOG_MAX_PAGE_SIZE }),
       false
     );
     const main = sqlCalls.find((c) => /LIMIT/.test(c.text))!;
     expect(windowOf(main.text, main.values)).toEqual({
-      limit: 200,
-      offset: 400,
+      limit: EXECUTION_LOG_MAX_PAGE_SIZE,
+      offset: 2 * EXECUTION_LOG_MAX_PAGE_SIZE,
+    });
+  });
+
+  it("clamps a larger numeric page window to the export page size", async () => {
+    await handleExecutionLogPOST(
+      post({
+        projectId: 1,
+        page: 2,
+        pageSize: EXECUTION_LOG_MAX_PAGE_SIZE + 1,
+      }),
+      false
+    );
+    const main = sqlCalls.find((c) => /LIMIT/.test(c.text))!;
+    expect(windowOf(main.text, main.values)).toEqual({
+      limit: EXECUTION_LOG_MAX_PAGE_SIZE,
+      offset: EXECUTION_LOG_MAX_PAGE_SIZE,
     });
   });
 });

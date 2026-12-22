@@ -166,6 +166,7 @@ import {
 } from "~/utils/reportUtils";
 import { sortPreBuiltReportRows } from "~/utils/preBuiltReportSort";
 import {
+  EXECUTION_LOG_MAX_PAGE_SIZE,
   isServerPagedReport,
   serverPageSize,
 } from "~/utils/serverPagedReports";
@@ -3569,8 +3570,8 @@ function ReportBuilderContent({
 
   // CSV export. Full-set reports serialize the in-memory `allResults`.
   // The server-paged reports hold one page, so the export asks the server
-  // for the complete set: execution-log page by page (its "All" is
-  // unbounded and carries step sub-rows), test-case-health in one
+  // for the complete set: execution-log page by page (its "All" stops at
+  // the snapshot row cap), test-case-health in one
   // `pageSize: "All"` request, the same body the full-set reports used.
   const { isExporting: isExportingCsv, exportCsv } = useReportCsvExport();
   const handleExportCsv = useCallback(() => {
@@ -3597,7 +3598,7 @@ function ReportBuilderContent({
         const data = await response.json();
         return data.data || data.results || [];
       }
-      const pagedSize = serverPageSize(reportType) ?? 100;
+      const pagedSize = EXECUTION_LOG_MAX_PAGE_SIZE;
       const all: any[] = [];
       const seen = new Set<number | string>();
       let page = 1;

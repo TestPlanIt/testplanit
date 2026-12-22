@@ -4,6 +4,7 @@ import { getReportSnapshotMaxRows } from "~/lib/reports/reportSnapshotCap";
 import { sql, type RawBuilder } from "kysely";
 import { NextRequest } from "next/server";
 import { authorizeReportRequest } from "~/utils/reportApiUtils";
+import { EXECUTION_LOG_MAX_PAGE_SIZE } from "~/utils/serverPagedReports";
 import {
   buildExpectedSlotsByCaseId,
   mergeResultsIntoSlots,
@@ -96,12 +97,12 @@ export async function handleExecutionLogPOST(
     // up to the frozen-report row cap — the same bound a frozen copy of
     // the report keeps — never the unbounded set: every row carries its
     // step sub-rows, and the largest installs hold hundreds of thousands.
-    // `total` still reports the complete count. The ReportBuilder pages
-    // in windows of up to 200 and the CSV export walks every page.
+    // `total` still reports the complete count. The CSV export walks every
+    // page at the largest numeric page size.
     const pageSizeNum =
       pageSize === "All"
         ? getReportSnapshotMaxRows()
-        : Math.min(Math.max(Number(pageSize), 1), 200);
+        : Math.min(Math.max(Number(pageSize), 1), EXECUTION_LOG_MAX_PAGE_SIZE);
     const skip = pageSize === "All" ? 0 : (pageNum - 1) * pageSizeNum;
 
     // ---- shared filters -------------------------------------------------
