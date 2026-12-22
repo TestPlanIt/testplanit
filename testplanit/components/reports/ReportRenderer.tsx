@@ -452,10 +452,11 @@ export function ReportRenderer({
   // Maximum number of data points to render in charts
   const MAX_CHART_DATA_POINTS = 50;
 
+  // Keyed on what the chart draws, so rows the table loads on scroll leave it alone.
+  const dataForChart = chartData || results;
+
   // Memoize the chart component
   const memoizedChart = useMemo(() => {
-    const dataForChart = chartData || results;
-
     // Check if we should show a chart. Deliberately NOT joined by
     // isRequirementCoverageGaps/isRequirementTraceability -- unlike the five
     // report types listed here, the requirement reports have no chart-shaped
@@ -559,11 +560,10 @@ export function ReportRenderer({
       totalDataPoints: dataForChart.length,
     };
   }, [
-    chartData,
+    dataForChart,
     chartSummary,
     customDateGrouping,
     showChartTotals,
-    results,
     reportType,
     dimensions,
     metrics,
