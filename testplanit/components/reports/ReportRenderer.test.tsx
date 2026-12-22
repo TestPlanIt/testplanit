@@ -331,6 +331,24 @@ describe("ReportRenderer", () => {
     expect(typeof tableMock.lastProps.getSubRows).toBe("function");
   });
 
+  it("shows a spinner on the disabled export button while the CSV is built", () => {
+    const props = {
+      ...defaultProps,
+      results: sampleResults,
+      loadedCount: 2,
+      totalCount: 2,
+      onExportCsv: vi.fn(),
+    };
+    const { rerender } = render(<ReportRenderer {...props} />);
+    const button = screen.getByTestId("report-export-csv-button");
+    expect(button).toBeEnabled();
+    expect(button.querySelector(".animate-spin")).toBeNull();
+
+    rerender(<ReportRenderer {...props} isExportingCsv />);
+    expect(button).toBeDisabled();
+    expect(button.querySelector(".animate-spin")).not.toBeNull();
+  });
+
   it("leaves the execution-log chart alone when the table loads more rows (#915)", () => {
     const breakdown = [
       { statusId: 1, statusName: "Passed", count: 6 },

@@ -26,7 +26,7 @@ import {
   OnChangeFn,
   VisibilityState,
 } from "@/components/tables/tableFeatures";
-import { Download } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -808,7 +808,11 @@ export function ReportRenderer({
                     disabled={isExportingCsv}
                     data-testid="report-export-csv-button"
                   >
-                    <Download className="h-4 w-4" />
+                    {isExportingCsv ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
                     {tReports("exportCsv")}
                   </Button>
                 )}
