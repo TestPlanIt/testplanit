@@ -1,5 +1,26 @@
 # @testplanit/mcp-server
 
+## 1.3.0
+
+### Patch Changes
+
+- [#916](https://github.com/TestPlanIt/testplanit/pull/916) [`18fc328`](https://github.com/TestPlanIt/testplanit/commit/18fc32818b97d7f9ea9b406ecb4eb2458d16e9a9) Thanks [@therealbrad](https://github.com/therealbrad)! - References to parameters in test steps are returned as `@name`, and become references again when steps are written back.
+
+- [#916](https://github.com/TestPlanIt/testplanit/pull/916) [`d4b05f9`](https://github.com/TestPlanIt/testplanit/commit/d4b05f924b16d9d6607d3ef70749811c78d95a7e) Thanks [@therealbrad](https://github.com/therealbrad)! - Read cases recorded as Untested as untested in rollups, run cases and iterations
+
+  A case holding the Untested status was listed as its own `statusCounts` entry,
+  apart from the cases with no status, so `untested` under-reported the work
+  still to do. Both are now counted in `untested`, and the Untested status no
+  longer appears in `statusCounts`. `statusCounts` and `untested` still add up
+  to `total`.
+
+  Each run case and each iteration now reads the same way: a case with no
+  status and a case recorded as Untested both carry `untested: true` and
+  `status: null`. `testplanit_test_runs_cases_list` takes an `untested` filter
+  that lists them, and a result recorded as Untested is never a case's
+  `latestResult`. `hasNeverExecuted` no longer counts a result recorded as
+  Untested, or a deleted one, as an execution.
+
 ## 1.2.2
 
 ### Patch Changes

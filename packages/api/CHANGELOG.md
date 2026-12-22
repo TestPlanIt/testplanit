@@ -1,5 +1,11 @@
 # @testplanit/api
 
+## 1.3.0
+
+### Patch Changes
+
+- [#916](https://github.com/TestPlanIt/testplanit/pull/916) [`18fc328`](https://github.com/TestPlanIt/testplanit/commit/18fc32818b97d7f9ea9b406ecb4eb2458d16e9a9) Thanks [@therealbrad](https://github.com/therealbrad)! - `addTestCaseToRun` generates the iterations of a data-driven case.
+
 ## 1.2.4
 
 ### Patch Changes
