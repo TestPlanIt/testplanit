@@ -583,7 +583,7 @@ export function TestCasesSection({
                 variant="default"
                 size="sm"
                 onClick={handleStartTesting}
-                disabled={isLoadingPermissions || startCaseId === null}
+                disabled={startCaseId === null}
                 className={headerCompact ? collapsibleActionClass(true) : ""}
                 aria-label={t("common.actions.startTesting")}
                 data-testid="start-manual-testing-button"
