@@ -1,3 +1,14 @@
+## [1.3.0-beta.68](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.67...v1.3.0-beta.68) (2026-12-22)
+
+### Bug Fixes
+
+* **reports:** export drill-down records in pages of 10,000 ([91f08fd](https://github.com/TestPlanIt/testplanit/commit/91f08fd4a9206e31870c2a6e42117c2b0c90c525))
+* **reports:** export the Execution Log in pages of 10,000 rows ([7e1325d](https://github.com/TestPlanIt/testplanit/commit/7e1325d94bd12443b082ca9ad5c76d974aba271c))
+* **reports:** keep drill-down pages in a stable order ([ead4649](https://github.com/TestPlanIt/testplanit/commit/ead464981c78c1de1e000d72174ee86c5783a36b))
+* **reports:** keep the Execution Log chart still while the table loads more rows ([#915](https://github.com/TestPlanIt/testplanit/issues/915)) ([dc2a8f5](https://github.com/TestPlanIt/testplanit/commit/dc2a8f5580a9ccd270eeb520ccc79edf1c285503))
+* **reports:** show a spinner on Export to CSV while the file is built ([809f120](https://github.com/TestPlanIt/testplanit/commit/809f1200ffbcdc06a648b5dd6c8914550e9d3a8d))
+* **ui:** show the same busy state on every export button ([2eb7f4d](https://github.com/TestPlanIt/testplanit/commit/2eb7f4d6e9b7b300b55f12a7c23d146b1fc6d163))
+
 ## [1.3.0-beta.67](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.66...v1.3.0-beta.67) (2026-12-21)
 
 ### Features
