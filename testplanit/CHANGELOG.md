@@ -1,3 +1,9 @@
+## [1.3.1](https://github.com/TestPlanIt/testplanit/compare/v1.3.0...v1.3.1) (2026-12-24)
+
+### Bug Fixes
+
+* **saml:** stop requesting a password authentication context ([#926](https://github.com/TestPlanIt/testplanit/issues/926)) ([858867c](https://github.com/TestPlanIt/testplanit/commit/858867c3848cc0bb3d412a6b37fcb923277b5c28)), closes [#925](https://github.com/TestPlanIt/testplanit/issues/925)
+
 ## [1.3.0](https://github.com/TestPlanIt/testplanit/compare/v1.2.47...v1.3.0) (2026-12-22)
 
 ### Features
