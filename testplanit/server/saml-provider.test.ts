@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { SAML } from "@node-saml/node-saml";
+import { inflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 
 import { createSAMLClient, type SAMLConfig } from "./saml-provider";
@@ -93,5 +94,59 @@ describe("createSAMLClient signature-validation defaults", () => {
 
     expect(options.wantAssertionsSigned).toBe(false);
     expect(options.wantAuthnResponseSigned).toBe(true);
+  });
+});
+
+// The AuthnRequest as the IdP receives it: the redirect binding carries it
+// deflated and base64-encoded in the SAMLRequest query parameter.
+async function authnRequestXml(client: SAML): Promise<string> {
+  const url = await client.getAuthorizeUrlAsync(
+    "relay-state",
+    "app.example.com",
+    {}
+  );
+  const samlRequest = new URL(url).searchParams.get("SAMLRequest");
+  expect(samlRequest).toBeTruthy();
+  return inflateRawSync(Buffer.from(samlRequest!, "base64")).toString("utf8");
+}
+
+describe("createSAMLClient requested authentication context", () => {
+  it("sends an AuthnRequest without RequestedAuthnContext when the config omits it", async () => {
+    // Entra ID answers a PasswordProtectedTransport request with AADSTS75011
+    // for every user who signed in with FIDO2, a certificate or another
+    // passwordless method.
+    const client = await createSAMLClient(baseConfig);
+    const xml = await authnRequestXml(client);
+
+    expect(xml).toContain("AuthnRequest");
+    expect(xml).not.toContain("RequestedAuthnContext");
+    expect(xml).not.toContain("PasswordProtectedTransport");
+  });
+
+  it("differs from the node-saml default, which requests PasswordProtectedTransport", async () => {
+    const nodeSamlDefault = new SAML({
+      entryPoint: "https://idp.example.com/sso",
+      callbackUrl: "https://app.example.com/api/auth/callback/saml",
+      issuer: "https://app.example.com",
+      idpCert: pem(CERT_BODY),
+    });
+    const xml = await authnRequestXml(nodeSamlDefault);
+
+    expect(xml).toContain("RequestedAuthnContext");
+    expect(xml).toContain(
+      "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport"
+    );
+  });
+
+  it("requests the configured context when the config turns the request on", async () => {
+    const client = await createSAMLClient({
+      ...baseConfig,
+      disableRequestedAuthnContext: false,
+      authnContext: ["urn:oasis:names:tc:SAML:2.0:ac:classes:X509"],
+    });
+    const xml = await authnRequestXml(client);
+
+    expect(xml).toContain("RequestedAuthnContext");
+    expect(xml).toContain("urn:oasis:names:tc:SAML:2.0:ac:classes:X509");
   });
 });

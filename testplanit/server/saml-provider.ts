@@ -156,7 +156,12 @@ export async function createSAMLClient(config: SAMLConfig) {
     identifierFormat: config.identifierFormat,
     acceptedClockSkewMs: config.acceptedClockSkewMs,
     attributeConsumingServiceIndex: config.attributeConsumingServiceIndex,
-    disableRequestedAuthnContext: config.disableRequestedAuthnContext,
+    // node-saml defaults to requesting PasswordProtectedTransport with an exact
+    // comparison. Entra ID then refuses every sign-in that did not use a
+    // password (FIDO2, certificate, passwordless) with AADSTS75011. The request
+    // carries no RequestedAuthnContext, so the IdP's own policy decides how the
+    // user authenticates.
+    disableRequestedAuthnContext: config.disableRequestedAuthnContext ?? true,
     authnContext: config.authnContext,
     forceAuthn: config.forceAuthn,
     skipRequestCompression: config.skipRequestCompression,

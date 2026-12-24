@@ -471,6 +471,8 @@ Configure how SAML attributes map to TestPlanIt user fields:
 6. User account is created/updated based on configuration
 7. User is logged into TestPlanIt
 
+TestPlanIt does not ask the identity provider for a particular authentication method. The identity provider's own policies, such as Entra Conditional Access, decide how the user signs in: password, multi-factor, FIDO2 security key, certificate, or another passwordless method.
+
 ### SAML Troubleshooting
 
 #### "Invalid signature" rejecting Okta SAML responses
