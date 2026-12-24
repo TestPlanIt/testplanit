@@ -121,6 +121,9 @@ overrides:
   'joi': '^17.13.4'
   'semver@7': '^7.8.6'
   'css-what': '^8.1.0'
+  # parse5 7 has no fix for GHSA-wp8c-jm64-5g84; 8.1.1 does. cheerio 1.2.0 (the
+  # latest) still asks for ^7.3.0.
+  'parse5@7': '^8.1.1'
   # radix-ui is held at 1.8 (testplanit/package.json). cmdk and vaul ask for
   # radix packages by range, which would install those of radix-ui 1.9 next
   # to it. Remove these three lines together with that hold.
