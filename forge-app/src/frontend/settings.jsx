@@ -21,6 +21,9 @@ const Settings = () => {
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const [hasSavedConnection, setHasSavedConnection] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
     loadSettings();
@@ -33,6 +36,7 @@ const Settings = () => {
         setInstanceUrl(response.instanceUrl);
       }
       setHasApiKey(Boolean(response.hasApiKey));
+      setHasSavedConnection(Boolean(response.instanceUrl || response.hasApiKey));
     } catch (err) {
       console.error('Error loading settings:', err);
       setError('Failed to load settings');
@@ -100,6 +104,7 @@ const Settings = () => {
           setHasApiKey(true);
           setApiKey('');
         }
+        setHasSavedConnection(true);
         setSuccess(true);
         setTimeout(() => setSuccess(false), 3000);
       } else {
@@ -110,6 +115,32 @@ const Settings = () => {
       setError(err.message || 'Failed to save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleClear = async () => {
+    setClearing(true);
+    setError(null);
+    setSuccess(false);
+
+    try {
+      const response = await invoke('clearSettings');
+
+      if (response.success) {
+        setInstanceUrl('');
+        setApiKey('');
+        setHasApiKey(false);
+        setHasSavedConnection(false);
+        setTestStatus(null);
+      } else {
+        setError(response.error || 'Failed to clear the connection');
+      }
+    } catch (err) {
+      console.error('Error clearing settings:', err);
+      setError(err.message || 'Failed to clear the connection');
+    } finally {
+      setClearing(false);
+      setConfirmingClear(false);
     }
   };
 
@@ -215,6 +246,39 @@ const Settings = () => {
               )}
             </button>
           </div>
+
+          {hasSavedConnection && (
+            <div className="mb-4 text-sm">
+              {confirmingClear ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-muted-foreground">
+                    Remove the saved URL and API key? The TestPlanIt panel shows no data until a connection is saved again.
+                  </span>
+                  <button
+                    onClick={handleClear}
+                    disabled={clearing}
+                    className="px-3 py-1 border border-red-200 rounded-md text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {clearing ? 'Removing...' : 'Remove'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmingClear(false)}
+                    disabled={clearing}
+                    className="px-3 py-1 border border-border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmingClear(true)}
+                  className="text-muted-foreground hover:text-foreground underline"
+                >
+                  Clear saved connection
+                </button>
+              )}
+            </div>
+          )}
 
           {testStatus && (
             <div

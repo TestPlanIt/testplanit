@@ -2406,247 +2406,11 @@ const App = () => {
     }
   };
 
-  // Configuration UI Component (shown when not configured)
-  const ConfigurationUI = () => {
-    const [configUrl, setConfigUrl] = useState('');
-    const [configApiKey, setConfigApiKey] = useState('');
-    const [configHasApiKey, setConfigHasApiKey] = useState(false);
-    const [configSaving, setConfigSaving] = useState(false);
-    const [configError, setConfigError] = useState(null);
-    const [configTesting, setConfigTesting] = useState(false);
-    const [testResult, setTestResult] = useState(null);
-    const [currentUrl, setCurrentUrl] = useState(null);
-    const [configLoading, setConfigLoading] = useState(true);
-
-    // Load current settings on mount
-    useEffect(() => {
-      loadCurrentSettings();
-    }, []);
-
-    const loadCurrentSettings = async () => {
-      try {
-        const response = await invoke('getSettings');
-        if (response.instanceUrl) {
-          setCurrentUrl(response.instanceUrl);
-          setConfigUrl(response.instanceUrl);
-        }
-        setConfigHasApiKey(Boolean(response.hasApiKey));
-      } catch (err) {
-        console.error('Error loading current settings:', err);
-      } finally {
-        setConfigLoading(false);
-      }
-    };
-
-    const handleClearSettings = async () => {
-      try {
-        await invoke('clearSettings');
-        setCurrentUrl(null);
-        setConfigUrl('');
-        setConfigApiKey('');
-        setConfigHasApiKey(false);
-        setTestResult(null);
-        setConfigError(null);
-      } catch (err) {
-        setConfigError(err.message);
-      }
-    };
-
-    const handleTestConnection = async () => {
-      if (!configUrl) {
-        setConfigError('Please enter a URL');
-        return;
-      }
-      if (!configApiKey && !configHasApiKey) {
-        setConfigError('Please enter an API key');
-        return;
-      }
-
-      setConfigTesting(true);
-      setConfigError(null);
-      setTestResult(null);
-
-      try {
-        const response = await invoke('testConnection', { instanceUrl: configUrl, apiKey: configApiKey });
-        setTestResult(response);
-      } catch (err) {
-        setTestResult({ success: false, message: err.message });
-      } finally {
-        setConfigTesting(false);
-      }
-    };
-
-    const handleSave = async () => {
-      if (!configUrl) {
-        setConfigError('Please enter a URL');
-        return;
-      }
-      if (!configApiKey && !configHasApiKey) {
-        setConfigError('Please enter an API key');
-        return;
-      }
-
-      setConfigSaving(true);
-      setConfigError(null);
-
-      try {
-        const response = await invoke('saveSettings', { instanceUrl: configUrl, apiKey: configApiKey.trim() });
-        if (response.success) {
-          // Reload test info after successful save
-          setLoading(true);
-          await loadTestInfo();
-        } else {
-          setConfigError(response.error || 'Failed to save configuration');
-        }
-      } catch (err) {
-        setConfigError(err.message);
-      } finally {
-        setConfigSaving(false);
-      }
-    };
-
-    return (
-      <div className="p-4 testplanit-bg">
-        <div className="bg-card rounded-lg border border-border p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <DynamicIcon name="Settings" className="h-5 w-5 text-primary" />
-            <h3 className="text-sm font-semibold">Configure TestPlanIt</h3>
-          </div>
-
-          {error && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded p-3 mb-4 text-xs">
-              <div className="flex items-start gap-2">
-                <DynamicIcon name="AlertTriangle" className="h-4 w-4 text-yellow-600 mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-yellow-800 font-medium">Connection Error</p>
-                  <p className="text-yellow-700 mt-1">{error}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentUrl && (
-            <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-4 text-xs">
-              <div className="flex items-start gap-2">
-                <DynamicIcon name="Info" className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-blue-800 font-medium">Currently configured URL:</p>
-                  <p className="text-blue-700 mt-1 font-mono break-all">{currentUrl}</p>
-                  <button
-                    onClick={handleClearSettings}
-                    className="text-blue-600 hover:text-blue-800 underline mt-2"
-                  >
-                    Clear and reconfigure
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <p className="text-xs text-muted-foreground mb-4">
-            {currentUrl ? 'Update your TestPlanIt instance URL below:' : 'Enter your TestPlanIt instance URL to connect this Jira panel.'}
-          </p>
-
-          <div className="mb-3">
-            <label className="block text-xs font-medium mb-2">TestPlanIt Instance URL</label>
-            <input
-              type="text"
-              value={configUrl}
-              onChange={(e) => {
-                setConfigUrl(e.target.value);
-                setConfigError(null);
-                setTestResult(null);
-              }}
-              placeholder="https://demo.testplanit.com"
-              disabled={configLoading}
-              className="w-full px-3 py-2 border border-border rounded text-xs focus:outline-hidden focus:ring-2 focus:ring-primary bg-background text-foreground disabled:opacity-50"
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              Must be a *.testplanit.com subdomain
-            </p>
-          </div>
-
-          <div className="mb-3">
-            <label className="block text-xs font-medium mb-2">Forge API Key</label>
-            <input
-              type="password"
-              value={configApiKey}
-              onChange={(e) => {
-                setConfigApiKey(e.target.value);
-                setConfigError(null);
-                setTestResult(null);
-              }}
-              placeholder={
-                configHasApiKey
-                  ? 'A key is saved. Enter a new one to replace it.'
-                  : 'Enter your Forge integration API key'
-              }
-              disabled={configLoading}
-              className="w-full px-3 py-2 border border-border rounded text-xs focus:outline-hidden focus:ring-2 focus:ring-primary bg-background text-foreground disabled:opacity-50"
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              Generate in TestPlanIt: Admin &gt; Integrations &gt; Jira &gt; Forge API Key
-            </p>
-          </div>
-
-          <div className="flex gap-2 mb-3">
-            <button
-              onClick={handleTestConnection}
-              disabled={configTesting || !configUrl || (!configApiKey && !configHasApiKey)}
-              className="flex items-center gap-1 px-3 py-2 border border-border rounded text-xs font-medium hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {configTesting ? (
-                <>
-                  <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
-                  <span>Testing...</span>
-                </>
-              ) : (
-                <>
-                  <DynamicIcon name="TestTube" className="h-3 w-3" />
-                  <span>Test Connection</span>
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={handleSave}
-              disabled={configSaving || !configUrl || (!configApiKey && !configHasApiKey)}
-              className="flex items-center gap-1 px-3 py-2 bg-primary text-primary-foreground rounded text-xs font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {configSaving ? (
-                <>
-                  <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <DynamicIcon name="Save" className="h-3 w-3" />
-                  <span>Save & Connect</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {testResult && (
-            <div className={`rounded p-3 mb-3 text-xs ${testResult.success ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
-              <div className="flex items-start gap-2">
-                <DynamicIcon name={testResult.success ? 'CheckCircle' : 'XCircle'} className={`h-4 w-4 mt-0.5 ${testResult.success ? 'text-green-600' : 'text-red-600'}`} />
-                <p className={testResult.success ? 'text-green-800' : 'text-red-800'}>{testResult.message}</p>
-              </div>
-            </div>
-          )}
-
-          {configError && (
-            <div className="bg-red-50 border border-red-200 rounded p-3 text-xs">
-              <div className="flex items-start gap-2">
-                <DynamicIcon name="AlertCircle" className="h-4 w-4 text-red-600 mt-0.5" />
-                <p className="text-red-800">{configError}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  const retryLoadTestInfo = () => {
+    setError(null);
+    setTestData(null);
+    setLoading(true);
+    loadTestInfo();
   };
 
   if (loading) {
@@ -2661,9 +2425,46 @@ const App = () => {
   }
 
   if (error || testData?.notConfigured) {
-    // Always show configuration UI when there's an error or not configured
-    // This is more user-friendly than showing a generic error message
-    return <ConfigurationUI />;
+    // The connection is set up on the admin page (TestPlanIt Settings), which
+    // only Jira administrators can open; the panel only says where that is.
+    const notConfigured = Boolean(testData?.notConfigured);
+    return (
+      <div className="p-4 testplanit-bg">
+        <div className="bg-card rounded-lg border border-border p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <DynamicIcon
+              name={notConfigured ? 'Settings' : 'AlertTriangle'}
+              className="h-5 w-5 text-primary shrink-0"
+            />
+            <h3 className="text-sm font-semibold">
+              {notConfigured
+                ? 'TestPlanIt is not connected'
+                : 'Could not load TestPlanIt data'}
+            </h3>
+          </div>
+
+          {!notConfigured && (
+            <p className="text-xs text-muted-foreground mb-3 break-words">{error}</p>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            {notConfigured
+              ? 'A Jira administrator can connect it in Jira settings under Apps > TestPlanIt Settings.'
+              : 'If this continues, ask a Jira administrator to check the connection in Jira settings under Apps > TestPlanIt Settings.'}
+          </p>
+
+          {!notConfigured && (
+            <button
+              onClick={retryLoadTestInfo}
+              className="flex items-center gap-1 mt-3 px-3 py-2 border border-border rounded text-xs font-medium hover:bg-muted transition-colors"
+            >
+              <DynamicIcon name="RefreshCw" className="h-3 w-3" />
+              <span>Try again</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   if (showGenerate) {

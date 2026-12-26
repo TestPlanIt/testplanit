@@ -3,15 +3,12 @@ import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { createApiKeyStore } from './apiKeyStore.js';
 import {
-  apiKeyToTest,
-  publicSettings,
-  typedApiKey,
-} from './connectionSettings.js';
+  INSTANCE_URL_KEY,
+  defineSettingsResolvers,
+  hasJiraAdminPermission,
+} from './settingsResolvers.js';
 
 const resolver = new Resolver();
-
-// Storage keys
-const INSTANCE_URL_KEY = 'testplanit_instance_url';
 
 const apiKeyStore = createApiKeyStore(kvs);
 
@@ -161,122 +158,20 @@ resolver.define('openUrl', async ({ payload }) => {
   };
 });
 
-// Settings management resolvers
-resolver.define('getSettings', async () => {
-  try {
-    return publicSettings(await getConnection());
-  } catch (error) {
-    return { error: error.message };
-  }
-});
+function callerIsJiraAdmin() {
+  return hasJiraAdminPermission(() =>
+    api
+      .asUser()
+      .requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`)
+  );
+}
 
-resolver.define('saveSettings', async ({ payload }) => {
-  try {
-    const { instanceUrl } = payload;
-    // A blank key field means "keep the saved key"; the form no longer has
-    // the saved key to send back.
-    const apiKey = typedApiKey(payload.apiKey);
-
-    if (!instanceUrl) {
-      return { success: false, error: 'Instance URL is required' };
-    }
-
-    try {
-      new URL(instanceUrl);
-    } catch (err) {
-      return { success: false, error: 'Invalid URL format' };
-    }
-
-    const cleanUrl = instanceUrl.replace(/\/$/, '');
-
-    await kvs.set(INSTANCE_URL_KEY, cleanUrl);
-
-    if (apiKey) {
-      await apiKeyStore.save(apiKey);
-    }
-
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-});
-
-resolver.define('testConnection', async ({ payload }) => {
-  try {
-    const { instanceUrl } = payload;
-    const apiKey = apiKeyToTest(payload.apiKey, await getApiKey());
-
-    if (!instanceUrl) {
-      return { success: false, message: 'Instance URL is required' };
-    }
-
-    if (!apiKey) {
-      return { success: false, message: 'API Key is required' };
-    }
-
-    const cleanUrl = instanceUrl.replace(/\/+$/, '');
-
-    // First check the instance is reachable
-    const versionUrl = `${cleanUrl}/version.json`;
-    const versionResponse = await api.fetch(versionUrl, {
-      method: 'GET',
-      headers: { 'Accept': 'application/json' }
-    });
-
-    if (!versionResponse.ok) {
-      return {
-        success: false,
-        message: `Could not reach TestPlanIt instance (status ${versionResponse.status}). Please check the URL.`
-      };
-    }
-
-    const versionData = await versionResponse.json();
-
-    // Validate the API key using the test-connection endpoint
-    const testUrl = `${cleanUrl}/api/integrations/jira/test-connection`;
-    const testResponse = await api.fetch(testUrl, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'X-Forge-Api-Key': apiKey
-      }
-    });
-
-    if (testResponse.status === 401 || testResponse.status === 403) {
-      return {
-        success: false,
-        message: 'Instance is reachable but the API key is invalid or expired. Please check your key in Admin > Integrations > Jira.'
-      };
-    }
-
-    if (!testResponse.ok) {
-      return {
-        success: false,
-        message: `Connection test returned status ${testResponse.status}. Please ensure your TestPlanIt instance is v0.15.4 or later.`
-      };
-    }
-
-    return {
-      success: true,
-      message: `Successfully connected to TestPlanIt ${versionData.version || 'instance'} — API key is valid.`
-    };
-  } catch (error) {
-    return {
-      success: false,
-      message: `Connection failed: ${error.message}`
-    };
-  }
-});
-
-resolver.define('clearSettings', async () => {
-  try {
-    await kvs.delete(INSTANCE_URL_KEY);
-    await apiKeyStore.clear();
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
+defineSettingsResolvers(resolver, {
+  kvs,
+  apiKeyStore,
+  getConnection,
+  fetch: (url, init) => api.fetch(url, init),
+  isJiraAdmin: callerIsJiraAdmin,
 });
 
 // --- Generate Test Cases (AI) ---------------------------------------------
