@@ -64,11 +64,15 @@ Only administrators can see the key. Generating a new key replaces the old one, 
 
 ### Step 2: Configure the App in Jira
 
+Only Jira administrators can save, test, or clear the connection.
+
 1. In Jira, go to **Settings (gear icon) > Apps > TestPlanIt Settings**
 2. Enter your **TestPlanIt Instance URL** (e.g., `https://yourcompany.testplanit.com`). If the instance is served under a path prefix, include it (e.g., `https://example.com/testplanit`)
 3. Enter the **Forge API Key** from Step 1. Once a key is saved, the field is shown blank with the note "A key is saved. Enter a new one to replace it."; leave it blank to keep the saved key
 4. Click **Test Connection** to verify connectivity
 5. Click **Save Configuration**
+
+To disconnect Jira from TestPlanIt, click **Clear saved connection** on the same page and confirm. This removes the saved URL and API key.
 
 ![TestPlanIt settings page](/img/jira-forge-settings.png)
 
@@ -92,9 +96,13 @@ Tests are linked by associating Jira issue keys in TestPlanIt:
 
 ## Troubleshooting
 
-### "Not Configured" Message
+### "TestPlanIt is not connected" Message
 
-The app hasn't been configured yet. Go to **Jira Settings > Apps > TestPlanIt Settings** and enter your instance URL and API key.
+The app hasn't been configured yet. A Jira administrator goes to **Jira Settings > Apps > TestPlanIt Settings** and enters the instance URL and API key.
+
+### "Could not load TestPlanIt data" Message
+
+The panel could not get data from the configured TestPlanIt instance. Click **Try again**. If the message stays, a Jira administrator checks the connection under **Jira Settings > Apps > TestPlanIt Settings** with **Test Connection**.
 
 ### Connection Test Fails
 

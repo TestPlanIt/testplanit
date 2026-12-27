@@ -1,6 +1,14 @@
 const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const TerserPlugin = require('terser-webpack-plugin');
+
+// webpack 5.114 minifies JavaScript with its own minifier by default. With its
+// compress step on, React never renders in the bundles it writes, so both
+// bundles are minified with terser.
+const optimization = {
+  minimizer: [new TerserPlugin()],
+};
 
 // Common module rules
 const moduleRules = {
@@ -40,6 +48,7 @@ module.exports = [
       clean: true,
     },
     module: moduleRules,
+    optimization,
     plugins: [
       new HtmlWebpackPlugin({
         template: './src/frontend/index.html',
@@ -63,6 +72,7 @@ module.exports = [
       clean: true,
     },
     module: moduleRules,
+    optimization,
     plugins: [
       new HtmlWebpackPlugin({
         template: './src/frontend/index.html',
