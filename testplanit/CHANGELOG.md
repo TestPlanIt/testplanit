@@ -1,3 +1,10 @@
+## [1.3.2](https://github.com/TestPlanIt/testplanit/compare/v1.3.1...v1.3.2) (2026-12-30)
+
+### Bug Fixes
+
+* **forge:** require a Jira administrator to change the connection settings ([#927](https://github.com/TestPlanIt/testplanit/issues/927)) ([f4be147](https://github.com/TestPlanIt/testplanit/commit/f4be14725e8284360a80cef89c10185a2330377b))
+* **runs,sessions:** stop counting results of deleted test runs and sessions ([#929](https://github.com/TestPlanIt/testplanit/issues/929)) ([1cb35f5](https://github.com/TestPlanIt/testplanit/commit/1cb35f5ec0f917393ec3e7a75b5daf7512cbee45)), closes [#928](https://github.com/TestPlanIt/testplanit/issues/928)
+
 ## [1.3.1](https://github.com/TestPlanIt/testplanit/compare/v1.3.0...v1.3.1) (2026-12-24)
 
 ### Bug Fixes
