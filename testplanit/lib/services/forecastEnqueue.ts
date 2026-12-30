@@ -73,3 +73,45 @@ export function enqueueRunForecastUpdate(
     dedupId("run", testRunId, tenantId)
   );
 }
+
+/** The reads `enqueueRunCasesForecastUpdate` needs, on any client or transaction. */
+export interface RunCasesForecastDb {
+  testRunCases: {
+    findMany(args: unknown): Promise<Array<{ repositoryCaseId: number }>>;
+  };
+  jUnitTestResult: {
+    findMany(args: unknown): Promise<Array<{ repositoryCaseId: number }>>;
+  };
+}
+
+/**
+ * Recompute the forecast of every case with a timed result in the run. A
+ * case's forecast averages the durations of its results in live runs, so
+ * deleting or restoring a run moves it.
+ */
+export async function enqueueRunCasesForecastUpdate(
+  db: RunCasesForecastDb,
+  testRunId: number,
+  tenantId?: string
+): Promise<void> {
+  const [manual, automated] = await Promise.all([
+    db.testRunCases.findMany({
+      where: {
+        testRunId,
+        results: { some: { isDeleted: false, elapsed: { gt: 0 } } },
+      },
+      select: { repositoryCaseId: true },
+    }),
+    db.jUnitTestResult.findMany({
+      where: { testSuite: { testRunId }, time: { gt: 0 } },
+      select: { repositoryCaseId: true },
+      distinct: ["repositoryCaseId"],
+    }),
+  ]);
+  const caseIds = new Set(
+    [...manual, ...automated].map((row) => row.repositoryCaseId)
+  );
+  await Promise.all(
+    [...caseIds].map((caseId) => enqueueCaseForecastUpdate(caseId, tenantId))
+  );
+}

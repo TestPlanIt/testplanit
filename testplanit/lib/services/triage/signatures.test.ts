@@ -159,6 +159,18 @@ describe("results of deleted runs", () => {
     expect(counters).toMatch(LIVE_RUN_JOIN);
     expect(counters).toMatch(/FROM "FailureSignature" sig\s+LEFT JOIN \(/);
     expect(counters).toContain("COUNT(r.id)::int AS occurrences");
+    expect(counters).toContain(
+      '"firstSeenAt" = COALESCE(s.first_seen, fs."firstSeenAt")'
+    );
+    expect(counters).toContain(
+      '"lastSeenAt" = COALESCE(s.last_seen, fs."lastSeenAt")'
+    );
+    expect(counters).toContain(
+      'MIN(COALESCE(r."executedAt", r."createdAt")) AS first_seen'
+    );
+    expect(counters).toContain(
+      'MAX(COALESCE(r."executedAt", r."createdAt")) AS last_seen'
+    );
     expect(cases).toMatch(LIVE_RUN_JOIN);
     expect(update).toHaveBeenCalledWith({
       where: { id: 4 },
@@ -190,7 +202,7 @@ describe("results of deleted runs", () => {
     });
   });
 
-  it("recomputes every signature with results in the run, deleted or not", async () => {
+  it("recomputes every signature that shares a case with the run, deleted or not", async () => {
     const { qb } = recordingQb([[], []]);
     const findMany = vi.fn(async () => [{ id: 4 }, { id: 9 }]);
     const update = vi.fn(async (_args: any) => ({}));
@@ -199,7 +211,15 @@ describe("results of deleted runs", () => {
       5
     );
     expect(findMany).toHaveBeenCalledWith({
-      where: { results: { some: { testSuite: { testRunId: 5 } } } },
+      where: {
+        results: {
+          some: {
+            repositoryCase: {
+              junitResults: { some: { testSuite: { testRunId: 5 } } },
+            },
+          },
+        },
+      },
       select: { id: true },
     });
     expect(update.mock.calls.map(([args]) => args.where.id)).toEqual([4, 9]);

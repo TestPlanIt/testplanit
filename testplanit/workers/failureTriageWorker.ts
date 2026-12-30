@@ -66,7 +66,15 @@ async function processRun(job: Job<TriageRunJobData>): Promise<void> {
   const { testRunId, projectId, tenantId } = job.data;
   const db = getDbClientForJob(job.data);
   const flags = await loadProjectFlags(db, projectId);
-  if (!flags?.failureTriageEnabled) return;
+  if (!flags) return;
+  if (!flags.failureTriageEnabled) {
+    // Stored stats stay right while triage is off, so they are right when it
+    // is turned on again.
+    if (job.data.recomputeStats) {
+      await recomputeRunSignatureStats(db, testRunId);
+    }
+    return;
+  }
 
   const result = await triageRunFailures(db, { testRunId, projectId });
   console.log(

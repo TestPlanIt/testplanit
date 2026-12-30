@@ -100,6 +100,19 @@ describe("failureTriageWorker processor", () => {
     expect(mockTriageRun).not.toHaveBeenCalled();
   });
 
+  it("still recomputes a deleted or restored run's signatures with triage turned off", async () => {
+    mockDb.projects.findUnique.mockResolvedValue({
+      failureTriageEnabled: false,
+      failureTriageAutoClassify: true,
+      isDeleted: false,
+    });
+    await processor(
+      job("triage-run", { testRunId: 5, projectId: 7, recomputeStats: true })
+    );
+    expect(mockRecomputeRun).toHaveBeenCalledWith(mockDb, 5);
+    expect(mockTriageRun).not.toHaveBeenCalled();
+  });
+
   it("groups a run's failures and classifies the still-unclassified signatures", async () => {
     mockDb.failureSignature.findMany.mockResolvedValue([{ id: 2 }]);
     await processor(job("triage-run", { testRunId: 5, projectId: 7 }));

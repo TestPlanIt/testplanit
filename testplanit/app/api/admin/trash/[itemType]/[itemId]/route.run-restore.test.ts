@@ -1,11 +1,17 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { testRuns, enqueueFailureTriageForRun, entry } = vi.hoisted(() => {
+const {
+  testRuns,
+  enqueueFailureTriageForRun,
+  enqueueRunCasesForecastUpdate,
+  entry,
+} = vi.hoisted(() => {
   const testRuns = { update: vi.fn() };
   return {
     testRuns,
     enqueueFailureTriageForRun: vi.fn(async () => undefined),
+    enqueueRunCasesForecastUpdate: vi.fn(async () => undefined),
     entry: { modelName: "TestRuns", idType: "Int", model: testRuns },
   };
 });
@@ -21,6 +27,9 @@ vi.mock("~/lib/services/runCaseStatusSync", () => ({
 }));
 vi.mock("~/lib/services/triage/enqueue", () => ({
   enqueueFailureTriageForRun,
+}));
+vi.mock("~/lib/services/forecastEnqueue", () => ({
+  enqueueRunCasesForecastUpdate,
 }));
 vi.mock("~/server/db", () => ({ db: { testRuns } }));
 vi.mock("../../shared", () => ({
@@ -55,9 +64,19 @@ describe("PATCH /api/admin/trash/[itemType]/[itemId]: failure patterns", () => {
     });
   });
 
+  it("recomputes the forecasts of a restored test run's cases", async () => {
+    expect((await restore()).status).toBe(200);
+    expect(enqueueRunCasesForecastUpdate).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
+      "acme"
+    );
+  });
+
   it("queues nothing for other item types", async () => {
     entry.modelName = "Sessions";
     expect((await restore()).status).toBe(200);
     expect(enqueueFailureTriageForRun).not.toHaveBeenCalled();
+    expect(enqueueRunCasesForecastUpdate).not.toHaveBeenCalled();
   });
 });

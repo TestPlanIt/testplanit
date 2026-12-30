@@ -83,6 +83,7 @@ import {
 } from "~/lib/services/assignmentNotifications";
 import {
   enqueueCaseForecastUpdate,
+  enqueueRunCasesForecastUpdate,
   enqueueRunForecastUpdate,
 } from "~/lib/services/forecastEnqueue";
 import {
@@ -1031,6 +1032,13 @@ export const sideEffectsPlugin = definePlugin(schema, {
                   error
                 )
             );
+            await enqueueForecastsForRunVisibility(tx, before, after).catch(
+              (error) =>
+                console.error(
+                  "[forecast] failed to enqueue run case forecasts:",
+                  error
+                )
+            );
             break;
           }
 
@@ -1539,20 +1547,16 @@ async function enqueueFailureTriageForJUnitResults(
 }
 
 /**
- * Failure triage: deleting or restoring a run changes which results its
- * signatures count, so each run whose flag changed gets one stats job. Rows
- * are paired by id because the two images can come back in different orders.
+ * The runs an update deleted or restored. Rows are paired by id because the
+ * two images can come back in different orders.
  */
-async function enqueueFailureTriageForRunVisibility(
-  before: any[],
-  after: any[]
-): Promise<void> {
+function runsWithChangedVisibility(before: any[], after: any[]): any[] {
   const wasDeleted = new Map<number, unknown>(
     before
       .filter((old) => old?.id != null)
       .map((old) => [old.id, old.isDeleted])
   );
-  const changed = after.filter(
+  return after.filter(
     (row) =>
       row?.id != null &&
       row.projectId != null &&
@@ -1560,6 +1564,35 @@ async function enqueueFailureTriageForRunVisibility(
       typeof wasDeleted.get(row.id) === "boolean" &&
       wasDeleted.get(row.id) !== row.isDeleted
   );
+}
+
+/**
+ * Forecasts: a case's forecast averages its results in live runs, so each
+ * case with a timed result in a deleted or restored run is recomputed.
+ */
+async function enqueueForecastsForRunVisibility(
+  tx: any,
+  before: any[],
+  after: any[]
+): Promise<void> {
+  const changed = runsWithChangedVisibility(before, after);
+  if (changed.length === 0) return;
+  const { getCurrentTenantId } = await import("~/lib/multiTenantDb");
+  const tenantId = getCurrentTenantId();
+  for (const row of changed) {
+    await enqueueRunCasesForecastUpdate(tx, row.id, tenantId);
+  }
+}
+
+/**
+ * Failure triage: deleting or restoring a run changes which results its
+ * signatures count, so each run whose flag changed gets one stats job.
+ */
+async function enqueueFailureTriageForRunVisibility(
+  before: any[],
+  after: any[]
+): Promise<void> {
+  const changed = runsWithChangedVisibility(before, after);
   if (changed.length === 0) return;
   const { getCurrentTenantId } = await import("~/lib/multiTenantDb");
   const { enqueueFailureTriageForRun } =

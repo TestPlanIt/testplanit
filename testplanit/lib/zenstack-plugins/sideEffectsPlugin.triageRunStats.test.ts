@@ -14,7 +14,13 @@ vi.mock("~/lib/services/reviewCancellation", () => ({
 vi.mock("~/lib/services/triage/enqueue", () => ({
   enqueueFailureTriageForRun: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("~/lib/services/forecastEnqueue", () => ({
+  enqueueCaseForecastUpdate: vi.fn(() => Promise.resolve()),
+  enqueueRunForecastUpdate: vi.fn(() => Promise.resolve()),
+  enqueueRunCasesForecastUpdate: vi.fn(() => Promise.resolve()),
+}));
 
+import { enqueueRunCasesForecastUpdate } from "~/lib/services/forecastEnqueue";
 import { enqueueFailureTriageForRun } from "~/lib/services/triage/enqueue";
 import { sideEffectsPlugin } from "./sideEffectsPlugin";
 
@@ -75,5 +81,18 @@ describe("sideEffectsPlugin: failure pattern stats of a run", () => {
   it("queues nothing when the flag did not change", async () => {
     await update([run(5, false)], [{ ...run(5, false), name: "Renamed" }]);
     expect(enqueueFailureTriageForRun).not.toHaveBeenCalled();
+    expect(enqueueRunCasesForecastUpdate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["deleted", false, true],
+    ["restored", true, false],
+  ])(
+    "recomputes the forecasts of the run's cases when a run is %s",
+    async (_label, was, is) => {
+      await update([run(5, was)], [run(5, is)]);
+      expect(enqueueRunCasesForecastUpdate).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(enqueueRunCasesForecastUpdate).mock.calls[0][1]).toBe(5);
+    }
+  );
 });

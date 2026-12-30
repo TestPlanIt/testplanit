@@ -244,8 +244,9 @@ async function assignSignatures(
 }
 
 /**
- * Recomputes occurrence / case / run counters and the flaky-candidate flag
- * from the attached results of live runs. A signature without any gets zeros.
+ * Recomputes occurrence / case / run counters, first and last seen and the
+ * flaky-candidate flag from the attached results of live runs. A signature
+ * without any gets zeros and keeps its dates.
  */
 export async function recomputeSignatureStats(
   db: TriageDb,
@@ -256,12 +257,16 @@ export async function recomputeSignatureStats(
     UPDATE "FailureSignature" fs
     SET "occurrenceCount" = s.occurrences,
         "caseCount" = s.cases,
-        "runCount" = s.runs
+        "runCount" = s.runs,
+        "firstSeenAt" = COALESCE(s.first_seen, fs."firstSeenAt"),
+        "lastSeenAt" = COALESCE(s.last_seen, fs."lastSeenAt")
     FROM (
       SELECT sig.id AS sid,
              COUNT(r.id)::int AS occurrences,
              COUNT(DISTINCT r."repositoryCaseId")::int AS cases,
-             COUNT(DISTINCT ts."testRunId")::int AS runs
+             COUNT(DISTINCT ts."testRunId")::int AS runs,
+             MIN(COALESCE(r."executedAt", r."createdAt")) AS first_seen,
+             MAX(COALESCE(r."executedAt", r."createdAt")) AS last_seen
       FROM "FailureSignature" sig
       LEFT JOIN (
         "JUnitTestResult" r
@@ -307,15 +312,24 @@ export async function recomputeSignatureStats(
 }
 
 /**
- * Recomputes the stats of every signature that has results in the run, after
- * the run was deleted or restored.
+ * Recomputes, after the run was deleted or restored, the stats of every
+ * signature that shares a case with the run: its own signatures, and those
+ * whose flaky-candidate flag reads the verdicts of a case the run holds.
  */
 export async function recomputeRunSignatureStats(
   db: TriageDb,
   testRunId: number
 ): Promise<void> {
   const signatures = await db.failureSignature.findMany({
-    where: { results: { some: { testSuite: { testRunId } } } },
+    where: {
+      results: {
+        some: {
+          repositoryCase: {
+            junitResults: { some: { testSuite: { testRunId } } },
+          },
+        },
+      },
+    },
     select: { id: true },
   });
   await recomputeSignatureStats(

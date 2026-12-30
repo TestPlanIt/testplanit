@@ -6,6 +6,7 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { DELETED_USER_ID } from "~/lib/deletedUser";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { enqueueRunCasesForecastUpdate } from "~/lib/services/forecastEnqueue";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import { enqueueFailureTriageForRun } from "~/lib/services/triage/enqueue";
@@ -168,8 +169,9 @@ const handlePATCH = withAuditContext(
         }
       }
 
-      // This route writes through the client without side effects, so the job
-      // that recounts the run's failure patterns is queued here.
+      // This route writes through the client without side effects, so the jobs
+      // that recount the run's failure patterns and recompute the forecasts of
+      // its cases are queued here.
       if (entry.modelName === "TestRuns") {
         const run = restoredItem as unknown as {
           id: number;
@@ -181,6 +183,11 @@ const handlePATCH = withAuditContext(
           tenantId: getCurrentTenantId(),
           recomputeStats: true,
         });
+        await enqueueRunCasesForecastUpdate(
+          db as any,
+          run.id,
+          getCurrentTenantId()
+        );
       }
 
       if (entry.modelName === "TestCaseParameter") {

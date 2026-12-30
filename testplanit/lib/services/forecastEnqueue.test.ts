@@ -8,6 +8,7 @@ vi.mock("~/lib/queues", () => ({
 
 import {
   enqueueCaseForecastUpdate,
+  enqueueRunCasesForecastUpdate,
   enqueueRunForecastUpdate,
 } from "./forecastEnqueue";
 import {
@@ -42,6 +43,47 @@ describe("forecast enqueues", () => {
         deduplication: { id: "forecast:run:default:7", ttl: 5000 },
       })
     );
+  });
+
+  it("queues a case refresh for each case with a timed result in a run", async () => {
+    const db = {
+      testRunCases: {
+        findMany: vi.fn(async () => [
+          { repositoryCaseId: 11 },
+          { repositoryCaseId: 12 },
+        ]),
+      },
+      jUnitTestResult: {
+        findMany: vi.fn(async () => [
+          { repositoryCaseId: 12 },
+          { repositoryCaseId: 13 },
+        ]),
+      },
+    };
+    await enqueueRunCasesForecastUpdate(db, 7, "t1");
+
+    expect(db.testRunCases.findMany).toHaveBeenCalledWith({
+      where: {
+        testRunId: 7,
+        results: { some: { isDeleted: false, elapsed: { gt: 0 } } },
+      },
+      select: { repositoryCaseId: true },
+    });
+    expect(db.jUnitTestResult.findMany).toHaveBeenCalledWith({
+      where: { testSuite: { testRunId: 7 }, time: { gt: 0 } },
+      select: { repositoryCaseId: true },
+      distinct: ["repositoryCaseId"],
+    });
+    const queued = add.mock.calls.map(([name, data]: any[]) => [
+      name,
+      data.repositoryCaseId,
+      data.tenantId,
+    ]);
+    expect(queued).toEqual([
+      [JOB_UPDATE_SINGLE_CASE, 11, "t1"],
+      [JOB_UPDATE_SINGLE_CASE, 12, "t1"],
+      [JOB_UPDATE_SINGLE_CASE, 13, "t1"],
+    ]);
   });
 
   it("never throws into the writer", async () => {
