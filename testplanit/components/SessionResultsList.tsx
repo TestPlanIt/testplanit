@@ -2,6 +2,11 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
+import {
+  type FieldOptionItem,
+  FieldOptionLabel,
+  FieldOptionSelect,
+} from "@/components/FieldOptionSelect";
 import { DateFormatter } from "@/components/DateFormatter";
 import ReadOnlyRichText from "@/components/tiptap/ReadOnlyRichText";
 import TipTapEditor from "@/components/tiptap/TipTapEditor";
@@ -472,6 +477,8 @@ export function SessionResultsList({
                     id: true,
                     name: true,
                     order: true,
+                    icon: { select: { name: true } },
+                    iconColor: { select: { value: true } },
                   },
                 },
               },
@@ -1194,24 +1201,14 @@ export function SessionResultsList({
               )}
             </FormLabel>
             <FormControl>
-              <Select
-                onValueChange={(value) => {
-                  updateFieldValue(value);
-                }}
+              <FieldOptionSelect
+                options={fieldOptions}
+                storeAs="name"
                 value={safeValue}
+                onValueChange={updateFieldValue}
                 disabled={isFieldDisabled}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={`Select ${displayName}`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {fieldOptions.map((option: any) => (
-                    <SelectItem key={option.id} value={option.name}>
-                      {option.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                data-testid={`result-field-select-${field.id}`}
+              />
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -1554,15 +1551,27 @@ export function SessionResultsList({
 
                           if (!fieldValue) return null;
 
+                          const selectedOption =
+                            fieldValue.field.type.type === "Dropdown"
+                              ? templateField.resultField.fieldOptions?.find(
+                                  (option: { fieldOption: FieldOptionItem }) =>
+                                    option.fieldOption.name === fieldValue.value
+                                )?.fieldOption
+                              : undefined;
+
                           return (
                             <div key={fieldValue.id} className="flex flex-col">
                               <span className="text-xs font-medium text-muted-foreground">
                                 {fieldValue.field.displayName}
                               </span>
                               <span className="text-sm">
-                                {formatFieldValue(
-                                  fieldValue.value,
-                                  fieldValue.field.type.type
+                                {selectedOption ? (
+                                  <FieldOptionLabel option={selectedOption} />
+                                ) : (
+                                  formatFieldValue(
+                                    fieldValue.value,
+                                    fieldValue.field.type.type
+                                  )
                                 )}
                               </span>
                             </div>

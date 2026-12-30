@@ -318,9 +318,15 @@ const FieldValueRenderer: React.FC<FieldValueRendererProps> = ({
 
       if (fieldType === "Dropdown") {
         const renderDropdown = (value: any) => {
+          // A case field stores the option's id, a result field its name.
           const option = caseField.caseField.fieldOptions.find(
-            (option: any) => option.fieldOption.id === value
+            (option: any) =>
+              option.fieldOption.id === value ||
+              option.fieldOption.name === value
           );
+          if (!option && typeof value === "string" && value) {
+            return <span className="ms-1 pe-1">{value}</span>;
+          }
           return (
             <div className="ms-1 flex w-fit items-center space-x-1">
               <DynamicIcon

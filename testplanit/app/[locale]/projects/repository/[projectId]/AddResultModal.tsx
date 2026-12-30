@@ -7,6 +7,7 @@ import {
 } from "@/components/steps/StepLayoutToggle";
 import { useStepLayout } from "~/hooks/useStepLayout";
 import { cn } from "~/utils";
+import { FieldOptionSelect } from "@/components/FieldOptionSelect";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { ReportIssueFromResultDialog } from "@/components/issues/ReportIssueFromResultDialog";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
@@ -503,6 +504,8 @@ export function AddResultModal({
                     id: true,
                     name: true,
                     order: true,
+                    icon: { select: { name: true } },
+                    iconColor: { select: { value: true } },
                   },
                 },
               },
@@ -1596,22 +1599,14 @@ export function AddResultModal({
                   <p className="text-sm text-muted-foreground">{hint}</p>
                 )}
                 <FormControl>
-                  <Select
+                  <FieldOptionSelect
+                    options={fieldOptions}
+                    storeAs="name"
+                    value={formField.value as string | null}
                     onValueChange={formField.onChange}
-                    value={(formField.value as string) ?? ""}
                     disabled={isDisabled}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder={`Select ${displayName}`} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {fieldOptions.map((option: any) => (
-                        <SelectItem key={option.id} value={option.name}>
-                          {option.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    data-testid={`result-field-select-${fieldId}`}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

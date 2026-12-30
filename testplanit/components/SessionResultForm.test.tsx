@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Session } from "next-auth";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -335,6 +335,48 @@ describe("SessionResultForm", () => {
 
     // The dynamic field label should appear
     expect(screen.getByText("Bug Severity")).toBeInTheDocument();
+  });
+
+  it("offers a Dropdown result field's own options, not the statuses", () => {
+    (
+      useFindManyTemplateResultAssignment as ReturnType<typeof vi.fn>
+    ).mockReturnValue({
+      data: [
+        {
+          id: 1,
+          order: 1,
+          resultField: {
+            id: 10,
+            displayName: "Severity",
+            hint: null,
+            isRequired: false,
+            isRestricted: false,
+            defaultValue: null,
+            minValue: null,
+            maxValue: null,
+            initialHeight: null,
+            type: { type: "Dropdown" },
+            fieldOptions: [
+              { fieldOption: { id: 31, name: "Critical", order: 0 } },
+              { fieldOption: { id: 32, name: "Minor", order: 1 } },
+            ],
+          },
+        },
+      ],
+      isLoading: false,
+    });
+
+    renderWithQueryClient(<SessionResultForm sessionId={1} projectId="1" />);
+
+    const trigger = screen
+      .getAllByRole("combobox")
+      .find((el) => el.textContent?.includes("placeholders.selectOption"));
+    expect(trigger).toBeDefined();
+    fireEvent.keyDown(trigger!, { key: "Enter" });
+
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent)
+    ).toEqual(["Critical", "Minor"]);
   });
 
   it("renders the status options from the statuses list", () => {

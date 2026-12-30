@@ -334,6 +334,44 @@ describe("FieldValueRenderer", () => {
 
       expect(screen.getByText("Option A")).toBeInTheDocument();
     });
+
+    it("renders the option a result field stores by name", () => {
+      const template = makeTemplate(3, "Dropdown", [
+        { id: 10, name: "Critical", icon: null, iconColor: null },
+        { id: 11, name: "Minor", icon: null, iconColor: null },
+      ]);
+
+      render(
+        <FieldValueRenderer
+          {...defaultProps}
+          fieldValue="Minor"
+          fieldType="Dropdown"
+          template={template}
+          fieldId={3}
+        />
+      );
+
+      expect(screen.getByText("Minor")).toBeInTheDocument();
+      expect(screen.queryByText("Critical")).not.toBeInTheDocument();
+    });
+
+    it("renders a stored name that matches no option as text", () => {
+      const template = makeTemplate(3, "Dropdown", [
+        { id: 10, name: "Blocker", icon: null, iconColor: null },
+      ]);
+
+      render(
+        <FieldValueRenderer
+          {...defaultProps}
+          fieldValue="Critical"
+          fieldType="Dropdown"
+          template={template}
+          fieldId={3}
+        />
+      );
+
+      expect(screen.getByText("Critical")).toBeInTheDocument();
+    });
   });
 
   describe("Multi-Select field", () => {
