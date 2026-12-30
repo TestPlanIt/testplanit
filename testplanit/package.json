@@ -169,7 +169,7 @@
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
     "decimal.js": "^10.6.0",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "docx-preview": "^0.4.1",
     "dompurify": "^3.4.14",
     "embla-carousel-react": "^8.6.0",
