@@ -777,6 +777,81 @@ describeIntegration(
       });
     });
 
+    describe("the application's own upkeep", () => {
+      it("still takes a case that went back to Not Started out of a run in the Trash", async () => {
+        const notStarted = await raw.workflows.findFirstOrThrow({
+          where: {
+            scope: WorkflowScope.CASES,
+            workflowType: "NOT_STARTED",
+            isDeleted: false,
+          },
+        });
+        const started = await raw.workflows.findFirstOrThrow({
+          where: {
+            scope: WorkflowScope.CASES,
+            workflowType: { not: "NOT_STARTED" },
+            isDeleted: false,
+          },
+        });
+        const before = await raw.repositoryCases.findMany({
+          where: { id: { in: [caseId, otherCaseId] } },
+          select: { id: true, stateId: true },
+        });
+        await raw.repositoryCases.updateMany({
+          where: { id: { in: [caseId, otherCaseId] } },
+          data: { stateId: started.id },
+        });
+        await raw.projects.update({
+          where: { id: projectId },
+          data: { excludeNotStartedFromRuns: true },
+        });
+        const unexecuted = await Promise.all(
+          [liveRun, deletedRun].map((run) =>
+            raw.testRunCases.create({
+              data: {
+                testRunId: run.runId,
+                repositoryCaseId: otherCaseId,
+                order: 5,
+              },
+            })
+          )
+        );
+
+        try {
+          for (const id of [caseId, otherCaseId]) {
+            await adminDb.repositoryCases.update({
+              where: { id },
+              data: { stateId: notStarted.id },
+            });
+          }
+
+          const isDeleted = async (id: number) =>
+            (await raw.testRunCases.findUniqueOrThrow({ where: { id } }))
+              .isDeleted;
+          // Never executed: gone from the live run and from the deleted one.
+          expect(await isDeleted(unexecuted[0].id)).toBe(true);
+          expect(await isDeleted(unexecuted[1].id)).toBe(true);
+          // Has a result: stays in both.
+          expect(await isDeleted(liveRun.runCaseId)).toBe(false);
+          expect(await isDeleted(deletedRun.runCaseId)).toBe(false);
+        } finally {
+          await raw.testRunCases.deleteMany({
+            where: { id: { in: unexecuted.map((row) => row.id) } },
+          });
+          await raw.projects.update({
+            where: { id: projectId },
+            data: { excludeNotStartedFromRuns: false },
+          });
+          for (const row of before) {
+            await raw.repositoryCases.update({
+              where: { id: row.id },
+              data: { stateId: row.stateId },
+            });
+          }
+        }
+      });
+    });
+
     describe("on a deleted session, even an administrator", () => {
       it("cannot change, add or delete a session result", async () => {
         expect(

@@ -876,7 +876,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
                       where: {
                         repositoryCaseId: row.id,
                         isDeleted: false,
-                        testRun: { isCompleted: false, isDeleted: false },
+                        testRun: { isCompleted: false },
                         results: { none: {} },
                       },
                       select: { testRunId: true },
@@ -890,6 +890,24 @@ export const sideEffectsPlugin = definePlugin(schema, {
                       },
                       data: { isDeleted: true },
                     });
+                    // Runs in the Trash lose the case too, so a restored run
+                    // comes back without it. Raw SQL: when the state change
+                    // arrived through the policy client, `tx` carries the
+                    // rule that freezes a deleted run's cases for every user,
+                    // and this upkeep is the system's own.
+                    await tx.$executeRaw`
+                      UPDATE "TestRunCases" AS trc
+                      SET "isDeleted" = true
+                      FROM "TestRuns" AS tr
+                      WHERE tr."id" = trc."testRunId"
+                        AND tr."isDeleted" = true
+                        AND tr."isCompleted" = false
+                        AND trc."repositoryCaseId" = ${row.id}
+                        AND trc."isDeleted" = false
+                        AND NOT EXISTS (
+                          SELECT 1 FROM "TestRunResults" AS r
+                          WHERE r."testRunCaseId" = trc."id"
+                        )`;
                     if (affected.length > 0) {
                       const { getCurrentTenantId } =
                         await import("~/lib/multiTenantDb");

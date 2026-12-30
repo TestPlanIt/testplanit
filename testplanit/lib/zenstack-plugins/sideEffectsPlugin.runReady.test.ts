@@ -74,8 +74,9 @@ function runCaseWrite(
  * that excludes draft cases from runs, which soft-deletes its unexecuted
  * entries and re-checks every run that lost one.
  */
-function draftStateChange(affectedRunIds: number[]) {
-  const tx = {
+function draftStateTx(affectedRunIds: number[]) {
+  return {
+    $executeRaw: vi.fn(async (..._statement: unknown[]) => 0),
     projects: {
       findUnique: vi.fn(async () => ({ excludeNotStartedFromRuns: true })),
     },
@@ -88,10 +89,17 @@ function draftStateChange(affectedRunIds: number[]) {
       findMany: vi.fn(async () =>
         affectedRunIds.map((testRunId) => ({ testRunId }))
       ),
-      updateMany: vi.fn(async () => ({ count: affectedRunIds.length })),
+      updateMany: vi.fn(async (_args: { where: Record<string, unknown> }) => ({
+        count: affectedRunIds.length,
+      })),
     },
   };
+}
 
+function draftStateChange(
+  affectedRunIds: number[],
+  tx = draftStateTx(affectedRunIds)
+) {
   return afterEntityMutation({
     model: "RepositoryCases",
     action: "update",
@@ -215,6 +223,26 @@ describe("sideEffectsPlugin — run-ready enqueue", () => {
       await runCaseWrite([{ id: 1, testRunId: 42 }]);
 
       expect(dedupIds()).toEqual(fromExclusion);
+    });
+
+    it("removes the case from live runs with the ORM and from runs in the Trash with raw SQL", async () => {
+      const tx = draftStateTx([42]);
+      await draftStateChange([42], tx);
+
+      expect(tx.testRunCases.updateMany.mock.calls[0][0].where.testRun).toEqual(
+        { isCompleted: false, isDeleted: false }
+      );
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+      const [strings, ...values] = tx.$executeRaw.mock.calls[0] as [
+        string[],
+        ...unknown[],
+      ];
+      const sql = strings.join("?");
+      expect(sql).toContain('UPDATE "TestRunCases"');
+      expect(sql).toContain('tr."isDeleted" = true');
+      expect(sql).toContain('tr."isCompleted" = false');
+      expect(sql).toContain("NOT EXISTS");
+      expect(values).toEqual([11]);
     });
   });
 });

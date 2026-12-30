@@ -120,7 +120,7 @@ export function buildEligibleCasesWhere(args: {
  * into a NOT_STARTED workflow state, when the case's project has
  * `excludeNotStartedFromRuns` on. Executed run-cases (any row with at least one
  * `TestRunResults`) are left in place so the recorded outcome remains visible;
- * the existing edit-window machinery locks them. Only open runs (not completed, not deleted)
+ * the existing edit-window machinery locks them. Only open runs (`testRun.isCompleted = false`)
  * are touched.
  *
  * Centralized here so the auto-API route (which bypasses `lib/db.ts`'s
@@ -147,7 +147,7 @@ export async function softDeleteUnexecutedRunCasesForDraftRevert(
     where: {
       repositoryCaseId: args.repositoryCaseId,
       isDeleted: false,
-      testRun: { isCompleted: false, isDeleted: false },
+      testRun: { isCompleted: false },
       results: { none: {} },
     },
     data: { isDeleted: true },

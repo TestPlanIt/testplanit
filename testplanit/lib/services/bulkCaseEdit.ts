@@ -336,7 +336,7 @@ async function excludeFromOpenRuns(
       where: {
         repositoryCaseId: { in: chunk },
         isDeleted: false,
-        testRun: { isCompleted: false, isDeleted: false },
+        testRun: { isCompleted: false },
         results: { none: {} },
       },
       data: { isDeleted: true },
