@@ -46,7 +46,7 @@ If a CI job is aborted or its agent is lost, the run it created never receives i
 
 ### Recent Manual Results
 
-A donut chart summarizing manual test results recorded in the seven days leading up to the most recent result, grouped by status, with the overall success rate.
+A donut chart summarizing manual test results recorded in the seven days leading up to the most recent result, grouped by status, with the overall success rate. Deleted results and the results of deleted test runs are left out.
 
 ### Recent Automated Results
 
@@ -98,7 +98,7 @@ This is the default view. Active test runs are grouped by their associated miles
   - Milestone Status Badge (e.g., Upcoming, Started, Past Due)
   - Milestone Dates (Start/End/Due)
   - An **Add Test Run** button ( `+` icon) specific to that milestone, allowing you to quickly create a run linked to it.
-- **Unscheduled Runs**: Test runs not linked to any milestone are grouped under a special "Unscheduled" section header.
+- **Unscheduled Runs**: Test runs not linked to any milestone, and test runs whose milestone has been deleted, are grouped under a "No Milestone" section header.
   - This section also has an **Add Test Run** button to create an unscheduled run.
   - It collapses and expands just like a milestone group.
 - **Test Run Items**: Within each group (Milestone or Unscheduled), individual test runs are listed. See [Test Run Item Details](./test-run-item.md) for more information.

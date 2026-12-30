@@ -84,6 +84,17 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
     expect(mocks.materializeIterations).toHaveBeenCalledWith(42, {});
   });
 
+  it("answers 404 for a run in the trash, generating nothing", async () => {
+    const run = { id: 42, projectId: 7, configId: null };
+    mocks.runFindFirst.mockImplementation(async ({ where }) =>
+      where.isDeleted === false ? null : run
+    );
+    const res = await call();
+
+    expect(res.status).toBe(404);
+    expect(mocks.materializeIterations).not.toHaveBeenCalled();
+  });
+
   it("counts only the run cases that have no iterations yet", async () => {
     await call();
     expect(mocks.runCasesFindMany.mock.calls[0][0].where).toEqual({

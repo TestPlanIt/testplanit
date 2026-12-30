@@ -25,7 +25,9 @@ vi.mock("~/components/MilestoneIconAndName", () => ({
   MilestoneIconAndName: () => null,
 }));
 vi.mock("~/components/SessionNameDisplay", () => ({
-  SessionNameDisplay: () => null,
+  SessionNameDisplay: ({ session }: { session: { name?: string } }) => (
+    <span>{session.name}</span>
+  ),
 }));
 vi.mock("~/components/StatusDisplay", () => ({
   default: ({ name, unfilled }: { name: string; unfilled?: boolean }) => (
@@ -150,5 +152,44 @@ describe("useDrillDownColumns result field metrics", () => {
     expect(cell(0.91234)).toBe("0.912");
     expect(cell(0)).toBe("0");
     expect(cell(undefined)).toBe("\u2014");
+  });
+});
+
+// A session in the Trash has no page to open, so its name is not a link.
+describe("useDrillDownColumns session name", () => {
+  const sessionCell = (
+    metricId: string,
+    columnId: string,
+    original: Record<string, unknown>
+  ) => {
+    const columns = renderHook(() => useDrillDownColumns({ metricId })).result
+      .current as any[];
+    const column = columns.find((c) => c.id === columnId);
+    return render(<>{column.cell({ row: { original } })}</>).container;
+  };
+  const session = (isDeleted: boolean) => ({
+    id: 5,
+    name: "Checkout tour",
+    isDeleted,
+    project: { id: 7 },
+  });
+
+  it.each([
+    ["sessions", "name", session],
+    ["averageDuration", "name", session],
+    [
+      "sessionResultCount",
+      "session",
+      (isDeleted: boolean) => ({ session: session(isDeleted) }),
+    ],
+  ] as const)("%s: links a live session only", (metricId, columnId, row) => {
+    const live = sessionCell(metricId, columnId, row(false));
+    expect(live.querySelector("a")?.getAttribute("href")).toBe(
+      "/projects/sessions/7/5"
+    );
+
+    const deleted = sessionCell(metricId, columnId, row(true));
+    expect(deleted.querySelector("a")).toBeNull();
+    expect(deleted.textContent).toBe("Checkout tour");
   });
 });

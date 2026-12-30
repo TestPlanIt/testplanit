@@ -32,6 +32,8 @@ If the restore cannot go ahead you are told why: the item's folder or parent is 
 
 Your Trash and Administration → Trash are the ways to restore. Clearing the deleted flag of a test case, folder, shared step group, test run, session, result, milestone, dataset or attachment with an API update is refused unless you are a system administrator.
 
+While a test run or a session is in the Trash, it is frozen: its results, their field values and their attachments cannot be added, changed or deleted, in the application or through the API. The same applies to a run's test cases, its imported automated results, and the attachments on the run or session itself. Restore the run or session first.
+
 When an item's window runs out it simply stops appearing in your Trash. **Nothing is purged** — an administrator can still restore it from Administration → Trash.
 
 Administrators see the Trash section on other users' profiles too, showing that user's restorable items.

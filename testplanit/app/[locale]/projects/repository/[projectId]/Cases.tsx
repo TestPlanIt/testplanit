@@ -1374,7 +1374,9 @@ export default function Cases({
       } else if (column === "linkedCases") {
         return { repositoryCase: { linksFrom: { _count: direction } } };
       } else if (column === "testRuns") {
-        return { repositoryCase: { testRunCases: { _count: direction } } };
+        // The trigger-maintained live count, for the same reason as `steps`
+        // below: the relation count would include deleted runs and run cases.
+        return { repositoryCase: { liveRunCount: direction } };
       } else if (column === "comments") {
         return { repositoryCase: { comments: { _count: direction } } };
       } else if (column === "attachments") {
@@ -1447,7 +1449,7 @@ export default function Cases({
         return { linksFrom: { _count: direction } };
       }
       if (column === "testRuns") {
-        return { testRunCases: { _count: direction } };
+        return { liveRunCount: direction };
       }
       if (column === "comments") {
         return { comments: { _count: direction } };

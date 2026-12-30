@@ -188,11 +188,17 @@ export async function buildAutomationCandidatesContext(
         where: { isDeleted: false },
         select: { id: true },
       },
-      // Count of test-run executions — drives the `most_executed`
+      // Count of test-run executions in live runs — drives the `most_executed`
       // selection strategy AND is sent to the LLM as a regression-
       // frequency signal so the model can weight it in the ranking
       // even when a different selection strategy is used.
-      _count: { select: { testRunCases: true } },
+      _count: {
+        select: {
+          testRunCases: {
+            where: { isDeleted: false, testRun: { isDeleted: false } },
+          },
+        },
+      },
       caseFieldValues: {
         select: {
           value: true,
@@ -241,8 +247,8 @@ export async function buildAutomationCandidatesContext(
     orderBy: { id: "asc" },
   });
 
-  // Flakiness proxy: across every TestRunCases row for this project's
-  // manual cases, sum passed/failed iterations and compute
+  // Flakiness proxy: across every TestRunCases row in a live run for this
+  // project's manual cases, sum passed/failed iterations and compute
   // min(pass,fail) / max(pass,fail) — a value approaching 1 means the
   // case oscillates between passing and failing across runs (the
   // textbook flaky-test signature). Aggregated server-side as one
@@ -256,6 +262,7 @@ export async function buildAutomationCandidatesContext(
           where: {
             repositoryCaseId: { in: caseIdList },
             isDeleted: false,
+            testRun: { isDeleted: false },
           },
           _sum: {
             passedIterations: true,

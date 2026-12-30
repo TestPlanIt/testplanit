@@ -38,12 +38,26 @@ export function DeleteMilestoneModal({
   const t = useTranslations("milestones.delete");
   const tCommon = useTranslations("common");
 
+  // The caller's list holds one tab only. The descendants are taken from all
+  // of the project's live milestones, open and completed, once they load.
+  const { data: projectMilestones } = useClientQueries(
+    schema
+  ).milestones.useFindMany(
+    {
+      where: { projectId: milestone.projectId, isDeleted: false },
+      select: { id: true, parentId: true },
+    },
+    { enabled: open }
+  );
+  const family: Array<Pick<Milestones, "id" | "parentId">> =
+    projectMilestones ?? milestones;
+
   // Deleting a parent recursively soft-deletes every descendant (see
   // updateDescendants below) — count them so the confirmation says so.
   const descendantCount = useMemo(() => {
     let count = 0;
     const walk = (parentId: number) => {
-      for (const m of milestones) {
+      for (const m of family) {
         if (m.parentId === parentId) {
           count += 1;
           walk(m.id);
@@ -52,7 +66,7 @@ export function DeleteMilestoneModal({
     };
     walk(milestone.id);
     return count;
-  }, [milestone.id, milestones]);
+  }, [milestone.id, family]);
 
   async function handleDelete() {
     setIsSubmitting(true);
@@ -66,9 +80,7 @@ export function DeleteMilestoneModal({
       });
 
       const updateDescendants = async (parentId: number) => {
-        const childMilestones = milestones.filter(
-          (m) => m.parentId === parentId
-        );
+        const childMilestones = family.filter((m) => m.parentId === parentId);
         for (const child of childMilestones) {
           await updateMilestone({
             where: { id: child.id },

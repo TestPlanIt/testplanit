@@ -990,6 +990,50 @@ describe("AlertEvaluationService — round two metrics", () => {
     expect(call!.slice(1).filter((v) => v === "untested")).toHaveLength(2);
   });
 
+  it("does not let a result in a deleted run keep a case from going stale", async () => {
+    const db = mockDb({
+      rules: [
+        rule({
+          id: 11,
+          metric: "STALE_CASES",
+          thresholdValue: 5,
+          secondaryValue: 30,
+        }),
+      ],
+      project: { id: 7, name: "Shop", isDeleted: false },
+      stale: 0,
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    await service.evaluateScheduled(undefined, "daily");
+    const call = db.$queryRaw.mock.calls.find((c) =>
+      (c[0] as TemplateStringsArray).join("?").includes("AS stale")
+    );
+    const sql = (call![0] as TemplateStringsArray).join("?");
+    expect(sql).toMatch(
+      /JOIN "TestRuns" tr ON tr\.id = trc\."testRunId"\s+AND tr\."isDeleted" = false/
+    );
+    expect(sql).toMatch(
+      /JOIN "JUnitTestSuite" jts ON jts\.id = jr\."testSuiteId"\s+JOIN "TestRuns" jtr ON jtr\.id = jts\."testRunId"\s+AND jtr\."isDeleted" = false/
+    );
+  });
+
+  it("counts a pattern as new when only deleted runs had it before", async () => {
+    const db = mockDb({});
+    db.$queryRaw.mockResolvedValue([{ count: 2 }] as never);
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    const count = await (service as any).loadRunNewSignatureCount({
+      runId: 5,
+      projectId: 7,
+    });
+    expect(count).toBe(2);
+    const sql = (db.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join(
+      "?"
+    );
+    expect(sql).toMatch(
+      /JOIN "JUnitTestSuite" os ON os\.id = o\."testSuiteId"\s+JOIN "TestRuns" otr ON otr\.id = os\."testRunId"\s+AND otr\."isDeleted" = false/
+    );
+  });
+
   it("names an unnamed webhook by its id, never by its URL", async () => {
     const secretUrl = "https://hooks.slack.com/services/T000/B000/SECRET";
     const db = mockDb({

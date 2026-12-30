@@ -33,15 +33,28 @@ export function panelIssueWhere(
   };
 }
 
-/** The run and session ids an issue reaches, through every link path. */
+/**
+ * The run and session ids an issue reaches, through every link path. Only live
+ * runs and sessions count, and only live results and step results lead to one.
+ */
 export const panelIssueLinkSelect = {
-  testRuns: { select: { id: true } },
-  testRunResults: { select: { testRunId: true } },
+  testRuns: { where: { isDeleted: false }, select: { id: true } },
+  testRunResults: {
+    where: { isDeleted: false, testRun: { isDeleted: false } },
+    select: { testRunId: true },
+  },
   testRunStepResults: {
+    where: {
+      isDeleted: false,
+      testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+    },
     select: { testRunResult: { select: { testRunId: true } } },
   },
-  sessions: { select: { id: true } },
-  sessionResults: { select: { sessionId: true } },
+  sessions: { where: { isDeleted: false }, select: { id: true } },
+  sessionResults: {
+    where: { isDeleted: false, session: { isDeleted: false } },
+    select: { sessionId: true },
+  },
 } as const;
 
 type PanelIssueLinks = {

@@ -1108,7 +1108,7 @@ export class AlertEvaluationService {
 
   /**
    * Failure signatures whose first occurrence is in this run: the run
-   * introduced a failure the project had not seen before (failure triage).
+   * introduced a failure no other live run had seen before (failure triage).
    */
   private async loadRunNewSignatureCount(run: RunSubject): Promise<number> {
     const rows: any[] = await this.db.$queryRaw`
@@ -1127,6 +1127,8 @@ export class AlertEvaluationService {
         SELECT 1
         FROM "JUnitTestResult" o
         JOIN "JUnitTestSuite" os ON os.id = o."testSuiteId"
+        JOIN "TestRuns" otr ON otr.id = os."testRunId"
+          AND otr."isDeleted" = false
         WHERE o."failureSignatureId" = in_run.id
           AND os."testRunId" <> ${run.runId}
           AND COALESCE(o."executedAt", o."createdAt") < in_run.first_here
@@ -1457,6 +1459,8 @@ export class AlertEvaluationService {
         AND NOT EXISTS (
           SELECT 1 FROM "TestRunResults" r
           JOIN "TestRunCases" trc ON trc.id = r."testRunCaseId"
+          JOIN "TestRuns" tr ON tr.id = trc."testRunId"
+            AND tr."isDeleted" = false
           JOIN "Status" rs ON rs.id = r."statusId"
             AND rs."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
           WHERE trc."repositoryCaseId" = rc.id
@@ -1464,6 +1468,9 @@ export class AlertEvaluationService {
             AND r."executedAt" >= ${since})
         AND NOT EXISTS (
           SELECT 1 FROM "JUnitTestResult" jr
+          JOIN "JUnitTestSuite" jts ON jts.id = jr."testSuiteId"
+          JOIN "TestRuns" jtr ON jtr.id = jts."testRunId"
+            AND jtr."isDeleted" = false
           LEFT JOIN "Status" js ON js.id = jr."statusId"
           WHERE jr."repositoryCaseId" = rc.id
             AND js."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}

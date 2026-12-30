@@ -122,7 +122,7 @@ const buildMilestoneTree = (
   });
 
   milestones.forEach((milestone) => {
-    if (milestone.parentId) {
+    if (milestone.parentId && milestoneMap[milestone.parentId]) {
       milestoneMap[milestone.parentId].children.push(
         milestoneMap[milestone.id]
       );
@@ -167,14 +167,19 @@ const groupSessions = (
     });
   };
 
-  testSessions.forEach((testSession) => {
-    if (!testSession.milestoneId) {
-      grouped.unscheduled.push(testSession);
-    }
-  });
-
   milestoneTree.forEach((milestone) => {
     addSessionsToMilestone(milestone, testSessions);
+  });
+
+  // Sessions whose milestone is not in the tree are listed with the
+  // unscheduled sessions.
+  testSessions.forEach((testSession) => {
+    if (
+      !testSession.milestoneId ||
+      !grouped.milestones[testSession.milestoneId]
+    ) {
+      grouped.unscheduled.push(testSession);
+    }
   });
 
   // Remove milestone groups that have no testSessions
@@ -637,9 +642,8 @@ const SessionDisplay: React.FC<SessionDisplayProps> = ({
             canComplete={canCloseSession}
             canDuplicate={canAddEdit}
             isNew={newSessionId === testSession.id}
-            // Only the unscheduled group leaves the milestone unsaid by its
-            // own header, and its sessions are the ones at depth 0.
-            showMilestone={row.depth === 0}
+            // The group header already names the milestone, or says there is none.
+            showMilestone={false}
             pendingRequest={pendingBySessionId.get(testSession.id)}
             selectable={bulkSelectable}
             selected={selectedSessionIds.has(testSession.id)}

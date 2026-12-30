@@ -151,7 +151,7 @@ Shows historical account information:
 
 ### My Comments
 
-Shown only on your own profile. Lists comments you've written and comments where you've been @-mentioned across the system, with links back to the originating test case, run, session, or milestone. Useful for catching up on conversations that need your input.
+Shown only on your own profile. Lists comments you've written and comments where you've been @-mentioned across the system, with links back to the originating test case, run, session, or milestone. A test case, run, session, or milestone that has been deleted is shown crossed out and without a link. Useful for catching up on conversations that need your input.
 
 Controls above the list narrow it down:
 

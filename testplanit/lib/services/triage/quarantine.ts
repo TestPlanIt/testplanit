@@ -6,9 +6,9 @@ import type { TriageDb } from "./signatures";
  *
  * A quarantined case lifts its own quarantine once it has passed the
  * project's configured number of times in a row, counting only automated
- * results recorded after it was quarantined. Skipped results neither count
- * nor break the streak. A quarantine marked "keep until released" is left
- * alone.
+ * results recorded after it was quarantined in runs that are not deleted.
+ * Skipped results neither count nor break the streak. A quarantine marked
+ * "keep until released" is left alone.
  */
 
 export const MIN_AUTO_RELEASE_PASSES = 1;
@@ -61,6 +61,8 @@ export async function releaseRecoveredQuarantines(
         SELECT 1
         FROM "JUnitTestResult" r
         JOIN "JUnitTestSuite" s ON s.id = r."testSuiteId"
+        JOIN "TestRuns" tr ON tr.id = s."testRunId"
+          AND tr."isDeleted" = false
         WHERE s."testRunId" = ${testRunId}
           AND r."repositoryCaseId" = q."caseId"
       )
@@ -71,6 +73,9 @@ export async function releaseRecoveredQuarantines(
     const recent = await sql<{ type: string }>`
       SELECT r.type
       FROM "JUnitTestResult" r
+      JOIN "JUnitTestSuite" s ON s.id = r."testSuiteId"
+      JOIN "TestRuns" tr ON tr.id = s."testRunId"
+        AND tr."isDeleted" = false
       WHERE r."repositoryCaseId" = ${candidate.caseId}
         AND COALESCE(r."executedAt", r."createdAt") > ${candidate.createdAt}
         AND r.type IN ('PASSED', 'FAILURE', 'ERROR')

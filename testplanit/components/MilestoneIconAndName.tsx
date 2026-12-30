@@ -5,7 +5,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { LinkIcon } from "lucide-react";
+import { LinkIcon, Trash } from "lucide-react";
 import { useLocale } from "next-intl";
 import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
@@ -15,6 +15,8 @@ interface MilestoneIconAndNameProps {
   milestone: {
     id: number;
     name: string;
+    /** A deleted milestone is struck through and is not a link. */
+    isDeleted?: boolean;
     milestoneType: {
       icon?: {
         name: string;
@@ -66,18 +68,24 @@ export const MilestoneIconAndName: React.FC<MilestoneIconAndNameProps> = ({
     { locale }
   );
 
-  const linkEl = (
+  const iconClassName = collapsibleIcon
+    ? `${iconSize} hidden shrink-0 @xl:block`
+    : `${iconSize} shrink-0`;
+
+  const nameEl = milestone.isDeleted ? (
+    <span className="flex max-w-full min-w-0 items-center gap-1 overflow-hidden text-muted-foreground/50 line-through">
+      <Trash className={iconClassName} />
+      <span className="truncate">{milestone.name}</span>
+      {showSourceIcon && <MilestoneSourceIcon milestone={milestone} />}
+    </span>
+  ) : (
     <Link href={href} className="group max-w-full min-w-0 overflow-hidden">
       <span className="flex min-w-0 items-center gap-1">
         <DynamicIcon
           name={
             (milestone.milestoneType?.icon?.name as IconName) || "milestone"
           }
-          className={
-            collapsibleIcon
-              ? `${iconSize} hidden shrink-0 @xl:block`
-              : `${iconSize} shrink-0`
-          }
+          className={iconClassName}
         />
         <span className="truncate">{milestone.name}</span>
         {showSourceIcon && <MilestoneSourceIcon milestone={milestone} />}
@@ -86,11 +94,11 @@ export const MilestoneIconAndName: React.FC<MilestoneIconAndNameProps> = ({
     </Link>
   );
 
-  if (!dateRange) return linkEl;
+  if (!dateRange) return nameEl;
 
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
+      <TooltipTrigger asChild>{nameEl}</TooltipTrigger>
       <TooltipContent>{dateRange}</TooltipContent>
     </Tooltip>
   );

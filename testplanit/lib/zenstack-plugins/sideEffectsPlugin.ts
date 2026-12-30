@@ -83,6 +83,7 @@ import {
 } from "~/lib/services/assignmentNotifications";
 import {
   enqueueCaseForecastUpdate,
+  enqueueRunCasesForecastUpdate,
   enqueueRunForecastUpdate,
 } from "~/lib/services/forecastEnqueue";
 import {
@@ -884,11 +885,29 @@ export const sideEffectsPlugin = definePlugin(schema, {
                       where: {
                         repositoryCaseId: row.id,
                         isDeleted: false,
-                        testRun: { isCompleted: false },
+                        testRun: { isCompleted: false, isDeleted: false },
                         results: { none: {} },
                       },
                       data: { isDeleted: true },
                     });
+                    // Runs in the Trash lose the case too, so a restored run
+                    // comes back without it. Raw SQL: when the state change
+                    // arrived through the policy client, `tx` carries the
+                    // rule that freezes a deleted run's cases for every user,
+                    // and this upkeep is the system's own.
+                    await tx.$executeRaw`
+                      UPDATE "TestRunCases" AS trc
+                      SET "isDeleted" = true
+                      FROM "TestRuns" AS tr
+                      WHERE tr."id" = trc."testRunId"
+                        AND tr."isDeleted" = true
+                        AND tr."isCompleted" = false
+                        AND trc."repositoryCaseId" = ${row.id}
+                        AND trc."isDeleted" = false
+                        AND NOT EXISTS (
+                          SELECT 1 FROM "TestRunResults" AS r
+                          WHERE r."testRunCaseId" = trc."id"
+                        )`;
                     if (affected.length > 0) {
                       const { getCurrentTenantId } =
                         await import("~/lib/multiTenantDb");
@@ -1024,6 +1043,20 @@ export const sideEffectsPlugin = definePlugin(schema, {
               }
             }
             await cancelReviewsForSoftDeleted(tx, "TestRuns", before, after);
+            await enqueueFailureTriageForRunVisibility(before, after).catch(
+              (error) =>
+                console.error(
+                  "[failure-triage] failed to enqueue run stats:",
+                  error
+                )
+            );
+            await enqueueForecastsForRunVisibility(tx, before, after).catch(
+              (error) =>
+                console.error(
+                  "[forecast] failed to enqueue run case forecasts:",
+                  error
+                )
+            );
             break;
           }
 
@@ -1528,6 +1561,70 @@ async function enqueueFailureTriageForJUnitResults(
       projectId: run.projectId,
       tenantId,
     });
+  }
+}
+
+/**
+ * The runs an update deleted or restored. Rows are paired by id because the
+ * two images can come back in different orders.
+ */
+function runsWithChangedVisibility(before: any[], after: any[]): any[] {
+  const wasDeleted = new Map<number, unknown>(
+    before
+      .filter((old) => old?.id != null)
+      .map((old) => [old.id, old.isDeleted])
+  );
+  return after.filter(
+    (row) =>
+      row?.id != null &&
+      row.projectId != null &&
+      typeof row.isDeleted === "boolean" &&
+      typeof wasDeleted.get(row.id) === "boolean" &&
+      wasDeleted.get(row.id) !== row.isDeleted
+  );
+}
+
+/**
+ * Forecasts: a case's forecast averages its results in live runs, so each
+ * case with a timed result in a deleted or restored run is recomputed.
+ */
+async function enqueueForecastsForRunVisibility(
+  tx: any,
+  before: any[],
+  after: any[]
+): Promise<void> {
+  const changed = runsWithChangedVisibility(before, after);
+  if (changed.length === 0) return;
+  const { getCurrentTenantId } = await import("~/lib/multiTenantDb");
+  const tenantId = getCurrentTenantId();
+  for (const row of changed) {
+    await enqueueRunCasesForecastUpdate(tx, row.id, tenantId);
+  }
+}
+
+/**
+ * Failure triage: deleting or restoring a run changes which results its
+ * signatures count, so each run whose flag changed gets one stats job.
+ */
+async function enqueueFailureTriageForRunVisibility(
+  before: any[],
+  after: any[]
+): Promise<void> {
+  const changed = runsWithChangedVisibility(before, after);
+  if (changed.length === 0) return;
+  const { getCurrentTenantId } = await import("~/lib/multiTenantDb");
+  const { enqueueFailureTriageForRun } =
+    await import("~/lib/services/triage/enqueue");
+  const tenantId = getCurrentTenantId();
+  for (const row of changed) {
+    void enqueueFailureTriageForRun({
+      testRunId: row.id,
+      projectId: row.projectId,
+      tenantId,
+      recomputeStats: true,
+    }).catch((error) =>
+      console.error("[failure-triage] failed to enqueue run stats:", error)
+    );
   }
 }
 

@@ -72,6 +72,31 @@ describe("getProjectCardStats", () => {
     ]);
   });
 
+  it("counts an issue only through live cases, milestones, runs and sessions", async () => {
+    answer();
+
+    await getProjectCardStats([1], "user-1");
+
+    const arms = (queryRaw.mock.calls[0][0] as string[])
+      .join("?")
+      .split("UNION")
+      .map((arm) => arm.replace(/\s+/g, " "));
+    const parentOf: Array<[string, string]> = [
+      ["MilestoneIssue", "ms"],
+      ["RepositoryCaseIssue", "rc"],
+      ["_IssueToSessions", "s"],
+      ["_IssueToTestRuns", "tr"],
+      ["_IssueToSessionResults", "s"],
+      ["_IssueToTestRunResults", "tr"],
+      ["_IssueToTestRunStepResults", "tr"],
+    ];
+    expect(arms).toHaveLength(parentOf.length + 2);
+    for (const [link, parent] of parentOf) {
+      const arm = arms.find((sql) => sql.includes(`"${link}"`));
+      expect(arm, link).toContain(`AND ${parent}."isDeleted" = false`);
+    }
+  });
+
   it("asks for the viewer's own pending cases", async () => {
     answer();
 

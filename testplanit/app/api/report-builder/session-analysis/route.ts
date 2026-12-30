@@ -80,6 +80,7 @@ const DIMENSION_REGISTRY: Record<
             select: {
               id: true,
               name: true,
+              isDeleted: true,
               milestoneType: {
                 select: {
                   icon: {
@@ -107,6 +108,7 @@ const DIMENSION_REGISTRY: Record<
     display: (val: any) => ({
       name: val.name,
       id: val.id,
+      isDeleted: val.isDeleted ?? false,
       icon: val.milestoneType?.icon?.name,
     }),
   },

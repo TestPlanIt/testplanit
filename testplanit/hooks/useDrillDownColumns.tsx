@@ -1267,7 +1267,7 @@ export function useDrillDownColumns({
               <SessionNameDisplay session={sessionData} showIcon={true} />
             );
 
-            if (projectId && sessionId) {
+            if (projectId && sessionId && !sessionData.isDeleted) {
               return (
                 <Link
                   href={`/projects/sessions/${projectId}/${sessionId}`}
@@ -1373,7 +1373,7 @@ export function useDrillDownColumns({
               <SessionNameDisplay session={sessionData} showIcon={true} />
             );
 
-            if (projectId && sessionId) {
+            if (projectId && sessionId && !sessionData.isDeleted) {
               return (
                 <Link
                   href={`/projects/sessions/${projectId}/${sessionId}`}
@@ -1480,7 +1480,7 @@ export function useDrillDownColumns({
               <SessionNameDisplay session={sessionData} showIcon={true} />
             );
 
-            if (projectId && session.id) {
+            if (projectId && session.id && !sessionData.isDeleted) {
               return (
                 <Link
                   href={`/projects/sessions/${projectId}/${session.id}`}

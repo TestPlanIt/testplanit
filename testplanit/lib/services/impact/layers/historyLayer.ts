@@ -59,6 +59,7 @@ export async function runHistoryLayer(
       status: "COMPLETED",
       isDeleted: false,
       testRunId: { not: null },
+      testRun: { isDeleted: false },
       createdAt: { gte: lookback },
       OR: [
         { changedPaths: { hasSome: input.changedPaths } },

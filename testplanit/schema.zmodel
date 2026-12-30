@@ -2561,6 +2561,11 @@ model RepositoryCases {
     // `_count` cannot take a `where`, so it counts retired steps too and disagrees
     // with the number the column displays. Read it, never write it.
     liveStepCount           Int                          @default(0)
+    // Number of LIVE rows in `testRunCases` whose test run is live too, maintained
+    // by the tpl_case_run_count_* triggers (scripts/apply-triggers.ts). Exists
+    // so the repository/run list can sort by the Test Runs column on the number
+    // the column displays. Read it, never write it.
+    liveRunCount            Int                          @default(0)
     repositoryCaseVersions  RepositoryCaseVersions[]
     caseFieldValues         CaseFieldValues[]
     resultFieldValues       ResultFieldValues[]
@@ -2597,6 +2602,7 @@ model RepositoryCases {
     @@index([createdAt])
     @@index([hasParameters])
     @@index([liveStepCount])
+    @@index([liveRunCount])
     @@index([riskScore])
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
@@ -3085,6 +3091,10 @@ model ResultFieldValues {
     // Completion lock: a result's field values are part of the result, so on
     // a completed run they are frozen for every user.
     @@deny('create,update,delete', testRunResults != null && testRunResults.testRun.isCompleted)
+    // The field values of a result in a deleted run or session are frozen
+    // with the result until the run or session is restored.
+    @@deny('create,update,delete', testRunResults != null && testRunResults.testRun.isDeleted)
+    @@deny('create,update,delete', sessionResults != null && sessionResults.session.isDeleted)
     @@deny('create,update,delete', auth().access != 'ADMIN' && sessionResults != null && sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
@@ -3151,6 +3161,14 @@ model Attachments {
     @@deny('create,update,delete', testRunStepResult != null && testRunStepResult.testRunResult.testRun.isCompleted)
     @@deny('create,update,delete', junitTestResult != null && junitTestResult.testSuite.testRun.isCompleted)
     @@deny('update,delete', testRuns != null && testRuns.isCompleted)
+    // The files of a deleted run or session, and of its results, are frozen
+    // until it is restored.
+    @@deny('create,update,delete', testRunResults != null && testRunResults.testRun.isDeleted)
+    @@deny('create,update,delete', testRunStepResult != null && testRunStepResult.testRunResult.testRun.isDeleted)
+    @@deny('create,update,delete', junitTestResult != null && junitTestResult.testSuite.testRun.isDeleted)
+    @@deny('create,update,delete', testRuns != null && testRuns.isDeleted)
+    @@deny('create,update,delete', sessionResults != null && sessionResults.session.isDeleted)
+    @@deny('create,update,delete', session != null && session.isDeleted)
     @@allow('read', createdById == auth().id ||
         (testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
         (session != null && session.projectId in auth().accessibleProjectIds) ||
@@ -3738,6 +3756,8 @@ model SessionResults {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    // Results of a deleted session are frozen until it is restored.
+    @@deny('create,update,delete', session.isDeleted)
 
 
     // Inherit read access from session's project
@@ -4510,6 +4530,8 @@ model TestRunCases {
     // frozen — no adding, removing, or reordering. There is no in-app reopen;
     // the only reversal is clearing isCompleted directly in the database.
     @@deny('create,update,delete', testRun.isCompleted)
+    // The case set of a deleted run is frozen until the run is restored.
+    @@deny('create,update,delete', testRun.isDeleted)
 
     // Execution-start composition lock: when the parent run is composition-locked
     // its case SET is frozen but execution continues. Surgical (unlike the
@@ -4661,6 +4683,8 @@ model TestRunResults {
     // Structural completion lock: results on a completed run are frozen
     // (no recording or editing). Mirrors the case-level lock on TestRunCases.
     @@deny('create,update,delete', testRun.isCompleted)
+    // Results on a deleted run are frozen the same way until it is restored.
+    @@deny('create,update,delete', testRun.isDeleted)
 
 
     // Inherit read access from test run's project
@@ -4780,6 +4804,8 @@ model TestRunStepResults {
 
     // Structural completion lock: step results on a completed run are frozen.
     @@deny('create,update,delete', testRunResult.testRun.isCompleted)
+    // Step results on a deleted run are frozen the same way.
+    @@deny('create,update,delete', testRunResult.testRun.isDeleted)
 
 
     // Inherit read access from test run result's project
@@ -6054,6 +6080,8 @@ model JUnitTestSuite {
     // Completion lock: the imported results of a completed run are frozen
     // with the rest of it, for every user.
     @@deny('create,update,delete', testRun.isCompleted)
+    // The imported results of a deleted run are frozen until it is restored.
+    @@deny('create,update,delete', testRun.isDeleted)
     @@allow('create,update', auth().id == createdById && testRun.projectId in auth().accessibleProjectIds)
     @@deny('post-update', auth().access != 'ADMIN' && testRunId != before().testRunId)
     @@deny('create', auth().access != 'ADMIN' && parentId != null && parent.testRunId != testRunId)
@@ -6117,6 +6145,7 @@ model JUnitTestResult {
     // Completion lock: no adding, changing or deleting the imported results of
     // a completed run, for every user.
     @@deny('create,update,delete', testSuite.testRun.isCompleted)
+    @@deny('create,update,delete', testSuite.testRun.isDeleted)
     @@allow('create,update', auth().id == createdById && testSuite.testRun.projectId in auth().accessibleProjectIds)
     @@deny('create', auth().access != 'ADMIN' && repositoryCase.projectId != testSuite.testRun.projectId)
     @@deny('post-update', auth().access != 'ADMIN' && (testSuiteId != before().testSuiteId || repositoryCaseId != before().repositoryCaseId))

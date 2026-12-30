@@ -227,6 +227,16 @@ export function buildImpactAnalysesQuery(
   if (repo && repo.id !== null && repo.id !== "") {
     where.configId = Number(repo.id);
   }
+  // Selection Precision reads only analyses whose composed run is live and
+  // has an executed case.
+  if (context.metricId === "selectionPrecision") {
+    where.testRun = {
+      isDeleted: false,
+      testCases: {
+        some: { isDeleted: false, status: { isCompleted: true } },
+      },
+    };
+  }
   if (context.dimensions.date?.executedAt) {
     const date = new Date(context.dimensions.date.executedAt);
     where.createdAt = dateDimensionBounds(context, date);

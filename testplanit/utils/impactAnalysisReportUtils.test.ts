@@ -130,6 +130,36 @@ describe("impact analysis report", () => {
     });
   });
 
+  it("shows a deleted run as no run", async () => {
+    const deletedRun = { ...analysis().testRun, isDeleted: true };
+    const row = toReportRow(analysis({ testRun: deletedRun }) as any, false);
+    expect(row).toMatchObject({
+      testRun: null,
+      runCaseCount: 0,
+      runExecutedCount: 0,
+      runPassedCount: 0,
+      runFailedCount: 0,
+      outcome: "no_run",
+      pinnedCaseCount: 2,
+      affectedCaseCount: 3,
+      acceptedCaseCount: 2,
+    });
+
+    mockFindMany.mockResolvedValue([
+      analysis({ id: 1 }),
+      analysis({ id: 2, testRun: deletedRun }),
+    ]);
+    const idsFor = async (outcomeFilter: string) => {
+      const res = await handleImpactAnalysisReportPOST(
+        post({ projectId: 42, outcomeFilter }),
+        false
+      );
+      return (await res.json()).data.map((r: any) => r.analysisId);
+    };
+    expect(await idsFor("failed")).toEqual([1]);
+    expect(await idsFor("no_run")).toEqual([2]);
+  });
+
   it("requires a project id for the project report and returns rows", async () => {
     const missing = await handleImpactAnalysisReportPOST(post({}), false);
     expect(missing.status).toBe(400);

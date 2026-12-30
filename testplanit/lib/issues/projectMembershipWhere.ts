@@ -10,10 +10,10 @@
  *
  * The arms live in the database, in the `IssueProjectVisibility` view: the
  * home project, the projects that imported the issue, and every project it is
- * linked from (a case or milestone that is not deleted, a run, a session, or a
- * result or step result of one). As nine OR-ed relation filters here, the
- * database evaluated every arm for every issue row; through the view it
- * answers from the project side.
+ * linked from (a case, milestone, run or session that is not deleted, or a
+ * result or step result of such a run or session). As nine OR-ed relation
+ * filters here, the database evaluated every arm for every issue row; through
+ * the view it answers from the project side.
  *
  * Isomorphic on purpose: client components hand this straight to the ZenStack
  * hooks, so no server-only imports here.

@@ -90,7 +90,12 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     const existing =
       "resultId" in input
         ? await baseDb.testRunResults.findFirst({
-            where: { id: input.resultId, isDeleted: false },
+            where: {
+              id: input.resultId,
+              isDeleted: false,
+              testRun: { isDeleted: false, project: { isDeleted: false } },
+              testRunCase: { isDeleted: false },
+            },
             select: {
               testRunCaseId: true,
               iterationId: true,
@@ -102,7 +107,10 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
               where: {
                 id: input.iterationId,
                 isDeleted: false,
-                testRunCase: { isDeleted: false },
+                testRunCase: {
+                  isDeleted: false,
+                  testRun: { isDeleted: false, project: { isDeleted: false } },
+                },
               },
               select: {
                 id: true,

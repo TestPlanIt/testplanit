@@ -139,6 +139,14 @@ const createRequest = (payload: Record<string, any> = {}): NextRequest => {
 
 const params = { params: Promise.resolve({ id: "1" }) };
 
+/** Whether a stored row satisfies an equality-only `where`. */
+const matches = (row: any, where: any): boolean =>
+  Object.entries(where).every(([key, wanted]) =>
+    wanted !== null && typeof wanted === "object"
+      ? row[key] != null && matches(row[key], wanted)
+      : row[key] === wanted
+  );
+
 const mockSession = {
   user: { id: "user-1", name: "Test User", email: "test@example.com" },
 };
@@ -1278,6 +1286,65 @@ describe("POST /api/integrations/[id]/create-issue", () => {
           "canAddEdit"
         );
         expectNothingCreated();
+      }
+    );
+
+    it.each([
+      [
+        "a test run",
+        "testRunId",
+        "testRuns",
+        (isDeleted: boolean) => ({ isDeleted, projectId: 100 }),
+      ],
+      [
+        "a session",
+        "sessionId",
+        "sessions",
+        (isDeleted: boolean) => ({ isDeleted, projectId: 100 }),
+      ],
+      [
+        "a result of a test run",
+        "testRunResultId",
+        "testRunResults",
+        (isDeleted: boolean) => ({
+          isDeleted: false,
+          testRun: { isDeleted, projectId: 100 },
+        }),
+      ],
+      [
+        "a step result of a test run",
+        "testRunStepResultId",
+        "testRunStepResults",
+        (isDeleted: boolean) => ({
+          isDeleted: false,
+          testRunResult: {
+            isDeleted: false,
+            testRun: { isDeleted, projectId: 100 },
+          },
+        }),
+      ],
+    ])(
+      "links %s, and answers 404 once the run or session is in the trash",
+      async (_what, field, model, stored) => {
+        const send = (isDeleted: boolean) => {
+          const row = { id: 3, ...stored(isDeleted) };
+          (baseDb as any)[model].findFirst.mockImplementation(
+            async ({ where }: any) => (matches(row, where) ? row : null)
+          );
+          return POST(
+            createRequest({ title: "T", projectId: "PROJ", [field]: "3" }),
+            params
+          );
+        };
+
+        const refused = await send(true);
+        expect(refused.status).toBe(404);
+        expect(await refused.json()).toEqual({
+          error: "Linked item not found",
+        });
+        expectNothingCreated();
+
+        expect((await send(false)).status).toBe(200);
       }
     );
 

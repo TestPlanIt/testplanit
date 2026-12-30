@@ -20,6 +20,7 @@ import { classifySignatures } from "../lib/services/triage/classify";
 import { enqueueSignatureClassification } from "../lib/services/triage/enqueue";
 import { releaseRecoveredQuarantines } from "../lib/services/triage/quarantine";
 import {
+  recomputeRunSignatureStats,
   triageProjectFailures,
   triageRunFailures,
 } from "../lib/services/triage/signatures";
@@ -65,12 +66,23 @@ async function processRun(job: Job<TriageRunJobData>): Promise<void> {
   const { testRunId, projectId, tenantId } = job.data;
   const db = getDbClientForJob(job.data);
   const flags = await loadProjectFlags(db, projectId);
-  if (!flags?.failureTriageEnabled) return;
+  if (!flags) return;
+  if (!flags.failureTriageEnabled) {
+    // Stored stats stay right while triage is off, so they are right when it
+    // is turned on again.
+    if (job.data.recomputeStats) {
+      await recomputeRunSignatureStats(db, testRunId);
+    }
+    return;
+  }
 
   const result = await triageRunFailures(db, { testRunId, projectId });
   console.log(
     `[failure-triage] run ${testRunId}: ${result.processed} failure(s) → ${result.signatureIds.length} signature(s), ${result.newSignatureIds.length} new, ${result.reopenedSignatureIds.length} reopened`
   );
+  if (job.data.recomputeStats) {
+    await recomputeRunSignatureStats(db, testRunId);
+  }
   const recovered = await releaseRecoveredQuarantines(db, {
     projectId,
     testRunId,

@@ -24,6 +24,8 @@ import type { TestResultExecution } from "~/lib/types/latestTestResults";
  * It keeps neither: a status that says nothing about how the software behaved
  * cannot answer "how did this case last do", whoever configured it.
  *
+ * Results of deleted test runs are not returned, from either source.
+ *
  * Consumers: the Latest Results column in the repository case list, the Flaky
  * Test Report's execution history, and the linked-cases panel.
  */
@@ -213,7 +215,7 @@ export async function queryLatestTestResults({
           rc."hasParameters" as test_case_has_parameters,
           rc."automated" as test_case_automated,
           trr.id as result_id,
-          CASE WHEN tr."isDeleted" = false THEN trc."testRunId" ELSE NULL END as test_run_id,
+          trc."testRunId" as test_run_id,
           s.name as status_name,
           c.value as status_color,
           s."isSuccess" as is_success,
@@ -225,7 +227,7 @@ export async function queryLatestTestResults({
         FROM "RepositoryCases" rc
         ${projectJoin}
         INNER JOIN "TestRunCases" trc ON trc."repositoryCaseId" = rc.id
-        LEFT JOIN "TestRuns" tr ON tr.id = trc."testRunId"
+        INNER JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
         INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
         INNER JOIN "Status" s ON s.id = trr."statusId" AND (s."isSuccess" = true OR s."isFailure" = true)
         INNER JOIN "Color" c ON c.id = s."colorId"
@@ -243,7 +245,7 @@ export async function queryLatestTestResults({
           rc."hasParameters" as test_case_has_parameters,
           rc."automated" as test_case_automated,
           jr.id as result_id,
-          CASE WHEN tr."isDeleted" = false THEN jts."testRunId" ELSE NULL END as test_run_id,
+          jts."testRunId" as test_run_id,
           COALESCE(s.name, jr.type::text) as status_name,
           COALESCE(c.value,
             CASE jr.type
@@ -263,7 +265,7 @@ export async function queryLatestTestResults({
         ${projectJoin}
         INNER JOIN "JUnitTestResult" jr ON jr."repositoryCaseId" = rc.id
         INNER JOIN "JUnitTestSuite" jts ON jts.id = jr."testSuiteId"
-        LEFT JOIN "TestRuns" tr ON tr.id = jts."testRunId"
+        INNER JOIN "TestRuns" tr ON tr.id = jts."testRunId" AND tr."isDeleted" = false
         LEFT JOIN "Status" s ON s.id = jr."statusId"
         LEFT JOIN "Color" c ON c.id = s."colorId"
         WHERE rc."isDeleted" = false

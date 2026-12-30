@@ -43,6 +43,7 @@ import {
   MilestoneSelect,
   transformMilestones,
 } from "@/components/forms/MilestoneSelect";
+import { MilestoneNameDisplay } from "@/components/MilestoneNameDisplay";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
 import LoadingSpinnerAlert from "@/components/LoadingSpinnerAlert";
 import { ManageTags } from "@/components/ManageTags";
@@ -224,6 +225,7 @@ interface SessionFormControlsProps {
         milestone: {
           id: number;
           name: string;
+          isDeleted?: boolean;
           milestoneType?: {
             icon?: {
               name: string;
@@ -564,7 +566,14 @@ function SessionFormControls({
                       field.onChange(val === "0" ? null : Number(val))
                     }
                     milestones={transformMilestones(milestones)}
+                    deletedSelection={
+                      testSession?.milestone?.isDeleted
+                        ? testSession.milestone
+                        : null
+                    }
                   />
+                ) : testSession?.milestone?.isDeleted ? (
+                  <MilestoneNameDisplay milestone={testSession.milestone} />
                 ) : (
                   <div className="flex items-start gap-1">
                     <DynamicIcon

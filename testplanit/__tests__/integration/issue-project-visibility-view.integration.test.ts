@@ -1,8 +1,7 @@
 // Which issues a project sees, on a real database. `issueInProjectWhere` asks
-// the IssueProjectVisibility view; before the view it was nine OR-ed relation
-// filters on Issue. This suite builds one issue per kind of link, plus the
-// links that must not count, and checks the view against those nine filters,
-// kept here as the reference.
+// the IssueProjectVisibility view. This suite builds one issue per kind of
+// link, plus the links that must not count, and checks the view against the
+// same rules written as nine OR-ed relation filters on Issue.
 //
 // Run via (scratch DB only):
 //   DATABASE_URL=<scratch> RUN_DB_INTEGRATION=1 pnpm exec vitest run \
@@ -22,7 +21,7 @@ const describeIntegration =
 const db = createRawDbClient();
 const STAMP = `ipv-${Date.now().toString(36)}`;
 
-/** The filter the view replaced, arm for arm. */
+/** The view's rules as relation filters, arm for arm. */
 function nineArmFilter(projectId: number) {
   return {
     OR: [
@@ -34,13 +33,19 @@ function nineArmFilter(projectId: number) {
           some: { milestone: { projectId, isDeleted: false } },
         },
       },
-      { sessions: { some: { projectId } } },
-      { testRuns: { some: { projectId } } },
-      { sessionResults: { some: { session: { projectId } } } },
-      { testRunResults: { some: { testRun: { projectId } } } },
+      { sessions: { some: { projectId, isDeleted: false } } },
+      { testRuns: { some: { projectId, isDeleted: false } } },
+      {
+        sessionResults: { some: { session: { projectId, isDeleted: false } } },
+      },
+      {
+        testRunResults: { some: { testRun: { projectId, isDeleted: false } } },
+      },
       {
         testRunStepResults: {
-          some: { testRunResult: { testRun: { projectId } } },
+          some: {
+            testRunResult: { testRun: { projectId, isDeleted: false } },
+          },
         },
       },
     ],
@@ -232,7 +237,7 @@ describeIntegration("issues visible in a project (live DB)", () => {
             select: { id: true },
           })
         ).id;
-      const session = async (name: string) =>
+      const session = async (name: string, isDeleted = false) =>
         (
           await db.sessions.create({
             data: {
@@ -241,6 +246,7 @@ describeIntegration("issues visible in a project (live DB)", () => {
               templateId: template.id,
               stateId: sessionState.id,
               createdById: adminUserId,
+              isDeleted,
             },
             select: { id: true },
           })
@@ -352,12 +358,6 @@ describeIntegration("issues visible in a project (live DB)", () => {
         issues: { connect: { id: await issue("onStepResult") } },
       },
     });
-    // A deleted run still counts, as it did before the view.
-    const deletedRun = await main.run("deleted", true);
-    await db.testRuns.update({
-      where: { id: deletedRun },
-      data: { issues: { connect: { id: await issue("onDeletedRun") } } },
-    });
     // Reached twice: the view still lists the pair once.
     const twice = await issue("twice");
     await db.issueProjectMembership.create({
@@ -367,7 +367,51 @@ describeIntegration("issues visible in a project (live DB)", () => {
       data: { issueId: twice, caseId: await main.testCase("c") },
     });
 
-    // Not visible in the main project.
+    // Not visible in the main project. The results of the deleted run and
+    // session are not flagged themselves.
+    const deletedRun = await main.run("deleted", true);
+    await db.testRuns.update({
+      where: { id: deletedRun },
+      data: { issues: { connect: { id: await issue("onDeletedRun") } } },
+    });
+    const deletedRunCase = await db.testRunCases.create({
+      data: {
+        testRunId: deletedRun,
+        repositoryCaseId: runCase.repositoryCaseId,
+      },
+      select: { id: true },
+    });
+    const deletedRunResult = await db.testRunResults.create({
+      data: {
+        testRunId: deletedRun,
+        testRunCaseId: deletedRunCase.id,
+        statusId: status.id,
+        executedById: adminUserId,
+        issues: { connect: { id: await issue("onDeletedRunResult") } },
+      },
+      select: { id: true },
+    });
+    await db.testRunStepResults.create({
+      data: {
+        testRunResultId: deletedRunResult.id,
+        stepId: step.id,
+        statusId: status.id,
+        issues: { connect: { id: await issue("onDeletedRunStepResult") } },
+      },
+    });
+    const deletedSession = await main.session("deleted", true);
+    await db.sessions.update({
+      where: { id: deletedSession },
+      data: { issues: { connect: { id: await issue("onDeletedSession") } } },
+    });
+    await db.sessionResults.create({
+      data: {
+        sessionId: deletedSession,
+        statusId: status.id,
+        createdById: adminUserId,
+        issues: { connect: { id: await issue("onDeletedSessionResult") } },
+      },
+    });
     await db.repositoryCaseIssue.create({
       data: {
         issueId: await issue("onDeletedCase"),
@@ -410,12 +454,16 @@ describeIntegration("issues visible in a project (live DB)", () => {
     "onSessionResult",
     "onResult",
     "onStepResult",
-    "onDeletedRun",
     "twice",
   ];
   const HIDDEN = [
     "onDeletedCase",
     "onDeletedMilestone",
+    "onDeletedRun",
+    "onDeletedRunResult",
+    "onDeletedRunStepResult",
+    "onDeletedSession",
+    "onDeletedSessionResult",
     "otherProjectOnly",
     "unlinked",
   ];
@@ -438,7 +486,7 @@ describeIntegration("issues visible in a project (live DB)", () => {
     for (const name of HIDDEN) expect(namesOf(rows)).not.toContain(name);
   });
 
-  it("gives the same issues as the nine filters it replaced, in both projects", async () => {
+  it("gives the same issues as the nine relation filters, in both projects", async () => {
     for (const id of [projectId, otherProjectId]) {
       const [viaView, viaFilters] = await Promise.all([
         db.issue.findMany({

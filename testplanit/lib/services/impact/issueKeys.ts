@@ -130,8 +130,8 @@ export interface ResolvedIssues {
 /**
  * Cases each issue is linked to through test results and step results: the
  * repository case of the run case the result was recorded for. Two batched
- * queries keyed by issue id; deleted results, run cases and cases are left
- * out, as are cases the filter rejects.
+ * queries keyed by issue id; deleted results, run cases, runs and cases are
+ * left out, as are cases the filter rejects.
  */
 async function casesViaResults(
   db: IssueLookupDb,
@@ -139,12 +139,17 @@ async function casesViaResults(
   caseWhere: Record<string, unknown>
 ): Promise<Array<{ caseId: number; issueId: number }>> {
   const issueFilter = { id: { in: issueIds } };
+  const liveRunCase = {
+    isDeleted: false,
+    testRun: { isDeleted: false },
+    repositoryCase: caseWhere,
+  };
   const [results, stepResults] = await Promise.all([
     db.testRunResults.findMany({
       where: {
         isDeleted: false,
         issues: { some: issueFilter },
-        testRunCase: { isDeleted: false, repositoryCase: caseWhere },
+        testRunCase: liveRunCase,
       },
       select: {
         testRunCase: { select: { repositoryCaseId: true } },
@@ -157,7 +162,7 @@ async function casesViaResults(
         issues: { some: issueFilter },
         testRunResult: {
           isDeleted: false,
-          testRunCase: { isDeleted: false, repositoryCase: caseWhere },
+          testRunCase: liveRunCase,
         },
       },
       select: {
@@ -224,7 +229,11 @@ export async function resolveLinkedIssues(
     { caseIssues: { some: { case: caseInProject } } },
   ];
   if (includeResultLinks) {
-    const liveRunCase = { isDeleted: false, repositoryCase: caseInProject };
+    const liveRunCase = {
+      isDeleted: false,
+      testRun: { isDeleted: false },
+      repositoryCase: caseInProject,
+    };
     linkClauses.push(
       {
         testRunResults: {

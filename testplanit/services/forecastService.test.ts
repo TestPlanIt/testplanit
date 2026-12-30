@@ -113,13 +113,73 @@ describe("forecastService — soft-deleted cases are ignored", () => {
 
       // JUnitTestResult must be queried for the MANUAL-source case, not skipped.
       expect(junitFindMany).toHaveBeenCalledWith({
-        where: { repositoryCaseId: { in: [1] }, time: { gt: 0 } },
+        where: {
+          repositoryCaseId: { in: [1] },
+          time: { gt: 0 },
+          testSuite: { testRun: { isDeleted: false } },
+        },
         select: { time: true },
       });
 
       expect(repoUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { forecastManual: null, forecastAutomated: 55 },
+      });
+    });
+  });
+
+  describe("updateRepositoryCaseForecast — deleted test runs", () => {
+    it("averages manual and automated durations of live runs only", async () => {
+      repoFindUnique.mockResolvedValue({
+        id: 1,
+        source: "MANUAL",
+        linksFrom: [],
+        linksTo: [],
+      });
+      repoFindMany.mockImplementation((arg: any) =>
+        Promise.resolve(
+          arg?.select?.source
+            ? [{ id: 1, source: "MANUAL" }]
+            : [{ id: 1, forecastManual: null, forecastAutomated: null }]
+        )
+      );
+      // One run case and one automated result in a live run, one of each in
+      // a deleted run; the deleted ones come back only without the filter.
+      trcFindMany.mockImplementation((arg: any) =>
+        Promise.resolve(
+          arg.where.testRun?.isDeleted === false
+            ? [{ id: 11 }]
+            : [{ id: 11 }, { id: 12 }]
+        )
+      );
+      trrFindMany.mockImplementation((arg: any) =>
+        Promise.resolve(
+          arg.where.testRunCaseId.in.map((id: number) => ({
+            elapsed: id === 11 ? 100 : 900,
+          }))
+        )
+      );
+      junitFindMany.mockImplementation((arg: any) =>
+        Promise.resolve(
+          arg.where.testSuite?.testRun?.isDeleted === false
+            ? [{ time: 5 }]
+            : [{ time: 5 }, { time: 45 }]
+        )
+      );
+      repoUpdate.mockResolvedValue({});
+
+      await updateRepositoryCaseForecast(1, { skipTestRunUpdate: true });
+
+      expect(trcFindMany).toHaveBeenCalledWith({
+        where: {
+          repositoryCaseId: { in: [1] },
+          testRun: { isDeleted: false },
+        },
+        select: { id: true },
+      });
+      expect(repoUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { forecastManual: 100, forecastAutomated: 5 },
       });
     });
   });

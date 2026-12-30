@@ -22,6 +22,14 @@ export function triageRunDedupId(testRunId: number, tenantId?: string): string {
   return `${FAILURE_TRIAGE_QUEUE_NAME}:run:${tenantId ?? "default"}:${testRunId}`;
 }
 
+/** Kept apart from the result jobs, which do not recompute the run's signatures. */
+export function triageRunStatsDedupId(
+  testRunId: number,
+  tenantId?: string
+): string {
+  return `${triageRunDedupId(testRunId, tenantId)}:stats`;
+}
+
 export function triageBackfillJobId(
   projectId: number,
   tenantId?: string
@@ -37,7 +45,9 @@ export async function enqueueFailureTriageForRun(
   try {
     await queue.add(JOB_TRIAGE_RUN, data, {
       deduplication: {
-        id: triageRunDedupId(data.testRunId, data.tenantId),
+        id: data.recomputeStats
+          ? triageRunStatsDedupId(data.testRunId, data.tenantId)
+          : triageRunDedupId(data.testRunId, data.tenantId),
         ttl: TRIAGE_RUN_DELAY_MS,
       },
       delay: TRIAGE_RUN_DELAY_MS,

@@ -329,7 +329,10 @@ async function loadClassificationVariables(
   if (!signature) return null;
 
   const sample = await db.jUnitTestResult.findFirst({
-    where: { failureSignatureId: signatureId },
+    where: {
+      failureSignatureId: signatureId,
+      testSuite: { testRun: { isDeleted: false } },
+    },
     orderBy: [{ executedAt: "desc" }, { id: "desc" }],
     select: { message: true, content: true, systemErr: true },
   });
@@ -340,6 +343,9 @@ async function loadClassificationVariables(
     WHERE rc.id IN (
       SELECT DISTINCT r."repositoryCaseId"
       FROM "JUnitTestResult" r
+      JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
+      JOIN "TestRuns" tr ON tr.id = ts."testRunId"
+        AND tr."isDeleted" = false
       WHERE r."failureSignatureId" = ${signatureId}
     )
     ORDER BY rc.name

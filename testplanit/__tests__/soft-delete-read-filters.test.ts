@@ -13,6 +13,11 @@
 // checks the shape of the call. If a listed query moves or is renamed the
 // gate fails with "found no ..." and the entry needs to follow it.
 //
+// Deleting a record does not flag what hangs under it: the results of a
+// deleted test run or session keep `isDeleted: false`. A read that counts
+// results across runs or sessions therefore has to check the parent as well
+// (#928); PARENT_SITES lists those.
+//
 // Linked issues are NOT listed on purpose. A tracker issue's row is flagged
 // deleted when its last link is removed and keeps the flag when the ticket
 // is linked again, so for a linked issue the link decides, not the flag.
@@ -40,6 +45,15 @@ interface ReadSite {
   call: string;
   /** A `where` key that picks the call out when the file has several. */
   whereKey?: string;
+  shows: string;
+}
+
+interface ParentSite {
+  file: string;
+  /** `<delegate>.<method>` */
+  call: string;
+  /** Relation path in the `where` to the record whose flag must be checked. */
+  parent: string;
   shows: string;
 }
 
@@ -198,6 +212,82 @@ const READ_SITES: ReadSite[] = [
   },
 ];
 
+const PARENT_SITES: ParentSite[] = [
+  {
+    file: "app/[locale]/projects/runs/[projectId]/page.tsx",
+    call: "testRunResults.useFindFirst",
+    parent: "testRun",
+    shows:
+      "a result of a deleted run as the latest one for the recent manual results chart (#928)",
+  },
+  {
+    file: "app/[locale]/projects/runs/[projectId]/page.tsx",
+    call: "testRunResults.useFindMany",
+    parent: "testRun",
+    shows: "results of deleted runs in the recent manual results chart (#928)",
+  },
+  {
+    file: "app/[locale]/projects/runs/[projectId]/page.tsx",
+    call: "jUnitTestResult.useFindFirst",
+    parent: "testSuite.testRun",
+    shows:
+      "a result of a deleted run as the latest one for the recent automated results chart (#928)",
+  },
+  {
+    file: "app/[locale]/projects/runs/[projectId]/page.tsx",
+    call: "jUnitTestResult.useFindMany",
+    parent: "testSuite.testRun",
+    shows:
+      "results of deleted runs in the recent automated results chart (#928)",
+  },
+  {
+    file: "app/[locale]/projects/sessions/[projectId]/page.tsx",
+    call: "sessionResults.useFindFirst",
+    parent: "session",
+    shows:
+      "a result of a deleted session as the latest one for the recent session results chart",
+  },
+  {
+    file: "app/[locale]/projects/sessions/[projectId]/page.tsx",
+    call: "sessionResults.useFindMany",
+    parent: "session",
+    shows: "results of deleted sessions in the recent session results chart",
+  },
+  {
+    file: "components/parameters/DatasetTab.tsx",
+    call: "testRunCases.useCount",
+    parent: "testRun",
+    shows:
+      "the dataset's Last result column for a case whose only runs are deleted",
+  },
+  {
+    file: "components/parameters/DatasetTab.tsx",
+    call: "testRunCaseIteration.useFindMany",
+    parent: "testRunCase.testRun",
+    shows:
+      "a deleted run's status, linked to that run, in the dataset's Last result column",
+  },
+  {
+    file: "components/parameters/DatasetTab.tsx",
+    call: "testRunCaseDataSetSnapshot.useFindMany",
+    parent: "testRunCase.testRun",
+    shows:
+      "deleted runs among the recent runs behind the dataset's Last result column",
+  },
+  {
+    file: "app/[locale]/projects/triage/[projectId]/[signatureId]/page.tsx",
+    call: "jUnitTestResult.useFindFirst",
+    parent: "testSuite.testRun",
+    shows: "a failure from a deleted run as a failure pattern's sample",
+  },
+  {
+    file: "app/[locale]/projects/triage/[projectId]/[signatureId]/page.tsx",
+    call: "jUnitTestResult.useFindMany",
+    parent: "testSuite.testRun",
+    shows: "occurrences in deleted runs on a failure pattern's page",
+  },
+];
+
 // These pages edit a record's attachments as a live-only list and write the
 // list back with a relation `set`, which unlinks every row it does not name.
 // The read must therefore load the deleted attachments too, and the write
@@ -285,6 +375,19 @@ function excludesDeleted(where: ts.Node | undefined, via?: string): boolean {
   if (!where || !ts.isObjectLiteralExpression(where)) return false;
   if (via) return excludesDeleted(property(where, via));
   return property(where, "isDeleted")?.kind === ts.SyntaxKind.FalseKeyword;
+}
+
+/** `{ testRun: { isDeleted: false } }` for the path `testRun`, one level per dot. */
+function excludesDeletedParent(
+  where: ts.Node | undefined,
+  parent: string
+): boolean {
+  let current = where;
+  for (const relation of parent.split(".")) {
+    if (!current || !ts.isObjectLiteralExpression(current)) return false;
+    current = property(current, relation);
+  }
+  return excludesDeleted(current);
 }
 
 /** `liveOnly(...)` or `setKeepingDeleted(...)`. */
@@ -433,6 +536,35 @@ describe("soft-delete read filters", () => {
       if (unfiltered.length > 0) {
         throw new Error(
           `${file}:${unfiltered.map(({ line }) => line).join(", ")} calls ${call} without \`isDeleted: false\` in its where, which shows ${shows}.`
+        );
+      }
+      expect(unfiltered).toEqual([]);
+    }
+  );
+
+  it.each(PARENT_SITES)(
+    "$file reads $call without the rows of a deleted $parent",
+    ({ file, call, parent, shows }) => {
+      const calls = readCalls(parse(file), call);
+
+      if (calls.length === 0) {
+        throw new Error(
+          `${file}: found no ${call}(...). If the query moved, move its entry in this gate with it.`
+        );
+      }
+      const unfiltered = calls.filter(
+        ({ args }) =>
+          !excludesDeletedParent(args && property(args, "where"), parent)
+      );
+      if (unfiltered.length > 0) {
+        const filter = parent
+          .split(".")
+          .reduceRight(
+            (inner, relation) => `{ ${relation}: ${inner} }`,
+            "{ isDeleted: false }"
+          );
+        throw new Error(
+          `${file}:${unfiltered.map(({ line }) => line).join(", ")} calls ${call} without \`${filter}\` in its where, which shows ${shows}.`
         );
       }
       expect(unfiltered).toEqual([]);

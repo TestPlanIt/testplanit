@@ -9,6 +9,8 @@ AI-ranked recommendation of which manual test cases to automate next. Each candi
 
 Only manual test cases are eligible. To keep the ranking focused on work that's actually in play, cases are excluded if they are already automated, deleted, or whose workflow state is `Not Started` — only states `In Progress` and `Done` qualify.
 
+Execution counts and flakiness leave out deleted test runs and cases removed from a run.
+
 ## Selection Strategy
 
 Because most projects have more manual cases than fit in a single LLM call, the report sends a top slice chosen by a **Selection Strategy** you pick at generation time:

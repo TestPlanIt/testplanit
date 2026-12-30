@@ -63,7 +63,11 @@ async function resolveLinkTargets(
   }
   if (ids.testRunResultId) {
     const row = await baseDb.testRunResults.findFirst({
-      where: { id: ids.testRunResultId, isDeleted: false },
+      where: {
+        id: ids.testRunResultId,
+        isDeleted: false,
+        testRun: { isDeleted: false },
+      },
       select: { testRun: { select: { projectId: true, isCompleted: true } } },
     });
     if (!row) return null;
@@ -75,7 +79,11 @@ async function resolveLinkTargets(
   }
   if (ids.testRunStepResultId) {
     const row = await baseDb.testRunStepResults.findFirst({
-      where: { id: ids.testRunStepResultId, isDeleted: false },
+      where: {
+        id: ids.testRunStepResultId,
+        isDeleted: false,
+        testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+      },
       select: {
         testRunResult: {
           select: {
@@ -105,7 +113,11 @@ async function resolveLinkTargets(
   }
   if (ids.sessionResultId) {
     const row = await baseDb.sessionResults.findFirst({
-      where: { id: ids.sessionResultId, isDeleted: false },
+      where: {
+        id: ids.sessionResultId,
+        isDeleted: false,
+        session: { isDeleted: false },
+      },
       select: { session: { select: { projectId: true } } },
     });
     if (!row) return null;

@@ -140,7 +140,12 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     // to this user, mirroring submit-result), plus the prior status, template,
     // and existing field-value rows for the upsert.
     const existing = await baseDb.testRunResults.findFirst({
-      where: { id: input.resultId, isDeleted: false },
+      where: {
+        id: input.resultId,
+        isDeleted: false,
+        testRun: { isDeleted: false, project: { isDeleted: false } },
+        testRunCase: { isDeleted: false },
+      },
       select: {
         id: true,
         statusId: true,

@@ -22,7 +22,11 @@ vi.mock("@/components/DynamicIcon", () => ({
   ),
 }));
 
-import { MilestoneSelect, transformMilestones } from "./MilestoneSelect";
+import {
+  flattenMilestoneTree,
+  MilestoneSelect,
+  transformMilestones,
+} from "./MilestoneSelect";
 
 // cmdk scrolls the highlighted item into view — jsdom has no implementation.
 beforeAll(() => {
@@ -108,6 +112,39 @@ describe("transformMilestones utility", () => {
       externalState: "active",
       externalUrl: "https://jira.example.com/browse/ABT-1",
     });
+  });
+});
+
+describe("flattenMilestoneTree", () => {
+  const shape = (options: Parameters<typeof flattenMilestoneTree>[0]) =>
+    flattenMilestoneTree(options).map((m) => [m.value, m.level]);
+
+  it("lists each child under its parent", () => {
+    expect(
+      shape([
+        { value: "3", label: "Child", parentId: 1 },
+        { value: "1", label: "First", parentId: null },
+        { value: "2", label: "Second", parentId: null },
+      ])
+    ).toEqual([
+      ["1", 0],
+      ["3", 1],
+      ["2", 0],
+    ]);
+  });
+
+  it("puts a milestone whose parent is not in the list at the top level, with its children", () => {
+    expect(
+      shape([
+        { value: "1", label: "First", parentId: null },
+        { value: "2", label: "Orphan", parentId: 99 },
+        { value: "3", label: "Child", parentId: 2 },
+      ])
+    ).toEqual([
+      ["1", 0],
+      ["2", 0],
+      ["3", 1],
+    ]);
   });
 });
 
@@ -215,6 +252,30 @@ describe("MilestoneSelect", () => {
     expect(screen.getByText("Sub Milestone")).toBeInTheDocument();
   });
 
+  it("offers and finds a milestone whose parent is not among the options", async () => {
+    render(
+      <MilestoneSelect
+        value={null}
+        onChange={vi.fn()}
+        milestones={[
+          ...sampleMilestones,
+          { value: "4", label: "Orphan", parentId: 99 },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(await screen.findByText("Orphan")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Select Milestone"), {
+      target: { value: "orph" },
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Sprint 1")).toBeNull();
+    });
+    expect(screen.getByText("Orphan")).toBeInTheDocument();
+  });
+
   it("marks synced options with the tracker source badge, and leaves local ones bare", async () => {
     render(
       <MilestoneSelect
@@ -290,6 +351,66 @@ describe("MilestoneSelect", () => {
     );
 
     expect(screen.getByRole("combobox")).toHaveTextContent("Sprint 1");
+  });
+
+  it("shows a deleted current milestone struck through on the trigger", () => {
+    render(
+      <MilestoneSelect
+        value={9}
+        onChange={vi.fn()}
+        milestones={sampleMilestones}
+        deletedSelection={{ id: 9, name: "Removed Sprint" }}
+      />
+    );
+
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).toHaveTextContent("Removed Sprint");
+    expect(screen.getByText("Removed Sprint")).toHaveClass("line-through");
+  });
+
+  it("stays usable for a deleted current milestone when no live milestone exists", () => {
+    render(
+      <MilestoneSelect
+        value={9}
+        onChange={vi.fn()}
+        milestones={[]}
+        deletedSelection={{ id: 9, name: "Removed Sprint" }}
+      />
+    );
+
+    expect(screen.getByRole("combobox")).not.toBeDisabled();
+  });
+
+  it("does not offer the deleted milestone as an option", async () => {
+    render(
+      <MilestoneSelect
+        value={9}
+        onChange={vi.fn()}
+        milestones={sampleMilestones}
+        deletedSelection={{ id: 9, name: "Removed Sprint" }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("combobox"));
+    await waitFor(() => {
+      expect(screen.getByText("Sprint 1")).toBeInTheDocument();
+    });
+    expect(screen.getAllByText("Removed Sprint")).toHaveLength(1);
+  });
+
+  it("ignores the deleted milestone once another value is chosen", () => {
+    render(
+      <MilestoneSelect
+        value="1"
+        onChange={vi.fn()}
+        milestones={sampleMilestones}
+        deletedSelection={{ id: 9, name: "Removed Sprint" }}
+      />
+    );
+
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).toHaveTextContent("Sprint 1");
+    expect(trigger).not.toHaveTextContent("Removed Sprint");
   });
 
   it("uses value=none when value prop is null", () => {

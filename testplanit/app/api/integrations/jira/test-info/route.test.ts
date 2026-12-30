@@ -33,6 +33,7 @@ vi.mock("~/lib/services/latestTestResults", () => ({
 }));
 
 import { baseDb } from "@/lib/db";
+import { panelIssueLinkSelect } from "~/lib/services/jiraForgePanel";
 import { getLatestTestResultsByCase } from "~/lib/services/latestTestResults";
 import {
   getTestRunSummary,
@@ -204,6 +205,20 @@ describe("jira test-info deleted cases", () => {
 
     expect(response.status).toBe(200);
     expect(body.testCases.map((testCase: any) => testCase.id)).toEqual([10]);
+  });
+
+  it("counts a deleted case's results in live runs only", async () => {
+    mockLinkedCases(buildCase({ id: 11, name: "Gone", isDeleted: true }));
+
+    await GET(buildRequest());
+
+    expect(
+      vi.mocked(baseDb.testRunCases.findMany).mock.calls[0][0]?.where
+    ).toEqual({
+      repositoryCaseId: { in: [11] },
+      testRun: { isDeleted: false },
+      results: { some: { isDeleted: false } },
+    });
   });
 
   it("keeps a deleted case that has results and returns its history", async () => {
@@ -743,6 +758,16 @@ describe("jira test-info runs and sessions", () => {
           } as any)
         : ({ totalCases: 0, statusCounts: [], caseDetails: [] } as any)
     );
+
+  it("reads the issue's links with the panel's live-only select", async () => {
+    mockLinkedCases();
+
+    await GET(buildRequest());
+
+    expect(
+      vi.mocked(baseDb.issue.findMany).mock.calls[0][0]?.select
+    ).toMatchObject(panelIssueLinkSelect);
+  });
 
   it("loads each linked run once, in link order, with its per-case bar inline", async () => {
     linkRuns();

@@ -159,6 +159,25 @@ describe("TestRunFormControls (view mode)", () => {
     expect(screen.getAllByText("common.access.none")).toHaveLength(3);
   });
 
+  it("strikes through a deleted milestone and leaves a live one plain", () => {
+    const milestone = { id: 3, name: "Sprint 5", milestoneType: null };
+    const { rerender } = render(
+      <Harness
+        run={{ ...testRun, milestone: { ...milestone, isDeleted: true } }}
+      />
+    );
+    expect(
+      screen.getByText("Sprint 5").closest(".line-through")
+    ).not.toBeNull();
+
+    rerender(
+      <Harness
+        run={{ ...testRun, milestone: { ...milestone, isDeleted: false } }}
+      />
+    );
+    expect(screen.getByText("Sprint 5").closest(".line-through")).toBeNull();
+  });
+
   // Unlinking a tracker issue from its last artifact flags its row deleted,
   // and linking the same ticket again reuses that row without clearing the
   // flag. A linked issue therefore shows whatever the flag says.

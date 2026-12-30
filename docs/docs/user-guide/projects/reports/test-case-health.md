@@ -18,6 +18,8 @@ Each case is classified into one of four buckets:
 | **Always Passing** | 100% pass rate, with at least the minimum-executions threshold met — flagged as suspicious, since a never-failing test may not be exercising anything |
 | **Healthy** | Mixed results, or fewer executions than the minimum-executions threshold |
 
+Deleted results and results of deleted test runs are not counted.
+
 ## Staleness
 
 Independent of the health bucket, a case is flagged as **stale** when `daysSinceLastExecution > staleDaysThreshold` (default 30 days).

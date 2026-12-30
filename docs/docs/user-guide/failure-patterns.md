@@ -8,7 +8,7 @@ description: Automated failures grouped into patterns, given a root cause by AI 
 
 **Failure Patterns** turns the failures in your automated results into a short list of problems. Every failed or errored automated result is fingerprinted from its exception type, its message with changing values such as ids and timestamps masked, and the top frames of its stack trace. Results with the same fingerprint belong to the same **failure pattern**. A run with two hundred red rows usually comes down to a handful of patterns.
 
-For each pattern TestPlanIt tracks how many results it covers, which test cases and test runs it touched, when it was first and last seen, and whether the affected cases flip between pass and fail in their recent history. When the project has an AI model assigned to the **Failure Patterns: Root Cause** feature, each new pattern also gets a suggested root cause.
+For each pattern TestPlanIt tracks how many results it covers, which test cases and test runs it touched, when it was first and last seen, and whether the affected cases flip between pass and fail in their recent history. Results of deleted test runs are not counted, and restoring a run counts its results again. A pattern whose results are all in deleted test runs is not listed. When the project has an AI model assigned to the **Failure Patterns: Root Cause** feature, each new pattern also gets a suggested root cause.
 
 ## Where it appears
 

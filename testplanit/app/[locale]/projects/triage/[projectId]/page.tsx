@@ -105,6 +105,8 @@ export default function TriagePage() {
   const where = useMemo(
     () => ({
       projectId,
+      // A pattern whose occurrences are all in deleted test runs is not listed.
+      occurrenceCount: { gt: 0 },
       ...(statusFilter !== STATUS_FILTER_ALL
         ? { status: statusFilter as FailureSignatureStatus }
         : {}),

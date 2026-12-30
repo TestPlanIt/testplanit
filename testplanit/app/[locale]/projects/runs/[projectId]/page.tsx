@@ -672,7 +672,9 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     setCompletedRunsPage,
   ]);
 
-  const { data: milestones } = useClientQueries(schema).milestones.useFindMany({
+  const { data: milestones, isLoading: isLoadingMilestones } = useClientQueries(
+    schema
+  ).milestones.useFindMany({
     where: {
       projectId: numericProjectId ?? undefined,
       isDeleted: false,
@@ -737,7 +739,7 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     {
       where: {
         isDeleted: false,
-        testRun: { projectId: numericProjectId ?? undefined },
+        testRun: { projectId: numericProjectId ?? undefined, isDeleted: false },
         status: {
           systemName: { not: "untested" },
         },
@@ -767,7 +769,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
       {
         where: {
           isDeleted: false,
-          testRun: { projectId: numericProjectId ?? undefined },
+          testRun: {
+            projectId: numericProjectId ?? undefined,
+            isDeleted: false,
+          },
           status: {
             systemName: { not: "untested" },
           },
@@ -879,7 +884,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     {
       where: {
         testSuite: {
-          testRun: { projectId: numericProjectId ?? undefined },
+          testRun: {
+            projectId: numericProjectId ?? undefined,
+            isDeleted: false,
+          },
         },
       },
       orderBy: { executedAt: "desc" },
@@ -910,7 +918,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
       {
         where: {
           testSuite: {
-            testRun: { projectId: numericProjectId ?? undefined },
+            testRun: {
+              projectId: numericProjectId ?? undefined,
+              isDeleted: false,
+            },
           },
           executedAt: { gte: sevenDaysBeforeLatestAutomated },
         },
@@ -1536,7 +1547,8 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
 
                 <TabsContent value="active">
                   <div className="flex flex-col">
-                    {participantFilterActive && isLoadingParticipantRuns ? (
+                    {(participantFilterActive && isLoadingParticipantRuns) ||
+                    isLoadingMilestones ? (
                       <div className="mt-4 flex justify-center">
                         <LoadingSpinner />
                       </div>

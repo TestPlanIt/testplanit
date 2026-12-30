@@ -243,6 +243,16 @@ describe("GET /api/export/test-run-results", () => {
       expect(call.take).toBe(5000);
     });
 
+    it("leaves out results of deleted runs when an admin exports every project", async () => {
+      vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([] as never);
+      await GET(req("/api/export/test-run-results"));
+      const call = vi.mocked(baseDb.testRunResults.findMany).mock.calls[0]![0]!;
+      expect(call.where).toMatchObject({
+        isDeleted: false,
+        testRun: { isDeleted: false },
+      });
+    });
+
     it("filters by projectId when supplied by an admin", async () => {
       vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([] as never);
       await GET(req("/api/export/test-run-results?projectId=42"));

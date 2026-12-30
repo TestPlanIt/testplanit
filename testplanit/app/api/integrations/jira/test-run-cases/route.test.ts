@@ -14,6 +14,7 @@ vi.mock("~/lib/services/testRunSummary", async (importOriginal) => ({
 }));
 
 import { baseDb } from "@/lib/db";
+import { panelIssueLinkSelect } from "~/lib/services/jiraForgePanel";
 import { getTestRunSummary } from "~/lib/services/testRunSummary";
 
 import { GET } from "./route";
@@ -72,6 +73,14 @@ describe("jira test-run-cases", () => {
     expect(
       vi.mocked(baseDb.issue.findMany).mock.calls[0][0]?.where
     ).toMatchObject({ integrationId: 2 });
+  });
+
+  it("reads the issue's links with the panel's live-only select", async () => {
+    await GET(buildRequest("issueKey=PROJ-1&issueId=1000&testRunId=7"));
+
+    expect(vi.mocked(baseDb.issue.findMany).mock.calls[0][0]?.select).toEqual(
+      panelIssueLinkSelect
+    );
   });
 
   it("returns a linked run's per-case status bar", async () => {

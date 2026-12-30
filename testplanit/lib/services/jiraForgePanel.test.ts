@@ -13,6 +13,7 @@ import {
   collectPanelSessionIds,
   collectPanelTestRunIds,
   loadPanelRunSummaries,
+  panelIssueLinkSelect,
   panelIssueWhere,
 } from "./jiraForgePanel";
 
@@ -35,6 +36,30 @@ describe("panelIssueWhere", () => {
       ],
       integrationId: 2,
       integration: { provider: "JIRA" },
+    });
+  });
+});
+
+describe("panelIssueLinkSelect", () => {
+  it("reaches live runs and sessions only, through live results only", () => {
+    expect(panelIssueLinkSelect).toEqual({
+      testRuns: { where: { isDeleted: false }, select: { id: true } },
+      testRunResults: {
+        where: { isDeleted: false, testRun: { isDeleted: false } },
+        select: { testRunId: true },
+      },
+      testRunStepResults: {
+        where: {
+          isDeleted: false,
+          testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+        },
+        select: { testRunResult: { select: { testRunId: true } } },
+      },
+      sessions: { where: { isDeleted: false }, select: { id: true } },
+      sessionResults: {
+        where: { isDeleted: false, session: { isDeleted: false } },
+        select: { sessionId: true },
+      },
     });
   });
 });

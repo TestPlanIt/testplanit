@@ -153,7 +153,7 @@ export async function fetchImpactAnalysisRows(
           ...(opts.withRunCases
             ? {
                 testCases: {
-                  where: { isDeleted: false },
+                  where: { isDeleted: false, testRun: { isDeleted: false } },
                   select: {
                     status: {
                       select: { isFailure: true, isCompleted: true },
@@ -816,6 +816,7 @@ export function createTestExecutionDimensionRegistry(
           select: {
             id: true,
             name: true,
+            isDeleted: true,
             milestoneType: {
               select: {
                 icon: {
@@ -838,6 +839,7 @@ export function createTestExecutionDimensionRegistry(
               select: {
                 id: true,
                 name: true,
+                isDeleted: true,
                 milestoneType: {
                   select: {
                     icon: {
@@ -855,6 +857,7 @@ export function createTestExecutionDimensionRegistry(
       display: (val: any) => ({
         name: val.name,
         id: val.id,
+        isDeleted: val.isDeleted ?? false,
         milestoneType: val.milestoneType,
       }),
     },
@@ -1758,7 +1761,7 @@ export function createTestExecutionMetricRegistry(
           return [{ testCaseCount: uniqueCases.size }];
         }
 
-        const [results, junitRows] = await Promise.all([
+        const [results, junitRows, junitCases] = await Promise.all([
           db.testRunResults.findMany({
             where,
             select: {
@@ -1786,7 +1789,20 @@ export function createTestExecutionMetricRegistry(
             groupBy,
             filters
           ),
+          db.jUnitTestResult.findMany({
+            where: junitWhere,
+            select: { repositoryCaseId: true },
+            distinct: ["repositoryCaseId"],
+          }),
         ]);
+        // Automated results of deleted repository cases are left out, as in
+        // the ungrouped total.
+        const liveCaseIds = new Set(
+          junitCases.map((r: any) => r.repositoryCaseId)
+        );
+        const liveJunitRows = junitRows.filter((r: any) =>
+          liveCaseIds.has(r.testRunCase.repositoryCaseId)
+        );
 
         const options = await folderGroupingOptions(
           db,
@@ -1797,7 +1813,7 @@ export function createTestExecutionMetricRegistry(
         );
 
         return groupResults(
-          [...tagManualResultRows(results), ...junitRows],
+          [...tagManualResultRows(results), ...liveJunitRows],
           groupBy,
           {
             create: () => ({ cases: new Set<number>() }),

@@ -159,7 +159,11 @@ async function resolveLinkedItems(
   }
   if (data.testRunResultId !== undefined) {
     const row = await baseDb.testRunResults.findFirst({
-      where: { id: id(data.testRunResultId), isDeleted: false },
+      where: {
+        id: id(data.testRunResultId),
+        isDeleted: false,
+        testRun: { isDeleted: false },
+      },
       select: { testRun: { select: { projectId: true } } },
     });
     if (!add(row?.testRun.projectId, ApplicationArea.TestRunResults))
@@ -167,7 +171,11 @@ async function resolveLinkedItems(
   }
   if (data.testRunStepResultId !== undefined) {
     const row = await baseDb.testRunStepResults.findFirst({
-      where: { id: id(data.testRunStepResultId), isDeleted: false },
+      where: {
+        id: id(data.testRunStepResultId),
+        isDeleted: false,
+        testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+      },
       select: {
         testRunResult: { select: { testRun: { select: { projectId: true } } } },
       },

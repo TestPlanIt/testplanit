@@ -23,7 +23,7 @@ One row per [Impact analysis](../../impact.md) the project ran: what started it,
 | **Duration** | Time from start to completion |
 | **Creator** | Who started it; webhook-started analyses are attributed to the project creator |
 
-Outcomes are read from each status's success and failure flags, not its name.
+Outcomes are read from each status's success and failure flags, not its name. An analysis whose composed run was deleted shows no test run and the **No run** outcome.
 
 ## Summary
 

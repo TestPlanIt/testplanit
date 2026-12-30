@@ -47,7 +47,12 @@ export function SessionNameDisplay({
   const displayName = name || (id ? `${fallbackPrefix} ${id}` : t("unknown"));
 
   return (
-    <span className="flex min-w-0 items-start gap-1">
+    <span
+      className={cn(
+        "flex min-w-0 items-start gap-1",
+        isDeleted && "text-muted-foreground/50 line-through"
+      )}
+    >
       {icon}
       <span className={cn("min-w-0", className)}>{displayName}</span>
     </span>

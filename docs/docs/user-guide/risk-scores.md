@@ -14,7 +14,7 @@ Every test case carries a **risk score** from 0 to 100 that answers one question
 - **Criticality** — the priority of the requirements the case covers, read through the project's own [priority mapping](projects/settings/risk.md#issue-priorities), and the case's value in the project's chosen [criticality field](projects/settings/risk.md#case-criticality-field), whichever is higher. A requirement whose content changed after the case last ran adds a further boost until the case is re-executed.
 - **Linked defects** — open issues linked to the case, weighted by their priority.
 
-Scores refresh in the background: a few seconds after results arrive for a run, and in a nightly sweep that picks up slower-moving signals such as requirement edits. Scoring is deterministic and never calls an AI model.
+Scores refresh in the background: a few seconds after results arrive for a run, and in a nightly sweep that picks up slower-moving signals such as requirement edits. Scoring is deterministic and never calls an AI model. Results of deleted test runs do not count.
 
 ## Where it appears
 

@@ -102,6 +102,15 @@ describe("runHistoryLayer", () => {
     expect(args.where.isDeleted).toBe(false);
   });
 
+  it("leaves out prior analyses whose test run was deleted", async () => {
+    const db = makeDb([]);
+
+    await runHistoryLayer(db as any, input());
+
+    const args = db.impactAnalysis.findMany.mock.calls[0][0];
+    expect(args.where.testRun).toEqual({ isDeleted: false });
+  });
+
   it("does not look up run cases when no prior analysis overlapped", async () => {
     const db = makeDb([]);
 

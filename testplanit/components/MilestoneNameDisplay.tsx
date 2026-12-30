@@ -2,6 +2,7 @@ import DynamicIcon from "@/components/DynamicIcon";
 import { Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { IconName } from "~/types/globals";
+import { cn } from "~/utils";
 
 interface MilestoneNameDisplayProps {
   milestone: {
@@ -46,7 +47,12 @@ export function MilestoneNameDisplay({
   const displayName = name || (id ? `${fallbackPrefix} ${id}` : t("unknown"));
 
   return (
-    <span className="flex items-start gap-1">
+    <span
+      className={cn(
+        "flex items-start gap-1",
+        isDeleted && "text-muted-foreground/50 line-through"
+      )}
+    >
       {icon}
       {displayName}
     </span>

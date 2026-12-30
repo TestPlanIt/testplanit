@@ -128,7 +128,8 @@ Hierarchical milestones enable you to:
 
 **List View:**
 
-* Child milestones are nested and indented beneath their parent on the Active and Completed tabs
+* Child milestones are nested and indented beneath their parent on the Active tab; the Completed tab is a flat list
+* On the Active tab, a milestone whose parent is completed or deleted is listed at the top level
 
 **Milestone Details Page:**
 
@@ -242,6 +243,8 @@ Product Launch (Root)
 * **Cascade delete**: All child milestones are also deleted
 * Confirmation required before deletion — the dialog states how many child and descendant milestones will be deleted along with the parent
 * Consider orphaning children by moving them first
+
+**Test runs and sessions of a deleted milestone** are not deleted. The active ones are listed under **No Milestone** on the Test Runs and Sessions pages, and return to the milestone's group if the milestone is restored from the [Trash](../trash.md). Elsewhere, including report tables, a run or session shows its deleted milestone struck through and without a link. When you edit such a run or session, the milestone field shows the deleted milestone struck through until you choose another milestone or **None**.
 
 **Best Practice:**
 Before deleting a parent, review child milestones and either:

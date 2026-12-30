@@ -111,6 +111,13 @@ function singleDefaultTriggerNameFor(table: string): string {
 /** The single live-step-count trigger. Its own prefix keeps it out of the tpl_audit_% / tpl_single_default_% / tpl_stamp_deleted_at_% drift checks. */
 const CASE_STEP_COUNT_TRIGGER = "tpl_case_step_count_steps";
 
+/** The live-run-count triggers. Their own prefix keeps them out of the same drift checks. */
+const CASE_RUN_COUNT_TRIGGERS = {
+  runCaseInsertDelete: "tpl_case_run_count_run_cases_ins_del",
+  runCaseUpdate: "tpl_case_run_count_run_cases_upd",
+  runUpdate: "tpl_case_run_count_runs_upd",
+} as const;
+
 /** tpl_stamp_deleted_at_<lowercased table>. Distinct prefix keeps these out of the tpl_audit_% / tpl_single_default_% drift checks. */
 function stampDeletedAtTriggerNameFor(table: string): string {
   return (
@@ -336,6 +343,87 @@ BEGIN
   RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
+`;
+
+/**
+ * Live run-count maintenance (a business rule, NOT audit). Keeps
+ * `RepositoryCases."liveRunCount"` equal to the number of that case's
+ * `TestRunCases` rows with `isDeleted = false` whose `TestRuns` row has
+ * `isDeleted = false` too: the number the Test Runs column shows.
+ *
+ * Same reason and same shape as the live step count above: a relation `_count`
+ * orderBy cannot take a `where`, the rows are written from many paths, and each
+ * function recomputes instead of applying a delta. Two tables move the number:
+ * a run case that is added, removed, deleted, restored or moved, and a run
+ * that is deleted or restored, which moves every case it holds.
+ */
+export const CASE_RUN_COUNT_FN_SQL = `
+CREATE OR REPLACE FUNCTION tpl_refresh_case_run_counts(case_ids int[]) RETURNS void AS $$
+BEGIN
+  UPDATE "RepositoryCases" rc
+     SET "liveRunCount" = COALESCE(s.cnt, 0)
+    FROM unnest(case_ids) AS a(case_id)
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS cnt
+        FROM "TestRunCases" trc
+        JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
+       WHERE trc."repositoryCaseId" = a.case_id AND trc."isDeleted" = false
+    ) s ON true
+   WHERE rc.id = a.case_id
+     AND rc."liveRunCount" IS DISTINCT FROM COALESCE(s.cnt, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION tpl_refresh_case_run_count_for_run_case() RETURNS TRIGGER AS $$
+BEGIN
+  PERFORM tpl_refresh_case_run_counts(ARRAY(
+    SELECT DISTINCT x FROM unnest(ARRAY[
+      CASE WHEN TG_OP <> 'INSERT' THEN OLD."repositoryCaseId" END,
+      CASE WHEN TG_OP <> 'DELETE' THEN NEW."repositoryCaseId" END
+    ]) AS x WHERE x IS NOT NULL
+  ));
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION tpl_refresh_case_run_count_for_run() RETURNS TRIGGER AS $$
+BEGIN
+  PERFORM tpl_refresh_case_run_counts(ARRAY(
+    SELECT DISTINCT trc."repositoryCaseId"
+      FROM "TestRunCases" trc
+     WHERE trc."testRunId" = NEW.id
+  ));
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+`;
+
+/**
+ * The three triggers that call the functions above. The UPDATE triggers are
+ * gated on the columns that move the count, so a status change on a run case
+ * or an edit of a run never enters them.
+ */
+export const CASE_RUN_COUNT_TRIGGERS_SQL = `
+DROP TRIGGER IF EXISTS ${CASE_RUN_COUNT_TRIGGERS.runCaseInsertDelete} ON "TestRunCases";
+CREATE TRIGGER ${CASE_RUN_COUNT_TRIGGERS.runCaseInsertDelete}
+  AFTER INSERT OR DELETE ON "TestRunCases"
+  FOR EACH ROW EXECUTE FUNCTION tpl_refresh_case_run_count_for_run_case();
+
+DROP TRIGGER IF EXISTS ${CASE_RUN_COUNT_TRIGGERS.runCaseUpdate} ON "TestRunCases";
+CREATE TRIGGER ${CASE_RUN_COUNT_TRIGGERS.runCaseUpdate}
+  AFTER UPDATE ON "TestRunCases"
+  FOR EACH ROW
+  WHEN (OLD."isDeleted" IS DISTINCT FROM NEW."isDeleted"
+     OR OLD."repositoryCaseId" IS DISTINCT FROM NEW."repositoryCaseId"
+     OR OLD."testRunId" IS DISTINCT FROM NEW."testRunId")
+  EXECUTE FUNCTION tpl_refresh_case_run_count_for_run_case();
+
+DROP TRIGGER IF EXISTS ${CASE_RUN_COUNT_TRIGGERS.runUpdate} ON "TestRuns";
+CREATE TRIGGER ${CASE_RUN_COUNT_TRIGGERS.runUpdate}
+  AFTER UPDATE ON "TestRuns"
+  FOR EACH ROW
+  WHEN (OLD."isDeleted" IS DISTINCT FROM NEW."isDeleted")
+  EXECUTE FUNCTION tpl_refresh_case_run_count_for_run();
 `;
 
 /**
@@ -1114,6 +1202,27 @@ async function applyAuditTriggersOnce(
     // ever drops the trigger, steps written before the next apply leave stale
     // counts — recompute them with the UPDATE in that migration.
 
+    // 2f. Live run-count maintenance (business rule), the same arrangement for
+    //     RepositoryCases."liveRunCount" and the Test Runs column: triggers on
+    //     "TestRunCases" and "TestRuns", populated once by its own migration.
+    //     A database that does not have the column yet (a cross-version boot)
+    //     is left without the triggers: they would fail every run case write.
+    const runCountColumn = await client.query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'RepositoryCases'
+          AND column_name = 'liveRunCount'`
+    );
+    const hasRunCountColumn = (runCountColumn.rowCount ?? 0) > 0;
+    if (hasRunCountColumn) {
+      await client.query(CASE_RUN_COUNT_FN_SQL);
+      await client.query(CASE_RUN_COUNT_TRIGGERS_SQL);
+    } else {
+      log(
+        '[apply-triggers] RepositoryCases."liveRunCount" is missing in this database: live run-count triggers skipped.'
+      );
+    }
+
     // 3. Append-only ENFORCEMENT triggers on DataChangeLog (the real SAF-03 guarantee).
     await client.query(APPEND_ONLY_ENFORCEMENT_SQL);
 
@@ -1259,6 +1368,9 @@ async function applyAuditTriggersOnce(
         `+ tpl_keep_default() + ${SINGLE_DEFAULT_REGISTRY.length} tpl_keep_default_* triggers ` +
         `+ tpl_stamp_deleted_at() + ${SOFT_DELETE_REGISTRY.length} tpl_stamp_deleted_at_* triggers ` +
         `+ tpl_refresh_case_step_count() + ${CASE_STEP_COUNT_TRIGGER} ` +
+        (hasRunCountColumn
+          ? `+ tpl_refresh_case_run_counts() + ${Object.values(CASE_RUN_COUNT_TRIGGERS).length} tpl_case_run_count_* triggers `
+          : "") +
         `+ DataChangeLog append-only enforcement (tpl_dcl_no_delete/tpl_dcl_no_update) + GRANT/REVOKE defense-in-depth ` +
         `+ AuditLog CDC idempotency index (audit_log_cdc_idempotency) ` +
         `(idempotent, via ${usingDirect ? "DIRECT_DATABASE_URL" : "DATABASE_URL"}).`

@@ -914,6 +914,49 @@ describe("reportUtils", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0].testCaseCount).toBe(2); // cases 42 and 108205
     });
+
+    it("testCaseCount leaves automated results of deleted cases out of grouped rows", async () => {
+      const testSuite = {
+        testRunId: 200,
+        testRun: { projectId: 370, configId: null, milestoneId: null },
+      };
+      const junitRows = [
+        { repositoryCaseId: 42, isDeleted: false },
+        { repositoryCaseId: 43, isDeleted: true },
+      ].map((c) => ({
+        executedAt: DAY1,
+        createdById: "ci",
+        statusId: 2,
+        time: 3,
+        testSuite,
+        ...c,
+      }));
+      const db = {
+        testRunResults: { findMany: vi.fn().mockResolvedValue([]) },
+        jUnitTestResult: {
+          findMany: vi.fn(async ({ where }: any) =>
+            where.repositoryCase?.isDeleted === false
+              ? junitRows.filter((r) => !r.isDeleted)
+              : junitRows
+          ),
+        },
+      } as unknown as DbClient;
+
+      const [total]: any[] = await registry.testCaseCount.aggregate(
+        db,
+        370,
+        [],
+        {}
+      );
+      const rows: any[] = await registry.testCaseCount.aggregate(
+        db,
+        370,
+        ["statusId"],
+        {}
+      );
+      expect(total.testCaseCount).toBe(1);
+      expect(rows.map((r) => r.testCaseCount)).toEqual([1]);
+    });
   });
 
   describe("user-engagement user/role/group dimensions", () => {
@@ -1632,8 +1675,8 @@ describe("reportUtils", () => {
       });
       expect(
         db.impactAnalysis.findMany.mock.calls.at(-1)![0].select.testRun.select
-          .testCases
-      ).toBeDefined();
+          .testCases.where
+      ).toEqual({ isDeleted: false, testRun: { isDeleted: false } });
     });
 
     it.each([

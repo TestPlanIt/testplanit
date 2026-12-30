@@ -22,6 +22,6 @@ On by default, with five passes. A [quarantined](../../failure-patterns.md#quara
 
 ## Analyze existing results
 
-Groups every automated failure already recorded in the project that has not been grouped yet. The analysis runs in the background; the page shows its progress and reports when it is done. When AI root cause suggestion is on, patterns seen in the last 30 days get suggestions afterwards, up to 100 at a time.
+Groups every automated failure already recorded in the project that has not been grouped yet, except those of deleted test runs. The analysis runs in the background; the page shows its progress and reports when it is done. When AI root cause suggestion is on, patterns seen in the last 30 days get suggestions afterwards, up to 100 at a time.
 
 Use this once after enabling the feature on a project with history, or after importing results from another tool.

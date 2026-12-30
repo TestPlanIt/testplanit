@@ -285,8 +285,7 @@ export async function handleTestCaseHealthPOST(
 
     // Query to get test case health data
     // We combine both manual test results (TestRunResults) and automated results (JUnitTestResult)
-    // Following the same logic as computeLastTestResult:
-    // - For manual: check testRun.isDeleted (not result.isDeleted)
+    // - For manual: check testRun.isDeleted and the result's own isDeleted
     // - For JUnit: check testSuite.testRun.isDeleted
     //
     // We use INNER JOINs to get actual results (like flaky tests), then LEFT JOIN
@@ -302,7 +301,7 @@ export async function handleTestCaseHealthPOST(
         FROM "RepositoryCases" rc
         INNER JOIN "TestRunCases" trc ON trc."repositoryCaseId" = rc.id
         INNER JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
-        INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id
+        INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
         INNER JOIN "Status" s ON s.id = trr."statusId"
           AND (s."isSuccess" = true OR s."isFailure" = true)
         WHERE rc."isDeleted" = false
@@ -356,7 +355,7 @@ export async function handleTestCaseHealthPOST(
         FROM "RepositoryCases" rc
         INNER JOIN "TestRunCases" trc ON trc."repositoryCaseId" = rc.id
         INNER JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
-        INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id
+        INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
         INNER JOIN "Status" s ON s.id = trr."statusId"
           AND (s."isSuccess" = true OR s."isFailure" = true)
         WHERE rc."isDeleted" = false

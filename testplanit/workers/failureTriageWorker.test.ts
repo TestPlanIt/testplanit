@@ -2,12 +2,14 @@ import type { Job } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
+  mockRecomputeRun,
   mockTriageRun,
   mockTriageProject,
   mockClassify,
   mockEnqueueClassify,
   mockCreateForWorker,
 } = vi.hoisted(() => ({
+  mockRecomputeRun: vi.fn(),
   mockTriageRun: vi.fn(),
   mockTriageProject: vi.fn(),
   mockClassify: vi.fn(),
@@ -43,6 +45,7 @@ vi.mock("../lib/llm/services/llm-manager.service", () => ({
   LlmManager: { createForWorker: mockCreateForWorker },
 }));
 vi.mock("../lib/services/triage/signatures", () => ({
+  recomputeRunSignatureStats: mockRecomputeRun,
   triageRunFailures: mockTriageRun,
   triageProjectFailures: mockTriageProject,
 }));
@@ -51,6 +54,13 @@ vi.mock("../lib/services/triage/classify", () => ({
 }));
 vi.mock("../lib/services/triage/enqueue", () => ({
   enqueueSignatureClassification: mockEnqueueClassify,
+}));
+vi.mock("../lib/services/triage/quarantine", () => ({
+  releaseRecoveredQuarantines: vi.fn(async () => ({ released: [] })),
+}));
+vi.mock("../lib/services/alertEnqueue", () => ({
+  enqueueAlertRunEvaluation: vi.fn(),
+  projectHasActiveAlertRules: vi.fn(async () => false),
 }));
 
 import { processor } from "./failureTriageWorker";
@@ -90,6 +100,19 @@ describe("failureTriageWorker processor", () => {
     expect(mockTriageRun).not.toHaveBeenCalled();
   });
 
+  it("still recomputes a deleted or restored run's signatures with triage turned off", async () => {
+    mockDb.projects.findUnique.mockResolvedValue({
+      failureTriageEnabled: false,
+      failureTriageAutoClassify: true,
+      isDeleted: false,
+    });
+    await processor(
+      job("triage-run", { testRunId: 5, projectId: 7, recomputeStats: true })
+    );
+    expect(mockRecomputeRun).toHaveBeenCalledWith(mockDb, 5);
+    expect(mockTriageRun).not.toHaveBeenCalled();
+  });
+
   it("groups a run's failures and classifies the still-unclassified signatures", async () => {
     mockDb.failureSignature.findMany.mockResolvedValue([{ id: 2 }]);
     await processor(job("triage-run", { testRunId: 5, projectId: 7 }));
@@ -114,6 +137,23 @@ describe("failureTriageWorker processor", () => {
         userId: "user-1",
       })
     );
+  });
+
+  it("recomputes a deleted or restored run's signatures after grouping", async () => {
+    mockDb.failureSignature.findMany.mockResolvedValue([]);
+    await processor(
+      job("triage-run", { testRunId: 5, projectId: 7, recomputeStats: true })
+    );
+    expect(mockRecomputeRun).toHaveBeenCalledWith(mockDb, 5);
+    expect(mockTriageRun.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRecomputeRun.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("does not recompute the run's signatures for a result burst", async () => {
+    mockDb.failureSignature.findMany.mockResolvedValue([]);
+    await processor(job("triage-run", { testRunId: 5, projectId: 7 }));
+    expect(mockRecomputeRun).not.toHaveBeenCalled();
   });
 
   it("skips classification when the project only clusters", async () => {

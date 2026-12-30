@@ -50,7 +50,8 @@ const WINDOWED_MILESTONES_MIN = 30;
 
 /**
  * The list in display order: the open milestones as a tree read depth-first
- * from the roots, then the completed ones. One pass builds the parent index;
+ * from the roots, then the completed ones. An open milestone whose parent is
+ * not among the open ones is a root. One pass builds the parent index;
  * walking the tree by filtering the whole list at every node compared each
  * milestone with every other.
  */
@@ -58,10 +59,16 @@ export function buildMilestoneRows(
   milestones: MilestonesWithTypes[]
 ): MilestoneRow[] {
   const sorted = sortMilestones([...milestones]);
+  const openIds = new Set(
+    sorted.filter((m) => !m.isCompleted).map((m) => m.id)
+  );
   const openByParent = new Map<number | null, MilestonesWithTypes[]>();
   for (const milestone of sorted) {
     if (milestone.isCompleted) continue;
-    const parentId = milestone.parentId ?? null;
+    const parentId =
+      milestone.parentId != null && openIds.has(milestone.parentId)
+        ? milestone.parentId
+        : null;
     const siblings = openByParent.get(parentId);
     if (siblings) siblings.push(milestone);
     else openByParent.set(parentId, [milestone]);

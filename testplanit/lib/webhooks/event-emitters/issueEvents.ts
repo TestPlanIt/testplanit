@@ -16,7 +16,8 @@ import { webhookEvents } from "~/lib/webhooks/events";
  * `sessionResults` / `testRuns` / `testRunResults` / `testRunStepResults`
  * relations (each of those entities carries its own project). A single status
  * change is therefore relevant to webhook subscribers in EVERY project the
- * issue touches, not just its home project. Each emitter resolves the union of
+ * issue touches, not just its home project. Links through deleted records do
+ * not count. Each emitter resolves the union of
  * {home project} ∪ {linked-entity projects} and writes ONE outbox row per
  * unique project id — the outbox row's `projectId` is the delivery scope that
  * `fanoutToConfigs` uses to select that project's OUTBOUND configs. The
@@ -81,6 +82,7 @@ interface IssueLinkage {
  * Single source of truth for an issue's linkage. Fetches the six related
  * collections in one `findUnique`, selecting both each row's id (for
  * `linkedRefs`) and the project it resolves to (for cross-project fan-out).
+ * Deleted records, and results of a deleted run or session, are left out.
  * Returns empty structures when the issue no longer exists (e.g. queried after
  * a hard delete) so callers can safely fall back to the home project.
  */
@@ -93,16 +95,26 @@ async function loadIssueLinkage(
     select: {
       projectMemberships: { select: { projectId: true } },
       milestoneIssues: {
+        where: { milestone: { isDeleted: false } },
         select: { milestone: { select: { projectId: true } } },
       },
       caseIssues: {
+        where: { case: { isDeleted: false } },
         select: { case: { select: { id: true, projectId: true } } },
       },
-      testRuns: { select: { id: true, projectId: true } },
+      testRuns: {
+        where: { isDeleted: false },
+        select: { id: true, projectId: true },
+      },
       testRunResults: {
+        where: { isDeleted: false, testRun: { isDeleted: false } },
         select: { id: true, testRun: { select: { projectId: true } } },
       },
       testRunStepResults: {
+        where: {
+          isDeleted: false,
+          testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+        },
         select: {
           id: true,
           testRunResult: {
@@ -110,8 +122,12 @@ async function loadIssueLinkage(
           },
         },
       },
-      sessions: { select: { id: true, projectId: true } },
+      sessions: {
+        where: { isDeleted: false },
+        select: { id: true, projectId: true },
+      },
       sessionResults: {
+        where: { isDeleted: false, session: { isDeleted: false } },
         select: { id: true, session: { select: { projectId: true } } },
       },
     },

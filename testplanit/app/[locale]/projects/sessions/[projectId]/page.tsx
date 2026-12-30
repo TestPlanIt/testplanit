@@ -571,7 +571,7 @@ const ProjectSessions: React.FC<ProjectSessionsProps> = ({ params }) => {
   ).sessionResults.useFindFirst(
     {
       where: {
-        session: { projectId: numericProjectId ?? undefined },
+        session: { projectId: numericProjectId ?? undefined, isDeleted: false },
         isDeleted: false,
         status: {
           systemName: { not: "untested" },
@@ -603,7 +603,7 @@ const ProjectSessions: React.FC<ProjectSessionsProps> = ({ params }) => {
   } = useClientQueries(schema).sessionResults.useFindMany(
     {
       where: {
-        session: { projectId: numericProjectId ?? undefined },
+        session: { projectId: numericProjectId ?? undefined, isDeleted: false },
         isDeleted: false,
         status: {
           systemName: { not: "untested" },

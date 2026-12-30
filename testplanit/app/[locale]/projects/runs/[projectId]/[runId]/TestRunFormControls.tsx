@@ -9,6 +9,7 @@ import DynamicIcon from "@/components/DynamicIcon";
 import { ConfigurationSelect } from "@/components/forms/ConfigurationSelect";
 import { MilestoneSelect } from "@/components/forms/MilestoneSelect";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
+import { MilestoneNameDisplay } from "@/components/MilestoneNameDisplay";
 import { Button } from "@/components/ui/button";
 import { ManageTags } from "@/components/ManageTags";
 import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
@@ -44,6 +45,7 @@ import { SelectedConfigurationInfo } from "./TestCasesSection";
 type MilestoneWithType = {
   id: number;
   name: string;
+  isDeleted?: boolean;
   projectId: number;
   milestoneType: {
     id: number;
@@ -401,7 +403,12 @@ function TestRunFormControls({
                     }
                     milestones={milestones}
                     disabled={!canAddEdit}
+                    deletedSelection={
+                      testRun?.milestone?.isDeleted ? testRun.milestone : null
+                    }
                   />
+                ) : testRun?.milestone?.isDeleted ? (
+                  <MilestoneNameDisplay milestone={testRun.milestone} />
                 ) : (
                   <div className="flex items-start gap-1">
                     <DynamicIcon
