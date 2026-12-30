@@ -40,19 +40,19 @@
     "@docusaurus/types": "3.10.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "markdownlint-cli": "^0.49.1",
+    "globals": "^17.15.1",
+    "markdownlint-cli": "^0.50.1",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "browserslist": {
     "production": [

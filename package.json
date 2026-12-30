@@ -20,6 +20,6 @@
         "@changesets/changelog-github": "^2.0.1",
         "@changesets/cli": "^3.2.0",
         "prettier": "^3.10.3",
-        "vite": "^8.2.2"
+        "vite": "^8.4.6"
     }
 }
