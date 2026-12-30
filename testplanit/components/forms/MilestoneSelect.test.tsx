@@ -22,7 +22,11 @@ vi.mock("@/components/DynamicIcon", () => ({
   ),
 }));
 
-import { MilestoneSelect, transformMilestones } from "./MilestoneSelect";
+import {
+  flattenMilestoneTree,
+  MilestoneSelect,
+  transformMilestones,
+} from "./MilestoneSelect";
 
 // cmdk scrolls the highlighted item into view — jsdom has no implementation.
 beforeAll(() => {
@@ -108,6 +112,39 @@ describe("transformMilestones utility", () => {
       externalState: "active",
       externalUrl: "https://jira.example.com/browse/ABT-1",
     });
+  });
+});
+
+describe("flattenMilestoneTree", () => {
+  const shape = (options: Parameters<typeof flattenMilestoneTree>[0]) =>
+    flattenMilestoneTree(options).map((m) => [m.value, m.level]);
+
+  it("lists each child under its parent", () => {
+    expect(
+      shape([
+        { value: "3", label: "Child", parentId: 1 },
+        { value: "1", label: "First", parentId: null },
+        { value: "2", label: "Second", parentId: null },
+      ])
+    ).toEqual([
+      ["1", 0],
+      ["3", 1],
+      ["2", 0],
+    ]);
+  });
+
+  it("puts a milestone whose parent is not in the list at the top level, with its children", () => {
+    expect(
+      shape([
+        { value: "1", label: "First", parentId: null },
+        { value: "2", label: "Orphan", parentId: 99 },
+        { value: "3", label: "Child", parentId: 2 },
+      ])
+    ).toEqual([
+      ["1", 0],
+      ["2", 0],
+      ["3", 1],
+    ]);
   });
 });
 
@@ -213,6 +250,30 @@ describe("MilestoneSelect", () => {
     });
     expect(screen.queryByText("Sprint 2")).toBeNull();
     expect(screen.getByText("Sub Milestone")).toBeInTheDocument();
+  });
+
+  it("offers and finds a milestone whose parent is not among the options", async () => {
+    render(
+      <MilestoneSelect
+        value={null}
+        onChange={vi.fn()}
+        milestones={[
+          ...sampleMilestones,
+          { value: "4", label: "Orphan", parentId: 99 },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(await screen.findByText("Orphan")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Select Milestone"), {
+      target: { value: "orph" },
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Sprint 1")).toBeNull();
+    });
+    expect(screen.getByText("Orphan")).toBeInTheDocument();
   });
 
   it("marks synced options with the tracker source badge, and leaves local ones bare", async () => {

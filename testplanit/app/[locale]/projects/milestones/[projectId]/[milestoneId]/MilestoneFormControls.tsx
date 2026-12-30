@@ -138,11 +138,11 @@ export default function MilestoneFormControls({
     include: { icon: true },
   });
 
-  // Fetch milestones for parent selection
+  // Fetch milestones for parent selection. Deleted ones are loaded to follow
+  // the hierarchy through them and are left out of the options.
   const { data: milestones } = useClientQueries(schema).milestones.useFindMany({
     where: {
       projectId: Number(projectId),
-      isDeleted: false,
       id: { not: Number(milestoneId) }, // Exclude current milestone
     },
     include: {
@@ -170,10 +170,21 @@ export default function MilestoneFormControls({
     }));
   }, [milestoneTypes]);
 
-  const milestonesOptions = useMemo(
-    () => transformMilestones(milestones || []),
-    [milestones]
-  );
+  // A milestone cannot be moved under one of its own descendants.
+  const milestonesOptions = useMemo(() => {
+    const descendantIds = new Set<number>();
+    const collect = (parentId: number) => {
+      for (const m of milestones ?? []) {
+        if (m.parentId !== parentId || descendantIds.has(m.id)) continue;
+        descendantIds.add(m.id);
+        collect(m.id);
+      }
+    };
+    collect(Number(milestoneId));
+    return transformMilestones(
+      (milestones ?? []).filter((m) => !m.isDeleted && !descendantIds.has(m.id))
+    );
+  }, [milestones, milestoneId]);
 
   // LOCK-01/04: tracker-owned fields (name/note/dates/started/completed) are
   // locked once a milestone is synced from Jira; automaticCompletion is

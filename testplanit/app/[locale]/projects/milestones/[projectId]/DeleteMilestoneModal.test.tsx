@@ -1,13 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUpdateMilestone } = vi.hoisted(() => ({
+const { mockUpdateMilestone, mockFindMany } = vi.hoisted(() => ({
   mockUpdateMilestone: vi.fn(),
+  mockFindMany: vi.fn(),
 }));
 
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
-    milestones: { useUpdate: () => ({ mutateAsync: mockUpdateMilestone }) },
+    milestones: {
+      useUpdate: () => ({ mutateAsync: mockUpdateMilestone }),
+      useFindMany: mockFindMany,
+    },
   }),
 }));
 
@@ -33,6 +37,7 @@ describe("DeleteMilestoneModal — descendant warning", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUpdateMilestone.mockResolvedValue({});
+    mockFindMany.mockReturnValue({ data: undefined });
   });
 
   it("mentions the recursive delete with the full descendant count (children + grandchildren)", () => {
@@ -70,5 +75,47 @@ describe("DeleteMilestoneModal — descendant warning", () => {
     );
 
     expect(screen.queryByText(/childrenWarning/)).toBeNull();
+  });
+
+  it("counts and deletes the descendants that are on the other tab", async () => {
+    const parent = { ...makeMilestone(1), projectId: 7 };
+    // The caller's list: the open tab only.
+    const openTab = [parent, makeMilestone(2, 1)];
+    // The project's live milestones: a completed child and its own child too.
+    mockFindMany.mockReturnValue({
+      data: [
+        { id: 1, parentId: null },
+        { id: 2, parentId: 1 },
+        { id: 5, parentId: 1 },
+        { id: 6, parentId: 5 },
+        { id: 9, parentId: null },
+      ],
+    });
+
+    render(
+      <DeleteMilestoneModal
+        milestone={parent}
+        open={true}
+        onOpenChange={() => {}}
+        milestones={openTab}
+      />
+    );
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      {
+        where: { projectId: 7, isDeleted: false },
+        select: { id: true, parentId: true },
+      },
+      { enabled: true }
+    );
+    expect(screen.getByText(/childrenWarning:\{"count":3\}/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "confirm" }));
+
+    await waitFor(() =>
+      expect(
+        mockUpdateMilestone.mock.calls.map(([args]) => args.where.id).sort()
+      ).toEqual([1, 2, 5, 6])
+    );
   });
 });

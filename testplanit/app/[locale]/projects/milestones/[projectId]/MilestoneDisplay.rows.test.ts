@@ -56,19 +56,35 @@ describe("buildMilestoneRows", () => {
     ]);
   });
 
-  it("leaves out an open milestone whose parent is not in the list", () => {
+  it("lists an open milestone whose parent is not in the list at the top level, with its children", () => {
     const rows = buildMilestoneRows([
       milestone(1),
       milestone(2, { parentId: 99 }),
+      milestone(3, { parentId: 2 }),
     ]);
 
-    expect(shape(rows)).toEqual([[1, 0, false]]);
+    expect(shape(rows)).toEqual([
+      [1, 0, false],
+      [2, 0, false],
+      [3, 1, false],
+    ]);
   });
 
-  it("leaves out the open children of a completed milestone", () => {
+  it("lists the open children of a completed milestone at the top level", () => {
     const rows = buildMilestoneRows([
       milestone(1, { isCompleted: true }),
       milestone(2, { parentId: 1 }),
+    ]);
+
+    expect(shape(rows)).toEqual([
+      [2, 0, false],
+      [1, undefined, true],
+    ]);
+  });
+
+  it("lists a completed milestone whose parent is not in the list", () => {
+    const rows = buildMilestoneRows([
+      milestone(1, { isCompleted: true, parentId: 99 }),
     ]);
 
     expect(shape(rows)).toEqual([[1, undefined, false]]);

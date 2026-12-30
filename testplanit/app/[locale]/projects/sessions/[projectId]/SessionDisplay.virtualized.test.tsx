@@ -95,11 +95,13 @@ vi.mock("./BulkDeleteSessionsDialog", () => ({ default: () => null }));
 vi.mock("./SessionItem", () => ({
   default: (props: {
     testSession: { id: number };
+    showMilestone?: boolean;
     selectable?: boolean;
     onSelectedChange?: (selected: boolean) => void;
   }) => (
     <div
       data-testid={`stub-session-${props.testSession.id}`}
+      data-show-milestone={String(props.showMilestone)}
       data-selectable={String(props.selectable ?? false)}
       onClick={() => props.onSelectedChange?.(true)}
     />
@@ -229,5 +231,81 @@ describe("SessionDisplay row windowing", () => {
     expect(screen.queryByTestId("stub-session-1")).not.toBeInTheDocument();
     expect(screen.getByTestId("stub-session-21")).toBeInTheDocument();
     expect(screen.getByTestId("session-bulk-bar")).toBeInTheDocument();
+  });
+});
+
+describe("SessionDisplay milestone grouping", () => {
+  const makeMilestone = (id: number, parentId: number | null = null) =>
+    ({
+      id,
+      name: `Milestone ${id}`,
+      parentId,
+      isStarted: false,
+      isCompleted: false,
+      startedAt: null,
+      completedAt: null,
+      milestoneType: { id: 1, name: "Release", icon: null },
+      children: [],
+    }) as any;
+
+  const renderGrouped = (items: unknown[], milestones: unknown[]) =>
+    render(
+      <SessionDisplay
+        testSessions={items as never}
+        milestones={milestones as never}
+        canAddEdit
+        canCloseSession
+      />
+    );
+
+  it("lists a session whose milestone is missing with the unscheduled ones", () => {
+    renderGrouped(
+      [
+        makeSession(1),
+        makeSession(2, {
+          milestoneId: 99,
+          milestone: { id: 99, name: "Deleted", isDeleted: true },
+        }),
+        makeSession(3, { milestoneId: 10 }),
+      ],
+      [makeMilestone(10)]
+    );
+
+    expect(
+      screen.getByTestId("milestone-group-count-unscheduled")
+    ).toHaveTextContent("(2)");
+    expect(screen.getByTestId("milestone-group-count-10")).toHaveTextContent(
+      "(1)"
+    );
+    expect(
+      screen.queryByTestId("milestone-group-count-99")
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^stub-session-/)).toHaveLength(3);
+    expect(screen.getByTestId("stub-session-2")).toHaveAttribute(
+      "data-show-milestone",
+      "false"
+    );
+  });
+
+  it("lists every session when no milestone is left", () => {
+    renderGrouped([makeSession(1, { milestoneId: 99 })], []);
+    expect(
+      screen.getByTestId("milestone-group-count-unscheduled")
+    ).toHaveTextContent("(1)");
+    expect(screen.getByTestId("stub-session-1")).toBeInTheDocument();
+  });
+
+  it("shows a milestone whose parent is missing as a top-level group", () => {
+    renderGrouped(
+      [makeSession(1, { milestoneId: 11 })],
+      [makeMilestone(11, 99)]
+    );
+    expect(screen.getByTestId("milestone-group-count-11")).toHaveTextContent(
+      "(1)"
+    );
+    expect(screen.getByTestId("stub-session-1")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("milestone-group-toggle-unscheduled")
+    ).not.toBeInTheDocument();
   });
 });

@@ -84,8 +84,11 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     // ~1-2KB JSON per row). Same treatment as Steps.step/expectedResult.
     // aiWrittenVersion and reviewedAt are bookkeeping written alongside the
     // change that is audited (the AI's save, the state change).
+    // liveRunCount is recounted for every case of a run when the run is
+    // deleted or restored; the run's own change is the audited one.
     denylist: [
       "createdAt",
+      "liveRunCount",
       "riskScore",
       "riskReasons",
       "riskComputedAt",

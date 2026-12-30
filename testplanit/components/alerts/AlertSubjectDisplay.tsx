@@ -243,6 +243,7 @@ export function AlertSubjectDisplay({
           milestone={{
             id: subjectId,
             name: subjectName,
+            isDeleted: info?.isDeleted,
             milestoneType: {
               icon: info?.iconName ? { name: info.iconName } : null,
             },

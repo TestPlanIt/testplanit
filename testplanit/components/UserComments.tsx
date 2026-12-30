@@ -115,17 +115,20 @@ interface CommentDisplayProps {
     testRun?: {
       id: number;
       name: string;
+      isDeleted?: boolean;
       compositionLockedAt?: Date | string | null;
     } | null;
     sessionId: number | null;
     session?: {
       id: number;
       name: string;
+      isDeleted?: boolean;
     } | null;
     milestoneId: number | null;
     milestone?: {
       id: number;
       name: string;
+      isDeleted?: boolean;
     } | null;
     // Null when the project was soft-deleted: the Projects model denies all
     // reads of deleted rows, so the include comes back empty while the
@@ -196,35 +199,47 @@ function CommentDisplay({ comment }: CommentDisplayProps) {
       />
     );
   } else if (comment.testRunId && comment.testRun) {
-    entityLink = `/projects/runs/${comment.projectId}/${comment.testRunId}`;
+    const isDeleted = comment.testRun.isDeleted;
+    entityLink = isDeleted
+      ? ""
+      : `/projects/runs/${comment.projectId}/${comment.testRunId}`;
     entityNameDisplay = (
       <TestRunNameDisplay
         testRun={{
           id: comment.testRunId,
           name: comment.testRun.name,
+          isDeleted,
           compositionLockedAt: comment.testRun.compositionLockedAt,
         }}
         showIcon={true}
       />
     );
   } else if (comment.sessionId && comment.session) {
-    entityLink = `/projects/sessions/${comment.projectId}/${comment.sessionId}`;
+    const isDeleted = comment.session.isDeleted;
+    entityLink = isDeleted
+      ? ""
+      : `/projects/sessions/${comment.projectId}/${comment.sessionId}`;
     entityNameDisplay = (
       <SessionNameDisplay
         session={{
           id: comment.sessionId,
           name: comment.session.name,
+          isDeleted,
         }}
         showIcon={true}
       />
     );
   } else if (comment.milestoneId && comment.milestone) {
-    entityLink = `/projects/milestones/${comment.projectId}/${comment.milestoneId}`;
+    const isDeleted = comment.milestone.isDeleted;
+    entityLink = isDeleted
+      ? ""
+      : `/projects/milestones/${comment.projectId}/${comment.milestoneId}`;
     entityNameDisplay = (
       <MilestoneNameDisplay
         milestone={{
           id: comment.milestoneId,
           name: comment.milestone.name,
+          isDeleted,
         }}
         showIcon={true}
       />

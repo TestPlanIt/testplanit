@@ -193,6 +193,11 @@ const groupTestRuns = (
     addTestRunsToMilestone(milestone);
   });
 
+  // Runs whose milestone is not in the tree are listed with the unscheduled runs.
+  runsByMilestone.forEach((runs, milestoneId) => {
+    if (!grouped.milestones[milestoneId]) grouped.unscheduled.push(...runs);
+  });
+
   // Remove milestone groups that have no testRuns
   Object.keys(grouped.milestones).forEach((milestoneId) => {
     const milestoneGroup = grouped.milestones[Number(milestoneId)];
@@ -808,9 +813,8 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
             summaryData={batchSummaries?.summaries[row.item.id]}
             summaryLoading={isBatchSummariesLoading}
             pendingRequest={pendingByTestRunId.get(row.item.id)}
-            // Only the unscheduled group leaves the milestone unsaid by its
-            // own header, and its runs are the ones at depth 0.
-            showMilestone={row.depth === 0}
+            // The group header already names the milestone, or says there is none.
+            showMilestone={false}
           />
         </div>
       );

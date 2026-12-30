@@ -104,10 +104,12 @@ vi.mock("./BulkDeleteTestRunsDialog", () => ({ default: () => null }));
 vi.mock("./TestRunItem", () => ({
   default: (props: {
     testRun: { id: number };
+    showMilestone?: boolean;
     onSelectedChange?: (selected: boolean) => void;
   }) => (
     <div
       data-testid={`stub-run-${props.testRun.id}`}
+      data-show-milestone={String(props.showMilestone)}
       onClick={() => props.onSelectedChange?.(true)}
     />
   ),
@@ -213,5 +215,76 @@ describe("TestRunDisplay row windowing", () => {
     expect(screen.queryByTestId("stub-run-1")).not.toBeInTheDocument();
     expect(screen.getByTestId("stub-run-21")).toBeInTheDocument();
     expect(screen.getByTestId("testrun-bulk-bar")).toBeInTheDocument();
+  });
+});
+
+describe("TestRunDisplay milestone grouping", () => {
+  const makeMilestone = (id: number, parentId: number | null = null) =>
+    ({
+      id,
+      name: `Milestone ${id}`,
+      parentId,
+      isStarted: false,
+      isCompleted: false,
+      startedAt: null,
+      completedAt: null,
+      milestoneType: { id: 1, name: "Release", icon: null },
+      children: [],
+    }) as any;
+
+  const renderGrouped = (items: unknown[], milestones: unknown[]) =>
+    render(
+      <TestRunDisplay
+        testRuns={items as never}
+        milestones={milestones as never}
+      />
+    );
+
+  it("lists a run whose milestone is missing with the unscheduled ones", () => {
+    renderGrouped(
+      [
+        makeRun(1),
+        makeRun(2, {
+          milestoneId: 99,
+          milestone: { id: 99, name: "Deleted", isDeleted: true },
+        }),
+        makeRun(3, { milestoneId: 10 }),
+      ],
+      [makeMilestone(10)]
+    );
+
+    expect(
+      screen.getByTestId("milestone-group-count-unscheduled")
+    ).toHaveTextContent("(2)");
+    expect(screen.getByTestId("milestone-group-count-10")).toHaveTextContent(
+      "(1)"
+    );
+    expect(
+      screen.queryByTestId("milestone-group-count-99")
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^stub-run-/)).toHaveLength(3);
+    expect(screen.getByTestId("stub-run-2")).toHaveAttribute(
+      "data-show-milestone",
+      "false"
+    );
+  });
+
+  it("lists every run when no milestone is left", () => {
+    renderGrouped([makeRun(1, { milestoneId: 99 })], []);
+    expect(
+      screen.getByTestId("milestone-group-count-unscheduled")
+    ).toHaveTextContent("(1)");
+    expect(screen.getByTestId("stub-run-1")).toBeInTheDocument();
+  });
+
+  it("shows a milestone whose parent is missing as a top-level group", () => {
+    renderGrouped([makeRun(1, { milestoneId: 11 })], [makeMilestone(11, 99)]);
+    expect(screen.getByTestId("milestone-group-count-11")).toHaveTextContent(
+      "(1)"
+    );
+    expect(screen.getByTestId("stub-run-1")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("milestone-group-toggle-unscheduled")
+    ).not.toBeInTheDocument();
   });
 });

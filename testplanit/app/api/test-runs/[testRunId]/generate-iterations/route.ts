@@ -81,7 +81,7 @@ const handlePOST = withAuditContext(
       // Verify run exists AND caller has read access. We need projectId for
       // the cardinality query and configId presence for the fan-out factor.
       const run = await db.testRuns.findFirst({
-        where: { id: testRunId },
+        where: { id: testRunId, isDeleted: false },
         select: { id: true, projectId: true, configId: true },
       });
       if (!run) {

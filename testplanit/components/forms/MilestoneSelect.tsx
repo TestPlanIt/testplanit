@@ -74,20 +74,29 @@ export interface MilestoneSelectProps {
 /**
  * Depth-first flatten preserving the parent → children ordering the old
  * recursive <SelectItem> render produced, with the nesting level kept for
- * indentation while browsing. Exported for the requirements page's
- * milestone scope picker, which browses the same tree shape.
+ * indentation while browsing. A milestone whose parent is not in the list is
+ * top-level. Exported for the requirements page's milestone scope picker,
+ * which browses the same tree shape.
  */
 export const flattenMilestoneTree = (
-  milestones: MilestoneSelectOption[],
-  parentId: number | null = null,
-  level: number = 0
+  milestones: MilestoneSelectOption[]
 ): MilestoneSelectOption[] => {
-  return milestones
-    .filter((milestone) => milestone.parentId === parentId)
-    .flatMap((milestone) => [
+  const ids = new Set(milestones.map((milestone) => Number(milestone.value)));
+  const visit = (
+    siblings: MilestoneSelectOption[],
+    level: number
+  ): MilestoneSelectOption[] =>
+    siblings.flatMap((milestone) => [
       { ...milestone, level },
-      ...flattenMilestoneTree(milestones, parseInt(milestone.value), level + 1),
+      ...visit(
+        milestones.filter((m) => m.parentId === Number(milestone.value)),
+        level + 1
+      ),
     ]);
+  return visit(
+    milestones.filter((m) => m.parentId == null || !ids.has(m.parentId)),
+    0
+  );
 };
 
 /**

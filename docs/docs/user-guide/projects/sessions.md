@@ -61,7 +61,7 @@ This is the default view. Active sessions are grouped by their associated milest
   - Milestone Status Badge (e.g., Upcoming, Started, Past Due)
   - Milestone Dates (Start/End/Due)
   - An **Add Session** button specific to that milestone, allowing you to quickly create a session linked to it.
-- **Unscheduled Sessions**: Sessions not linked to any milestone are grouped under a special "Unscheduled" section header.
+- **Unscheduled Sessions**: Sessions not linked to any milestone, and sessions whose milestone has been deleted, are grouped under a "No Milestone" section header.
   - This section also has an **Add Session** button to create an unscheduled session.
   - It collapses and expands just like a milestone group.
 - **Session Items**: Within each group (Milestone or Unscheduled), individual sessions are listed. See [Session Item Details](./sessions-item.md) for more information on how each session is displayed.

@@ -745967,6 +745967,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "repositoryCaseVersions": {
             "type": "array",
             "items": {
@@ -746155,7 +746158,8 @@
           "isDeleted",
           "currentVersion",
           "hasParameters",
-          "liveStepCount"
+          "liveStepCount",
+          "liveRunCount"
         ]
       },
       "RepositoryCasesSelect": {
@@ -746309,6 +746313,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "boolean"
+          },
+          "liveRunCount": {
             "type": "boolean"
           },
           "repositoryCaseVersions": {
@@ -747443,6 +747450,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsListRelationFilter"
           },
@@ -747968,6 +747985,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsListRelationFilter"
           },
@@ -748459,6 +748486,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -748830,6 +748867,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntWithAggregatesFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -749085,6 +749132,9 @@
           "liveStepCount": {
             "$ref": "#/components/schemas/SortOrder"
           },
+          "liveRunCount": {
+            "$ref": "#/components/schemas/SortOrder"
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsOrderByRelationAggregateInput"
           },
@@ -749205,7 +749255,8 @@
           "reviewedById",
           "reviewedAt",
           "hasParameters",
-          "liveStepCount"
+          "liveStepCount",
+          "liveRunCount"
         ]
       },
       "RepositoryCasesCountAggregateInput": {
@@ -749299,6 +749350,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "boolean"
+          },
+          "liveRunCount": {
             "type": "boolean"
           },
           "_all": {
@@ -749399,6 +749453,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "_all": {
             "type": "integer"
           }
@@ -749434,6 +749491,7 @@
           "reviewedAt",
           "hasParameters",
           "liveStepCount",
+          "liveRunCount",
           "_all"
         ]
       },
@@ -749525,6 +749583,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "boolean"
+          },
+          "liveRunCount": {
             "type": "boolean"
           }
         }
@@ -749826,6 +749887,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -749917,6 +749988,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "boolean"
+          },
+          "liveRunCount": {
             "type": "boolean"
           }
         }
@@ -750218,6 +750292,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -750265,6 +750349,9 @@
           },
           "liveStepCount": {
             "type": "boolean"
+          },
+          "liveRunCount": {
+            "type": "boolean"
           }
         }
       },
@@ -750311,6 +750398,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "boolean"
+          },
+          "liveRunCount": {
             "type": "boolean"
           }
         }
@@ -750457,6 +750547,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -750594,6 +750694,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "null"
@@ -750847,6 +750957,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "_count": {
             "oneOf": [
               {
@@ -750915,7 +751028,8 @@
           "isDeleted",
           "currentVersion",
           "hasParameters",
-          "liveStepCount"
+          "liveStepCount",
+          "liveRunCount"
         ]
       },
       "RepositoryCasesCreateInput": {
@@ -751082,6 +751196,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "project": {
@@ -751463,6 +751580,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsUpdateOneRequiredWithoutRepositoryCasesNestedInput"
           },
@@ -751832,6 +751959,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -752021,6 +752158,9 @@
           },
           "liveStepCount": {
             "type": "integer"
+          },
+          "liveRunCount": {
+            "type": "integer"
           }
         },
         "required": [
@@ -752197,6 +752337,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repository": {
@@ -752484,6 +752627,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -752837,6 +752983,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -753273,6 +753429,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -753557,6 +753723,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -754113,6 +754282,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -754576,6 +754755,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -754861,6 +755043,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -755214,6 +755399,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -755650,6 +755845,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -755934,6 +756139,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -756490,6 +756698,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -756953,6 +757171,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -757238,6 +757459,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -757591,6 +757815,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -758027,6 +758261,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -758311,6 +758555,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -758867,6 +759114,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -759330,6 +759587,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -759615,6 +759875,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -759968,6 +760231,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -760404,6 +760677,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -760688,6 +760971,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -761244,6 +761530,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -761707,6 +762003,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -761992,6 +762291,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -762345,6 +762647,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -762781,6 +763093,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -763065,6 +763387,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -763621,6 +763946,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -764084,6 +764419,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -764369,6 +764707,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -764722,6 +765063,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -765158,6 +765509,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -765442,6 +765803,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           }
         },
@@ -765998,6 +766362,16 @@
                 "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
               }
             ]
+          },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
           }
         }
       },
@@ -766461,6 +766835,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -766750,6 +767127,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "caseFieldValues": {
@@ -767101,6 +767481,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -767547,6 +767937,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "caseFieldValues": {
             "$ref": "#/components/schemas/CaseFieldValuesUncheckedUpdateManyWithoutTestCaseNestedInput"
           },
@@ -767923,6 +768323,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -768212,6 +768615,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -768563,6 +768969,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -769009,6 +769425,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -769385,6 +769811,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -769674,6 +770103,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -770025,6 +770457,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -770471,6 +770913,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -770867,6 +771319,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -771156,6 +771611,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -771507,6 +771965,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -771953,6 +772421,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -772349,6 +772827,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -772638,6 +773119,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -772989,6 +773473,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -773435,6 +773929,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -773811,6 +774315,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -774100,6 +774607,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -774451,6 +774961,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -774897,6 +775417,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -775273,6 +775803,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -775562,6 +776095,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -775913,6 +776449,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -776359,6 +776905,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -776735,6 +777291,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -777024,6 +777583,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -777375,6 +777937,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -777821,6 +778393,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -778197,6 +778779,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -778486,6 +779071,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -778837,6 +779425,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -779283,6 +779881,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -779659,6 +780267,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -779948,6 +780559,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -780299,6 +780913,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -780745,6 +781369,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -781141,6 +781775,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -781430,6 +782067,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -781781,6 +782421,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -782227,6 +782877,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -782603,6 +783263,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -782892,6 +783555,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -783243,6 +783909,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -783689,6 +784365,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -784065,6 +784751,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -784354,6 +785043,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -784705,6 +785397,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -785151,6 +785853,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -785527,6 +786239,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -785816,6 +786531,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -786167,6 +786885,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -786613,6 +787341,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -786989,6 +787727,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -787278,6 +788019,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -787629,6 +788373,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -788075,6 +788829,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -788451,6 +789215,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -788740,6 +789507,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -789091,6 +789861,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -789537,6 +790317,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -789913,6 +790703,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -790202,6 +790995,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -790553,6 +791349,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -790999,6 +791805,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -791375,6 +792191,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -791664,6 +792483,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -792015,6 +792837,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -792461,6 +793293,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -792837,6 +793679,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -793126,6 +793971,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -793477,6 +794325,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -793923,6 +794781,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -794299,6 +795167,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -794588,6 +795459,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -794939,6 +795813,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -795385,6 +796269,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -795761,6 +796655,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -796050,6 +796947,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -796401,6 +797301,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -796847,6 +797757,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -797243,6 +798163,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -797532,6 +798455,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -797883,6 +798809,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -798329,6 +799265,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -798705,6 +799651,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -798994,6 +799943,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -799345,6 +800297,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -799791,6 +800753,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -800187,6 +801159,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -800476,6 +801451,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -800827,6 +801805,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -801273,6 +802261,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -801649,6 +802647,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -801938,6 +802939,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -802289,6 +803293,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -802735,6 +803749,16 @@
               }
             ]
           },
+          "liveRunCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "repositoryCaseVersions": {
             "$ref": "#/components/schemas/RepositoryCaseVersionsUncheckedUpdateManyWithoutRepositoryCaseNestedInput"
           },
@@ -803131,6 +804155,9 @@
           "liveStepCount": {
             "type": "integer"
           },
+          "liveRunCount": {
+            "type": "integer"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutRepositoryCasesInput"
           },
@@ -803420,6 +804447,9 @@
             "type": "boolean"
           },
           "liveStepCount": {
+            "type": "integer"
+          },
+          "liveRunCount": {
             "type": "integer"
           },
           "repositoryCaseVersions": {
@@ -803771,6 +804801,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"
@@ -804208,6 +805248,16 @@
             ]
           },
           "liveStepCount": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "liveRunCount": {
             "oneOf": [
               {
                 "type": "integer"

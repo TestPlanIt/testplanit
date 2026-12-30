@@ -55,6 +55,14 @@ import { getServerSession } from "next-auth";
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { baseDb } from "~/lib/db";
 
+/** Whether a stored row satisfies an equality-only `where`. */
+const matches = (row: any, where: any): boolean =>
+  Object.entries(where).every(([key, wanted]) =>
+    wanted !== null && typeof wanted === "object"
+      ? row[key] != null && matches(row[key], wanted)
+      : row[key] === wanted
+  );
+
 /**
  * Deleting a result used to go straight through the model API, flipping
  * `isDeleted` and nothing else — so the run kept reporting the outcome of a
@@ -106,6 +114,25 @@ describe("Delete Result API Route", () => {
       testRun: { testRunType: "REGULAR" },
     });
     txMock.jUnitTestResult.findFirst.mockResolvedValue(null);
+  });
+
+  it("looks the result up only in a live run, project and run case", async () => {
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+      baseExisting as never
+    );
+
+    await POST(createRequest({ resultId: 468927 }));
+
+    expect(baseDb.testRunResults.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 468927,
+          isDeleted: false,
+          testRun: { isDeleted: false, project: { isDeleted: false } },
+          testRunCase: { isDeleted: false },
+        },
+      })
+    );
   });
 
   it("soft-deletes the result and falls the case back to the surviving result", async () => {
@@ -213,6 +240,69 @@ describe("Delete Result API Route", () => {
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
   });
 
+  describe("in a run or project that is in the trash", () => {
+    const { testRun } = baseExisting.testRunCase;
+
+    describe.each([
+      ["run", { ...testRun, isDeleted: true, project: { isDeleted: false } }],
+      [
+        "project",
+        { ...testRun, isDeleted: false, project: { isDeleted: true } },
+      ],
+    ])("deleted %s", (_what, run) => {
+      const testRunCase = {
+        ...baseExisting.testRunCase,
+        isDeleted: false,
+        testRun: run,
+      };
+
+      it("404s for a result without writing", async () => {
+        const row = {
+          ...baseExisting,
+          isDeleted: false,
+          testRun: run,
+          testRunCase,
+        };
+        vi.mocked(baseDb.testRunResults.findFirst).mockImplementation((async ({
+          where,
+        }: any) => (matches(row, where) ? row : null)) as never);
+
+        const res = await POST(createRequest({ resultId: 468927 }));
+
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({
+          error: "Test run result not found",
+          code: "RESULT_NOT_FOUND",
+        });
+        expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunCases.update).not.toHaveBeenCalled();
+      });
+
+      it("404s for an iteration without writing", async () => {
+        const row = {
+          id: 500,
+          testRunCaseId: 850743,
+          isDeleted: false,
+          testRunCase,
+        };
+        vi.mocked(baseDb.testRunCaseIteration.findFirst).mockImplementation(
+          (async ({ where }: any) =>
+            matches(row, where) ? row : null) as never
+        );
+
+        const res = await POST(createRequest({ iterationId: 500 }));
+
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({
+          error: "Iteration not found",
+          code: "ITERATION_NOT_FOUND",
+        });
+        expect(txMock.testRunResults.updateMany).not.toHaveBeenCalled();
+        expect(txMock.testRunCaseIteration.update).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe("resetting an iteration", () => {
     const iteration = {
       id: 500,
@@ -238,7 +328,10 @@ describe("Delete Result API Route", () => {
           where: {
             id: 500,
             isDeleted: false,
-            testRunCase: { isDeleted: false },
+            testRunCase: {
+              isDeleted: false,
+              testRun: { isDeleted: false, project: { isDeleted: false } },
+            },
           },
         })
       );

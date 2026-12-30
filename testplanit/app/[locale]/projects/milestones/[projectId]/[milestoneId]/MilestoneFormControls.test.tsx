@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { FormProvider, useForm } from "react-hook-form";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,19 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     milestoneTypes: { useFindMany: () => ({ data: STABLE_MILESTONE_TYPES }) },
     milestones: { useFindMany: () => ({ data: STABLE_MILESTONES }) },
   }),
+}));
+
+vi.mock("@/components/forms/MilestoneSelect", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/components/forms/MilestoneSelect")
+  >()),
+  MilestoneSelect: ({ milestones }: any) => (
+    <ul data-testid="parent-options">
+      {milestones.map((m: any) => (
+        <li key={m.value}>{m.label}</li>
+      ))}
+    </ul>
+  ),
 }));
 
 vi.mock("next-intl", () => ({
@@ -194,6 +207,36 @@ const localMilestone = {
 describe("MilestoneFormControls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    STABLE_MILESTONES.length = 0;
+  });
+
+  it("offers live milestones as the parent, without the milestone's own descendants", () => {
+    const option = (
+      id: number,
+      parentId: number | null,
+      isDeleted = false
+    ) => ({
+      id,
+      name: `Milestone ${id}`,
+      parentId,
+      isDeleted,
+    });
+    STABLE_MILESTONES.push(
+      option(2, null),
+      option(3, 1),
+      option(4, 3),
+      option(5, 1, true),
+      option(6, 5),
+      option(7, 99)
+    );
+
+    render(<Harness milestone={localMilestone} />);
+
+    expect(
+      within(screen.getByTestId("parent-options"))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+    ).toEqual(["Milestone 2", "Milestone 7"]);
   });
 
   it("locks the Completed switch, and only that one, for a user who may not complete", () => {
