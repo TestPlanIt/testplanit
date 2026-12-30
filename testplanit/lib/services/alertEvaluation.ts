@@ -1108,7 +1108,7 @@ export class AlertEvaluationService {
 
   /**
    * Failure signatures whose first occurrence is in this run: the run
-   * introduced a failure the project had not seen before (failure triage).
+   * introduced a failure no other live run had seen before (failure triage).
    */
   private async loadRunNewSignatureCount(run: RunSubject): Promise<number> {
     const rows: any[] = await this.db.$queryRaw`
@@ -1127,6 +1127,8 @@ export class AlertEvaluationService {
         SELECT 1
         FROM "JUnitTestResult" o
         JOIN "JUnitTestSuite" os ON os.id = o."testSuiteId"
+        JOIN "TestRuns" otr ON otr.id = os."testRunId"
+          AND otr."isDeleted" = false
         WHERE o."failureSignatureId" = in_run.id
           AND os."testRunId" <> ${run.runId}
           AND COALESCE(o."executedAt", o."createdAt") < in_run.first_here

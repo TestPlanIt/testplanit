@@ -71,7 +71,7 @@ const UNTRIAGED_SELECT = {
   repositoryCase: { select: { name: true } },
 } as const;
 
-/** Attach signatures to every untriaged failure of one run. */
+/** Attach signatures to every untriaged failure of one live run. */
 export async function triageRunFailures(
   db: TriageDb,
   params: { testRunId: number; projectId: number }
@@ -80,7 +80,10 @@ export async function triageRunFailures(
   for (;;) {
     const rows = (await db.jUnitTestResult.findMany({
       where: {
-        testSuite: { testRunId: params.testRunId },
+        testSuite: {
+          testRunId: params.testRunId,
+          testRun: { isDeleted: false },
+        },
         type: { in: ["FAILURE", "ERROR"] },
         failureSignatureId: null,
       },
@@ -95,7 +98,7 @@ export async function triageRunFailures(
   return total;
 }
 
-/** Attach signatures to every untriaged failure of a project (backfill). */
+/** Attach signatures to every untriaged failure in a project's live runs (backfill). */
 export async function triageProjectFailures(
   db: TriageDb,
   params: {
@@ -108,6 +111,7 @@ export async function triageProjectFailures(
     const rows = (await db.jUnitTestResult.findMany({
       where: {
         repositoryCase: { projectId: params.projectId },
+        testSuite: { testRun: { isDeleted: false } },
         type: { in: ["FAILURE", "ERROR"] },
         failureSignatureId: null,
       },
@@ -241,7 +245,7 @@ async function assignSignatures(
 
 /**
  * Recomputes occurrence / case / run counters and the flaky-candidate flag
- * from the results currently attached to each signature.
+ * from the attached results of live runs. A signature without any gets zeros.
  */
 export async function recomputeSignatureStats(
   db: TriageDb,
@@ -254,14 +258,19 @@ export async function recomputeSignatureStats(
         "caseCount" = s.cases,
         "runCount" = s.runs
     FROM (
-      SELECT r."failureSignatureId" AS sid,
-             COUNT(*)::int AS occurrences,
+      SELECT sig.id AS sid,
+             COUNT(r.id)::int AS occurrences,
              COUNT(DISTINCT r."repositoryCaseId")::int AS cases,
              COUNT(DISTINCT ts."testRunId")::int AS runs
-      FROM "JUnitTestResult" r
-      JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
-      WHERE r."failureSignatureId" = ANY(${signatureIds}::int[])
-      GROUP BY r."failureSignatureId"
+      FROM "FailureSignature" sig
+      LEFT JOIN (
+        "JUnitTestResult" r
+        JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
+        JOIN "TestRuns" tr ON tr.id = ts."testRunId"
+          AND tr."isDeleted" = false
+      ) ON r."failureSignatureId" = sig.id
+      WHERE sig.id = ANY(${signatureIds}::int[])
+      GROUP BY sig.id
     ) s
     WHERE fs.id = s.sid
   `.execute(db.$qb);
@@ -269,6 +278,9 @@ export async function recomputeSignatureStats(
   const caseRows = await sql<{ sid: number; case_id: number }>`
     SELECT DISTINCT r."failureSignatureId" AS sid, r."repositoryCaseId" AS case_id
     FROM "JUnitTestResult" r
+    JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
+    JOIN "TestRuns" tr ON tr.id = ts."testRunId"
+      AND tr."isDeleted" = false
     WHERE r."failureSignatureId" = ANY(${signatureIds}::int[])
   `.execute(db.$qb);
   const casesBySignature = new Map<number, number[]>();
@@ -294,12 +306,30 @@ export async function recomputeSignatureStats(
   }
 }
 
+/**
+ * Recomputes the stats of every signature that has results in the run, after
+ * the run was deleted or restored.
+ */
+export async function recomputeRunSignatureStats(
+  db: TriageDb,
+  testRunId: number
+): Promise<void> {
+  const signatures = await db.failureSignature.findMany({
+    where: { results: { some: { testSuite: { testRunId } } } },
+    select: { id: true },
+  });
+  await recomputeSignatureStats(
+    db,
+    signatures.map((s) => s.id)
+  );
+}
+
 /** `true` = passed, `false` = failed; newest first. */
 export type VerdictHistory = boolean[];
 
 /**
  * The last `window` automated verdicts per case (PASSED vs FAILURE/ERROR,
- * skips ignored), newest first.
+ * skips ignored) from live runs, newest first.
  */
 export async function getCaseVerdictHistory(
   db: TriageDb,
@@ -317,6 +347,9 @@ export async function getCaseVerdictHistory(
                ORDER BY COALESCE(r."executedAt", r."createdAt") DESC, r.id DESC
              ) AS rn
       FROM "JUnitTestResult" r
+      JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
+      JOIN "TestRuns" tr ON tr.id = ts."testRunId"
+        AND tr."isDeleted" = false
       WHERE r."repositoryCaseId" = ANY(${caseIds}::int[])
         AND r.type IN ('PASSED', 'FAILURE', 'ERROR')
     )

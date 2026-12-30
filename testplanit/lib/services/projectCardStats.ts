@@ -68,6 +68,7 @@ export async function getProjectCardStats(
         INNER JOIN "RepositoryCaseIssue" irc ON i.id = irc."issueId"
         INNER JOIN "RepositoryCases" rc ON irc."caseId" = rc.id
         WHERE i."isDeleted" = false
+          AND rc."isDeleted" = false
           AND rc."projectId" = ANY(${projectIds}::int[])
 
         UNION
@@ -78,6 +79,7 @@ export async function getProjectCardStats(
         INNER JOIN "_IssueToSessions" is2 ON i.id = is2."A"
         INNER JOIN "Sessions" s ON is2."B" = s.id
         WHERE i."isDeleted" = false
+          AND s."isDeleted" = false
           AND s."projectId" = ANY(${projectIds}::int[])
 
         UNION
@@ -88,6 +90,7 @@ export async function getProjectCardStats(
         INNER JOIN "_IssueToTestRuns" itr ON i.id = itr."A"
         INNER JOIN "TestRuns" tr ON itr."B" = tr.id
         WHERE i."isDeleted" = false
+          AND tr."isDeleted" = false
           AND tr."projectId" = ANY(${projectIds}::int[])
 
         UNION
@@ -99,6 +102,7 @@ export async function getProjectCardStats(
         INNER JOIN "SessionResults" sr ON isr."B" = sr.id
         INNER JOIN "Sessions" s ON sr."sessionId" = s.id
         WHERE i."isDeleted" = false
+          AND s."isDeleted" = false
           AND s."projectId" = ANY(${projectIds}::int[])
 
         UNION
@@ -110,6 +114,7 @@ export async function getProjectCardStats(
         INNER JOIN "TestRunResults" trr ON itrr."B" = trr.id
         INNER JOIN "TestRuns" tr ON trr."testRunId" = tr.id
         WHERE i."isDeleted" = false
+          AND tr."isDeleted" = false
           AND tr."projectId" = ANY(${projectIds}::int[])
 
         UNION
@@ -122,6 +127,7 @@ export async function getProjectCardStats(
         INNER JOIN "TestRunResults" trr ON trsr."testRunResultId" = trr.id
         INNER JOIN "TestRuns" tr ON trr."testRunId" = tr.id
         WHERE i."isDeleted" = false
+          AND tr."isDeleted" = false
           AND tr."projectId" = ANY(${projectIds}::int[])
       ) AS all_issues
       GROUP BY project_id

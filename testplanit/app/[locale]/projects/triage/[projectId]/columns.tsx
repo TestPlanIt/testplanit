@@ -153,7 +153,12 @@ export function useSignatureColumns(
             <CasesListDisplay
               count={row.original.caseCount}
               filter={{
-                junitResults: { some: { failureSignatureId: row.original.id } },
+                junitResults: {
+                  some: {
+                    failureSignatureId: row.original.id,
+                    testSuite: { testRun: { isDeleted: false } },
+                  },
+                },
               }}
             />
           </div>
@@ -175,6 +180,7 @@ export function useSignatureColumns(
               key={`tr-${row.original.id}`}
               count={row.original.runCount}
               filter={{
+                isDeleted: false,
                 junitTestSuites: {
                   some: {
                     results: { some: { failureSignatureId: row.original.id } },

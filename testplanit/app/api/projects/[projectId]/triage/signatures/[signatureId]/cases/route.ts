@@ -18,7 +18,7 @@ export interface SignatureCaseRow {
 /**
  * GET /api/projects/[projectId]/triage/signatures/[signatureId]/cases
  * The signature's affected cases with how many results and distinct runs
- * each one failed in. Readable by anyone who can read the signature.
+ * each one failed in, deleted runs left out. Readable by anyone who can read the signature.
  */
 async function handleGET(
   _req: NextRequest,
@@ -58,6 +58,8 @@ async function handleGET(
              MAX(COALESCE(r."executedAt", r."createdAt")) AS last_seen_at
       FROM "JUnitTestResult" r
       JOIN "JUnitTestSuite" ts ON ts.id = r."testSuiteId"
+      JOIN "TestRuns" tr ON tr.id = ts."testRunId"
+        AND tr."isDeleted" = false
       WHERE r."failureSignatureId" = ${signatureId}
       GROUP BY r."repositoryCaseId"
       ORDER BY occurrences DESC, case_id ASC

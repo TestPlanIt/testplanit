@@ -156,6 +156,30 @@ describe("emitIssueCreated", () => {
     });
   });
 
+  it("reads links to live records only, for linkedRefs and for routing", async () => {
+    const tx = makeTx();
+    await emitIssueCreated(baseIssue, tx as never);
+    const { select } = tx.issue.findUnique.mock.calls[0][0];
+    const filters = Object.fromEntries(
+      Object.entries(select as Record<string, { where?: unknown }>).map(
+        ([relation, query]) => [relation, query.where]
+      )
+    );
+    expect(filters).toEqual({
+      projectMemberships: undefined,
+      milestoneIssues: { milestone: { isDeleted: false } },
+      caseIssues: { case: { isDeleted: false } },
+      testRuns: { isDeleted: false },
+      testRunResults: { isDeleted: false, testRun: { isDeleted: false } },
+      testRunStepResults: {
+        isDeleted: false,
+        testRunResult: { isDeleted: false, testRun: { isDeleted: false } },
+      },
+      sessions: { isDeleted: false },
+      sessionResults: { isDeleted: false, session: { isDeleted: false } },
+    });
+  });
+
   it("linkedRefs has all six array keys even when relations are empty", async () => {
     const tx = makeTx(); // all empty
     await emitIssueCreated(baseIssue, tx as never);

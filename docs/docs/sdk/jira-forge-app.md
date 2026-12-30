@@ -84,6 +84,8 @@ Navigate to any Jira issue that has linked test cases in TestPlanIt. The **TestP
 - **Test Runs** — Recent test runs referencing this issue. A run created for a configuration shows the configuration name beside the run name, so runs that share a name across several configurations stay distinguishable.
 - **Sessions** — Exploratory testing sessions linked to this issue
 
+Deleted test runs and sessions are not listed, and neither are runs and sessions linked to the issue only through a deleted result.
+
 Click any item to open it directly in TestPlanIt. Deleted test cases are not clickable, but their result history can still be expanded.
 
 ## Linking Tests to Jira Issues

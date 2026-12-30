@@ -57,7 +57,7 @@ async function setupExtensions() {
     readFileSync(
       join(
         process.cwd(),
-        "migrations/20261210180000_issue_project_visibility_view/migration.sql"
+        "migrations/20261230120000_issue_project_visibility_live_parents/migration.sql"
       ),
       "utf8"
     )

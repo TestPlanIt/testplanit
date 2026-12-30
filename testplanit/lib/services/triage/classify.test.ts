@@ -1,7 +1,22 @@
-import { describe, expect, it } from "vitest";
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+} from "kysely";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("~/lib/llm/services/prompt-resolver.service", () => ({
+  PromptResolver: class {
+    resolve = async () => ({ systemPrompt: "s", userPrompt: "u" });
+  },
+}));
+
 import {
   AFFECTED_CASES_MAX,
   buildClassificationVariables,
+  classifySignatures,
   fillPrompt,
   formatCatalogue,
   normalizeClassification,
@@ -135,5 +150,72 @@ describe("buildClassificationVariables", () => {
       AFFECTED_CASES_MAX + 1
     );
     expect(vars.AFFECTED_CASES.endsWith("- …and 4 more")).toBe(true);
+  });
+});
+
+/** A `$qb` that records the SQL it is asked to run and answers in order. */
+function recordingQb(results: unknown[][]) {
+  const statements: string[] = [];
+  const qb = new Kysely<any>({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createIntrospector: (db) => new PostgresIntrospector(db),
+      createQueryCompiler: () => new PostgresQueryCompiler(),
+      createDriver: () =>
+        new (class extends DummyDriver {
+          async acquireConnection() {
+            return {
+              executeQuery: async (query: { sql: string }) => {
+                statements.push(query.sql);
+                return { rows: (results.shift() ?? []) as any[] };
+              },
+              streamQuery: async function* () {
+                throw new Error("not used");
+              },
+            } as any;
+          }
+        })(),
+    },
+  });
+  return { qb, statements };
+}
+
+describe("classifySignatures", () => {
+  it("takes the sample failure and the affected cases from live runs", async () => {
+    const { qb, statements } = recordingQb([[]]);
+    const findFirst = vi.fn(async (_args: any) => null);
+    const db = {
+      $qb: qb,
+      failureClassification: { findMany: vi.fn(async () => catalogue) },
+      failureSignature: {
+        findUnique: vi.fn(async () => ({
+          exceptionType: null,
+          normalizedMessage: "boom",
+          occurrenceCount: 0,
+          caseCount: 0,
+          runCount: 0,
+          firstSeenAt: new Date("2026-10-01T00:00:00Z"),
+          lastSeenAt: new Date("2026-10-01T00:00:00Z"),
+          flakyCandidate: false,
+        })),
+      },
+      jUnitTestResult: { findFirst },
+    };
+    await classifySignatures(db as any, {
+      llmManager: {
+        resolveIntegration: async () => ({ integrationId: 1 }),
+        chat: async () => ({ content: "unreadable" }),
+      } as any,
+      projectId: 7,
+      signatureIds: [4],
+      userId: "u1",
+    });
+    expect(findFirst.mock.calls[0][0].where).toEqual({
+      failureSignatureId: 4,
+      testSuite: { testRun: { isDeleted: false } },
+    });
+    expect(statements[0]).toMatch(
+      /JOIN "JUnitTestSuite" ts ON ts\.id = r\."testSuiteId"\s+JOIN "TestRuns" tr ON tr\.id = ts\."testRunId"\s+AND tr\."isDeleted" = false/
+    );
   });
 });

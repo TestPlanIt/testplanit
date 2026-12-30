@@ -1017,6 +1017,23 @@ describe("AlertEvaluationService — round two metrics", () => {
     );
   });
 
+  it("counts a pattern as new when only deleted runs had it before", async () => {
+    const db = mockDb({});
+    db.$queryRaw.mockResolvedValue([{ count: 2 }] as never);
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    const count = await (service as any).loadRunNewSignatureCount({
+      runId: 5,
+      projectId: 7,
+    });
+    expect(count).toBe(2);
+    const sql = (db.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join(
+      "?"
+    );
+    expect(sql).toMatch(
+      /JOIN "JUnitTestSuite" os ON os\.id = o\."testSuiteId"\s+JOIN "TestRuns" otr ON otr\.id = os\."testRunId"\s+AND otr\."isDeleted" = false/
+    );
+  });
+
   it("names an unnamed webhook by its id, never by its URL", async () => {
     const secretUrl = "https://hooks.slack.com/services/T000/B000/SECRET";
     const db = mockDb({

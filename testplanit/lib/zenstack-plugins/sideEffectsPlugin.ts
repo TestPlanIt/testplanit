@@ -1024,6 +1024,13 @@ export const sideEffectsPlugin = definePlugin(schema, {
               }
             }
             await cancelReviewsForSoftDeleted(tx, "TestRuns", before, after);
+            await enqueueFailureTriageForRunVisibility(before, after).catch(
+              (error) =>
+                console.error(
+                  "[failure-triage] failed to enqueue run stats:",
+                  error
+                )
+            );
             break;
           }
 
@@ -1528,6 +1535,45 @@ async function enqueueFailureTriageForJUnitResults(
       projectId: run.projectId,
       tenantId,
     });
+  }
+}
+
+/**
+ * Failure triage: deleting or restoring a run changes which results its
+ * signatures count, so each run whose flag changed gets one stats job. Rows
+ * are paired by id because the two images can come back in different orders.
+ */
+async function enqueueFailureTriageForRunVisibility(
+  before: any[],
+  after: any[]
+): Promise<void> {
+  const wasDeleted = new Map<number, unknown>(
+    before
+      .filter((old) => old?.id != null)
+      .map((old) => [old.id, old.isDeleted])
+  );
+  const changed = after.filter(
+    (row) =>
+      row?.id != null &&
+      row.projectId != null &&
+      typeof row.isDeleted === "boolean" &&
+      typeof wasDeleted.get(row.id) === "boolean" &&
+      wasDeleted.get(row.id) !== row.isDeleted
+  );
+  if (changed.length === 0) return;
+  const { getCurrentTenantId } = await import("~/lib/multiTenantDb");
+  const { enqueueFailureTriageForRun } =
+    await import("~/lib/services/triage/enqueue");
+  const tenantId = getCurrentTenantId();
+  for (const row of changed) {
+    void enqueueFailureTriageForRun({
+      testRunId: row.id,
+      projectId: row.projectId,
+      tenantId,
+      recomputeStats: true,
+    }).catch((error) =>
+      console.error("[failure-triage] failed to enqueue run stats:", error)
+    );
   }
 }
 

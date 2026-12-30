@@ -19,6 +19,8 @@ The Report Builder lets you compose a custom report by picking a data source, th
 | **Session Analysis**    | Exploratory testing sessions (durations, findings, executions)                                                                                                                                                                                                                                                     |
 | **Issue Tracking**      | Linked external issues and their associated test cases                                                                                                                                                                                                                                                             |
 
+In **Test Execution**, the **Test Cases Count** metric counts each case with results once and leaves out deleted test cases, whatever dimensions you group by.
+
 ## Workflow
 
 1. Open the project's **Reports** page.
@@ -102,7 +104,7 @@ The Report Builder supports interactive drill-down on every metric cell. Click a
 
 ### Impact Dimensions
 
-With [Impact Analysis](../../impact.md) enabled, the Test Execution source offers two more dimensions. **Trigger** groups by how the analysis that composed a test run was started: **Manual**, or **Pull request** / **Push** when a [repository webhook](../../webhooks.md#repository-webhooks) started it. **Code Repository** groups by the connected repository whose analysis composed the run. In both dimensions, runs no analysis composed fall into **None**. Three Impact metrics accompany them: **Impact Analysis Count**, **Affected Cases Selected** (pinned plus affected cases, summed), and **Selection Precision (%)** — of the selected cases that were executed, the share that failed. Precision stays empty until something selected has run.
+With [Impact Analysis](../../impact.md) enabled, the Test Execution source offers two more dimensions. **Trigger** groups by how the analysis that composed a test run was started: **Manual**, or **Pull request** / **Push** when a [repository webhook](../../webhooks.md#repository-webhooks) started it. **Code Repository** groups by the connected repository whose analysis composed the run. In both dimensions, runs no analysis composed fall into **None**. Three Impact metrics accompany them: **Impact Analysis Count**, **Affected Cases Selected** (pinned plus affected cases, summed), and **Selection Precision (%)** — of the selected cases that were executed, the share that failed. Precision stays empty until something selected has run. Deleted test runs do not count toward precision.
 
 ### Result Source Dimension
 

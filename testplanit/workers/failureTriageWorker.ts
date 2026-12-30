@@ -20,6 +20,7 @@ import { classifySignatures } from "../lib/services/triage/classify";
 import { enqueueSignatureClassification } from "../lib/services/triage/enqueue";
 import { releaseRecoveredQuarantines } from "../lib/services/triage/quarantine";
 import {
+  recomputeRunSignatureStats,
   triageProjectFailures,
   triageRunFailures,
 } from "../lib/services/triage/signatures";
@@ -71,6 +72,9 @@ async function processRun(job: Job<TriageRunJobData>): Promise<void> {
   console.log(
     `[failure-triage] run ${testRunId}: ${result.processed} failure(s) → ${result.signatureIds.length} signature(s), ${result.newSignatureIds.length} new, ${result.reopenedSignatureIds.length} reopened`
   );
+  if (job.data.recomputeStats) {
+    await recomputeRunSignatureStats(db, testRunId);
+  }
   const recovered = await releaseRecoveredQuarantines(db, {
     projectId,
     testRunId,

@@ -240,6 +240,7 @@ export default function SignatureDetailPage() {
     {
       where: {
         failureSignatureId: signatureId,
+        testSuite: { testRun: { isDeleted: false } },
         OR: [{ content: { not: null } }, { message: { not: null } }],
       },
       orderBy: [{ executedAt: "desc" }, { id: "desc" }],
@@ -249,7 +250,10 @@ export default function SignatureDetailPage() {
   );
   const { data: sampleAny } = queries.jUnitTestResult.useFindFirst(
     {
-      where: { failureSignatureId: signatureId },
+      where: {
+        failureSignatureId: signatureId,
+        testSuite: { testRun: { isDeleted: false } },
+      },
       orderBy: [{ executedAt: "desc" }, { id: "desc" }],
       select: sampleSelect,
     },
@@ -261,7 +265,10 @@ export default function SignatureDetailPage() {
 
   const { data: occurrences } = queries.jUnitTestResult.useFindMany(
     {
-      where: { failureSignatureId: signatureId },
+      where: {
+        failureSignatureId: signatureId,
+        testSuite: { testRun: { isDeleted: false } },
+      },
       orderBy: [{ executedAt: "desc" }, { id: "desc" }],
       take: OCCURRENCES_LIMIT,
       select: {
@@ -459,6 +466,7 @@ export default function SignatureDetailPage() {
               key={`tr-${row.original.id}`}
               count={row.original.runCount}
               filter={{
+                isDeleted: false,
                 junitTestSuites: {
                   some: {
                     results: {

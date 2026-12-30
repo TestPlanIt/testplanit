@@ -274,6 +274,18 @@ const PARENT_SITES: ParentSite[] = [
     shows:
       "deleted runs among the recent runs behind the dataset's Last result column",
   },
+  {
+    file: "app/[locale]/projects/triage/[projectId]/[signatureId]/page.tsx",
+    call: "jUnitTestResult.useFindFirst",
+    parent: "testSuite.testRun",
+    shows: "a failure from a deleted run as a failure pattern's sample",
+  },
+  {
+    file: "app/[locale]/projects/triage/[projectId]/[signatureId]/page.tsx",
+    call: "jUnitTestResult.useFindMany",
+    parent: "testSuite.testRun",
+    shows: "occurrences in deleted runs on a failure pattern's page",
+  },
 ];
 
 // These pages edit a record's attachments as a live-only list and write the

@@ -383,7 +383,8 @@ async function attachPanelFields(cases: any[]) {
 }
 
 // Linked cases in panel order with their panel fields, latest result and
-// result history. Deleted cases are kept only while they have live results.
+// result history. Deleted cases are kept only while they have live results in
+// a live run.
 async function loadPanelTestCases(
   repositoryCases: any[],
   firstStatus: { name: string; color: { value: string } | null } | null
@@ -405,6 +406,7 @@ async function loadPanelTestCases(
           await db.testRunCases.findMany({
             where: {
               repositoryCaseId: { in: deletedCaseIds },
+              testRun: { isDeleted: false },
               results: { some: { isDeleted: false } },
             },
             select: { repositoryCaseId: true },

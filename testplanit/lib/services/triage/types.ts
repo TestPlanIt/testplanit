@@ -5,6 +5,8 @@ export interface TriageRunJobData extends MultiTenantJobData {
   projectId: number;
   /** Who gets LLM usage attributed; falls back to the run's creator. */
   userId?: string;
+  /** The run was deleted or restored: recompute the stats of its signatures. */
+  recomputeStats?: boolean;
 }
 
 export interface TriageBackfillJobData extends MultiTenantJobData {

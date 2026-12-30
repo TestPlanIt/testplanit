@@ -152,6 +152,27 @@ describe("handleTestCaseHealthPOST", () => {
     expect(text.split("GROUP BY").length).toBeGreaterThanOrEqual(4);
   });
 
+  it("counts neither deleted results nor results of deleted runs", async () => {
+    await handleTestCaseHealthPOST(post({ projectId: 1 }), false);
+
+    const { text } = sqlCalls[0];
+    const joins = (table: string) =>
+      text.match(new RegExp(`JOIN "${table}" [^\\n]*`, "g")) ?? [];
+
+    // Windowed stats and all-time last execution, each for manual results.
+    expect(joins("TestRunResults")).toHaveLength(2);
+    for (const join of joins("TestRunResults")) {
+      expect(join).toContain('AND trr."isDeleted" = false');
+    }
+    // The same two reads, for manual and automated results.
+    expect(joins("TestRuns")).toHaveLength(4);
+    for (const join of joins("TestRuns")) {
+      expect(join).toMatch(
+        /^JOIN "TestRuns" tr ON .* AND tr\."isDeleted" = false/
+      );
+    }
+  });
+
   it("serves every row with the default order and a summary over the whole set", async () => {
     const response = await handleTestCaseHealthPOST(
       post({ projectId: 1 }),

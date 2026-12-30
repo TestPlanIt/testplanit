@@ -98,9 +98,12 @@ export async function updateRepositoryCaseForecast(
       console.log("[Forecast] manualCaseIds:", manualCaseIds);
     let manualResults: { elapsed: number | null }[] = [];
     if (manualCaseIds.length) {
-      // 1. Find all TestRunCase IDs for these repositoryCaseIds
+      // 1. Find all TestRunCase IDs for these repositoryCaseIds in live runs
       const testRunCases = await rawDb.testRunCases.findMany({
-        where: { repositoryCaseId: { in: manualCaseIds } },
+        where: {
+          repositoryCaseId: { in: manualCaseIds },
+          testRun: { isDeleted: false },
+        },
         select: { id: true },
       });
       const testRunCaseIds = testRunCases.map((trc) => trc.id);
@@ -138,6 +141,7 @@ export async function updateRepositoryCaseForecast(
           where: {
             repositoryCaseId: { in: junitCaseIds },
             time: { gt: 0 },
+            testSuite: { testRun: { isDeleted: false } },
           },
           select: { time: true },
         })

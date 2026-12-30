@@ -131,7 +131,9 @@ export function toReportRow(
   analysis: AnalysisRecord,
   includeProject: boolean
 ): ImpactAnalysisReportRow {
-  const runCases = analysis.testRun?.testCases ?? [];
+  // A deleted run reads as no run.
+  const testRun = analysis.testRun?.isDeleted ? null : analysis.testRun;
+  const runCases = testRun?.testCases ?? [];
   const executed = runCases.filter((c) => c.status?.isCompleted).length;
   const failed = runCases.filter((c) => c.status?.isFailure).length;
   const passed = runCases.filter((c) => c.status?.isSuccess).length;
@@ -164,14 +166,14 @@ export function toReportRow(
     affectedCaseCount: analysis.affectedCaseCount,
     relatedCaseCount: analysis.cases.filter((c) => c.tier === "related").length,
     acceptedCaseCount: analysis.cases.filter((c) => c.accepted === true).length,
-    testRun: analysis.testRun
+    testRun: testRun
       ? {
-          id: analysis.testRun.id,
-          name: analysis.testRun.name,
-          isDeleted: analysis.testRun.isDeleted,
-          configurationGroupId: analysis.testRun.configurationGroupId,
-          configuration: analysis.testRun.configuration,
-          compositionLockedAt: analysis.testRun.compositionLockedAt,
+          id: testRun.id,
+          name: testRun.name,
+          isDeleted: testRun.isDeleted,
+          configurationGroupId: testRun.configurationGroupId,
+          configuration: testRun.configuration,
+          compositionLockedAt: testRun.compositionLockedAt,
         }
       : null,
     runCaseCount: runCases.length,
@@ -179,7 +181,7 @@ export function toReportRow(
     runPassedCount: passed,
     runFailedCount: failed,
     outcome: classifyRunOutcome({
-      hasRun: analysis.testRun !== null,
+      hasRun: testRun !== null,
       executed,
       failed,
     }),

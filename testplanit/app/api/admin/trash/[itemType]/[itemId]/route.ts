@@ -8,6 +8,7 @@ import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
+import { enqueueFailureTriageForRun } from "~/lib/services/triage/enqueue";
 import {
   purgeUser,
   reassignPurgedUserInSearch,
@@ -165,6 +166,21 @@ const handlePATCH = withAuditContext(
             iterationId: restored.iterationId ?? null,
           });
         }
+      }
+
+      // This route writes through the client without side effects, so the job
+      // that recounts the run's failure patterns is queued here.
+      if (entry.modelName === "TestRuns") {
+        const run = restoredItem as unknown as {
+          id: number;
+          projectId: number;
+        };
+        await enqueueFailureTriageForRun({
+          testRunId: run.id,
+          projectId: run.projectId,
+          tenantId: getCurrentTenantId(),
+          recomputeStats: true,
+        });
       }
 
       if (entry.modelName === "TestCaseParameter") {

@@ -51,6 +51,7 @@ The system collects execution time data from:
 - Calculates average execution time from historical data
 - Separate forecasts for manual vs automated execution
 - Filters out deleted or invalid results
+- Leaves out results of deleted test runs
 - Only includes results with positive execution times
 
 **Grouped Forecasting:**

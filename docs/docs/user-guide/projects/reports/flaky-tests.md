@@ -25,6 +25,8 @@ The report analyzes each case's most recent executions within a configurable **s
 
 A case is then surfaced only if its flip count meets the configured **flip threshold**.
 
+Results of deleted test runs are not counted.
+
 ## Settings
 
 - **Consecutive Runs** — how many recent executions to analyze per case (default 10, max 30)

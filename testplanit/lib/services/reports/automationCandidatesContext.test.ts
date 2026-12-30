@@ -125,6 +125,23 @@ describe("buildAutomationCandidatesContext", () => {
     });
   });
 
+  it("counts executions and flakiness from live run cases in live runs only", async () => {
+    casesFindMany.mockResolvedValue([caseRow({ id: 1 })]);
+    await buildAutomationCandidatesContext(7, { maxCases: 25 });
+    expect(casesFindMany.mock.calls[0]![0].select._count).toEqual({
+      select: {
+        testRunCases: {
+          where: { isDeleted: false, testRun: { isDeleted: false } },
+        },
+      },
+    });
+    expect(trcGroupBy.mock.calls[0]![0].where).toEqual({
+      repositoryCaseId: { in: [1] },
+      isDeleted: false,
+      testRun: { isDeleted: false },
+    });
+  });
+
   it("returns an empty context for a project with no manual cases", async () => {
     casesFindMany.mockResolvedValue([]);
     const ctx = await buildAutomationCandidatesContext(7, { maxCases: 25 });
