@@ -1,3 +1,9 @@
+## [1.3.3](https://github.com/TestPlanIt/testplanit/compare/v1.3.2...v1.3.3) (2026-12-30)
+
+### Bug Fixes
+
+* **runs,sessions:** show and save Dropdown result fields correctly ([#932](https://github.com/TestPlanIt/testplanit/issues/932)) ([18f4226](https://github.com/TestPlanIt/testplanit/commit/18f4226a568a33097ea88ed9d8012429446dac43)), closes [#931](https://github.com/TestPlanIt/testplanit/issues/931) [#930](https://github.com/TestPlanIt/testplanit/issues/930) [#930](https://github.com/TestPlanIt/testplanit/issues/930) [#931](https://github.com/TestPlanIt/testplanit/issues/931)
+
 ## [1.3.2](https://github.com/TestPlanIt/testplanit/compare/v1.3.1...v1.3.2) (2026-12-30)
 
 ### Bug Fixes
