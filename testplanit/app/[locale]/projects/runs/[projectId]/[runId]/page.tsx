@@ -40,6 +40,7 @@ import { useTestRunLiveStream } from "~/hooks/useTestRunLiveStream";
 import { useCoalescedWakeUp } from "~/hooks/useCoalescedWakeUp";
 import { useTransitionGateStatus } from "~/hooks/useTransitionGateStatus";
 import { IterationAwareTestRunCaseDetails } from "~/components/iterations/IterationAwareTestRunCaseDetails";
+import { OUTDATED_ITERATIONS_QUERY_ROOT } from "~/hooks/useOutdatedRunIterations";
 import TipTapEditor from "@/components/tiptap/TipTapEditor";
 import {
   AlertDialog,
@@ -3215,6 +3216,11 @@ export default function TestRunPage() {
                             ],
                           });
                         }
+                        // Parameters and dataset rows are saved from their own
+                        // sheet, whether or not the case itself was saved.
+                        void queryClient.invalidateQueries({
+                          queryKey: [OUTDATED_ITERATIONS_QUERY_ROOT],
+                        });
                       }}
                     />
                   </div>

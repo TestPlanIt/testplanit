@@ -228,18 +228,32 @@ export async function refreshIterations(
   }
 }
 
+export type RunCaseDataRow = {
+  sourceRowId: number;
+  rowIndex: number;
+  label: string | null;
+  valuesJson: Record<string, unknown>;
+};
+
+/** What a run copies from a test case: its parameters and its data rows. */
+export interface RunCaseData {
+  sourceDataSetId: number | null;
+  sourceDataSetName: string;
+  sourceVersionId: number | null;
+  parameters: Array<{ name: string } & Record<string, unknown>>;
+  rows: RunCaseDataRow[];
+}
+
 /**
- * Materialize the snapshot + iteration rows for ONE TestRunCase.
- *
- * Internal helper — exported for the live-DB integration test only.
- * Production callers go through `materializeIterations`.
+ * The parameters and data rows a run would copy from the test case now.
+ * `materializeForOneCase` stores exactly this, and `runCaseDataChanges`
+ * compares it with what a run holds.
  */
-export async function materializeForOneCase(
+export async function resolveRunCaseData(
   projectId: number,
-  testRunCaseId: number,
   repositoryCaseId: number,
   tx: TxClient
-): Promise<{ snapshotId: number; iterationCount: number }> {
+): Promise<RunCaseData> {
   // Fetch case parameters (live, not snapshotted versions). The schema
   // for parameters lives on RepositoryCases.parameters (TestCaseParameter
   // rows); we capture the minimal redaction-relevant fields.
@@ -288,12 +302,7 @@ export async function materializeForOneCase(
     },
   });
 
-  type ResolvedSourceRow = {
-    sourceRowId: number;
-    rowIndex: number;
-    label: string | null;
-    valuesJson: Record<string, unknown>;
-  };
+  type ResolvedSourceRow = RunCaseDataRow;
   type ResolvedSource = {
     id: number;
     name: string;
@@ -420,21 +429,45 @@ export async function materializeForOneCase(
     }
   }
 
-  // Snapshot rows are the resolved-source rows directly. Iterations FK to
-  // the snapshot, so we must insert it first.
-  const snapshotRows: ResolvedSourceRow[] = (resolvedSource?.rows ?? []).map(
-    (row) => ({ ...row, valuesJson: runValues(row.valuesJson, parameters) })
-  );
-
-  const snapshotData = {
+  return {
     sourceDataSetId: resolvedSource?.id ?? null,
     sourceDataSetName: resolvedSource?.name ?? "(no dataset)",
     sourceVersionId: resolvedSource?.pinnedVersionId ?? null,
-    parametersJson: snapshotParameters.map((parameter) =>
+    parameters: snapshotParameters.map((parameter) =>
       sensitiveFromSource.includes(parameter.name)
         ? { ...parameter, sensitive: true }
         : parameter
-    ) as unknown as JsonValue,
+    ),
+    rows: (resolvedSource?.rows ?? []).map((row) => ({
+      ...row,
+      valuesJson: runValues(row.valuesJson, parameters),
+    })),
+  };
+}
+
+/**
+ * Materialize the snapshot + iteration rows for ONE TestRunCase.
+ *
+ * Internal helper — exported for the live-DB integration test only.
+ * Production callers go through `materializeIterations`.
+ */
+export async function materializeForOneCase(
+  projectId: number,
+  testRunCaseId: number,
+  repositoryCaseId: number,
+  tx: TxClient,
+  data?: RunCaseData
+): Promise<{ snapshotId: number; iterationCount: number }> {
+  const {
+    parameters,
+    rows: snapshotRows,
+    ...source
+  } = data ?? (await resolveRunCaseData(projectId, repositoryCaseId, tx));
+
+  // Iterations FK to the snapshot, so we must insert it first.
+  const snapshotData = {
+    ...source,
+    parametersJson: parameters as unknown as JsonValue,
     rowsJson: snapshotRows as unknown as JsonValue,
   };
   const snapshot = await tx.testRunCaseDataSetSnapshot.upsert({

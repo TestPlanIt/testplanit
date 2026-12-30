@@ -20,6 +20,7 @@ import { IterationOverrideBanner } from "./IterationOverrideBanner";
 import { IterationResultPanel } from "./IterationResultPanel";
 import { IterationSidebar } from "./IterationSidebar";
 import { IterationValuesStrip } from "./IterationValuesStrip";
+import { OutdatedIterationsNotice } from "./OutdatedIterationsNotice";
 import { OverrideValuesDialog } from "./OverrideValuesDialog";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
@@ -422,6 +423,13 @@ export function IterationAwareTestRunCaseDetails({
         onBulkSkip={handleBulkSkip}
       />
       <div className="flex min-w-0 flex-1 flex-col">
+        <OutdatedIterationsNotice
+          testRunId={testRunId}
+          testRunCaseId={testRunCaseId}
+          projectId={projectId}
+          hasResults={iterations.some((it) => it.status != null)}
+          isRunCompleted={isRunCompleted}
+        />
         {activeIteration && (
           <>
             <IterationHeader

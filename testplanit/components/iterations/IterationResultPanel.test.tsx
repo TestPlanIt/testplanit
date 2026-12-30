@@ -54,6 +54,10 @@ const skippedStatus = {
   systemName: "skipped",
 };
 
+const projectStatuses = {
+  current: [successStatus, failureStatus, skippedStatus],
+};
+
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     repositoryCases: { useFindFirst: () => ({ data: mockTestCase }) },
@@ -63,11 +67,7 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       }),
     },
     workflows: { useFindFirst: () => ({ data: null }) },
-    status: {
-      useFindMany: () => ({
-        data: [successStatus, failureStatus, skippedStatus],
-      }),
-    },
+    status: { useFindMany: () => ({ data: projectStatuses.current }) },
     templateResultAssignment: { useFindMany: () => ({ data: [] }) },
   }),
 }));
@@ -216,6 +216,27 @@ describe("IterationResultPanel — execution time", () => {
       />
     );
     expect(screen.queryByTestId("time-tracker")).toBeNull();
+  });
+
+  it("disables the status menu together with Pass & Next", () => {
+    // No status of the project counts as a success, so there is nothing to
+    // pass with.
+    projectStatuses.current = [failureStatus, skippedStatus];
+    try {
+      renderPanel(
+        <IterationResultPanel {...baseProps} iteration={mkIteration(null)} />
+      );
+
+      expect(
+        screen.getByTestId("iteration-pass-and-next-button")
+      ).toBeDisabled();
+      expect(
+        screen.getByTestId("iteration-status-dropdown-trigger")
+      ).toBeDisabled();
+      expect(screen.getByTestId("iteration-add-result-button")).toBeEnabled();
+    } finally {
+      projectStatuses.current = [successStatus, failureStatus, skippedStatus];
+    }
   });
 
   it("saves the iteration's tracked time with Pass & Next", async () => {

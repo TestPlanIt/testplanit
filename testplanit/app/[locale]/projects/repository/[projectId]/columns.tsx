@@ -106,6 +106,7 @@ import {
 } from "lucide-react";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
 import { ForecastDisplay } from "~/components/ForecastDisplay";
+import { OutdatedIterationsIcon } from "~/components/iterations/OutdatedIterationsIcon";
 import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { Link } from "~/lib/navigation";
@@ -2084,6 +2085,12 @@ export const getColumns = (
                 }
               />
             </div>
+            {isRunMode && (row.original.totalIterations ?? 0) > 0 && (
+              <OutdatedIterationsIcon
+                testRunId={row.original.testRunId}
+                testRunCaseId={row.original.testRunCaseId}
+              />
+            )}
             {renderPendingBadge ? (
               <div className="ms-2 shrink-0">
                 {renderPendingBadge(row.original.id)}
