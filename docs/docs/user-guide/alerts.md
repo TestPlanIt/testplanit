@@ -85,7 +85,7 @@ These are checked once a day and fire for the project itself.
 | Metric                                    | Fires when                                                                                                                                                        |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Requirement coverage below threshold**  | Fewer than X% of the project's requirements count as covered. **Count as covered** picks the basis: linked to at least one test case, or a passing latest result. |
-| **Stale cases**                           | More than N cases, older than Y days, have had no result (manual or automated) in the last Y days. A result recorded as Untested does not count.                                                                |
+| **Stale cases**                           | More than N cases, older than Y days, have had no result (manual or automated) in the last Y days. A result recorded as Untested or in a deleted test run does not count.                                       |
 | **Automation share below threshold**      | Fewer than X% of the cases in scope are automated.                                                                                                                |
 
 Stale cases and automation share can be scoped to the whole project, a folder (subfolders included), or a tag.

@@ -113,7 +113,10 @@ async function handleGET(request: NextRequest) {
     }
   }
 
-  const where: Record<string, unknown> = { isDeleted: false };
+  const where: Record<string, unknown> = {
+    isDeleted: false,
+    testRun: { isDeleted: false },
+  };
   if (projectId !== null && !Number.isNaN(projectId)) {
     where.testRun = { projectId, isDeleted: false };
   }

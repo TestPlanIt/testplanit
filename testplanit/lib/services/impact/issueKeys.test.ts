@@ -186,6 +186,11 @@ describe("resolveLinkedIssues", () => {
     const tokens = extractIssueTokens("PROJ-7");
     const caseInProject = { projectId: 5, isDeleted: false };
     const liveCase = { ...caseInProject, isArchived: false };
+    const liveRunCase = {
+      isDeleted: false,
+      testRun: { isDeleted: false },
+      repositoryCase: liveCase,
+    };
 
     it("leaves result links out unless asked, and never reads the result tables", async () => {
       const db = makeDb([{ id: 1, externalKey: "PROJ-7" }], [], {
@@ -224,6 +229,7 @@ describe("resolveLinkedIssues", () => {
                   isDeleted: false,
                   testRunCase: {
                     isDeleted: false,
+                    testRun: { isDeleted: false },
                     repositoryCase: caseInProject,
                   },
                 },
@@ -237,6 +243,7 @@ describe("resolveLinkedIssues", () => {
                     isDeleted: false,
                     testRunCase: {
                       isDeleted: false,
+                      testRun: { isDeleted: false },
                       repositoryCase: caseInProject,
                     },
                   },
@@ -252,7 +259,7 @@ describe("resolveLinkedIssues", () => {
       ]);
     });
 
-    it("skips deleted results and run cases, and applies the case filter to the result's case", async () => {
+    it("skips deleted results, run cases and runs, and applies the case filter to the result's case", async () => {
       const db = makeDb(
         [
           { id: 1, externalKey: "PROJ-7" },
@@ -272,7 +279,7 @@ describe("resolveLinkedIssues", () => {
         where: {
           isDeleted: false,
           issues: { some: { id: { in: [1, 2] } } },
-          testRunCase: { isDeleted: false, repositoryCase: liveCase },
+          testRunCase: liveRunCase,
         },
         select: {
           testRunCase: { select: { repositoryCaseId: true } },
@@ -285,7 +292,7 @@ describe("resolveLinkedIssues", () => {
           issues: { some: { id: { in: [1, 2] } } },
           testRunResult: {
             isDeleted: false,
-            testRunCase: { isDeleted: false, repositoryCase: liveCase },
+            testRunCase: liveRunCase,
           },
         },
         select: {

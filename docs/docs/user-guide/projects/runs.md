@@ -46,7 +46,7 @@ If a CI job is aborted or its agent is lost, the run it created never receives i
 
 ### Recent Manual Results
 
-A donut chart summarizing manual test results recorded in the seven days leading up to the most recent result, grouped by status, with the overall success rate.
+A donut chart summarizing manual test results recorded in the seven days leading up to the most recent result, grouped by status, with the overall success rate. Deleted results and the results of deleted test runs are left out.
 
 ### Recent Automated Results
 

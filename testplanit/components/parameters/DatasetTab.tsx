@@ -304,7 +304,13 @@ export function DatasetTab({
   const { data: runHistoryCount } = useClientQueries(
     schema
   ).testRunCases.useCount(
-    { where: { repositoryCaseId: caseId } },
+    {
+      where: {
+        repositoryCaseId: caseId,
+        isDeleted: false,
+        testRun: { isDeleted: false },
+      },
+    },
     { enabled: !isShared }
   );
   const caseHasRunHistory = !isShared && (runHistoryCount ?? 0) > 0;
@@ -314,7 +320,11 @@ export function DatasetTab({
   ).testRunCaseIteration.useFindMany(
     {
       where: {
-        testRunCase: { repositoryCaseId: caseId },
+        testRunCase: {
+          repositoryCaseId: caseId,
+          isDeleted: false,
+          testRun: { isDeleted: false },
+        },
         isDeleted: false,
         statusId: { not: null },
       },
@@ -344,7 +354,11 @@ export function DatasetTab({
   ).testRunCaseDataSetSnapshot.useFindMany(
     {
       where: {
-        testRunCase: { repositoryCaseId: caseId },
+        testRunCase: {
+          repositoryCaseId: caseId,
+          isDeleted: false,
+          testRun: { isDeleted: false },
+        },
         sourceVersionId: null,
       },
       select: { testRunCaseId: true, rowsJson: true },

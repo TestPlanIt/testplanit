@@ -737,7 +737,7 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     {
       where: {
         isDeleted: false,
-        testRun: { projectId: numericProjectId ?? undefined },
+        testRun: { projectId: numericProjectId ?? undefined, isDeleted: false },
         status: {
           systemName: { not: "untested" },
         },
@@ -767,7 +767,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
       {
         where: {
           isDeleted: false,
-          testRun: { projectId: numericProjectId ?? undefined },
+          testRun: {
+            projectId: numericProjectId ?? undefined,
+            isDeleted: false,
+          },
           status: {
             systemName: { not: "untested" },
           },
@@ -879,7 +882,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     {
       where: {
         testSuite: {
-          testRun: { projectId: numericProjectId ?? undefined },
+          testRun: {
+            projectId: numericProjectId ?? undefined,
+            isDeleted: false,
+          },
         },
       },
       orderBy: { executedAt: "desc" },
@@ -910,7 +916,10 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
       {
         where: {
           testSuite: {
-            testRun: { projectId: numericProjectId ?? undefined },
+            testRun: {
+              projectId: numericProjectId ?? undefined,
+              isDeleted: false,
+            },
           },
           executedAt: { gte: sevenDaysBeforeLatestAutomated },
         },
