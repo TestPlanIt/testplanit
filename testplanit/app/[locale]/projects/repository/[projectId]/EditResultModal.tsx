@@ -7,6 +7,7 @@ import {
 import { useStepLayout } from "~/hooks/useStepLayout";
 import { cn } from "~/utils";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
+import { FieldOptionSelect } from "@/components/FieldOptionSelect";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import {
   type AttachmentChanges,
@@ -565,6 +566,8 @@ export function EditResultModal({
                     id: true,
                     name: true,
                     order: true,
+                    icon: { select: { name: true } },
+                    iconColor: { select: { value: true } },
                   },
                 },
               },
@@ -702,6 +705,16 @@ export function EditResultModal({
                 } catch {
                   acc[field.fieldId] = emptyEditorContent;
                 }
+              } else if (
+                fieldType === "Number" &&
+                typeof field.value === "string"
+              ) {
+                // Stored as text; the form validates a number.
+                const parsed = Number(field.value);
+                acc[field.fieldId] =
+                  field.value.trim() !== "" && Number.isFinite(parsed)
+                    ? parsed
+                    : null;
               } else {
                 acc[field.fieldId] = field.value;
               }
@@ -1434,7 +1447,7 @@ export function EditResultModal({
             key={fieldId}
             control={form.control}
             name={fieldId}
-            render={({ field: _formField }) => (
+            render={({ field: formField }) => (
               <FormItem>
                 <FormLabel className="flex items-center gap-1">
                   {displayName}
@@ -1456,24 +1469,14 @@ export function EditResultModal({
                   <p className="text-sm text-muted-foreground">{hint}</p>
                 )}
                 <FormControl>
-                  <Select
-                    onValueChange={(val: string) =>
-                      field.onChange(val ? Number(val) : undefined)
-                    }
-                    value={(field.value as any)?.toString() || ""}
+                  <FieldOptionSelect
+                    options={fieldOptions}
+                    storeAs="name"
+                    value={formField.value as string | null}
+                    onValueChange={formField.onChange}
                     disabled={isDisabled}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder={`Select ${displayName}`} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {fieldOptions.map((option: any) => (
-                        <SelectItem key={option.id} value={option.name}>
-                          {option.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    data-testid={`result-field-select-${fieldId}`}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

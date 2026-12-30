@@ -3,6 +3,7 @@ import type { JsonValue } from "@zenstackhq/orm";
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
+import { FieldOptionSelect } from "@/components/FieldOptionSelect";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { SimpleUnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -284,6 +285,8 @@ export function SessionResultForm({
                     id: true,
                     name: true,
                     order: true,
+                    icon: { select: { name: true } },
+                    iconColor: { select: { value: true } },
                   },
                 },
               },
@@ -703,7 +706,7 @@ export function SessionResultForm({
     const displayName = field.resultField.displayName;
     const hint = field.resultField.hint;
     const isRequired = field.resultField.isRequired;
-    const _fieldOptions =
+    const fieldOptions =
       field.resultField.fieldOptions?.map(
         (option: any) => option.fieldOption
       ) || [];
@@ -808,38 +811,14 @@ export function SessionResultForm({
                   <p className="text-sm text-muted-foreground">{hint}</p>
                 )}
                 <FormControl>
-                  <Select
+                  <FieldOptionSelect
+                    options={fieldOptions}
+                    storeAs="name"
+                    value={formField.value as string | null}
                     onValueChange={formField.onChange}
-                    value={(formField.value as string) ?? ""}
                     disabled={isFieldDisabled}
-                  >
-                    <SelectTrigger className="w-full truncate">
-                      <SelectValue
-                        className="w-[85%] truncate"
-                        placeholder={tCommon("placeholders.selectStatus")}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statuses?.map((status) => (
-                        <SelectItem
-                          key={status.id}
-                          value={status.id.toString()}
-                          className="truncate"
-                        >
-                          <div className="flex w-full items-center truncate">
-                            <div
-                              className="me-2 h-3 w-3 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor:
-                                  status.color?.value || "#B1B2B3",
-                              }}
-                            ></div>
-                            <span className="truncate">{status.name}</span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    data-testid={`result-field-select-${fieldId}`}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
