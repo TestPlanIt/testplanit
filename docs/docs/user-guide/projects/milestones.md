@@ -244,7 +244,7 @@ Product Launch (Root)
 * Confirmation required before deletion — the dialog states how many child and descendant milestones will be deleted along with the parent
 * Consider orphaning children by moving them first
 
-**Test runs and sessions of a deleted milestone** are not deleted. The active ones are listed under **No Milestone** on the Test Runs and Sessions pages, and return to the milestone's group if the milestone is restored from the [Trash](../trash.md). Elsewhere, a run or session shows its deleted milestone struck through and without a link.
+**Test runs and sessions of a deleted milestone** are not deleted. The active ones are listed under **No Milestone** on the Test Runs and Sessions pages, and return to the milestone's group if the milestone is restored from the [Trash](../trash.md). Elsewhere, including report tables, a run or session shows its deleted milestone struck through and without a link. When you edit such a run or session, the milestone field shows the deleted milestone struck through until you choose another milestone or **None**.
 
 **Best Practice:**
 Before deleting a parent, review child milestones and either:

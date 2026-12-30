@@ -253,19 +253,21 @@ export function AlertSubjectDisplay({
         />
       );
     }
-    case AlertSubjectType.SESSION:
+    case AlertSubjectType.SESSION: {
+      const isDeleted = meta.sessions.get(subjectId)?.isDeleted;
+      const sessionName = (
+        <SessionNameDisplay
+          session={{ id: subjectId, name: subjectName, isDeleted }}
+          className="truncate"
+        />
+      );
+      if (isDeleted) return sessionName;
       return (
         <Link href={href} className="text-primary hover:underline">
-          <SessionNameDisplay
-            session={{
-              id: subjectId,
-              name: subjectName,
-              isDeleted: meta.sessions.get(subjectId)?.isDeleted,
-            }}
-            className="truncate"
-          />
+          {sessionName}
         </Link>
       );
+    }
     case AlertSubjectType.PROJECT:
       return (
         <div className="flex items-start gap-1.5">

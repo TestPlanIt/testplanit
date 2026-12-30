@@ -1,6 +1,7 @@
-// Live-DB proof that the results of a deleted test run, and of a deleted
-// session, are frozen until the run or session is restored: nobody can add,
-// change or delete one through the model API, system administrators included.
+// Live-DB proof that a deleted test run and a deleted session are frozen until
+// restored: nobody can add, change or delete their results, the field values
+// and files of those results, the run's cases, its imported results or its own
+// files through the model API, system administrators included.
 //
 // Each write goes through the policy client as a system administrator, the
 // user the other rules deny least, and the outcome is read back with the raw
@@ -33,11 +34,20 @@ interface RunFixture {
   runCaseId: number;
   resultId: number;
   stepResultId: number;
+  suiteId: number;
+  junitResultId: number;
+  fieldValueId: number;
+  runAttachmentId: number;
+  resultAttachmentId: number;
+  junitAttachmentId: number;
 }
 
 interface SessionFixture {
   sessionId: number;
   resultId: number;
+  fieldValueId: number;
+  sessionAttachmentId: number;
+  resultAttachmentId: number;
 }
 
 describeIntegration(
@@ -46,8 +56,12 @@ describeIntegration(
     let adminDb: PolicyDb;
     let adminId: string;
     let projectId: number;
+    let caseId: number;
+    let otherCaseId: number;
     let stepId: number;
     let statusId: number;
+    let fieldId: number;
+    let createdFieldId: number | null = null;
     let liveRun: RunFixture;
     let deletedRun: RunFixture;
     let liveSession: SessionFixture;
@@ -136,9 +150,53 @@ describeIntegration(
           creatorId: adminId,
         },
       });
+      caseId = testCase.id;
+      otherCaseId = (
+        await raw.repositoryCases.create({
+          data: {
+            projectId,
+            repositoryId: repository.id,
+            folderId: folder.id,
+            templateId: template.id,
+            stateId: caseState.id,
+            name: `${TAG}-other-case`,
+            creatorId: adminId,
+          },
+        })
+      ).id;
       stepId = (
         await raw.steps.create({ data: { testCaseId: testCase.id, order: 0 } })
       ).id;
+
+      const existingField = await raw.resultFields.findFirst({
+        where: { isDeleted: false },
+      });
+      if (existingField) {
+        fieldId = existingField.id;
+      } else {
+        const fieldType = await raw.caseFieldTypes.findFirstOrThrow();
+        const field = await raw.resultFields.create({
+          data: {
+            displayName: `${TAG} score`,
+            systemName: `${TAG.replace(/-/g, "_")}_score`,
+            typeId: fieldType.id,
+          },
+        });
+        fieldId = field.id;
+        createdFieldId = field.id;
+      }
+
+      const attach = (label: string, owner: Record<string, number>) =>
+        raw.attachments.create({
+          data: {
+            url: `https://files.example.invalid/${TAG}/${label}`,
+            name: "evidence.json",
+            mimeType: "application/json",
+            size: BigInt(12),
+            createdById: adminId,
+            ...owner,
+          },
+        });
 
       const makeRun = async (label: string): Promise<RunFixture> => {
         const run = await raw.testRuns.create({
@@ -163,11 +221,40 @@ describeIntegration(
         const stepResult = await raw.testRunStepResults.create({
           data: { testRunResultId: result.id, stepId, statusId },
         });
+        const suite = await raw.jUnitTestSuite.create({
+          data: {
+            name: `${TAG}-${label}-suite`,
+            testRunId: run.id,
+            createdById: adminId,
+          },
+        });
+        const junitResult = await raw.jUnitTestResult.create({
+          data: {
+            type: "FAILURE",
+            message: "original",
+            repositoryCaseId: testCase.id,
+            testSuiteId: suite.id,
+            createdById: adminId,
+          },
+        });
+        const fieldValue = await raw.resultFieldValues.create({
+          data: { fieldId, testRunResultsId: result.id, value: "0.91" },
+        });
         return {
           runId: run.id,
           runCaseId: runCase.id,
           resultId: result.id,
           stepResultId: stepResult.id,
+          suiteId: suite.id,
+          junitResultId: junitResult.id,
+          fieldValueId: fieldValue.id,
+          runAttachmentId: (await attach(label, { testRunsId: run.id })).id,
+          resultAttachmentId: (
+            await attach(label, { testRunResultsId: result.id })
+          ).id,
+          junitAttachmentId: (
+            await attach(label, { junitTestResultId: junitResult.id })
+          ).id,
         };
       };
       const makeSession = async (label: string): Promise<SessionFixture> => {
@@ -183,7 +270,19 @@ describeIntegration(
         const result = await raw.sessionResults.create({
           data: { sessionId: session.id, statusId, createdById: adminId },
         });
-        return { sessionId: session.id, resultId: result.id };
+        const fieldValue = await raw.resultFieldValues.create({
+          data: { fieldId, sessionResultsId: result.id, value: "0.91" },
+        });
+        return {
+          sessionId: session.id,
+          resultId: result.id,
+          fieldValueId: fieldValue.id,
+          sessionAttachmentId: (await attach(label, { sessionId: session.id }))
+            .id,
+          resultAttachmentId: (
+            await attach(label, { sessionResultsId: result.id })
+          ).id,
+        };
       };
 
       liveRun = await makeRun("live");
@@ -203,6 +302,9 @@ describeIntegration(
     afterAll(async () => {
       if (projectId)
         await raw.projects.deleteMany({ where: { id: projectId } });
+      if (createdFieldId !== null) {
+        await raw.resultFields.deleteMany({ where: { id: createdFieldId } });
+      }
       if (adminId) await raw.user.deleteMany({ where: { id: adminId } });
       await raw.$disconnect();
     });
@@ -213,6 +315,25 @@ describeIntegration(
       statusId,
       executedById: adminId,
     });
+
+    const newAttachment = (owner: Record<string, unknown>) => ({
+      url: `https://files.example.invalid/${TAG}/late`,
+      name: "late.pdf",
+      mimeType: "application/pdf",
+      size: BigInt(20),
+      createdBy: { connect: { id: adminId } },
+      ...owner,
+    });
+
+    const attachment = (id: number) =>
+      raw.attachments.findUnique({ where: { id } });
+
+    /** Every write below must be refused and leave the row as it was. */
+    const expectAllRefused = async (writes: Array<() => Promise<unknown>>) => {
+      for (const write of writes) {
+        expect(await refused(write)).not.toBeNull();
+      }
+    };
 
     describe("on a live run and session, an administrator", () => {
       it("can change, add and delete a result and a step result", async () => {
@@ -240,6 +361,100 @@ describeIntegration(
         expect(
           await raw.testRunResults.findUnique({ where: { id: added.id } })
         ).toBeNull();
+      });
+
+      it("can change, add and remove a run case", async () => {
+        await adminDb.testRunCases.update({
+          where: { id: liveRun.runCaseId },
+          data: { order: 3 },
+        });
+        const added = await adminDb.testRunCases.create({
+          data: {
+            testRunId: liveRun.runId,
+            repositoryCaseId: otherCaseId,
+            order: 1,
+          },
+        });
+        await adminDb.testRunCases.delete({ where: { id: added.id } });
+
+        expect(
+          (
+            await raw.testRunCases.findUniqueOrThrow({
+              where: { id: liveRun.runCaseId },
+            })
+          ).order
+        ).toBe(3);
+        expect(
+          await raw.testRunCases.findUnique({ where: { id: added.id } })
+        ).toBeNull();
+      });
+
+      it("can change an imported result, a suite and a field value", async () => {
+        await adminDb.jUnitTestResult.update({
+          where: { id: liveRun.junitResultId },
+          data: { message: "changed" },
+        });
+        await adminDb.jUnitTestSuite.update({
+          where: { id: liveRun.suiteId },
+          data: { name: `${TAG}-live-suite-renamed` },
+        });
+        await adminDb.resultFieldValues.update({
+          where: { id: liveRun.fieldValueId },
+          data: { value: "0.42" },
+        });
+        await adminDb.resultFieldValues.update({
+          where: { id: liveSession.fieldValueId },
+          data: { value: "0.42" },
+        });
+
+        expect(
+          (
+            await raw.jUnitTestResult.findUniqueOrThrow({
+              where: { id: liveRun.junitResultId },
+            })
+          ).message
+        ).toBe("changed");
+        expect(
+          (
+            await raw.resultFieldValues.findUniqueOrThrow({
+              where: { id: liveRun.fieldValueId },
+            })
+          ).value
+        ).toBe("0.42");
+        expect(
+          (
+            await raw.resultFieldValues.findUniqueOrThrow({
+              where: { id: liveSession.fieldValueId },
+            })
+          ).value
+        ).toBe("0.42");
+      });
+
+      it("can add, rename and remove files of a run, a session and their results", async () => {
+        const added = await adminDb.attachments.create({
+          data: newAttachment({
+            testRuns: { connect: { id: liveRun.runId } },
+          }),
+        });
+        const ids = [
+          liveRun.runAttachmentId,
+          liveRun.resultAttachmentId,
+          liveRun.junitAttachmentId,
+          liveSession.sessionAttachmentId,
+          liveSession.resultAttachmentId,
+        ];
+        for (const id of ids) {
+          await adminDb.attachments.update({
+            where: { id },
+            data: { name: "renamed.json" },
+          });
+        }
+        await adminDb.attachments.delete({ where: { id: added.id } });
+
+        for (const id of ids) {
+          expect((await attachment(id))?.name).toBe("renamed.json");
+        }
+        expect(await attachment(added.id)).toBeNull();
       });
 
       it("can change, add and delete a session result", async () => {
@@ -360,6 +575,181 @@ describeIntegration(
         expect(stepResults[0].elapsed).toBeNull();
       });
 
+      it("cannot change, add or remove a run case", async () => {
+        await expectAllRefused([
+          () =>
+            adminDb.testRunCases.update({
+              where: { id: deletedRun.runCaseId },
+              data: { order: 3 },
+            }),
+          () =>
+            adminDb.testRunCases.update({
+              where: { id: deletedRun.runCaseId },
+              data: { isDeleted: true },
+            }),
+          () =>
+            adminDb.testRunCases.create({
+              data: {
+                testRunId: deletedRun.runId,
+                repositoryCaseId: otherCaseId,
+                order: 1,
+              },
+            }),
+          () =>
+            adminDb.testRunCases.delete({
+              where: { id: deletedRun.runCaseId },
+            }),
+        ]);
+        await refused(() =>
+          adminDb.testRunCases.updateMany({
+            where: { testRunId: deletedRun.runId },
+            data: { order: 3 },
+          })
+        );
+
+        const runCases = await raw.testRunCases.findMany({
+          where: { testRunId: deletedRun.runId },
+        });
+        expect(runCases).toHaveLength(1);
+        expect(runCases[0].order).toBe(0);
+        expect(runCases[0].isDeleted).toBe(false);
+      });
+
+      it("cannot change, add or delete an imported result or its suite", async () => {
+        await expectAllRefused([
+          () =>
+            adminDb.jUnitTestResult.update({
+              where: { id: deletedRun.junitResultId },
+              data: { message: "changed" },
+            }),
+          () =>
+            adminDb.jUnitTestResult.create({
+              data: {
+                type: "PASSED",
+                repositoryCaseId: caseId,
+                testSuiteId: deletedRun.suiteId,
+                createdById: adminId,
+              },
+            }),
+          () =>
+            adminDb.jUnitTestResult.delete({
+              where: { id: deletedRun.junitResultId },
+            }),
+          () =>
+            adminDb.jUnitTestSuite.update({
+              where: { id: deletedRun.suiteId },
+              data: { name: `${TAG}-deleted-suite-renamed` },
+            }),
+          () =>
+            adminDb.jUnitTestSuite.create({
+              data: {
+                name: `${TAG}-late-suite`,
+                testRunId: deletedRun.runId,
+                createdById: adminId,
+              },
+            }),
+          () =>
+            adminDb.jUnitTestSuite.delete({
+              where: { id: deletedRun.suiteId },
+            }),
+        ]);
+
+        const suites = await raw.jUnitTestSuite.findMany({
+          where: { testRunId: deletedRun.runId },
+          include: { results: true },
+        });
+        expect(suites).toHaveLength(1);
+        expect(suites[0].name).toBe(`${TAG}-deleted-suite`);
+        expect(suites[0].results).toHaveLength(1);
+        expect(suites[0].results[0].message).toBe("original");
+      });
+
+      it("cannot change, add or delete a result's field value", async () => {
+        await expectAllRefused([
+          () =>
+            adminDb.resultFieldValues.update({
+              where: { id: deletedRun.fieldValueId },
+              data: { value: "0.42" },
+            }),
+          () =>
+            adminDb.resultFieldValues.create({
+              data: {
+                fieldId,
+                testRunResultsId: deletedRun.resultId,
+                value: "0.5",
+              },
+            }),
+          () =>
+            adminDb.resultFieldValues.delete({
+              where: { id: deletedRun.fieldValueId },
+            }),
+        ]);
+
+        const values = await raw.resultFieldValues.findMany({
+          where: { testRunResultsId: deletedRun.resultId },
+        });
+        expect(values).toHaveLength(1);
+        expect(values[0].value).toBe("0.91");
+      });
+
+      it("cannot add, rename or remove a file of the run or of its results", async () => {
+        const existing = [
+          deletedRun.runAttachmentId,
+          deletedRun.resultAttachmentId,
+          deletedRun.junitAttachmentId,
+        ];
+        await expectAllRefused([
+          ...existing.flatMap((id) => [
+            () =>
+              adminDb.attachments.update({
+                where: { id },
+                data: { name: "renamed.json" },
+              }),
+            () =>
+              adminDb.attachments.update({
+                where: { id },
+                data: { isDeleted: true },
+              }),
+            () => adminDb.attachments.delete({ where: { id } }),
+          ]),
+          () =>
+            adminDb.attachments.create({
+              data: newAttachment({
+                testRuns: { connect: { id: deletedRun.runId } },
+              }),
+            }),
+          () =>
+            adminDb.attachments.create({
+              data: newAttachment({
+                testRunResults: { connect: { id: deletedRun.resultId } },
+              }),
+            }),
+          () =>
+            adminDb.attachments.create({
+              data: newAttachment({
+                junitTestResult: { connect: { id: deletedRun.junitResultId } },
+              }),
+            }),
+        ]);
+
+        for (const id of existing) {
+          const row = await attachment(id);
+          expect(row?.name).toBe("evidence.json");
+          expect(row?.isDeleted).toBe(false);
+        }
+        expect(
+          await raw.attachments.count({
+            where: {
+              OR: [
+                { testRunsId: deletedRun.runId },
+                { testRunResultsId: deletedRun.resultId },
+                { junitTestResultId: deletedRun.junitResultId },
+              ],
+            },
+          })
+        ).toBe(3);
+      });
+
       it("can change a result again once the run is restored", async () => {
         await raw.testRuns.update({
           where: { id: deletedRun.runId },
@@ -421,6 +811,77 @@ describeIntegration(
         });
         expect(results).toHaveLength(1);
         expect(results[0].elapsed).toBeNull();
+      });
+
+      it("cannot change, add or delete a session result's field value", async () => {
+        await expectAllRefused([
+          () =>
+            adminDb.resultFieldValues.update({
+              where: { id: deletedSession.fieldValueId },
+              data: { value: "0.42" },
+            }),
+          () =>
+            adminDb.resultFieldValues.create({
+              data: {
+                fieldId,
+                sessionResultsId: deletedSession.resultId,
+                value: "0.5",
+              },
+            }),
+          () =>
+            adminDb.resultFieldValues.delete({
+              where: { id: deletedSession.fieldValueId },
+            }),
+        ]);
+
+        const values = await raw.resultFieldValues.findMany({
+          where: { sessionResultsId: deletedSession.resultId },
+        });
+        expect(values).toHaveLength(1);
+        expect(values[0].value).toBe("0.91");
+      });
+
+      it("cannot add, rename or remove a file of the session or of its results", async () => {
+        const existing = [
+          deletedSession.sessionAttachmentId,
+          deletedSession.resultAttachmentId,
+        ];
+        await expectAllRefused([
+          ...existing.flatMap((id) => [
+            () =>
+              adminDb.attachments.update({
+                where: { id },
+                data: { name: "renamed.json" },
+              }),
+            () => adminDb.attachments.delete({ where: { id } }),
+          ]),
+          () =>
+            adminDb.attachments.create({
+              data: newAttachment({
+                session: { connect: { id: deletedSession.sessionId } },
+              }),
+            }),
+          () =>
+            adminDb.attachments.create({
+              data: newAttachment({
+                sessionResults: { connect: { id: deletedSession.resultId } },
+              }),
+            }),
+        ]);
+
+        for (const id of existing) {
+          expect((await attachment(id))?.name).toBe("evidence.json");
+        }
+        expect(
+          await raw.attachments.count({
+            where: {
+              OR: [
+                { sessionId: deletedSession.sessionId },
+                { sessionResultsId: deletedSession.resultId },
+              ],
+            },
+          })
+        ).toBe(2);
       });
     });
   }

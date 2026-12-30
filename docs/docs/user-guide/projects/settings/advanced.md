@@ -80,7 +80,7 @@ What may go into a test run and how runs are kept tidy.
 
 ### Exclude draft cases from test runs
 
-When enabled, test cases in a _Not Started_ workflow state are hidden from the **Add Cases** picker and can't be added to a run. If an existing case is reverted to _Not Started_ (for example by a Review & Approval rejection), it's removed from any open run — unless it already has a recorded result, in which case it stays in the run but becomes read-only.
+When enabled, test cases in a _Not Started_ workflow state are hidden from the **Add Cases** picker and can't be added to a run. If an existing case is reverted to _Not Started_ (for example by a Review & Approval rejection), it's removed from any open run — unless it already has a recorded result, in which case it stays in the run but becomes read-only. A run in the Trash is not changed.
 
 ### Lock Test Run composition when execution starts {#lock-run-composition-when-execution-starts}
 

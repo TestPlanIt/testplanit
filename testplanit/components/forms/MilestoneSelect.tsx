@@ -1,6 +1,7 @@
 import DynamicIcon from "@/components/DynamicIcon";
 import { MilestoneSourceBadge } from "@/components/MilestoneSourceBadge";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
+import { Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import React from "react";
 import { IconName } from "~/types/globals";
@@ -60,6 +61,8 @@ export interface MilestoneSelectOption {
   /** Nesting depth while browsing the tree; absent/0 for search results and
    *  the trigger's selected-value rendering. */
   level?: number;
+  /** Set on the selected value only: a deleted milestone is never an option. */
+  isDeleted?: boolean;
 }
 
 export interface MilestoneSelectProps {
@@ -69,6 +72,12 @@ export interface MilestoneSelectProps {
   isLoading?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  /**
+   * The record's current milestone when it is deleted. A deleted milestone is
+   * not among `milestones`, so the trigger shows it struck through while
+   * `value` still points at it.
+   */
+  deletedSelection?: { id: number; name: string } | null;
 }
 
 /**
@@ -118,13 +127,25 @@ export const MilestoneOptionContent = ({
         : undefined
     }
   >
-    {milestone.milestoneType?.icon?.name && (
-      <DynamicIcon
-        className="h-4 w-4 shrink-0"
-        name={milestone.milestoneType.icon.name as IconName}
-      />
+    {milestone.isDeleted ? (
+      <Trash className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+    ) : (
+      milestone.milestoneType?.icon?.name && (
+        <DynamicIcon
+          className="h-4 w-4 shrink-0"
+          name={milestone.milestoneType.icon.name as IconName}
+        />
+      )
     )}
-    <span className="truncate">{milestone.label}</span>
+    <span
+      className={
+        milestone.isDeleted
+          ? "truncate text-muted-foreground/50 line-through"
+          : "truncate"
+      }
+    >
+      {milestone.label}
+    </span>
     <MilestoneSourceBadge
       milestone={{
         id: Number(milestone.value),
@@ -156,6 +177,7 @@ export const MilestoneSelect: React.FC<MilestoneSelectProps> = ({
   isLoading = false,
   placeholder: _placeholder = "Select Milestone",
   disabled = false,
+  deletedSelection = null,
 }) => {
   const tCommon = useTranslations("common");
 
@@ -177,9 +199,20 @@ export const MilestoneSelect: React.FC<MilestoneSelectProps> = ({
 
   const selectedValue =
     value !== null && value !== undefined ? value.toString() : null;
+  const deletedOption: MilestoneSelectOption | null =
+    deletedSelection && deletedSelection.id.toString() === selectedValue
+      ? {
+          value: selectedValue,
+          label: deletedSelection.name,
+          parentId: null,
+          isDeleted: true,
+        }
+      : null;
   const selected = selectedValue
-    ? (milestones.find((m) => m.value === selectedValue) ?? null)
+    ? (milestones.find((m) => m.value === selectedValue) ?? deletedOption)
     : null;
+  const hasNothingToPick =
+    (!milestones || milestones.length === 0) && !deletedOption;
 
   return (
     <AsyncCombobox<MilestoneSelectOption>
@@ -190,7 +223,7 @@ export const MilestoneSelect: React.FC<MilestoneSelectProps> = ({
       getOptionValue={(option) => option.value}
       placeholder={tCommon("placeholders.selectMilestone")}
       ariaLabel={tCommon("fields.milestone")}
-      disabled={disabled || isLoading || !milestones || milestones.length === 0}
+      disabled={disabled || isLoading || hasNothingToPick}
       className="w-full justify-between bg-transparent font-normal hover:bg-muted"
       showUnassigned
       unassignedLabel={tCommon("access.none")}

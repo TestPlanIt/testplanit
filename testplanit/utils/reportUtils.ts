@@ -816,6 +816,7 @@ export function createTestExecutionDimensionRegistry(
           select: {
             id: true,
             name: true,
+            isDeleted: true,
             milestoneType: {
               select: {
                 icon: {
@@ -838,6 +839,7 @@ export function createTestExecutionDimensionRegistry(
               select: {
                 id: true,
                 name: true,
+                isDeleted: true,
                 milestoneType: {
                   select: {
                     icon: {
@@ -855,6 +857,7 @@ export function createTestExecutionDimensionRegistry(
       display: (val: any) => ({
         name: val.name,
         id: val.id,
+        isDeleted: val.isDeleted ?? false,
         milestoneType: val.milestoneType,
       }),
     },

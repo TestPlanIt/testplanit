@@ -566,6 +566,11 @@ function SessionFormControls({
                       field.onChange(val === "0" ? null : Number(val))
                     }
                     milestones={transformMilestones(milestones)}
+                    deletedSelection={
+                      testSession?.milestone?.isDeleted
+                        ? testSession.milestone
+                        : null
+                    }
                   />
                 ) : testSession?.milestone?.isDeleted ? (
                   <MilestoneNameDisplay milestone={testSession.milestone} />

@@ -265,7 +265,7 @@ describe("softDeleteUnexecutedRunCasesForDraftRevert", () => {
       where: {
         repositoryCaseId: 100,
         isDeleted: false,
-        testRun: { isCompleted: false },
+        testRun: { isCompleted: false, isDeleted: false },
         results: { none: {} },
       },
       data: { isDeleted: true },
@@ -292,7 +292,10 @@ describe("softDeleteUnexecutedRunCasesForDraftRevert", () => {
     // before it can corrupt a recorded result.
     const args = tx.testRunCases.updateMany.mock.calls[0][0];
     expect(args.where.results).toEqual({ none: {} });
-    expect(args.where.testRun).toEqual({ isCompleted: false });
+    expect(args.where.testRun).toEqual({
+      isCompleted: false,
+      isDeleted: false,
+    });
   });
 
   it("returns 0 when updateMany matched no rows (case had no open-run trcs)", async () => {

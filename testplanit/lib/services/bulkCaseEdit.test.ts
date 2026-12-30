@@ -498,7 +498,7 @@ describe("applyBulkCaseEdit", () => {
         where: {
           repositoryCaseId: { in: [1, 3] },
           isDeleted: false,
-          testRun: { isCompleted: false },
+          testRun: { isCompleted: false, isDeleted: false },
           results: { none: {} },
         },
         data: { isDeleted: true },

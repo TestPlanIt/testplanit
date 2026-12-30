@@ -876,7 +876,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
                       where: {
                         repositoryCaseId: row.id,
                         isDeleted: false,
-                        testRun: { isCompleted: false },
+                        testRun: { isCompleted: false, isDeleted: false },
                         results: { none: {} },
                       },
                       select: { testRunId: true },
@@ -885,7 +885,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
                       where: {
                         repositoryCaseId: row.id,
                         isDeleted: false,
-                        testRun: { isCompleted: false },
+                        testRun: { isCompleted: false, isDeleted: false },
                         results: { none: {} },
                       },
                       data: { isDeleted: true },

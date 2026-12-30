@@ -403,6 +403,9 @@ function TestRunFormControls({
                     }
                     milestones={milestones}
                     disabled={!canAddEdit}
+                    deletedSelection={
+                      testRun?.milestone?.isDeleted ? testRun.milestone : null
+                    }
                   />
                 ) : testRun?.milestone?.isDeleted ? (
                   <MilestoneNameDisplay milestone={testRun.milestone} />
