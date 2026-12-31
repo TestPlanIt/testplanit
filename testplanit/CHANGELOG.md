@@ -1,3 +1,9 @@
+## [1.3.4](https://github.com/TestPlanIt/testplanit/compare/v1.3.3...v1.3.4) (2026-12-31)
+
+### Enhancements
+
+* **runs:** update a parameterized case in a run to its current parameters and rows ([#938](https://github.com/TestPlanIt/testplanit/issues/938)) ([a605550](https://github.com/TestPlanIt/testplanit/commit/a6055504284bcdb981aa8de322d26871d9767bea)), closes [#920](https://github.com/TestPlanIt/testplanit/issues/920)
+
 ## [1.3.3](https://github.com/TestPlanIt/testplanit/compare/v1.3.2...v1.3.3) (2026-12-30)
 
 ### Bug Fixes
