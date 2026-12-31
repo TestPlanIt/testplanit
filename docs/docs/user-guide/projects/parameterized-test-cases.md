@@ -167,6 +167,14 @@ If a case had no rows when it was added to the run, add the rows to its dataset,
 
 Results are recorded on the iterations. A result for the case as a whole is refused when the case has iterations.
 
+### Cases changed after they were added to a run
+
+A run keeps the parameters and dataset rows a case had when it was added to the run. When they are changed on the test case afterwards, the case is marked with a warning icon in the run's case table, and its panel in the run shows a notice that lists what changed: the names of the parameters that were added, removed or changed, and the number of rows before and now. This covers a parameter that was added, removed or changed, rows that were added or removed, an edited value or label, and a newer version of a shared dataset the case follows. Cases of a completed run are not marked.
+
+**Update to latest** in the notice replaces the case's iterations in this run with the test case's current parameters and rows. Values that were [overridden](#overriding-values) in the run are discarded. It takes **Add/Edit** on **Test Runs**.
+
+The update is offered while nothing is recorded on the case in this run: no result, no iteration marked with a status, and no result reported by a [CI import](#ci-imports). Reset the recorded results to update a case that has any. It is not offered while the run's [composition is locked](./run-details.md#composition-lock); unlock the cases first.
+
 ### The iteration drill-down
 
 Click a parameterized case row in the run to open the iteration drill-down. The drill-down shows:

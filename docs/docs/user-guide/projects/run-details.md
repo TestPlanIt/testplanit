@@ -142,7 +142,7 @@ Composition locking freezes **which cases are in a run** so a cycle can start ag
 
 When a run is locked:
 
-- **Frozen**: adding cases (including from the repository **Add to Test Run** action), removing cases, and reordering them. In the run's case table the drag handles disappear, and Edit mode shows the cases read-only.
+- **Frozen**: adding cases (including from the repository **Add to Test Run** action), removing cases, and reordering them. In the run's case table the drag handles disappear, and Edit mode shows the cases read-only. A parameterized case also keeps its iterations: [**Update to latest**](./parameterized-test-cases.md#cases-changed-after-they-were-added-to-a-run) is not offered.
 - **Still works**: recording results, assigning testers, editing run metadata (name, state, configuration, milestone, tags, attachments), and adding comments.
 
 A locked run is marked with a **lock icon** next to its name — on the run page and in the [Test Runs](./runs.md) list — and the cases section shows a banner explaining that the composition is frozen.

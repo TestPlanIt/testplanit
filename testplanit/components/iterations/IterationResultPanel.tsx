@@ -171,6 +171,8 @@ export function IterationResultPanel({
   });
 
   const successStatus = statuses?.find((s) => s.isSuccess === true);
+  // Both halves of the Pass & Next button: its menu is not offered alone.
+  const quickResultDisabled = isDisabled || isSubmitting || !successStatus;
 
   // A submit-result write touches several models whose rollups are read by
   // different queries on different surfaces (run page, repository,
@@ -294,7 +296,7 @@ export function IterationResultPanel({
               type="button"
               variant="default"
               size="sm"
-              disabled={isDisabled || isSubmitting || !successStatus}
+              disabled={quickResultDisabled}
               onClick={() =>
                 successStatus && submitWithStatus(successStatus.id, true)
               }
@@ -310,7 +312,7 @@ export function IterationResultPanel({
                   type="button"
                   variant="default"
                   size="sm"
-                  disabled={isDisabled || isSubmitting}
+                  disabled={quickResultDisabled}
                   className="rounded-s-none px-1.5"
                   data-testid="iteration-status-dropdown-trigger"
                   aria-label={t("iterationOtherStatuses")}

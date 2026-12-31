@@ -311,6 +311,96 @@ test.describe("Parameters - iterations in runs @parameters", () => {
     expect((await runCaseOf(runId, caseId)).totalIterations).toBe(3);
   });
 
+  test("a case changed after the run copied it can be updated until it has a result", async ({
+    api,
+    page,
+  }) => {
+    const project = await seedProject(api);
+    const { caseId, dataSetId } = await seedCase(
+      api,
+      project,
+      "Case",
+      [{ name: "user" }],
+      [{ user: "a" }, { user: "b" }]
+    );
+    const untouched = await seedCase(
+      api,
+      project,
+      "Untouched",
+      [{ name: "user" }],
+      [{ user: "x" }]
+    );
+    const runId = await runWith(api, page, project.projectId, [
+      caseId,
+      untouched.caseId,
+    ]);
+    const open = () =>
+      page.goto(
+        `/en-US/projects/runs/${project.projectId}/${runId}?selectedCase=${caseId}`
+      );
+    const notice = page.getByTestId("outdated-iterations-notice");
+
+    await open();
+    await expect(page.getByTestId("iteration-header")).toContainText(
+      "Iteration 1 of 2"
+    );
+    await expect(notice).toHaveCount(0);
+
+    // The test case gets a parameter and a row after the run took its copy.
+    await db.testCaseParameter.create({
+      data: {
+        testCaseId: caseId,
+        name: "locale",
+        type: "STRING",
+        defaultValue: "en",
+        order: 1,
+      },
+    });
+    await addRows(dataSetId, [{ user: "c", locale: "fr" }], 2);
+
+    await open();
+    await expect(notice).toContainText("Parameters added: locale");
+    await expect(notice).toContainText("Dataset rows: 2 → 3");
+    // Only the changed case is marked in the run's case table.
+    await expect(page.getByTestId("outdated-iterations-icon")).toHaveCount(1);
+
+    // With a result on the case, the update is not offered and is refused.
+    const [first] = await iterationsOf(runId, caseId);
+    await record(page, runId, caseId, first.id);
+    await open();
+    await expect(page.getByTestId("outdated-iterations-blocked")).toBeVisible();
+    await expect(page.getByTestId("outdated-iterations-update")).toHaveCount(0);
+    const runCase = await runCaseOf(runId, caseId);
+    const refused = await page.request.post(
+      `/api/test-runs/${runId}/cases/${runCase.id}/refresh-iterations`
+    );
+    expect(refused.status()).toBe(409);
+    expect((await refused.json()).code).toBe("CASE_HAS_RESULTS");
+    expect(await valuesOf(runId, caseId)).toEqual([
+      { user: "a" },
+      { user: "b" },
+    ]);
+
+    // Once the result is reset, the case takes what its test case has now.
+    const reset = await page.request.post("/api/test-runs/delete-result", {
+      data: { iterationId: first.id },
+    });
+    expect(reset.ok()).toBe(true);
+    await open();
+    await page.getByTestId("outdated-iterations-update").click();
+    await page.getByTestId("outdated-iterations-confirm-update").click();
+    await expect(page.getByTestId("iteration-header")).toContainText(
+      "Iteration 1 of 3"
+    );
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByTestId("outdated-iterations-icon")).toHaveCount(0);
+    expect(await valuesOf(runId, caseId)).toEqual([
+      { user: "a", locale: "en" },
+      { user: "b", locale: "en" },
+      { user: "c", locale: "fr" },
+    ]);
+  });
+
   test("an override sends only what was changed, and not after a result", async ({
     api,
     page,
