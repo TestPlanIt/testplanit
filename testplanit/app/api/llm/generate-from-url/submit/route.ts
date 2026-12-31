@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -43,10 +45,26 @@ async function handlePOST(request: Request) {
       );
     }
 
+    // The wizard has one text for both refusals below.
     if (!(await userHasProjectAccess(session.user, parsed.data.projectId))) {
       return NextResponse.json(
-        { error: "Project not found or access denied" },
+        {
+          error: "Project not found or access denied",
+          errorCode: "project_not_found",
+        },
         { status: 404 }
+      );
+    }
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        parsed.data.projectId,
+        ApplicationArea.TestCaseRepository
+      ))
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden", errorCode: "project_not_found" },
+        { status: 403 }
       );
     }
 

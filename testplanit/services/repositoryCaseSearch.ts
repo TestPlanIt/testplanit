@@ -361,17 +361,48 @@ export async function searchRepositoryCases(
  * @param field - The field to search (name or tags)
  * @param size - Number of suggestions to return
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param projectIds - The projects to take suggestions from; omit for all
  */
 export async function getSearchSuggestions(
   prefix: string,
   field: "name" | "tags" = "name",
   size: number = 10,
-  tenantId?: string
+  tenantId?: string,
+  projectIds?: number[]
 ): Promise<string[]> {
   const client = getElasticsearchClient();
   if (!client || !prefix.trim()) return [];
 
   const indexName = getRepositoryCaseIndexName(tenantId);
+
+  // The completion suggester reads the whole index and takes no filter, so
+  // a caller limited to some projects gets names from a filtered search.
+  if (projectIds !== undefined) {
+    if (field !== "name") return [];
+    try {
+      const response = await client.search({
+        index: indexName,
+        size,
+        _source: ["name"],
+        query: {
+          bool: {
+            must: [{ match_phrase_prefix: { name: prefix } }],
+            filter: [
+              { terms: { projectId: projectIds } },
+              { term: { isDeleted: false } },
+            ],
+          },
+        },
+      });
+      const names = response.hits.hits
+        .map((hit) => (hit._source as { name?: string } | undefined)?.name)
+        .filter((name): name is string => typeof name === "string");
+      return Array.from(new Set(names));
+    } catch (error) {
+      console.error("Error getting search suggestions:", error);
+      return [];
+    }
+  }
 
   try {
     const response = await client.search({

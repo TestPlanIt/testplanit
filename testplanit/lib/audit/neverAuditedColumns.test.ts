@@ -29,6 +29,18 @@ describe("columns that are never audited", () => {
         name: { new: "password", old: null },
       })
     ).toEqual({ name: { new: "password", old: null } });
+    expect(
+      withoutNeverAuditedColumns("User", {
+        pendingEmailToken: { new: "a".repeat(64), old: null },
+        pendingEmail: { new: "new@example.test", old: null },
+      })
+    ).toEqual({ pendingEmail: { new: "new@example.test", old: null } });
+    expect(
+      withoutNeverAuditedColumns("ShareLink", {
+        passwordHash: { new: "$2b$10$hash", old: null },
+        mode: { new: "PASSWORD_PROTECTED", old: "PUBLIC" },
+      })
+    ).toEqual({ mode: { new: "PASSWORD_PROTECTED", old: "PUBLIC" } });
   });
 
   it("leave other tables' columns of the same name alone", () => {

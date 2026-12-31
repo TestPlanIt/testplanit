@@ -478,6 +478,8 @@ Content-Type: application/json
 }
 ```
 
+`key` must be the key that `upload-url` returned. Any other key is refused with `400`: the key must name a file directly in `uploads/imports/testmo/` or, on an instance that sets `INSTANCE_TENANT_ID`, in that tenant's folder under it.
+
 ### Get Import Status
 
 ```http

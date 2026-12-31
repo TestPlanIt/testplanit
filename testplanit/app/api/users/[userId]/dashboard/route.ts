@@ -1,6 +1,9 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { resolveAccessibleProjectIds } from "~/lib/authContext";
+import {
+  resolveAccessibleProjectIds,
+  resolveViewerProjectScope,
+} from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -54,7 +57,9 @@ async function handleGET(
     // them in full, PROJECTADMIN sees them filtered to projects the viewer
     // can read. `scopeProjectIds === null` means unscoped.
     let scopeProjectIds: number[] | null = null;
-    if (session.user.id !== userId) {
+    if (session.user.id === userId) {
+      scopeProjectIds = await resolveViewerProjectScope(userId);
+    } else {
       const viewer = await baseDb.user.findUnique({
         where: { id: session.user.id },
         select: { access: true, roleId: true },

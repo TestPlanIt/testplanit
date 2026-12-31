@@ -1,4 +1,4 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { jobBelongsToCurrentTenant } from "~/lib/queueTenancy";
 import { baseDb } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
@@ -72,30 +72,6 @@ async function checkAdminAuth(
   }
 
   return { userId };
-}
-
-/**
- * Check if job belongs to the current tenant
- * In single-tenant mode, always returns true
- * In multi-tenant mode, checks job.data.tenantId matches current instance
- * @throws Error if in multi-tenant mode but no tenant ID is configured
- */
-function jobBelongsToCurrentTenant(job: any): boolean {
-  const multiTenant = isMultiTenantMode();
-  const currentTenantId = getCurrentTenantId();
-
-  if (!multiTenant) {
-    return true; // Single-tenant mode
-  }
-
-  // In multi-tenant mode, tenant ID must be configured
-  if (!currentTenantId) {
-    throw new Error(
-      "Multi-tenant mode enabled but INSTANCE_TENANT_ID not configured"
-    );
-  }
-
-  return job.data?.tenantId === currentTenantId;
 }
 
 /**

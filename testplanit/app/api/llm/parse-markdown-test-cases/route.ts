@@ -3,9 +3,11 @@ import { LlmManager } from "@/lib/llm/services/llm-manager.service";
 import { PromptResolver } from "@/lib/llm/services/prompt-resolver.service";
 import type { LlmRequest } from "@/lib/llm/types";
 import { baseDb } from "@/lib/db";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveViewerProjectScope } from "~/lib/authContext";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -44,75 +46,41 @@ async function handlePOST(request: NextRequest) {
     }
 
     // Verify user has access to the project and check for active LLM integration
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    const projectAccessWhere = isAdmin
-      ? { id: projectId, isDeleted: false }
-      : {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
+    // A null scope opens every project.
+    const scope = await resolveViewerProjectScope(session.user.id);
+    const project =
+      scope === null || scope.includes(projectId)
+        ? await baseDb.projects.findFirst({
+            where: { id: projectId, isDeleted: false },
+            include: {
+              projectLlmIntegrations: {
+                where: { isActive: true },
+                include: {
+                  llmIntegration: {
+                    include: {
+                      llmProviderConfig: true,
+                    },
+                  },
                 },
               },
             },
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            {
-              defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-            },
-            ...(isProjectAdmin
-              ? [
-                  {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        };
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-      include: {
-        projectLlmIntegrations: {
-          where: { isActive: true },
-          include: {
-            llmIntegration: {
-              include: {
-                llmProviderConfig: true,
-              },
-            },
-          },
-        },
-      },
-    });
+          })
+        : null;
 
     if (!project) {
       return NextResponse.json(
         { error: "Project not found or access denied" },
         { status: 404 }
       );
+    }
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        projectId,
+        ApplicationArea.TestCaseRepository
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const manager = LlmManager.getInstance(baseDb);

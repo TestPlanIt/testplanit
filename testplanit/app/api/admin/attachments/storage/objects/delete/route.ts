@@ -4,6 +4,7 @@ import { orphanDeleteSchema } from "~/lib/services/storageObjects";
 import { deleteOrphanObjects } from "~/lib/services/storageScan";
 import { db } from "~/server/db";
 import { checkAdminAuth } from "../../../../trash/shared";
+import { storageScanRefusal } from "../../shared";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
@@ -13,6 +14,8 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
 const handlePOST = withAuditContext(async (request: NextRequest) => {
   const auth = await checkAdminAuth(request);
   if (auth.error) return auth.error;
+  const refusal = storageScanRefusal();
+  if (refusal) return refusal;
 
   const parsed = orphanDeleteSchema.safeParse(
     await request.json().catch(() => null)

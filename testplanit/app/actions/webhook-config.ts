@@ -877,6 +877,9 @@ export async function deleteInboundWebhook(input: {
   if (!session?.user?.id) {
     return { success: false, error: "Unauthorized" };
   }
+  if (typeof input?.webhookConfigId !== "string") {
+    return { success: false, error: "Not found" };
+  }
   const actorId = session.user.id;
 
   return runWithAuditContext(
@@ -980,6 +983,9 @@ export async function deleteJiraWebhook(
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
   }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
+  }
 
   let projectId: number;
   try {
@@ -1020,6 +1026,9 @@ export async function setWebhookActive(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -1090,6 +1099,9 @@ export async function setWebhookAllowUnsigned(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -1203,6 +1215,9 @@ export async function sendTestWebhook(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { ok: false, statusCode: 401, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { ok: false, statusCode: 404, error: "Not found" };
   }
 
   // Read via raw baseDb (the schema's @@allow('read', ...) clause is
@@ -1574,6 +1589,9 @@ export async function deleteOutboundWebhook(
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
   }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
+  }
 
   return runWithAuditContext(
     {
@@ -1637,6 +1655,9 @@ export async function updateOutboundSubscriptions(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -1718,6 +1739,9 @@ export async function rotateOutboundSecret(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -1819,6 +1843,9 @@ export async function retireOutboundSecretNow(
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
   }
+  if (typeof secretId !== "string") {
+    return { success: false, error: "Not found" };
+  }
 
   return runWithAuditContext(
     {
@@ -1884,6 +1911,9 @@ export async function extendRetiringSecret(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof secretId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -1958,6 +1988,9 @@ export async function sendTestOutboundWebhook(
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof configId !== "string") {
+    return { success: false, error: "Not found" };
   }
 
   return runWithAuditContext(
@@ -2037,6 +2070,9 @@ export async function replayWebhookDelivery(
 > {
   const session = await getServerAuthSession();
   if (!session?.user) return { ok: false, error: "Unauthorized" };
+  if (typeof deliveryId !== "string") {
+    return { ok: false, error: "Not found" };
+  }
 
   let projectId: number;
   let direction: "INBOUND" | "OUTBOUND";
@@ -2114,10 +2150,14 @@ export async function bulkReplayFailedDeliveries(input: {
   const session = await getServerAuthSession();
   if (!session?.user) return { ok: false, error: "Unauthorized" };
 
+  if (typeof input?.webhookConfigId !== "string") {
+    return { ok: false, error: "Not found" };
+  }
+  const webhookConfigId = input.webhookConfigId;
   let projectId: number;
   try {
     const config = await baseDb.webhookConfig.findUnique({
-      where: { id: input.webhookConfigId },
+      where: { id: webhookConfigId },
       select: { projectId: true },
     });
     if (!config) return { ok: false, error: "Not found" };
@@ -2152,7 +2192,7 @@ export async function bulkReplayFailedDeliveries(input: {
     // Outbound-only filter — hard cap applies against outbound count.
     const failedDeliveries = await baseDb.webhookDelivery.findMany({
       where: {
-        webhookConfigId: input.webhookConfigId,
+        webhookConfigId,
         direction: "OUTBOUND",
         error: { not: null },
         receivedAt,
@@ -2202,6 +2242,9 @@ export async function reEnableWebhookConfig(
 ): Promise<{ ok: true } | { ok: false; error?: string }> {
   const session = await getServerAuthSession();
   if (!session?.user) return { ok: false, error: "Unauthorized" };
+  if (typeof webhookConfigId !== "string") {
+    return { ok: false, error: "Not found" };
+  }
 
   return runWithAuditContext(
     {
@@ -2305,6 +2348,9 @@ export async function getReplayBatchStatus(
 > {
   const session = await getServerAuthSession();
   if (!session?.user) return { ok: false, error: "Unauthorized" };
+  if (typeof batchId !== "string" || batchId.length === 0) {
+    return { ok: false, error: "Not found" };
+  }
 
   try {
     const auditRows = await baseDb.auditLog.findMany({
@@ -2320,7 +2366,9 @@ export async function getReplayBatchStatus(
     }
 
     const projectId = auditRows[0]?.projectId ?? null;
-    if (!projectId) return { ok: false, error: "Forbidden" };
+    if (!projectId || auditRows.some((row) => row.projectId !== projectId)) {
+      return { ok: false, error: "Forbidden" };
+    }
 
     const authorized = await canManageWebhookConfig(session, projectId);
     if (!authorized) return { ok: false, error: "Forbidden" };
@@ -2398,10 +2446,12 @@ export async function createOrRotateCodeRepositoryWebhook(input: {
 
       // The connection must be this project's Impact connection; its
       // provider decides which adapter verifies the deliveries.
-      const connection = await baseDb.projectCodeRepositoryConfig.findFirst({
-        where: { id: codeRepositoryConfigId, projectId, purpose: "IMPACT" },
-        select: { id: true, repository: { select: { provider: true } } },
-      });
+      const connection = Number.isInteger(codeRepositoryConfigId)
+        ? await baseDb.projectCodeRepositoryConfig.findFirst({
+            where: { id: codeRepositoryConfigId, projectId, purpose: "IMPACT" },
+            select: { id: true, repository: { select: { provider: true } } },
+          })
+        : null;
       const adapterType = inboundAdapterForCodeRepository(
         connection?.repository.provider
       );
@@ -2439,7 +2489,11 @@ export async function createOrRotateCodeRepositoryWebhook(input: {
 
       try {
         const existing = await baseDb.webhookConfig.findFirst({
-          where: { codeRepositoryConfigId, direction: "INBOUND" },
+          where: {
+            codeRepositoryConfigId: connection.id,
+            projectId,
+            direction: "INBOUND",
+          },
           select: { id: true },
         });
         let configId: string;
@@ -2515,6 +2569,9 @@ export async function updateCodeRepositoryWebhookBaseBranch(input: {
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized" };
+  }
+  if (typeof input?.webhookConfigId !== "string") {
+    return { success: false, error: "Not found" };
   }
   return runWithAuditContext(
     {

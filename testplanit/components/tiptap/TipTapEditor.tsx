@@ -720,7 +720,8 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
           userMessage = tAi("errors.rateLimit");
         } else if (
           message.includes("access denied") ||
-          message.includes("forbidden")
+          message.includes("forbidden") ||
+          message.includes("project not found")
         ) {
           userMessage = tAi("errors.accessDenied");
         }

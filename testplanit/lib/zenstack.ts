@@ -4,7 +4,7 @@
 // pool by default, or the read/write-splitting dialect when replicas are
 // configured — see lib/db/readWriteDialect.ts):
 //
-//   rawClient    – no plugins beyond the factory's jsonNullPlugin. @omit fields are readable here (with an explicit
+//   rawClient    – no plugins beyond the factory's two (jsonNullPlugin, singleRowKeyPlugin). @omit fields are readable here (with an explicit
 //                  select/omit override) and no access policy is applied. Used
 //                  for system/raw reads, ES-sync feeders, and workers.
 //   baseClient   – rawClient + side-effects (audit logging, Elasticsearch sync,
@@ -34,6 +34,7 @@ import { completedRunLinksPlugin } from "./zenstack-plugins/completedRunLinksPlu
 import { sensitiveValuesPlugin } from "./zenstack-plugins/sensitiveValuesPlugin";
 import { sideEffectsPlugin } from "./zenstack-plugins/sideEffectsPlugin";
 import { writeGatePlugin } from "./zenstack-plugins/writeGatePlugin";
+import { writeResultOmitPlugin } from "./zenstack-plugins/writeResultOmitPlugin";
 
 function createClients() {
   // Opt-in read/write splitting: when DATABASE_REPLICA_URLS is set, SELECTs are
@@ -80,7 +81,8 @@ function createClients() {
     .$use(aclCachePlugin)
     .$use(repoJobStatusPlugin)
     .$use(sensitiveValuesPlugin)
-    .$use(completedRunLinksPlugin);
+    .$use(completedRunLinksPlugin)
+    .$use(writeResultOmitPlugin);
   // dangerouslyAllowRawSql: the sideEffectsPlugin's beforeEntityMutation hook
   // injects the audit-context GUC via a raw `SELECT set_config(...)` inside the
   // mutation's transaction. When a mutation originates from this policy client

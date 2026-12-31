@@ -1,6 +1,7 @@
 import { baseDb } from "@/lib/db";
 import { sql } from "kysely";
 import { NextRequest } from "next/server";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { latestCaseResultsCte } from "~/lib/services/latestCaseResults";
 import { summarizeIssueTestCoverage } from "~/utils/issueTestCoverageSummary";
 import { sortPreBuiltReportRows } from "~/utils/preBuiltReportSort";
@@ -125,11 +126,10 @@ export async function handleIssueTestCoveragePOST(
 
     const authz = await authorizeReportRequest(req, {
       requiresAdmin: isCrossProject,
-      projectId: body?.projectId ? Number(body.projectId) : undefined,
+      projectId: body?.projectId,
     });
     if (!authz.ok) return authz.response;
     const {
-      projectId,
       dimensions = [],
       // Paging and header sort; see pageReportRows. The default serves
       // every row, so API clients and the CSV export keep the complete set.
@@ -144,20 +144,31 @@ export async function handleIssueTestCoveragePOST(
     const includeProject = isCrossProject && dimensions.includes("project");
 
     // For project-specific, require projectId
-    if (!isCrossProject && !projectId) {
+    const projectIdNum = isCrossProject ? null : (authz.projectId ?? null);
+    if (!isCrossProject && projectIdNum === null) {
       return Response.json(
         { error: "Project ID is required" },
         { status: 400 }
       );
     }
 
-    const projectIdNum = projectId ? Number(projectId) : null;
-
     // Build project filter
     const projectFilterSql =
       !isCrossProject && projectIdNum
         ? sql`AND i."projectId" = ${projectIdNum}`
         : sql``;
+    // A shared tracker issue is linked from other projects too: their cases
+    // are listed for a caller who can open those projects. A shared report
+    // lists the project's own.
+    const caseProjectIds = isCrossProject
+      ? null
+      : authz.bypass
+        ? [projectIdNum]
+        : await resolveViewerProjectScope(authz.user.userId);
+    const caseProjectFilterSql =
+      caseProjectIds === null
+        ? sql``
+        : sql`AND rc."projectId" = ANY(${caseProjectIds}::int[])`;
 
     // Build project fields for cross-project queries
     const projectSelectFields = includeProject
@@ -210,6 +221,7 @@ export async function handleIssueTestCoveragePOST(
       INNER JOIN "RepositoryCases" rc ON rc.id = irc."caseId"
         AND rc."isDeleted" = false
         AND rc."isArchived" = false
+        ${caseProjectFilterSql}
       LEFT JOIN latest_results lr ON lr.test_case_id = rc.id
       -- Defect-only scope: mirrors the object predicate exported by
       -- lib/services/issueRoleScope.ts. The raw-SQL form here and that

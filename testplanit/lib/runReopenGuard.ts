@@ -1,6 +1,10 @@
 import { ORMError, ORMErrorReason } from "@zenstackhq/orm";
 
-/** The read the guard needs, on a client without plugins. */
+/**
+ * The read the guard needs. It runs the write's own `where`, so for a user's
+ * write it is made on the user's client, where it finds only rows the user
+ * can read.
+ */
 export type CompletedRunReader = {
   testRuns: {
     findFirst(args: {

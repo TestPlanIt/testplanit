@@ -109,6 +109,15 @@ function parseIssues(value: any): string[] {
   return [];
 }
 
+/**
+ * A cell that names something, as text. Pre-parsed rows hold anything, and an
+ * object would be read as a filter by the lookups that use the name.
+ */
+function textCell(value: unknown): string {
+  if (typeof value === "string") return value;
+  return typeof value === "number" ? String(value) : "";
+}
+
 function parseTestRuns(value: any): string[] {
   if (!value) return [];
 
@@ -121,11 +130,11 @@ function parseTestRuns(value: any): string[] {
         return parsed
           .map((run) => {
             if (typeof run === "string") return run;
-            if (run.testRun?.name) return run.testRun.name;
-            if (run.name) return run.name;
+            if (run?.testRun?.name) return run.testRun.name;
+            if (run?.name) return run.name;
             return null;
           })
-          .filter(Boolean);
+          .filter((name): name is string => typeof name === "string" && !!name);
       }
     } catch {
       // Not JSON, treat as comma-separated test run names
@@ -433,7 +442,7 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                 csvValue === "1" ||
                 csvValue?.toLowerCase() === "yes";
             } else if (mapping.templateField === "name") {
-              caseData.name = csvValue || "";
+              caseData.name = textCell(csvValue);
             } else if (mapping.templateField === "tags") {
               caseData.tags = parseTags(csvValue);
             } else if (mapping.templateField === "attachments") {
@@ -443,11 +452,11 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
             } else if (mapping.templateField === "linkedCases") {
               caseData.linkedCases = csvValue;
             } else if (mapping.templateField === "workflowState") {
-              caseData.workflowStateName = csvValue;
+              caseData.workflowStateName = textCell(csvValue);
             } else if (mapping.templateField === "createdAt") {
               caseData.createdAt = csvValue;
             } else if (mapping.templateField === "createdBy") {
-              caseData.createdByName = csvValue;
+              caseData.createdByName = textCell(csvValue);
             } else if (mapping.templateField === "version") {
               caseData.version = parseInt(csvValue) || 1;
             } else if (mapping.templateField === "testRuns") {

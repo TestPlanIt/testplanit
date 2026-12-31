@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchableEntityType } from "../types/search";
 import { getElasticsearchClient } from "./elasticsearchService";
 import {
@@ -159,6 +159,61 @@ describe("unifiedElasticsearchService", () => {
       expect(result).toBe(true);
       expect(mockClient.indices.exists).toHaveBeenCalled();
       expect(mockClient.indices.create).not.toHaveBeenCalled();
+    });
+
+    describe("replica count", () => {
+      const appConfig = { findUnique: vi.fn() };
+      const db = { appConfig } as any;
+      const createdWith = () =>
+        mockClient.indices.create.mock.calls[0][0].settings.number_of_replicas;
+
+      beforeEach(() => {
+        vi.stubEnv("MULTI_TENANT_MODE", "");
+        vi.stubEnv("INSTANCE_TENANT_ID", "");
+        vi.stubEnv("ELASTICSEARCH_REPLICAS", "");
+        mockClient.indices.exists.mockResolvedValue(false);
+        mockClient.indices.create.mockResolvedValue({});
+        appConfig.findUnique.mockResolvedValue({
+          key: "elasticsearch_replicas",
+          value: 2,
+        });
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("is the instance's saved setting on a cluster of its own", async () => {
+        vi.stubEnv("ELASTICSEARCH_REPLICAS", "5");
+
+        await createEntityIndex(SearchableEntityType.PROJECT, db);
+
+        expect(createdWith()).toBe(2);
+      });
+
+      it.each([
+        ["INSTANCE_TENANT_ID", "tenant-a"],
+        ["MULTI_TENANT_MODE", "true"],
+      ])(
+        "is the operator's number where tenants share the cluster, not the tenant's saved one (%s)",
+        async (variable, value) => {
+          vi.stubEnv(variable, value);
+          vi.stubEnv("ELASTICSEARCH_REPLICAS", "1");
+
+          await createEntityIndex(SearchableEntityType.PROJECT, db, "tenant-a");
+
+          expect(createdWith()).toBe(1);
+          expect(appConfig.findUnique).not.toHaveBeenCalled();
+        }
+      );
+
+      it("is 0 there when the operator set nothing", async () => {
+        vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+
+        await createEntityIndex(SearchableEntityType.PROJECT, db, "tenant-a");
+
+        expect(createdWith()).toBe(0);
+      });
     });
 
     it("should handle errors gracefully", async () => {

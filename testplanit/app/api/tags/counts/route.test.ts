@@ -20,7 +20,13 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The projects the caller can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 
 import { POST } from "./route";
@@ -67,6 +73,7 @@ describe("Tags Counts Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (baseDb.tags.findMany as any).mockResolvedValue([]);
+    (resolveViewerProjectScope as any).mockResolvedValue(null);
   });
 
   describe("Authentication", () => {
@@ -208,30 +215,51 @@ describe("Tags Counts Route", () => {
   });
 
   describe("Project access filtering", () => {
-    it("does not add project access filter for ADMIN users", async () => {
+    /** The project filter on every linked relation, in select order. */
+    const projectFilters = () => {
+      const { select } = findManyArg();
+      return [
+        select.caseTags.where.case.projectId,
+        select.sessions.where.projectId,
+        select.testRuns.where.projectId,
+      ];
+    };
+
+    it("asks for the projects the signed-in user can open", async () => {
+      (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([3]);
+
+      await POST(createMockRequest({ tagIds: [1] }));
+
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+    });
+
+    it("does not limit the projects for a system admin", async () => {
       (getServerSession as any).mockResolvedValue(mockAdminSession);
 
       const request = createMockRequest({ tagIds: [1] });
       await POST(request);
 
-      // Admin: projectAccessWhere is empty {}. No `project` key in the nested
-      // relation filters.
-      const { select } = findManyArg();
-      expect(select.caseTags.where.case).not.toHaveProperty("project");
-      expect(select.sessions.where).not.toHaveProperty("project");
-      expect(select.testRuns.where).not.toHaveProperty("project");
+      expect(projectFilters()).toEqual([undefined, undefined, undefined]);
     });
 
-    it("adds project access filter for non-admin users", async () => {
+    it("counts links only in the projects the caller can open", async () => {
       (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([3]);
 
       const request = createMockRequest({ tagIds: [1] });
       await POST(request);
 
-      const { select } = findManyArg();
-      expect(select.caseTags.where.case).toHaveProperty("project");
-      expect(select.sessions.where).toHaveProperty("project");
-      expect(select.testRuns.where).toHaveProperty("project");
+      expect(projectFilters()).toEqual([{ in: [3] }, { in: [3] }, { in: [3] }]);
+    });
+
+    it("counts nothing for a caller who can open no project", async () => {
+      (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([]);
+
+      await POST(createMockRequest({ tagIds: [1] }));
+
+      expect(projectFilters()).toEqual([{ in: [] }, { in: [] }, { in: [] }]);
     });
   });
 

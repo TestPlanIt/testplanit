@@ -3,9 +3,11 @@ import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { AuthenticationService } from "~/lib/integrations/AuthenticationService";
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { absoluteAppUrl } from "~/lib/appUrl";
 import { withPrimaryRequestRouting } from "~/lib/db/requestRouting";
+import { appPathOf } from "~/lib/redirectPath";
 
 async function handleGET(
   request: NextRequest,
@@ -84,6 +86,12 @@ async function handleGET(
       return redirectTo("/integrations/auth-complete?error=invalid_state");
     }
 
+    // The same rule as at the start of the flow: the caller can open a
+    // project that uses this integration.
+    if (!(await externalProjectScope(session.user, validIntegration.id))) {
+      return redirectTo("/integrations/auth-complete?error=invalid_state");
+    }
+
     // Get the appropriate adapter
     const manager = IntegrationManager.getInstance();
     // The integration is still inactive at callback time (it's flipped to
@@ -157,8 +165,9 @@ async function handleGET(
     // Redirect to success page: the page the flow started from when it told
     // us (returnUrl stored with the OAuth state), else the admin integrations
     // page the legacy flows launch from.
-    if (returnUrl) {
-      const target = new URL(absoluteAppUrl(returnUrl));
+    const returnPath = appPathOf(returnUrl, []);
+    if (returnPath) {
+      const target = new URL(absoluteAppUrl(returnPath));
       target.searchParams.set("success", "connected");
       return NextResponse.redirect(target);
     }

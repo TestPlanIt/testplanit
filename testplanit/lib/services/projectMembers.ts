@@ -10,7 +10,8 @@ import { baseDb } from "~/lib/db";
  *   isn't NONE, plus the explicit grants above.
  *
  * A per-user NO_ACCESS permission tops the precedence ladder and removes the
- * user regardless of which path added them.
+ * user regardless of which path added them. An account whose system access is
+ * NONE is no member on any path, and a group in the Trash adds nobody.
  *
  * This lives in lib/ rather than app/actions/ because workers call it — a
  * `"use server"` module can't be imported from a BullMQ worker. The server
@@ -26,20 +27,31 @@ export async function getProjectEffectiveMemberIds(
         defaultAccessType: true,
         defaultRoleId: true,
         assignedUsers: {
-          where: { user: { isActive: true, isDeleted: false } },
+          where: {
+            user: { isActive: true, isDeleted: false, access: { not: "NONE" } },
+          },
           select: { userId: true },
         },
         userPermissions: {
-          where: { user: { isActive: true, isDeleted: false } },
+          where: {
+            user: { isActive: true, isDeleted: false, access: { not: "NONE" } },
+          },
           select: { userId: true, accessType: true },
         },
         groupPermissions: {
+          where: { group: { isDeleted: false } },
           select: {
             accessType: true,
             group: {
               select: {
                 assignedUsers: {
-                  where: { user: { isActive: true, isDeleted: false } },
+                  where: {
+                    user: {
+                      isActive: true,
+                      isDeleted: false,
+                      access: { not: "NONE" },
+                    },
+                  },
                   select: { userId: true },
                 },
               },

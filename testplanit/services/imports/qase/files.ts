@@ -2,7 +2,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import * as dns from "node:dns/promises";
 import { withBasePath } from "~/lib/basePath";
 import { getS3Client } from "~/lib/s3Client";
-import { sanitizeFileName } from "~/lib/storageUploads";
+import { sanitizeFileName, uniqueKeyPart } from "~/lib/storageUploads";
 import {
   getAllowedPrivateHosts,
   isPrivateOrInternalIp,
@@ -192,7 +192,7 @@ export class QaseFileCopier {
         throw new Error("The file is not an image.");
       }
       this.counter += 1;
-      const key = `${FOLDERS[kind]}/qase_${sanitizeFileName(this.jobId)}_${Date.now()}_${this.counter}_${sanitizeFileName(fileName)}`;
+      const key = `${FOLDERS[kind]}/qase_${sanitizeFileName(this.jobId)}_${uniqueKeyPart()}_${this.counter}_${sanitizeFileName(fileName)}`;
       await this.upload(key, downloaded.body, resolvedMime);
       const copied: QaseCopiedFile = {
         url: withBasePath(`/api/storage/${key}`),

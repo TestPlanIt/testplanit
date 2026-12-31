@@ -14,6 +14,7 @@ vi.mock("@/lib/db", () => ({
   baseDb: {
     status: { findMany: vi.fn() },
     issue: { findMany: vi.fn(), count: vi.fn() },
+    milestones: { findFirst: vi.fn() },
   },
 }));
 
@@ -37,6 +38,8 @@ vi.mock("~/utils/drillDownQueryBuilders", async (importOriginal) => {
   const actual = await importOriginal<any>();
   return {
     DRILL_DOWN_DIMENSIONS_BY_REPORT: actual.DRILL_DOWN_DIMENSIONS_BY_REPORT,
+    ISSUE_LIST_SELECT: actual.ISSUE_LIST_SELECT,
+    PERSON_SELECT: actual.PERSON_SELECT,
     getModelForMetric: vi.fn(),
     getQueryBuilderForMetric: vi.fn(),
     buildTestExecutionQuery: vi.fn(),
@@ -194,6 +197,84 @@ describe("POST /api/report-builder/drill-down", () => {
 
       expect(response.status).toBe(403);
       expect(data.error).toBe("Forbidden");
+    });
+
+    it.each([
+      ["no project", undefined],
+      ["null", null],
+      ["zero", 0],
+      ["letters", "abc"],
+      ["a list", [1, 2]],
+      ["a filter object", { gt: 0 }],
+    ])(
+      "returns 400 for a project drill-down that names %s, for members and administrators alike",
+      async (_label, projectId) => {
+        for (const access of ["USER", "ADMIN", "NONE"]) {
+          (getServerSession as any).mockResolvedValue({
+            user: { id: "user-1", access },
+          });
+          (getQueryBuilderForMetric as any).mockClear();
+          (getEnhancedDb as any).mockClear();
+
+          const response = await POST(
+            createRequest({
+              context: {
+                ...validDrillDownContext,
+                projectId,
+                // A project named in the dimensions is no substitute.
+                dimensions: {},
+              },
+            })
+          );
+
+          expect(response.status).toBe(400);
+          expect(getEnhancedDb).not.toHaveBeenCalled();
+          expect(getQueryBuilderForMetric).not.toHaveBeenCalled();
+        }
+      }
+    );
+
+    it("treats a request without a mode as a project drill-down", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      const {
+        mode: _mode,
+        projectId: _projectId,
+        ...rest
+      } = validDrillDownContext as any;
+
+      const response = await POST(createRequest({ context: rest }));
+
+      expect(response.status).toBe(400);
+      expect(getQueryBuilderForMetric).not.toHaveBeenCalled();
+    });
+
+    it("hands the builders the project that was checked, as a number", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      const findFirst = vi.fn().mockResolvedValue({ id: 1 });
+      (getEnhancedDb as any).mockResolvedValue({ projects: { findFirst } });
+      const builder = vi.fn(() => ({
+        where: { testRun: { projectId: 1 } },
+        include: { testRunCase: true },
+      }));
+      (getQueryBuilderForMetric as any).mockReturnValue(builder);
+      (buildTestExecutionQuery as any).mockImplementation(builder);
+
+      const response = await POST(
+        createRequest({
+          context: { ...validDrillDownContext, projectId: "1" },
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(findFirst).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: { id: true },
+      });
+      const seen = builder.mock.calls.map(
+        (call) => (call as unknown as [{ projectId: unknown }])[0].projectId
+      );
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((projectId) => projectId === 1)).toBe(true);
     });
 
     it("returns 403 when cross-project mode and user is not admin", async () => {
@@ -625,6 +706,32 @@ describe("POST /api/report-builder/drill-down", () => {
         projects: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
       });
       (resolveViewerProjectScope as any).mockResolvedValue(null);
+      (baseDb.milestones.findFirst as any).mockResolvedValue({ id: 55 });
+    });
+
+    it("answers 404 for a milestone of another project", async () => {
+      (baseDb.milestones.findFirst as any).mockResolvedValue(null);
+
+      const response = await POST(
+        createRequest({
+          context: {
+            metricId: "passed",
+            metricLabel: "Passed",
+            metricValue: 1,
+            reportType: "milestone-readiness",
+            mode: "project",
+            projectId: 1,
+            dimensions: { milestone: { id: 55, name: "R1" } },
+          },
+        })
+      );
+
+      expect(response.status).toBe(404);
+      expect(baseDb.milestones.findFirst).toHaveBeenCalledWith({
+        where: { id: 55, projectId: 1 },
+        select: { id: true },
+      });
+      expect(getMemberCoverage).not.toHaveBeenCalled();
     });
 
     it("drills a readiness cell into the member issues in that state", async () => {
@@ -677,6 +784,23 @@ describe("POST /api/report-builder/drill-down", () => {
       expect((baseDb as any).issue.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: { in: [102] } } })
       );
+      const query = ((baseDb as any).issue.findMany as any).mock.calls[0][0];
+      expect(query.include).toBeUndefined();
+      expect(Object.keys(query.select).sort()).toEqual([
+        "createdAt",
+        "createdBy",
+        "createdById",
+        "externalKey",
+        "externalStatus",
+        "id",
+        "name",
+        "priority",
+        "status",
+        "title",
+      ]);
+      expect(query.select.createdBy).toEqual({
+        select: { id: true, name: true, email: true, image: true },
+      });
       expect(getMemberCoverage).toHaveBeenCalledWith(55, {
         projectId: 1,
         accessibleProjectIds: null,
@@ -771,7 +895,8 @@ describe("POST /api/report-builder/drill-down", () => {
 
   describe("issue drill-down population", () => {
     it("project-scoped issue drill-downs use the project-relevant issue ids", async () => {
-      (getServerSession as any).mockResolvedValue(mockSession);
+      (getServerSession as any).mockResolvedValue(mockAdminSession);
+      (resolveViewerProjectScope as any).mockResolvedValue(null);
       (getEnhancedDb as any).mockResolvedValue({
         projects: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
       });
@@ -808,6 +933,138 @@ describe("POST /api/report-builder/drill-down", () => {
       expect((baseDb as any).issue.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { isDeleted: false, id: { in: [7, 8] } },
+        })
+      );
+    });
+
+    const readableIn = (projectIds: number[]) => ({
+      OR: [
+        { integrationId: { not: null } },
+        { projectId: null },
+        { projectId: { in: projectIds } },
+      ],
+    });
+    const issueTrackingContext = (metricId: string) => ({
+      metricId,
+      metricLabel: metricId,
+      metricValue: 2,
+      reportType: "issue-tracking",
+      mode: "project",
+      projectId: 1,
+      dimensions: {},
+    });
+    const listIssues = () => {
+      (getModelForMetric as any).mockReturnValue("issue");
+      (getQueryBuilderForMetric as any).mockReturnValue(() => ({
+        where: { isDeleted: false, projectId: 1 },
+        select: { id: true },
+      }));
+      (getProjectRelevantIssueIds as any).mockResolvedValue([7, 8]);
+      ((baseDb as any).issue.findMany as any).mockResolvedValue([]);
+      ((baseDb as any).issue.count as any).mockResolvedValue(0);
+    };
+    const listLinkedCases = () => {
+      const model = {
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+      };
+      (baseDb as any).repositoryCases = model;
+      (getModelForMetric as any).mockReturnValue("repositoryCases");
+      (getQueryBuilderForMetric as any).mockReturnValue(() => ({
+        where: {
+          isDeleted: false,
+          caseIssues: { some: { issue: { isDeleted: false, projectId: 1 } } },
+        },
+        include: {},
+      }));
+      (getProjectRelevantIssueIds as any).mockResolvedValue([7, 8]);
+      return model;
+    };
+
+    it("lists only the issues a limited viewer can read, and counts the same", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([1, 4]);
+      listIssues();
+
+      const response = await POST(
+        createRequest({ context: issueTrackingContext("issueCount") })
+      );
+
+      expect(response.status).toBe(200);
+      const where = {
+        isDeleted: false,
+        id: { in: [7, 8] },
+        AND: [readableIn([1, 4])],
+      };
+      expect((baseDb as any).issue.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where })
+      );
+      expect((baseDb as any).issue.count).toHaveBeenCalledWith({ where });
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+    });
+
+    it("lists every issue of the population for an administrator", async () => {
+      (getServerSession as any).mockResolvedValue(mockAdminSession);
+      (resolveViewerProjectScope as any).mockResolvedValue(null);
+      listIssues();
+
+      await POST(
+        createRequest({ context: issueTrackingContext("issueCount") })
+      );
+
+      expect((baseDb as any).issue.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isDeleted: false, id: { in: [7, 8] } },
+        })
+      );
+    });
+
+    it("lists the linked cases a limited viewer can open, of the issues they can read", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([1, 4]);
+      const model = listLinkedCases();
+
+      const response = await POST(
+        createRequest({ context: issueTrackingContext("linkedCaseCount") })
+      );
+
+      expect(response.status).toBe(200);
+      const where = {
+        isDeleted: false,
+        projectId: { in: [1, 4] },
+        caseIssues: {
+          some: {
+            issue: {
+              isDeleted: false,
+              id: { in: [7, 8] },
+              AND: [readableIn([1, 4])],
+            },
+          },
+        },
+      };
+      expect(model.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where })
+      );
+      expect(model.count).toHaveBeenCalledWith({ where });
+    });
+
+    it("lists every linked case for an administrator", async () => {
+      (getServerSession as any).mockResolvedValue(mockAdminSession);
+      (resolveViewerProjectScope as any).mockResolvedValue(null);
+      const model = listLinkedCases();
+
+      await POST(
+        createRequest({ context: issueTrackingContext("linkedCaseCount") })
+      );
+
+      expect(model.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            isDeleted: false,
+            caseIssues: {
+              some: { issue: { isDeleted: false, id: { in: [7, 8] } } },
+            },
+          },
         })
       );
     });

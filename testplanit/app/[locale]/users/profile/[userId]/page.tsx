@@ -74,6 +74,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod/v4";
 import { UserAssignments } from "~/components/users/UserAssignments";
 import { UserAuditLog } from "~/components/users/UserAuditLog";
@@ -101,6 +102,22 @@ interface TimezoneOption {
 }
 
 const sampleDate = new Date("2024-05-19T16:20:00");
+
+/** The address a person asked to change to, while its link can be used. */
+function pendingEmailOf(
+  user:
+    | {
+        pendingEmail?: string | null;
+        pendingEmailExpires?: Date | string | null;
+      }
+    | null
+    | undefined
+): string | null {
+  if (!user?.pendingEmail || !user.pendingEmailExpires) return null;
+  return new Date(user.pendingEmailExpires).getTime() > Date.now()
+    ? user.pendingEmail
+    : null;
+}
 
 const UserProfile: React.FC<UserProfileProps> = ({
   params,
@@ -212,6 +229,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
   ).userPreferences.useFindUnique({ where: { userId } });
 
   const isOwnProfile = user?.id === session?.user?.id;
+  const pendingEmail = pendingEmailOf(user);
   const isAdmin = session?.user?.access === "ADMIN";
   const isProjectAdmin = session?.user?.access === "PROJECTADMIN";
   // Everything in the private accordion is own-profile/ADMIN only, except the
@@ -367,6 +385,10 @@ const UserProfile: React.FC<UserProfileProps> = ({
       const error = await response.json();
       throw new Error(error.error || "Failed to update user");
     }
+    const body = (await response.json()) as {
+      data?: { pendingEmail?: string | null } | null;
+    };
+    return body.data ?? null;
   }
 
   async function onSubmitProfile(data: z.infer<typeof ProfileFormSchema>) {
@@ -394,11 +416,18 @@ const UserProfile: React.FC<UserProfileProps> = ({
       }
 
       const hasChanges = Object.keys(updateData).length > 0;
-      if (hasChanges) {
-        await patchUser(updateData);
-      }
+      const saved = hasChanges ? await patchUser(updateData) : null;
 
       setIsEditingProfile(false);
+
+      if (updateData.email !== undefined && saved?.pendingEmail) {
+        toast.success(tGlobal("auth.verifyEmail.toast.resendSuccess.title"), {
+          description: tGlobal(
+            "auth.verifyEmail.toast.resendSuccess.description"
+          ),
+          position: "bottom-right",
+        });
+      }
 
       if (hasChanges) {
         // Update the session so the new name shows everywhere, then refresh
@@ -412,6 +441,16 @@ const UserProfile: React.FC<UserProfileProps> = ({
           type: "custom",
           message: tCommon("errors.emailExists"),
         });
+      } else if (
+        err.message?.includes("Failed to send the confirmation email")
+      ) {
+        profileForm.setError("email", {
+          type: "custom",
+          message: tGlobal("auth.verifyEmail.toast.resendError.title"),
+        });
+        // The other fields of this save are stored.
+        await updateSession();
+        void queryClient.refetchQueries();
       } else {
         profileForm.setError("root", {
           type: "custom",
@@ -598,6 +637,12 @@ const UserProfile: React.FC<UserProfileProps> = ({
     return null;
   }
 
+  // An account without an access level stores no files, a picture included.
+  const canChangePicture =
+    user?.id === session?.user?.id &&
+    Boolean(session.user.access) &&
+    session.user.access !== "NONE";
+
   if (canViewProfile) {
     return (
       <>
@@ -622,10 +667,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                       </div>
                     )}
                   </div>
-                  {user?.id === session?.user?.id && (
+                  {canChangePicture && (
                     <>
                       <Button
                         variant="link"
+                        data-testid="profile-change-picture-button"
                         onClick={() => setEditAvatarOpen(true)}
                       >
                         {tGlobal("users.avatar.changeProfilePicture")}
@@ -653,6 +699,17 @@ const UserProfile: React.FC<UserProfileProps> = ({
                           <CardDescription className="text-base">
                             <EmailCell email={user.email} fullWidth />
                           </CardDescription>
+                          {pendingEmail && (
+                            <div
+                              className="flex items-center gap-2 text-sm text-muted-foreground"
+                              data-testid="profile-pending-email"
+                            >
+                              <EmailCell email={pendingEmail} fullWidth />
+                              <Badge variant="secondary">
+                                {tGlobal("common.status.pending")}
+                              </Badge>
+                            </div>
+                          )}
                         </>
                       ) : (
                         <Form {...profileForm}>

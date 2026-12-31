@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { baseDb } from "@/lib/db";
 import { getAllQueues } from "@/lib/queues";
 import { NextRequest, NextResponse } from "next/server";
@@ -202,7 +203,7 @@ async function handleGET(request: NextRequest) {
 
     // Get current tenant ID for filtering in multi-tenant mode
     const currentTenantId = getCurrentTenantId();
-    const multiTenant = isMultiTenantMode();
+    const multiTenant = queuesAreShared();
 
     // Validate multi-tenant configuration
     if (multiTenant && !currentTenantId) {
@@ -281,7 +282,10 @@ async function handleGET(request: NextRequest) {
       })
     );
 
-    return NextResponse.json({ queues: queueStats });
+    return NextResponse.json({
+      queues: queueStats,
+      queueActionsAvailable: !multiTenant,
+    });
   } catch (error: any) {
     console.error("Error fetching queue stats:", error);
     return NextResponse.json(

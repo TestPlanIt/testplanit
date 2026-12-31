@@ -17,8 +17,8 @@ export interface ActionUser {
 
 /** The signed-in user, or null. */
 export async function actionUser(): Promise<ActionUser | null> {
-  const session = await getServerAuthSession();
-  return session?.user?.id ? session.user : null;
+  const user = (await getServerAuthSession())?.user;
+  return user?.id && user.access && user.access !== "NONE" ? user : null;
 }
 
 /** The signed-in user when they can open `projectId`, else null. */

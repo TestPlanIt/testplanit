@@ -39,9 +39,9 @@ vi.mock("~/lib/services/auditLog", () => ({
 
 import { POST } from "./route";
 
-const call = (testRunCaseId = "9") =>
+const call = (testRunCaseId = "9", testRunId = "42") =>
   (POST as any)(new Request("http://localhost/x", { method: "POST" }), {
-    params: Promise.resolve({ testRunId: "42", testRunCaseId }),
+    params: Promise.resolve({ testRunId, testRunCaseId }),
   });
 
 describe("POST /api/test-runs/[testRunId]/cases/[testRunCaseId]/refresh-iterations", () => {
@@ -135,8 +135,42 @@ describe("POST /api/test-runs/[testRunId]/cases/[testRunCaseId]/refresh-iteratio
     expect(mocks.captureAuditEvent).not.toHaveBeenCalled();
   });
 
+  it("refuses with 422 when the test case has more rows than a run takes", async () => {
+    mocks.updateRunCaseData.mockResolvedValue({
+      outcome: "tooManyRows",
+      iterationCount: 6000,
+      cap: 5000,
+    });
+
+    const res = await call();
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({
+      code: "TOO_MANY_ITERATIONS",
+      iterationCount: 6000,
+      cap: 5000,
+    });
+    expect(mocks.captureAuditEvent).not.toHaveBeenCalled();
+  });
+
   it("rejects an id that is not a positive whole number", async () => {
     expect((await call("abc")).status).toBe(400);
     expect((await call("0")).status).toBe(400);
+  });
+
+  it("rejects an id that no record can have", async () => {
+    expect((await call("2147483648")).status).toBe(400);
+    expect((await call("9", "2147483648")).status).toBe(400);
+    expect(mocks.runFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("reads the run only while its project is not in the Trash", async () => {
+    await call();
+
+    expect(mocks.runFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 42, isDeleted: false, project: { isDeleted: false } },
+      })
+    );
   });
 });

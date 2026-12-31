@@ -13,6 +13,7 @@ import {
 } from "~/app/[locale]/projects/milestones/[projectId]/[milestoneId]/milestoneReadiness";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { resolveViewerProjectScope } from "~/lib/authContext";
+import { issueReadableWhere } from "~/lib/issues/projectMembershipWhere";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
 import {
@@ -27,7 +28,9 @@ import {
   DRILL_DOWN_DIMENSIONS_BY_REPORT,
   getModelForMetric,
   getQueryBuilderForMetric,
+  ISSUE_LIST_SELECT,
 } from "~/utils/drillDownQueryBuilders";
+import { parseReportProjectId } from "~/utils/reportApiUtils";
 import { getFolderSubtreeIds } from "~/utils/reportGrouping";
 import {
   parseResultFieldMetricId,
@@ -320,6 +323,14 @@ async function handleMilestoneReadinessDrillDown(
     );
   }
 
+  const milestone = await baseDb.milestones.findFirst({
+    where: { id: milestoneId, projectId },
+    select: { id: true },
+  });
+  if (!milestone) {
+    return Response.json({ error: "Milestone not found" }, { status: 404 });
+  }
+
   const state = READINESS_STATE_BY_METRIC[context.metricId];
   const accessibleProjectIds = await resolveViewerProjectScope(session.user.id);
   const coverage = await getMemberCoverage(milestoneId, {
@@ -338,10 +349,7 @@ async function handleMilestoneReadinessDrillDown(
     total > 0
       ? await baseDb.issue.findMany({
           where: { id: { in: matchingIssueIds } },
-          include: {
-            project: { select: { id: true, name: true } },
-            createdBy: true,
-          },
+          select: ISSUE_LIST_SELECT,
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: offset,
           take: limit,
@@ -435,23 +443,30 @@ async function reportPost(req: NextRequest) {
       );
     }
 
-    // Project-scoped drill-downs require read access to the project — the
-    // queries below run on the policy-free client with a client-supplied
-    // projectId, so the gate lives here (checked through the enhanced
-    // client so it follows the app's access rules).
-    if (
-      context.mode !== "cross-project" &&
-      context.projectId &&
-      session.user.access !== "ADMIN"
-    ) {
-      const enhanced = await getEnhancedDb(session);
-      const project = await enhanced.projects.findFirst({
-        where: { id: Number(context.projectId) },
-        select: { id: true },
-      });
-      if (!project) {
-        return Response.json({ error: "Forbidden" }, { status: 403 });
+    // A drill-down that is not cross-project belongs to one project: the
+    // request has to name it and the caller has to be able to open it
+    // (checked through the enhanced client, so it follows the app's access
+    // rules). The queries below run on the policy-free client and filter on
+    // the project checked here.
+    if (context.mode !== "cross-project") {
+      const projectId = parseReportProjectId(context.projectId);
+      if (projectId === undefined) {
+        return Response.json(
+          { error: "Project ID is required" },
+          { status: 400 }
+        );
       }
+      if (session.user.access !== "ADMIN") {
+        const enhanced = await getEnhancedDb(session);
+        const project = await enhanced.projects.findFirst({
+          where: { id: projectId },
+          select: { id: true },
+        });
+        if (!project) {
+          return Response.json({ error: "Forbidden" }, { status: 403 });
+        }
+      }
+      context.projectId = projectId;
     }
 
     // When the folder dimension was rolled up (descendants included), resolve
@@ -513,7 +528,8 @@ async function reportPost(req: NextRequest) {
     const query = queryBuilder(context, offset, limit);
 
     // Project-scoped issue drill-downs use the project-relevant population
-    // (direct FK plus case/run/session links), matching the aggregation.
+    // (direct FK plus case/run/session links), matching the aggregation,
+    // without the issues the viewer cannot read.
     if (
       (context.metricId === "issues" || context.metricId === "issueCount") &&
       context.projectId
@@ -523,6 +539,10 @@ async function reportPost(req: NextRequest) {
       );
       delete (query.where as any).projectId;
       (query.where as any).id = { in: relevantIssueIds };
+      const scope = await resolveViewerProjectScope(session.user.id);
+      if (scope !== null) {
+        (query.where as any).AND = [issueReadableWhere(scope)];
+      }
     }
 
     // Same for the linked-cases metric, whose issue population is nested
@@ -531,10 +551,18 @@ async function reportPost(req: NextRequest) {
       const relevantIssueIds = await getProjectRelevantIssueIds(
         Number(context.projectId)
       );
+      const scope = await resolveViewerProjectScope(session.user.id);
       const issueWhere = (query.where as any).caseIssues?.some?.issue;
       if (issueWhere) {
         delete issueWhere.projectId;
         issueWhere.id = { in: relevantIssueIds };
+        if (scope !== null) {
+          issueWhere.AND = [issueReadableWhere(scope)];
+        }
+      }
+      // A shared tracker issue is linked from other projects too.
+      if (scope !== null) {
+        (query.where as any).projectId = { in: scope };
       }
     }
 

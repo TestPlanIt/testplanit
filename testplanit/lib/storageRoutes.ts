@@ -5,6 +5,7 @@ import { authenticateRequest } from "~/lib/api-token-auth";
 import { getPresignClient } from "~/lib/s3Client";
 import {
   buildUploadKey,
+  mayStoreUploads,
   putUpload,
   StorageNotConfiguredError,
   storedObjectHeaders,
@@ -33,6 +34,9 @@ export async function handlePresignRequest(
   const session = await getServerAuthSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!mayStoreUploads(session.user.access)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const bucketName = process.env.AWS_BUCKET_NAME;
@@ -89,6 +93,9 @@ export async function handleUploadRequest(
       { error: auth.error, code: auth.errorCode },
       { status: auth.status }
     );
+  }
+  if (!mayStoreUploads(auth.user.access)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const contentLength = Number(req.headers.get("content-length"));

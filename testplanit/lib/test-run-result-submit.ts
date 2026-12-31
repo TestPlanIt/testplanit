@@ -77,6 +77,22 @@ export type SubmitResultError = Error & {
   }>;
 };
 
+/**
+ * A refusal about the issues the result links. Its message says which rule,
+ * and the result itself may be submitted without them.
+ */
+export function isIssueLinkRefusedSubmitResultError(
+  error: unknown
+): error is SubmitResultError {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = (error as SubmitResultError).code;
+
+  return code === "ISSUES_NOT_PERMITTED" || code === "ISSUE_OF_ANOTHER_PROJECT";
+}
+
 export function isPermissionDeniedSubmitResultError(
   error: unknown
 ): error is SubmitResultError {

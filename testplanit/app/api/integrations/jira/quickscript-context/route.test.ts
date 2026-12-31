@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/services/forge-jira-auth", () => ({
   authenticateForgeWrite: vi.fn(),
   forgeUserHasProjectAccess: vi.fn(),
+  forgeUserMayGenerateScripts: vi.fn(),
   FORGE_CORS_HEADERS: {},
 }));
 
@@ -24,6 +25,7 @@ vi.mock("@/lib/services/quickscript-generation", () => ({
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
+  forgeUserMayGenerateScripts,
 } from "@/lib/services/forge-jira-auth";
 import { listGenerationProjects } from "@/lib/services/jira-panel-generation";
 import {
@@ -68,6 +70,7 @@ beforeEach(() => {
     user: { id: 1 },
   } as never);
   vi.mocked(forgeUserHasProjectAccess).mockResolvedValue(true);
+  vi.mocked(forgeUserMayGenerateScripts).mockResolvedValue(true);
   vi.mocked(listGenerationProjects).mockResolvedValue(ALL_MAPPED);
   vi.mocked(listProjectExportTemplates).mockResolvedValue([]);
   vi.mocked(getQuickScriptReadiness).mockResolvedValue({
@@ -79,6 +82,33 @@ beforeEach(() => {
 });
 
 describe("GET /api/integrations/jira/quickscript-context", () => {
+  it("offers only the projects where the user may generate QuickScript", async () => {
+    vi.mocked(forgeUserMayGenerateScripts).mockImplementation(
+      async (_user, projectId) => projectId === 4 || projectId === 9
+    );
+    vi.mocked(listIssueLinkedCases).mockResolvedValue([linkedCase(101, 9)]);
+
+    const res = await GET(buildRequest("issueKey=ABT-1&issueId=1000"));
+    const body = await res.json();
+
+    expect(body.projects.map((p: { id: number }) => p.id)).toEqual([4, 9]);
+    expect(listIssueLinkedCases).toHaveBeenCalledWith([4, 9], {
+      issueKey: "ABT-1",
+      issueId: "1000",
+    });
+  });
+
+  it("offers nothing to a user who may open the projects and generate in none", async () => {
+    vi.mocked(forgeUserMayGenerateScripts).mockResolvedValue(false);
+
+    const res = await GET(buildRequest("issueKey=ABT-1&issueId=1000"));
+    const body = await res.json();
+
+    expect(body.projects).toEqual([]);
+    expect(body.selectedProjectId).toBeNull();
+    expect(listIssueLinkedCases).not.toHaveBeenCalled();
+  });
+
   it("selects the project holding the issue's linked cases, not the first mapped one", async () => {
     vi.mocked(listIssueLinkedCases).mockResolvedValue([
       linkedCase(101, 8),

@@ -182,8 +182,13 @@ export function createCustomDbAdapter(db: DbClient): Adapter {
       const incomingExternalId =
         (user as unknown as { externalId?: string | null }).externalId ?? null;
 
+      // A missing address would turn the lookup below into "any account".
+      if (!user.email) {
+        throw new Error("Cannot create an account without an email address");
+      }
+
       const existing = await db.user.findFirst({
-        where: { email: { equals: user.email!, mode: "insensitive" } },
+        where: { email: { equals: user.email, mode: "insensitive" } },
       });
 
       if (existing) {

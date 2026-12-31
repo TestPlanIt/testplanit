@@ -49,3 +49,27 @@ describe("BULLMQ_PREFIX", () => {
     expect(BULLMQ_PREFIX).toBe("Bull_Group-2");
   });
 });
+
+describe("withBullPrefix", () => {
+  afterEach(() => {
+    delete process.env.BULLMQ_PREFIX;
+  });
+
+  it.each([undefined, "", "bull"])(
+    "leaves a key as it is under the default prefix (BULLMQ_PREFIX=%j)",
+    async (value) => {
+      if (value === undefined) delete process.env.BULLMQ_PREFIX;
+      else process.env.BULLMQ_PREFIX = value;
+      const { withBullPrefix } = await loadModule();
+      expect(withBullPrefix("auto-tag:cancel:5")).toBe("auto-tag:cancel:5");
+    }
+  );
+
+  it("puts a worker group's prefix in front of the key", async () => {
+    process.env.BULLMQ_PREFIX = "bull-heavy";
+    const { withBullPrefix } = await loadModule();
+    expect(withBullPrefix("auto-tag:cancel:5")).toBe(
+      "bull-heavy:auto-tag:cancel:5"
+    );
+  });
+});

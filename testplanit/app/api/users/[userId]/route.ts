@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import {
@@ -15,7 +16,16 @@ import {
 import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
+import { checkRateLimit } from "~/lib/auth-security";
 import { baseDb } from "~/lib/db";
+import {
+  EMAIL_CHANGE_LINK_HOURS,
+  ownEmailChangeNeedsConfirmation,
+  sendEmailChangeConfirmation,
+} from "~/lib/email/emailChange";
+import { storageKeyForSrc } from "~/lib/storageKeys";
+import { isAvatarKeyOf } from "~/lib/storageUploads";
+import { isEmailDomainAllowed } from "~/lib/utils/email-domain-validation";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { getServerAuthSession } from "~/server/auth";
 import { invalidateSessionUserCache } from "~/lib/session-cache";
@@ -136,13 +146,91 @@ const handlePATCH = withAuditContext(
         }
       }
 
+      // A person changing their own address: sign-in finds an account by its
+      // address, so the change follows the rules registration follows.
+      const changesOwnEmail =
+        validatedData.email !== undefined &&
+        validatedData.email !== existingUser.email &&
+        session.user.access !== "ADMIN";
+      if (changesOwnEmail) {
+        const email = validatedData.email as string;
+        // An account that signs in through a provider takes its address
+        // from the provider.
+        if (
+          existingUser.authMethod === "SSO" ||
+          existingUser.authMethod === "SCIM"
+        ) {
+          return NextResponse.json(
+            { error: "Cannot update the email of an SSO account" },
+            { status: 403 }
+          );
+        }
+        if (!(await isEmailDomainAllowed(email))) {
+          return NextResponse.json(
+            { error: "Email is restricted to approved email domains" },
+            { status: 403 }
+          );
+        }
+        // Sign-in matches addresses in any casing; so does this check.
+        const taken = await baseDb.user.findFirst({
+          where: {
+            id: { not: userId },
+            email: { equals: email, mode: "insensitive" },
+          },
+          select: { id: true },
+        });
+        if (taken) {
+          return NextResponse.json(
+            { error: "Email already exists" },
+            { status: 400 }
+          );
+        }
+      }
+      // The old address stays in force until the new one is confirmed.
+      const confirmsOwnEmail =
+        changesOwnEmail && (await ownEmailChangeNeedsConfirmation());
+      if (confirmsOwnEmail) {
+        const limit = { windowMs: 15 * 60 * 1000, maxAttempts: 5 };
+        const recipient = (validatedData.email as string).toLowerCase();
+        if (
+          !(await checkRateLimit(`email-change:${userId}`, limit)) ||
+          !(await checkRateLimit(`email-change-to:${recipient}`, limit))
+        ) {
+          return NextResponse.json(
+            { error: "Too many email change requests. Try again later." },
+            { status: 429 }
+          );
+        }
+      }
+
       // Build the update operations
       const userUpdate: any = {};
       if (validatedData.name !== undefined) {
         userUpdate.name = validatedData.name;
       }
+      let confirmation: { email: string; token: string } | null = null;
       if (validatedData.email !== undefined) {
-        userUpdate.email = validatedData.email;
+        if (confirmsOwnEmail) {
+          confirmation = {
+            email: validatedData.email,
+            token: randomBytes(32).toString("hex"),
+          };
+          userUpdate.pendingEmail = confirmation.email;
+          userUpdate.pendingEmailToken = confirmation.token;
+          userUpdate.pendingEmailExpires = new Date(
+            Date.now() + EMAIL_CHANGE_LINK_HOURS * 60 * 60 * 1000
+          );
+        } else {
+          userUpdate.email = validatedData.email;
+          if (
+            existingUser.pendingEmail &&
+            validatedData.email !== existingUser.email
+          ) {
+            userUpdate.pendingEmail = null;
+            userUpdate.pendingEmailToken = null;
+            userUpdate.pendingEmailExpires = null;
+          }
+        }
       }
       // Only admins can update emailVerified - regular users must use the email verification flow
       if (validatedData.emailVerified !== undefined) {
@@ -167,6 +255,17 @@ const handlePATCH = withAuditContext(
         userUpdate.isDeleted = validatedData.isDeleted;
       }
       if (validatedData.image !== undefined) {
+        // A stored file used as an avatar has to be an avatar of this account.
+        const imageKey =
+          validatedData.image && session.user.access !== "ADMIN"
+            ? storageKeyForSrc(validatedData.image)
+            : null;
+        if (imageKey !== null && !isAvatarKeyOf(userId, imageKey)) {
+          return NextResponse.json(
+            { error: "The image is not an avatar of this account" },
+            { status: 403 }
+          );
+        }
         userUpdate.image = validatedData.image;
       }
       if (validatedData.access !== undefined) {
@@ -239,6 +338,35 @@ const handlePATCH = withAuditContext(
 
       // Invalidate session cache so header/menu reflect changes immediately
       await invalidateSessionUserCache(userId);
+
+      if (confirmation) {
+        try {
+          await sendEmailChangeConfirmation(
+            confirmation.email,
+            confirmation.token,
+            updatedUser?.userPreferences?.locale
+          );
+        } catch (error) {
+          console.error(
+            "[User Update API] Email change confirmation not sent:",
+            error
+          );
+          await baseDb.user
+            .update({
+              where: { id: userId, pendingEmailToken: confirmation.token },
+              data: {
+                pendingEmail: null,
+                pendingEmailToken: null,
+                pendingEmailExpires: null,
+              },
+            })
+            .catch(() => undefined);
+          return NextResponse.json(
+            { error: "Failed to send the confirmation email" },
+            { status: 502 }
+          );
+        }
+      }
 
       return NextResponse.json({ data: updatedUser }, { status: 200 });
     } catch (error: any) {

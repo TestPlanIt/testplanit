@@ -84,6 +84,28 @@ describe("authorizeProjectMilestoneSyncAdmin", () => {
     expect(baseDb.projects.findFirst).not.toHaveBeenCalled();
   });
 
+  it("finds only a live mapping of a project link that is still switched on", async () => {
+    (baseDb.integrationProject.findFirst as any).mockResolvedValue(null);
+
+    const result = await authorizeProjectImport(
+      session({ access: "ADMIN" }),
+      INTEGRATION_ID,
+      MAPPING_ID
+    );
+
+    expect(result).toMatchObject({ ok: false, status: 404 });
+    expect(baseDb.integrationProject.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: MAPPING_ID,
+          isActive: true,
+          projectIntegration: { isActive: true },
+        },
+      })
+    );
+    expect(baseDb.integration.findUnique).not.toHaveBeenCalled();
+  });
+
   it("propagates authorizeProjectImport's 400 SIMPLE_URL rejection", async () => {
     (baseDb.integrationProject.findFirst as any).mockResolvedValue({
       id: MAPPING_ID,

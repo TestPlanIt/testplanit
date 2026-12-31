@@ -342,6 +342,13 @@ describe("read-only (mode:read) token gating", () => {
       scopes,
       expiresAt: null,
     });
+    // The token lookup is cached; its owner's state is read every time.
+    db.user.findUnique.mockResolvedValue({
+      access: "USER",
+      isActive: true,
+      isDeleted: false,
+      isApi: true,
+    });
   }
 
   function tokenRequest(method: string) {

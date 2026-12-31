@@ -1,6 +1,8 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 import { generateTestCasesForProject } from "./core";
 import type {
@@ -68,6 +70,15 @@ async function handlePOST(request: NextRequest) {
         { status: 404 }
       );
     }
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        projectId,
+        ApplicationArea.TestCaseRepository
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const outcome = await generateTestCasesForProject({
       projectId,
@@ -97,13 +108,11 @@ async function handlePOST(request: NextRequest) {
     console.error("Error in POST /api/llm/generate-test-cases:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Failed to generate test cases";
-    const errorStack = error instanceof Error ? error.stack : "";
 
     return NextResponse.json(
       {
         error: "Failed to generate test cases",
         details: errorMessage,
-        stack: errorStack?.substring(0, 1000), // Include stack trace for debugging
       },
       { status: 500 }
     );

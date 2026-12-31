@@ -10,9 +10,9 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  * Mint a short-lived token the panel uses to stream QuickScript generation
  * directly from the browser (bypassing Forge's 25s function limit).
  * Authenticated by the forge API key + forwarded Jira user, with project access
- * enforced. The token is bound to the resolved user/integration/project/issue,
- * so the streaming endpoint needs nothing else from the browser. Reuses the
- * same generic stream-token as the Generate Test Cases flow.
+ * and the permission to generate QuickScript enforced. The token is bound to
+ * the resolved user/integration/project/issue and to this stream, so the
+ * streaming endpoint needs nothing else from the browser.
  */
 async function handlePOST(request: NextRequest) {
   let body: { projectId?: number; issueKey?: string; issueId?: string };
@@ -33,7 +33,10 @@ async function handlePOST(request: NextRequest) {
     );
   }
 
-  const auth = await authenticateForgeWrite(request, { projectId });
+  const auth = await authenticateForgeWrite(request, {
+    projectId,
+    generatesScripts: true,
+  });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error },
@@ -42,6 +45,7 @@ async function handlePOST(request: NextRequest) {
   }
 
   const token = mintForgeStreamToken({
+    purpose: "quickscript",
     userId: auth.user.id,
     integrationId: auth.integrationId,
     projectId,

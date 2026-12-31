@@ -1,5 +1,3 @@
-"use server";
-
 import type { DbClient } from "~/lib/zenstack";
 import { isUntestedStatus } from "~/utils/untestedStatus";
 import { rawDb as defaultDb } from "../lib/rawDb";

@@ -40,7 +40,7 @@ export async function createSelfRegisteredUser(
 
   const defaultAccess =
     args.access ??
-    ((await db.registrationSettings.findFirst())?.defaultAccess || "USER");
+    ((await db.registrationSettings.findFirst())?.defaultAccess || "NONE");
 
   const defaultRole =
     (await db.roles.findFirst({

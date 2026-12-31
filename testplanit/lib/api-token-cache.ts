@@ -6,14 +6,24 @@
  * can invalidate cache entries on revoke/delete without creating a
  * circular import (db.ts → api-token-auth.ts → db.ts).
  *
- * Cache key:  apiToken:<tokenHash>
+ * Cache key:  apiToken:<tokenHash>, or apiToken:<tenantId>:<tokenHash> when
+ *             the process serves a tenant
  * Cache TTL:  see API_TOKEN_CACHE_TTL_SECONDS
  */
 
+import { getTenantContext } from "./tenantContext";
 import valkeyConnection from "./valkey";
 
 export const API_TOKEN_CACHE_TTL_SECONDS = 30;
 export const API_TOKEN_CACHE_PREFIX = "apiToken:";
+
+function cacheKey(tokenHash: string): string {
+  const tenantId =
+    getTenantContext()?.tenantId || process.env.INSTANCE_TENANT_ID;
+  return tenantId
+    ? `${API_TOKEN_CACHE_PREFIX}${tenantId}:${tokenHash}`
+    : `${API_TOKEN_CACHE_PREFIX}${tokenHash}`;
+}
 
 export interface CachedTokenInfo {
   tokenId: string;
@@ -31,9 +41,7 @@ export async function getCachedTokenInfo(
 ): Promise<CachedTokenInfo | null> {
   if (!valkeyConnection) return null;
   try {
-    const raw = await valkeyConnection.get(
-      `${API_TOKEN_CACHE_PREFIX}${tokenHash}`
-    );
+    const raw = await valkeyConnection.get(cacheKey(tokenHash));
     return raw ? (JSON.parse(raw) as CachedTokenInfo) : null;
   } catch {
     return null;
@@ -47,7 +55,7 @@ export async function setCachedTokenInfo(
   if (!valkeyConnection) return;
   try {
     await valkeyConnection.set(
-      `${API_TOKEN_CACHE_PREFIX}${tokenHash}`,
+      cacheKey(tokenHash),
       JSON.stringify(info),
       "EX",
       API_TOKEN_CACHE_TTL_SECONDS
@@ -67,7 +75,7 @@ export async function invalidateApiTokenCache(
 ): Promise<void> {
   if (!valkeyConnection) return;
   try {
-    await valkeyConnection.del(`${API_TOKEN_CACHE_PREFIX}${tokenHash}`);
+    await valkeyConnection.del(cacheKey(tokenHash));
   } catch {
     // non-fatal
   }

@@ -247,7 +247,9 @@ describe("drillDownQueryBuilders", () => {
       const result = buildTestExecutionQuery(context, 0, 10);
 
       expect(result.include?.status).toBeDefined();
-      expect(result.include?.executedBy).toBe(true);
+      expect(result.include?.executedBy).toEqual({
+        select: { id: true, name: true, email: true, image: true },
+      });
       expect(result.include?.testRun).toBeDefined();
       expect(result.include?.testRunCase).toBeDefined();
     });
@@ -567,7 +569,9 @@ describe("drillDownQueryBuilders", () => {
 
       expect(result.include?.project).toBeDefined();
       expect(result.include?.state).toBeDefined();
-      expect(result.include?.createdBy).toBe(true);
+      expect(result.include?.createdBy).toEqual({
+        select: { id: true, name: true, email: true, image: true },
+      });
       expect(result.include?.milestone).toBeDefined();
     });
   });
@@ -888,7 +892,9 @@ describe("drillDownQueryBuilders", () => {
       const result = buildSessionsQuery(context, 0, 10);
 
       expect(result.include?.project).toBeDefined();
-      expect(result.include?.createdBy).toBe(true);
+      expect(result.include?.createdBy).toEqual({
+        select: { id: true, name: true, email: true, image: true },
+      });
     });
   });
 
@@ -948,12 +954,26 @@ describe("drillDownQueryBuilders", () => {
       expect(result.where?.createdAt).toBeDefined();
     });
 
-    it("should include correct relations", () => {
+    it("reads only what the list shows", () => {
       const context = createBaseContext();
-      const result = buildIssuesQuery(context, 0, 10);
+      const result = buildIssuesQuery(context, 0, 10) as any;
 
-      expect(result.include?.project).toBeDefined();
-      expect(result.include?.createdBy).toBe(true);
+      expect(result.include).toBeUndefined();
+      expect(Object.keys(result.select).sort()).toEqual([
+        "createdAt",
+        "createdBy",
+        "createdById",
+        "externalKey",
+        "externalStatus",
+        "id",
+        "name",
+        "priority",
+        "status",
+        "title",
+      ]);
+      expect(result.select.createdBy).toEqual({
+        select: { id: true, name: true, email: true, image: true },
+      });
     });
   });
 
@@ -975,6 +995,39 @@ describe("drillDownQueryBuilders", () => {
       expect(issueWhere.projectId).toBe(25);
       expect(result.skip).toBe(5);
       expect(result.take).toBe(10);
+    });
+  });
+
+  describe("workflow state of a listed case", () => {
+    // The drawer's State column draws the state's icon in the state's colour.
+    it.each([
+      [
+        "buildTestCasesQuery",
+        buildTestCasesQuery,
+        createBaseContext({ metricId: "testCaseCount" }),
+      ],
+      [
+        "buildLinkedCasesQuery",
+        buildLinkedCasesQuery,
+        createBaseContext({
+          reportType: "issue-tracking",
+          metricId: "linkedCaseCount",
+        }),
+      ],
+      [
+        "buildRepositoryStatsQuery",
+        buildRepositoryStatsQuery,
+        createBaseContext({
+          reportType: "repository-stats",
+          metricId: "testCaseCount",
+        }),
+      ],
+    ])("%s fetches the state's icon and colour", (_name, build, context) => {
+      const state = (build(context, 0, 10) as any).include.state;
+      const fields = state.select ?? state.include;
+
+      expect(fields.icon).toBeTruthy();
+      expect(fields.color).toBeTruthy();
     });
   });
 

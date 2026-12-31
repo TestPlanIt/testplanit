@@ -267,6 +267,73 @@ describe("Admin Elasticsearch Reindex Route", () => {
       expect(Array.isArray(data.indices)).toBe(true);
     });
 
+    it("lists the instance's own indices only, on a cluster it shares", async () => {
+      vi.mocked(getCurrentTenantId).mockReturnValue("acme");
+      try {
+        setupAdminSession();
+        const row = (index: string) => ({
+          index,
+          "docs.count": "1",
+          "store.size": "1kb",
+          health: "green",
+        });
+        const mockEsClient = {
+          cluster: {
+            health: vi
+              .fn()
+              .mockResolvedValue({ status: "green", number_of_nodes: 1 }),
+          },
+          cat: {
+            // What the wildcard "testplanit-acme-*" matches on a shared cluster.
+            indices: vi
+              .fn()
+              .mockResolvedValue([
+                row("testplanit-acme-repository-cases"),
+                row("testplanit-acme-issues"),
+                row("testplanit-acme-eu-repository-cases"),
+                row("testplanit-acme-eu-issues"),
+              ]),
+          },
+        };
+        (getElasticsearchClient as any).mockReturnValue(mockEsClient);
+
+        const response = await GET(createMockRequest({ method: "GET" }));
+        const data = await response.json();
+
+        expect(data.indices.map((idx: { name: string }) => idx.name)).toEqual([
+          "testplanit-acme-repository-cases",
+          "testplanit-acme-issues",
+        ]);
+      } finally {
+        vi.mocked(getCurrentTenantId).mockReset();
+      }
+    });
+
+    it("leaves out tenants' indices on an instance that names no tenant", async () => {
+      setupAdminSession();
+      const mockEsClient = {
+        cluster: {
+          health: vi
+            .fn()
+            .mockResolvedValue({ status: "green", number_of_nodes: 1 }),
+        },
+        cat: {
+          indices: vi.fn().mockResolvedValue([
+            { index: "testplanit-repository-cases", "docs.count": "5" },
+            { index: "testplanit-acme-repository-cases", "docs.count": "9" },
+          ]),
+        },
+      };
+      (getElasticsearchClient as any).mockReturnValue(mockEsClient);
+
+      const response = await GET(createMockRequest({ method: "GET" }));
+      const data = await response.json();
+
+      expect(data.indices.map((idx: { name: string }) => idx.name)).toEqual([
+        "testplanit-repository-cases",
+      ]);
+    });
+
     it("returns available: false when ES is not responding", async () => {
       setupAdminSession();
       const mockEsClient = {

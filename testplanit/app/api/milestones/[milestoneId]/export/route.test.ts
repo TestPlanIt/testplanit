@@ -47,6 +47,7 @@ vi.mock("~/lib/services/milestoneSummary", () => ({
   getMilestoneLinkedIssues: vi.fn(),
 }));
 
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { getAllDescendantMilestoneIds } from "~/lib/services/milestoneDescendants";
 import { getMemberCoverage } from "~/lib/services/milestoneMemberCoverage";
@@ -328,6 +329,53 @@ describe("GET /api/milestones/[milestoneId]/export", () => {
         uncoveredIssues: 1,
         statuses: [{ statusName: "Passed", count: 2, colorValue: "#0f0" }],
       });
+    });
+
+    const memberIssue = {
+      issueId: 501,
+      source: "SYNCED",
+      issue: {
+        id: 501,
+        name: "ABT-1",
+        title: "Story one",
+        externalKey: "ABT-1",
+        externalStatus: "Open",
+        status: "open",
+      },
+    };
+    const traceabilityQuery = () => {
+      const [strings, ...values] = (baseDb.$queryRaw as any).mock.calls[0];
+      return { sql: (strings as string[]).join("?"), values };
+    };
+
+    it("lists and counts the linked cases of the projects the viewer can open", async () => {
+      (getServerSession as any).mockResolvedValue(userSession);
+      (resolveViewerProjectScope as any).mockResolvedValueOnce([10, 12]);
+      (baseDb.milestoneIssue.findMany as any).mockResolvedValue([memberIssue]);
+
+      const response = await GET(...createRequest("1"));
+
+      expect(response.status).toBe(200);
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+      expect(getMemberCoverage).toHaveBeenCalledWith(1, {
+        projectId: 10,
+        accessibleProjectIds: [10, 12],
+      });
+      const { sql, values } = traceabilityQuery();
+      expect(sql).toContain('AND (? OR rc."projectId" = ANY(?::int[]))');
+      expect(values).toContain(false);
+      expect(values).toContainEqual([10, 12]);
+    });
+
+    it("lists every linked case for an administrator", async () => {
+      (getServerSession as any).mockResolvedValue(adminSession);
+      (baseDb.milestoneIssue.findMany as any).mockResolvedValue([memberIssue]);
+
+      await GET(...createRequest("1"));
+
+      const { values } = traceabilityQuery();
+      expect(values).toContain(true);
+      expect(values).not.toContain(false);
     });
 
     it("shapes the per-case traceability matrix (executed / not-run / uncovered)", async () => {

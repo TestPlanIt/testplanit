@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { authenticateApiToken } from "~/lib/api-token-auth";
-import { getServerAuthSession } from "~/server/auth";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import {
   countRepositoryCases,
   type SearchOptions,
 } from "~/services/repositoryCaseSearch";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { resolveSearchScope, searchableProjectIds } from "../searchAccess";
 
 // Count request schema
 const countSchema = z.object({
@@ -49,18 +49,9 @@ const countSchema = z.object({
 
 async function handlePOST(request: NextRequest) {
   try {
-    // Check authentication - try session first, then API token
-    const session = await getServerAuthSession();
-
-    if (!session?.user) {
-      const apiAuth = await authenticateApiToken(request);
-      if (!apiAuth.authenticated) {
-        return NextResponse.json(
-          { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
-        );
-      }
-    }
+    // Session first, then API token; the search covers the caller's projects.
+    const access = await resolveSearchScope(request);
+    if (!access.ok) return access.response;
 
     // Parse and validate request body
     const body = await request.json();
@@ -68,10 +59,17 @@ async function handlePOST(request: NextRequest) {
 
     // Get count
     const count = await countRepositoryCases(
-      validatedData as Omit<
-        SearchOptions,
-        "pagination" | "sort" | "highlight" | "facets"
-      >
+      {
+        ...validatedData,
+        filters: {
+          ...validatedData.filters,
+          projectIds: searchableProjectIds(
+            validatedData.filters?.projectIds,
+            access.projectIds
+          ),
+        },
+      } as Omit<SearchOptions, "pagination" | "sort" | "highlight" | "facets">,
+      getCurrentTenantId()
     );
 
     return NextResponse.json({ count });

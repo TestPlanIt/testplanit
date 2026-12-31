@@ -53,10 +53,12 @@ describe("POST /api/upload-attachment", () => {
     process.env.AWS_SECRET_ACCESS_KEY = "test-secret";
     process.env.AWS_REGION = "us-east-1";
     mockSend.mockResolvedValue({});
-    mockGetServerAuthSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
     mockAuthenticateRequest.mockResolvedValue({
       authenticated: true,
-      user: { userId: "user-1" },
+      user: { userId: "user-1", access: "USER" },
     });
   });
 
@@ -185,7 +187,7 @@ describe("POST /api/upload-attachment", () => {
 
       expect(response.status).toBe(200);
       expect(data.success.key).toMatch(
-        /^uploads\/attachments\/ab_\d+_evil_name\.html$/
+        /^uploads\/attachments\/ab_\d+_[0-9a-f]{32}_evil_name\.html$/
       );
     });
 

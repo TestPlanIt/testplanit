@@ -3,6 +3,7 @@
 import { ApplicationArea } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
 import { decideNotificationDelivery } from "~/lib/notifications/delivery";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 
 /**
@@ -91,6 +92,16 @@ export async function getProjectEligibleRoles(
   }>
 > {
   try {
+    // The answer names a project's roles and how many people hold each: it is
+    // for someone who can open that project.
+    const session = await getServerAuthSession();
+    if (
+      !session?.user?.id ||
+      !(await userHasProjectAccess(session.user, projectId))
+    ) {
+      return [];
+    }
+
     // Union-of-paths reducer: walk every active role and ask "how many
     // distinct active users hold this role on this project?" The four
     // membership paths above each contribute to the per-role Set; we keep
@@ -123,7 +134,7 @@ export async function getProjectEligibleRoles(
         projectId,
         accessType: "SPECIFIC_ROLE",
         roleId: { in: roleIds },
-        user: { isActive: true, isDeleted: false },
+        user: { isActive: true, isDeleted: false, access: { not: "NONE" } },
       },
       select: { roleId: true, userId: true },
     });
@@ -137,7 +148,12 @@ export async function getProjectEligibleRoles(
       where: {
         projectId,
         accessType: "GLOBAL_ROLE",
-        user: { isActive: true, isDeleted: false, roleId: { in: roleIds } },
+        user: {
+          isActive: true,
+          isDeleted: false,
+          access: { not: "NONE" },
+          roleId: { in: roleIds },
+        },
       },
       select: { userId: true, user: { select: { roleId: true } } },
     });
@@ -152,13 +168,20 @@ export async function getProjectEligibleRoles(
         projectId,
         accessType: "SPECIFIC_ROLE",
         roleId: { in: roleIds },
+        group: { isDeleted: false },
       },
       select: {
         roleId: true,
         group: {
           select: {
             assignedUsers: {
-              where: { user: { isActive: true, isDeleted: false } },
+              where: {
+                user: {
+                  isActive: true,
+                  isDeleted: false,
+                  access: { not: "NONE" },
+                },
+              },
               select: { userId: true },
             },
           },
@@ -174,7 +197,11 @@ export async function getProjectEligibleRoles(
 
     // Path 4 — Group GLOBAL_ROLE (group member's global roleId is the role).
     const groupGlobal = await baseDb.groupProjectPermission.findMany({
-      where: { projectId, accessType: "GLOBAL_ROLE" },
+      where: {
+        projectId,
+        accessType: "GLOBAL_ROLE",
+        group: { isDeleted: false },
+      },
       select: {
         group: {
           select: {
@@ -183,6 +210,7 @@ export async function getProjectEligibleRoles(
                 user: {
                   isActive: true,
                   isDeleted: false,
+                  access: { not: "NONE" },
                   roleId: { in: roleIds },
                 },
               },
@@ -202,8 +230,7 @@ export async function getProjectEligibleRoles(
       });
     }
 
-    const session = await getServerAuthSession();
-    const requesterUserId = session?.user?.id ?? null;
+    const requesterUserId = session.user.id;
 
     const recipientCandidates = new Set<string>();
     for (const holders of holdersByRole.values()) {

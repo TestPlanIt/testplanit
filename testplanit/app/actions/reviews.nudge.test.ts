@@ -24,6 +24,9 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(async () => true),
+}));
 
 const captureAuditEventMock = vi.fn();
 vi.mock("~/lib/services/auditLog", () => ({
@@ -160,7 +163,12 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
-import { nudgeReviewRequest } from "./reviews";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import {
+  cancelReviewRequest,
+  nudgeReviewRequest,
+  revertReviewDecisionAction,
+} from "./reviews";
 
 describe("nudgeReviewRequest", () => {
   beforeEach(() => {
@@ -246,6 +254,33 @@ describe("nudgeReviewRequest", () => {
 
     expect(result.success).toBe(true);
     expect(createReviewReminderNotificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers NOT_FOUND to a requester who can no longer open the project, for a reminder, a cancel and a revert", async () => {
+    vi.mocked(userHasProjectAccess).mockResolvedValue(false);
+
+    try {
+      for (const action of [
+        nudgeReviewRequest,
+        cancelReviewRequest,
+        revertReviewDecisionAction,
+      ]) {
+        const result = await action(REVIEW_REQUEST_ID);
+        expect(result, action.name).toMatchObject({
+          success: false,
+          error: "NOT_FOUND",
+        });
+      }
+      expect(userHasProjectAccess).toHaveBeenCalledWith(
+        expect.objectContaining({ id: REQUESTER_ID }),
+        PROJECT_ID
+      );
+      expect(createReviewReminderNotificationMock).not.toHaveBeenCalled();
+      expect(updateReviewRequestMock).not.toHaveBeenCalled();
+      expect(txUpdateReviewRequestMock).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(userHasProjectAccess).mockResolvedValue(true);
+    }
   });
 
   it("blocks a viewer who neither requested the review nor administers the system", async () => {

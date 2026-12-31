@@ -3,7 +3,10 @@ import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
-import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import {
+  readableIssueIds,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -26,6 +29,13 @@ const handlePOST = withAuditContext(
           { error: "Invalid issue ID" },
           { status: 400 }
         );
+      }
+
+      // The Issue access rules decide who may refresh it: an issue the
+      // caller cannot read answers like a missing one.
+      const readable = await readableIssueIds(session.user, [issueId]);
+      if (!readable.includes(issueId)) {
+        return NextResponse.json({ error: "Issue not found" }, { status: 404 });
       }
 
       // Fetch the issue to get integration and external ID

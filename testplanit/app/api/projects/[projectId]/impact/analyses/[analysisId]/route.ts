@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { type NextRequest, NextResponse } from "next/server";
 import { getEnhancedDb } from "~/lib/auth/utils";
@@ -78,7 +79,7 @@ async function handleGET(
       const queue = getImpactAnalysisQueue();
       const job = queue ? await queue.getJob(row.jobId) : null;
       const tenantOk =
-        !isMultiTenantMode() ||
+        !queuesAreShared() ||
         (job?.data as { tenantId?: string } | undefined)?.tenantId ===
           getCurrentTenantId();
       if (job && tenantOk) {

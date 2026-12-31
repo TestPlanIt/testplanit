@@ -7,6 +7,7 @@ import {
   type AuthenticatedUser,
 } from "~/lib/api-token-auth";
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { isValidReportBypass } from "~/lib/internalReportBypass";
 import { reportRequestSchema } from "~/lib/schemas/reportRequestSchema";
 import {
@@ -124,13 +125,28 @@ type ReportRow = Record<string, unknown>;
 type DimensionRegistry = Record<string, DimensionConfig | undefined>;
 type MetricRegistry = Record<string, MetricConfig>;
 
+/** The projects a report may draw records from; `null` is every project. */
+export type ReportViewerScope = number[] | null;
+
 // Report configuration interface
 interface ReportConfig {
   reportType: string;
   requiresProjectId: boolean;
   requiresAdmin?: boolean;
-  createDimensionRegistry: (isProjectSpecific: boolean) => DimensionRegistry;
-  createMetricRegistry: (isProjectSpecific: boolean) => MetricRegistry;
+  /**
+   * Set by a report whose rows reach records of other projects (an issue is
+   * shared between projects): its registries are handed the projects the
+   * viewer can open.
+   */
+  usesViewerScope?: boolean;
+  createDimensionRegistry: (
+    isProjectSpecific: boolean,
+    viewerScope?: ReportViewerScope
+  ) => DimensionRegistry;
+  createMetricRegistry: (
+    isProjectSpecific: boolean,
+    viewerScope?: ReportViewerScope
+  ) => MetricRegistry;
   createDynamicMetricSource?: (
     isProjectSpecific: boolean
   ) => DynamicMetricSource;
@@ -172,16 +188,37 @@ const absentIsNull = (metric: MetricConfig) =>
 /** Metrics that are rates: an absent value is null ("—"), never 0. */
 const RATE_METRIC_IDS = new Set(["passRate", "selectionPrecision"]);
 
+/**
+ * The project a report request names: a positive integer, or one written as
+ * digits. Anything else is no project.
+ */
+export function parseReportProjectId(value: unknown): number | undefined {
+  const id =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+$/.test(value.trim())
+        ? Number(value.trim())
+        : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+/**
+ * A report that is not administrator-only is a report on one project: the
+ * request has to name it, and `projectId` in the answer is the project that
+ * was checked. Handlers filter on that value, never on the request's own.
+ */
 export async function authorizeReportRequest(
   req: NextRequest,
-  opts: { requiresAdmin: boolean; projectId?: number }
+  opts: { requiresAdmin: boolean; projectId?: unknown }
 ): Promise<
-  | { ok: true; bypass: true; user?: undefined }
-  | { ok: true; bypass: false; user: AuthenticatedUser }
+  | { ok: true; bypass: true; user?: undefined; projectId?: number }
+  | { ok: true; bypass: false; user: AuthenticatedUser; projectId?: number }
   | { ok: false; response: Response }
 > {
+  const projectId = parseReportProjectId(opts.projectId);
+
   if (isValidReportBypass(req.headers.get("x-shared-report-bypass"))) {
-    return { ok: true, bypass: true };
+    return { ok: true, bypass: true, projectId };
   }
 
   const session = await getServerSession(authOptions);
@@ -207,12 +244,22 @@ export async function authorizeReportRequest(
     return { ok: true, bypass: false, user: auth.user };
   }
 
-  if (opts.projectId && auth.user.access !== "ADMIN") {
+  if (projectId === undefined) {
+    return {
+      ok: false,
+      response: Response.json(
+        { error: "Project ID is required" },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (auth.user.access !== "ADMIN") {
     const enhanced = await getEnhancedDb({
       user: { id: auth.user.userId },
     } as any);
     const project = await enhanced.projects.findFirst({
-      where: { id: Number(opts.projectId) },
+      where: { id: projectId },
       select: { id: true },
     });
     if (!project) {
@@ -223,7 +270,23 @@ export async function authorizeReportRequest(
     }
   }
 
-  return { ok: true, bypass: false, user: auth.user };
+  return { ok: true, bypass: false, user: auth.user, projectId };
+}
+
+/**
+ * The projects a report may draw records from: every project for an
+ * administrators-only report, the shared project alone for a share replay
+ * (it has no viewer), otherwise the projects the caller can open.
+ */
+async function reportViewerScope(
+  config: ReportConfig,
+  authz: { bypass: boolean; user?: AuthenticatedUser; projectId?: number }
+): Promise<ReportViewerScope> {
+  if (!config.usesViewerScope || config.requiresAdmin) return null;
+  if (authz.bypass || !authz.user) {
+    return authz.projectId === undefined ? [] : [authz.projectId];
+  }
+  return resolveViewerProjectScope(authz.user.userId);
 }
 
 // Exact-id label lookups arrive with however many ids the builder's
@@ -425,10 +488,15 @@ export async function handleReportGET(req: NextRequest, config: ReportConfig) {
     }
 
     // Get dimensions and metrics using provided factories
+    const viewerScope = await reportViewerScope(config, authz);
     const dimensionRegistry = config.createDimensionRegistry(
-      !config.requiresAdmin
+      !config.requiresAdmin,
+      viewerScope
     );
-    const metricRegistry = config.createMetricRegistry(!config.requiresAdmin);
+    const metricRegistry = config.createMetricRegistry(
+      !config.requiresAdmin,
+      viewerScope
+    );
 
     // Value-lookup mode: with ?dimensionId=… return that dimension's values,
     // searched and paginated, for the per-dimension filter pickers.
@@ -518,20 +586,25 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
 
     const authz = await authorizeReportRequest(req, {
       requiresAdmin: !!config.requiresAdmin,
-      projectId: body?.projectId ? Number(body.projectId) : undefined,
+      projectId: body?.projectId,
     });
     if (!authz.ok) return authz.response;
+    const projectId = authz.projectId;
 
     // Value-lookup mode: { dimensionId, ids } resolves picker labels for a
     // stored selection. The id list can run to thousands of entries (the
     // picker's "Select all"), which is why it travels in the body and not in
     // the query string like the GET form.
+    const viewerScope = await reportViewerScope(config, authz);
     if (typeof body?.dimensionId === "string") {
-      return handleDimensionValueLookupPOST(body, config);
+      return handleDimensionValueLookupPOST(
+        { ...body, projectId },
+        config,
+        viewerScope
+      );
     }
 
     const {
-      projectId,
       dimensions,
       metrics,
       folderIncludeDescendants,
@@ -575,9 +648,13 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
 
     // Get registries
     const dimensionRegistry = config.createDimensionRegistry(
-      !config.requiresAdmin
+      !config.requiresAdmin,
+      viewerScope
     );
-    const metricRegistry = config.createMetricRegistry(!config.requiresAdmin);
+    const metricRegistry = config.createMetricRegistry(
+      !config.requiresAdmin,
+      viewerScope
+    );
 
     // Filter out undefined entries
     const validDimensionRegistry = Object.fromEntries(
@@ -646,6 +723,12 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
     }
 
     // For project-specific reports, use cartesian product approach
+    if (projectId === undefined) {
+      return Response.json(
+        { error: "Project ID is required" },
+        { status: 400 }
+      );
+    }
     return handleProjectSpecificAggregation({
       projectId,
       dimensions: dims,
@@ -671,7 +754,8 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
 
 async function handleDimensionValueLookupPOST(
   body: { dimensionId: string; ids?: unknown; projectId?: unknown },
-  config: ReportConfig
+  config: ReportConfig,
+  viewerScope: ReportViewerScope
 ) {
   const projectId = body.projectId ? Number(body.projectId) : undefined;
   if (config.requiresProjectId && !projectId) {
@@ -679,7 +763,8 @@ async function handleDimensionValueLookupPOST(
   }
 
   const dimensionRegistry = config.createDimensionRegistry(
-    !config.requiresAdmin
+    !config.requiresAdmin,
+    viewerScope
   );
   const dimension = dimensionRegistry[body.dimensionId];
   if (!dimension) {

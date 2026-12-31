@@ -1,6 +1,9 @@
 import { encode } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
-import { consumeTempSessionToken } from "~/lib/auth-security";
+import {
+  consumeTempSessionToken,
+  sanitizeCallbackUrl,
+} from "~/lib/auth-security";
 import { db } from "~/server/db";
 import { absoluteAppUrl } from "~/lib/appUrl";
 import { COOKIE_PATH } from "~/lib/basePath";
@@ -11,7 +14,7 @@ async function handleGET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const token = searchParams.get("token");
-    const callbackUrl = searchParams.get("callbackUrl") || "/";
+    const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"));
 
     if (!token) {
       return NextResponse.json({ error: "Token is required" }, { status: 400 });

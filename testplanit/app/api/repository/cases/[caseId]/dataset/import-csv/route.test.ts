@@ -20,11 +20,23 @@ vi.mock("~/lib/services/auditLog", () => ({ captureAuditEvent: vi.fn() }));
 vi.mock("~/lib/services/parameterMaintenance", () => ({
   updateHasParameters: vi.fn(),
 }));
+vi.mock("~/lib/services/projectPermissions", () => ({
+  userCanAddEditArea: vi.fn(),
+}));
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: vi.fn(),
+}));
+vi.mock("~/lib/services/sensitiveColumns", () => ({
+  sensitiveColumnsByDataSet: vi.fn(),
+}));
 
 import { getServerSession } from "next-auth";
 import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { baseDb } from "~/lib/db";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { sensitiveColumnsByDataSet } from "~/lib/services/sensitiveColumns";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { POST } from "./route";
 
 const post = (body: unknown) =>
@@ -75,6 +87,71 @@ describe("POST /api/repository/cases/[caseId]/dataset/import-csv", () => {
       { valuesJson: { account: "svc-secret-1" } },
       { valuesJson: { account: "svc-secret-2" } },
     ] as never);
+    vi.mocked(userCanAddEditArea).mockResolvedValue(true);
+    vi.mocked(userCanReadSensitiveInProject).mockResolvedValue(false);
+    vi.mocked(sensitiveColumnsByDataSet).mockResolvedValue(
+      new Map([[9, new Set<string>()]])
+    );
+    vi.mocked(auditedEnhancedTransaction).mockResolvedValue({
+      datasetId: 3,
+      created: 1,
+    } as never);
+  });
+
+  it("answers nothing about the rows to a caller who cannot edit datasets", async () => {
+    vi.mocked(userCanAddEditArea).mockResolvedValue(false);
+
+    const response = await post({
+      mode: "append",
+      mapping: { Account: "account", Region: "region" },
+      rows: [{ Account: "guess", Region: "emea" }],
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "You do not have permission to edit this dataset.",
+      code: "FORBIDDEN",
+    });
+    expect(userCanAddEditArea).toHaveBeenCalledWith("user-1", 1, "Datasets");
+    expect(baseDb.dataSetRow.findMany).not.toHaveBeenCalled();
+    expect(auditedEnhancedTransaction).not.toHaveBeenCalled();
+  });
+
+  describe("with a lookup column that is sensitive", () => {
+    const guess = {
+      mode: "append",
+      mapping: { Account: "account", Region: "region" },
+      rows: [{ Account: "guess", Region: "emea" }],
+    };
+
+    beforeEach(() => {
+      vi.mocked(sensitiveColumnsByDataSet).mockResolvedValue(
+        new Map([[9, new Set(["account"])]])
+      );
+    });
+
+    it("does not say whether a cell is one of its values to a caller who is not shown them", async () => {
+      const response = await post(guess);
+
+      expect(response.status).toBe(200);
+      expect(userCanReadSensitiveInProject).toHaveBeenCalledWith({
+        userId: "user-1",
+        projectId: 1,
+        area: "TestCaseRestrictedFields",
+      });
+      expect(auditedEnhancedTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("still checks the cells of a caller who is shown them", async () => {
+      vi.mocked(userCanReadSensitiveInProject).mockResolvedValue(true);
+
+      const response = await post(guess);
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).errors[0].issues[0].path).toEqual([
+        "account",
+      ]);
+    });
   });
 
   it("reports a cell that is not a lookup value without listing the lookup's values", async () => {

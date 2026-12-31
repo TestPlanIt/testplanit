@@ -139,8 +139,23 @@ describe("screenshotsEnabled / resolveChromiumExecutable", () => {
 });
 
 describe("screenshotKey", () => {
+  afterEach(() => {
+    delete process.env.BULLMQ_PREFIX;
+    vi.resetModules();
+  });
+
   it("is job- and page-scoped", () => {
     expect(screenshotKey("42", 0)).toBe("generate-from-url:screenshot:42:0");
     expect(screenshotKey("42", 3)).toBe("generate-from-url:screenshot:42:3");
+  });
+
+  it("carries a worker group's queue prefix", async () => {
+    process.env.BULLMQ_PREFIX = "bull-a";
+    vi.resetModules();
+    const prefixed = await import("./urlScreenshots");
+
+    expect(prefixed.screenshotKey("42", 0)).toBe(
+      "bull-a:generate-from-url:screenshot:42:0"
+    );
   });
 });

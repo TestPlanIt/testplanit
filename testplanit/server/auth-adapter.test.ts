@@ -90,6 +90,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("createUser - a profile without an address", () => {
+  it.each([undefined, null, ""])(
+    "refuses email %j before looking for an existing account",
+    async (email) => {
+      const mocks = makeDbMocks();
+      const adapter = makeAdapter(mocks);
+
+      await expect(
+        adapter.createUser!({ email, name: "No Address" } as any)
+      ).rejects.toThrow("without an email address");
+
+      expect(mocks.user.findFirst).not.toHaveBeenCalled();
+      expect(mocks.user.update).not.toHaveBeenCalled();
+      expect(mocks.user.create).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe("createUser - no existing row (fresh create path)", () => {
   it("A1: inserts a new user with SSO authMethod, default access, random password, userPreferences", async () => {
     const mocks = makeDbMocks();

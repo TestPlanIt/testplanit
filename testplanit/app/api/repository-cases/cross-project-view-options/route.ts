@@ -595,12 +595,10 @@ async function handlePOST(request: NextRequest) {
       "[CrossProjectViewOptions API] Error fetching view options:",
       error
     );
-    // Return more detailed error information in development
     return NextResponse.json(
       {
         error: "Failed to fetch view options",
         details: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
       },
       { status: 500 }
     );

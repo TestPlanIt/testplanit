@@ -44,14 +44,17 @@ export async function removeIntegrationProjectMapping(
   }
 
   return runWithAuditContext({ userId: session.user.id }, async () => {
-    const mapping = await baseDb.integrationProject.findFirst({
-      where: { id: integrationProjectId },
-      include: {
-        projectIntegration: {
-          select: { id: true, projectId: true },
-        },
-      },
-    });
+    const mapping =
+      typeof integrationProjectId === "string"
+        ? await baseDb.integrationProject.findFirst({
+            where: { id: integrationProjectId },
+            include: {
+              projectIntegration: {
+                select: { id: true, projectId: true },
+              },
+            },
+          })
+        : null;
     if (!mapping || !mapping.projectIntegration) {
       return {
         success: false,
@@ -79,7 +82,7 @@ export async function removeIntegrationProjectMapping(
 
     return await auditedTransaction(async (tx) => {
       const outcome = await switchOffIntegrationProject(tx, {
-        id: integrationProjectId,
+        id: mapping.id,
         projectIntegrationId,
         projectId,
         isDefault: mapping.isDefault,
@@ -128,10 +131,13 @@ export async function removeProjectIntegration(
   }
 
   return runWithAuditContext({ userId: session.user.id }, async () => {
-    const target = await baseDb.projectIntegration.findFirst({
-      where: { id: projectIntegrationId },
-      select: { projectId: true },
-    });
+    const target =
+      typeof projectIntegrationId === "string"
+        ? await baseDb.projectIntegration.findFirst({
+            where: { id: projectIntegrationId },
+            select: { id: true, projectId: true },
+          })
+        : null;
     if (!target) {
       return {
         success: false,
@@ -155,7 +161,7 @@ export async function removeProjectIntegration(
 
     return await auditedTransaction(async (tx) => {
       await tx.projectIntegration.delete({
-        where: { id: projectIntegrationId },
+        where: { id: target.id },
       });
       const deleted = await tx.webhookConfig.deleteMany({
         where: {
@@ -219,10 +225,12 @@ export async function switchProjectIntegration(input: {
       };
     }
 
-    const newIntegration = await baseDb.integration.findFirst({
-      where: { id: integrationId, status: "ACTIVE", isDeleted: false },
-      select: { id: true, provider: true },
-    });
+    const newIntegration = Number.isInteger(integrationId)
+      ? await baseDb.integration.findFirst({
+          where: { id: integrationId, status: "ACTIVE", isDeleted: false },
+          select: { id: true, provider: true },
+        })
+      : null;
     if (!newIntegration) {
       return {
         success: false,

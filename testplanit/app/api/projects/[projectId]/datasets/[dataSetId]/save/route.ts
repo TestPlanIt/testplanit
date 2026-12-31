@@ -6,7 +6,12 @@ import { ZodError } from "zod/v4";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { baseDb } from "~/lib/db";
-import { hasMaskedValue } from "~/lib/services/parameterRedaction";
+import {
+  SENSITIVE_FLAG_CODE,
+  SENSITIVE_FLAG_MESSAGE,
+  hasMaskedValue,
+} from "~/lib/services/parameterRedaction";
+import { sensitiveColumnsByDataSet } from "~/lib/services/sensitiveColumns";
 import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import {
   sharedDatasetSaveSchema,
@@ -107,6 +112,28 @@ async function handlePOST(
         },
         { status: 422 }
       );
+    }
+
+    // A column stops being sensitive, under its own name or a new one, only
+    // through a save by someone who is shown its values.
+    if (!maySeeSensitive && payload.parametersJson) {
+      const flagged =
+        (await sensitiveColumnsByDataSet(baseDb as never, [dataSetId])).get(
+          dataSetId
+        ) ?? new Set<string>();
+      const unmasks = payload.parametersJson.some(
+        (column) =>
+          column.sensitive !== true &&
+          (flagged.has(column.name) ||
+            (column.renamedFrom !== undefined &&
+              flagged.has(column.renamedFrom)))
+      );
+      if (unmasks) {
+        return NextResponse.json(
+          { error: SENSITIVE_FLAG_MESSAGE, code: SENSITIVE_FLAG_CODE },
+          { status: 403 }
+        );
+      }
     }
 
     const { rows: cleanedRows, errors } = cleanSharedRows(

@@ -19,13 +19,13 @@ The header features a gradient background and contains:
 
 - Displays the user's profile picture, or their initials with a colored background if no image is set
 - **When viewing your own profile**:
-  - An **"Edit Avatar"** button appears below the image to upload a new profile picture
+  - A **"Change Profile Picture"** button appears below the image to upload a new profile picture. An account with access level None does not get it; an administrator can set the picture when editing the user
   - If you have an avatar set, an **"X" button** appears in the top-right corner to remove it (with confirmation)
 
 #### User Information & Actions (Right)
 
 - **User Name**: The full name of the user (editable inline when viewing own profile)
-- **Email Address**: The user's registered email (editable inline when viewing own profile)
+- **Email Address**: The user's registered email (editable inline when viewing own profile). A new address has to be unused by any other account and, where registration is restricted to approved email domains, in one of those domains. Accounts that sign in through SSO only, or are provisioned by SCIM, cannot change it here
 - **Action Buttons** (own profile only):
   - **Edit**: Enables inline editing of your name and email
   - **Change Password**: Opens a modal to update your password. Changing it signs out every other device and browser where you are logged in; the browser you changed it from stays signed in.
@@ -171,6 +171,18 @@ To change your name or email, click the **Edit** button in the header:
 1. The name and email fields become editable input fields
 2. Cancel and Submit buttons replace the Edit button
 3. Changes are saved when you click Submit
+
+### Changing Your Email Address
+
+On an instance that has an email server and requires email verification, a new address has to be confirmed before it replaces the current one:
+
+1. After you click Submit, a verification link is sent to the new address. The profile shows the new address with a **Pending** badge under the current one.
+2. Your current address stays in use for signing in and for notifications.
+3. Open the link while you are signed in to the account. If you are not signed in, you are asked to sign in first, with your current address. If you are signed in to a different account, sign out on that page and sign in to the account that requested the change. If signing in asks for a further step, such as a two-factor code or a new password, complete it and open the link again. The new address then replaces the current one.
+
+The link is valid for 24 hours. Submit the new address again to get a new link. An administrator's change of an address, their own included, takes effect immediately.
+
+On an instance without an email server, or with email verification turned off, the new address takes effect when you click Submit.
 
 To change your preferences, click the **Edit** button in the **Preferences** section:
 

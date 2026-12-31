@@ -18,6 +18,10 @@ vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(),
 }));
 
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: vi.fn(),
+}));
+
 // Wrap (not replace) the authenticator so the real 401/403 behaviour stays
 // under test while the call shape is observable.
 vi.mock("~/lib/api-token-auth", async (importOriginal) => {
@@ -34,6 +38,7 @@ vi.mock("~/lib/schemas/reportRequestSchema", () => ({
 import { getServerSession } from "next-auth";
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { internalReportBypassToken } from "~/lib/internalReportBypass";
 import { reportRequestSchema } from "~/lib/schemas/reportRequestSchema";
 import { groupResults } from "./reportGrouping";
@@ -43,6 +48,7 @@ import {
   filterRowsByDimensionValues,
   handleReportGET,
   handleReportPOST,
+  parseReportProjectId,
 } from "./reportApiUtils";
 
 describe("reportApiUtils", () => {
@@ -309,6 +315,7 @@ describe("reportApiUtils", () => {
         ok: true,
         bypass: false,
         user: { userId: "u1", access: "USER" },
+        projectId: 5,
       });
     });
 
@@ -339,8 +346,255 @@ describe("reportApiUtils", () => {
         ok: true,
         bypass: false,
         user: { userId: "admin", access: "ADMIN" },
+        projectId: 5,
       });
       expect(getEnhancedDb).not.toHaveBeenCalled();
+    });
+
+    it("checks the project a string of digits names", async () => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "u1", access: "USER" },
+      } as any);
+      const findFirst = vi.fn().mockResolvedValue({ id: 5 });
+      vi.mocked(getEnhancedDb as any).mockResolvedValue({
+        projects: { findFirst },
+      });
+      const result = await authorizeReportRequest(makeReq(), {
+        requiresAdmin: false,
+        projectId: "5",
+      });
+      expect(result).toMatchObject({ ok: true, projectId: 5 });
+      expect(findFirst).toHaveBeenCalledWith({
+        where: { id: 5 },
+        select: { id: true },
+      });
+    });
+
+    it.each([
+      ["no value", undefined],
+      ["null", null],
+      ["zero", 0],
+      ["a negative number", -3],
+      ["a fraction", 1.5],
+      ["not a number", NaN],
+      ["letters", "abc"],
+      ["a zero in a string", "0"],
+      ["a blank string", " "],
+      ["an empty list", []],
+      ["a list", [1, 2]],
+      ["an empty object", {}],
+      ["a filter object", { gt: 0 }],
+      ["true", true],
+    ])(
+      "refuses a project report whose project is %s, for members and administrators alike",
+      async (_label, projectId) => {
+        for (const access of ["USER", "ADMIN", "NONE"]) {
+          vi.mocked(getServerSession).mockResolvedValue({
+            user: { id: "u1", access },
+          } as any);
+          vi.mocked(getEnhancedDb as any).mockReset();
+          const result = await authorizeReportRequest(makeReq(), {
+            requiresAdmin: false,
+            projectId,
+          });
+          expect(result.ok).toBe(false);
+          if (!result.ok) expect(result.response.status).toBe(400);
+          expect(getEnhancedDb).not.toHaveBeenCalled();
+        }
+      }
+    );
+
+    it("names the project of a share replay without asking who replays it", async () => {
+      const result = await authorizeReportRequest(
+        makeReq({ "x-shared-report-bypass": internalReportBypassToken() }),
+        { requiresAdmin: false, projectId: 7 }
+      );
+      expect(result).toEqual({ ok: true, bypass: true, projectId: 7 });
+      expect(getServerSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the projects a report may draw records from", () => {
+    const URL = "http://localhost/api/report-builder/issue-tracking";
+    const makeConfig = (over: Record<string, unknown> = {}) => {
+      const createDimensionRegistry = vi.fn(() => ({
+        issueStatus: {
+          id: "issueStatus",
+          label: "Issue Status",
+          getValues: async () => [],
+          groupBy: "status",
+          join: {},
+          display: (val: any) => val,
+        },
+      }));
+      const createMetricRegistry = vi.fn(() => ({
+        issueCount: {
+          id: "issueCount",
+          label: "Issue Count",
+          aggregate: async () => [],
+        },
+      }));
+      return {
+        reportType: "issue-tracking",
+        requiresProjectId: true,
+        requiresAdmin: false,
+        usesViewerScope: true,
+        createDimensionRegistry,
+        createMetricRegistry,
+        ...over,
+      } as any;
+    };
+    const post = (
+      config: any,
+      body: Record<string, unknown>,
+      headers: Record<string, string> = {}
+    ) =>
+      handleReportPOST(
+        new NextRequest(URL, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body: JSON.stringify(body),
+        }),
+        config
+      );
+    const run = {
+      projectId: 5,
+      dimensions: ["issueStatus"],
+      metrics: ["issueCount"],
+    };
+    const signIn = (access: string) => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "u1", access },
+      } as any);
+      vi.mocked(getEnhancedDb as any).mockResolvedValue({
+        projects: { findFirst: vi.fn().mockResolvedValue({ id: 5 }) },
+      });
+    };
+
+    beforeEach(() => {
+      vi.mocked(getServerSession).mockReset();
+      vi.mocked(getEnhancedDb as any).mockReset();
+      vi.mocked(resolveViewerProjectScope).mockReset();
+      vi.mocked(reportRequestSchema.safeParse).mockReturnValue({
+        success: true,
+        data: {},
+      } as any);
+    });
+
+    it("hands the registries the projects the caller can open", async () => {
+      signIn("USER");
+      vi.mocked(resolveViewerProjectScope).mockResolvedValue([5, 9]);
+      const config = makeConfig();
+
+      const res = await post(config, run);
+
+      expect(res.status).toBe(200);
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("u1");
+      expect(config.createDimensionRegistry).toHaveBeenCalledWith(true, [5, 9]);
+      expect(config.createMetricRegistry).toHaveBeenCalledWith(true, [5, 9]);
+    });
+
+    it("sets no limit for an administrator", async () => {
+      signIn("ADMIN");
+      vi.mocked(resolveViewerProjectScope).mockResolvedValue(null);
+      const config = makeConfig();
+
+      await post(config, run);
+
+      expect(config.createMetricRegistry).toHaveBeenCalledWith(true, null);
+    });
+
+    it("hands a share replay the shared project alone", async () => {
+      const config = makeConfig();
+
+      const res = await post(config, run, {
+        "x-shared-report-bypass": internalReportBypassToken(),
+      });
+
+      expect(res.status).toBe(200);
+      expect(resolveViewerProjectScope).not.toHaveBeenCalled();
+      expect(config.createDimensionRegistry).toHaveBeenCalledWith(true, [5]);
+      expect(config.createMetricRegistry).toHaveBeenCalledWith(true, [5]);
+    });
+
+    it("does not look the viewer up for a report that does not ask", async () => {
+      signIn("USER");
+      const config = makeConfig({ usesViewerScope: false });
+
+      await post(config, run);
+
+      expect(resolveViewerProjectScope).not.toHaveBeenCalled();
+      expect(config.createMetricRegistry).toHaveBeenCalledWith(true, null);
+    });
+
+    it("sets no limit on an administrators-only report", async () => {
+      signIn("ADMIN");
+      const config = makeConfig({
+        requiresProjectId: false,
+        requiresAdmin: true,
+      });
+
+      await post(config, {
+        dimensions: ["issueStatus"],
+        metrics: ["issueCount"],
+      });
+
+      expect(resolveViewerProjectScope).not.toHaveBeenCalled();
+      expect(config.createMetricRegistry).toHaveBeenCalledWith(false, null);
+    });
+
+    it("gives the value lookups the same projects", async () => {
+      signIn("USER");
+      vi.mocked(resolveViewerProjectScope).mockResolvedValue([5, 9]);
+
+      const viaPost = makeConfig();
+      await post(viaPost, {
+        projectId: 5,
+        dimensionId: "issueStatus",
+        ids: ["Open"],
+      });
+      expect(viaPost.createDimensionRegistry).toHaveBeenCalledWith(
+        true,
+        [5, 9]
+      );
+
+      const viaGet = makeConfig();
+      await handleReportGET(
+        new NextRequest(`${URL}?projectId=5&dimensionId=issueStatus`),
+        viaGet
+      );
+      expect(viaGet.createDimensionRegistry).toHaveBeenCalledWith(true, [5, 9]);
+    });
+  });
+
+  describe("parseReportProjectId", () => {
+    it("reads a positive integer and digits in a string", () => {
+      expect(parseReportProjectId(12)).toBe(12);
+      expect(parseReportProjectId("12")).toBe(12);
+      expect(parseReportProjectId(" 12 ")).toBe(12);
+    });
+
+    it.each([
+      0,
+      -1,
+      1.5,
+      NaN,
+      Infinity,
+      "",
+      "0",
+      "1.5",
+      "1e3",
+      "0x10",
+      "abc",
+      null,
+      undefined,
+      true,
+      [],
+      [5],
+      {},
+      { in: [1] },
+    ])("reads %j as no project", (value) => {
+      expect(parseReportProjectId(value)).toBeUndefined();
     });
   });
 

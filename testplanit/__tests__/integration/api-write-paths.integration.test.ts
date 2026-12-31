@@ -330,6 +330,121 @@ describeIntegration("API write paths (live DB)", () => {
     });
   });
 
+  describe("shared step groups named by an imported step", () => {
+    let otherProjectId: number;
+    let ownGroupId: number;
+    let otherGroupId: number;
+
+    const input = (name: string, sharedStepGroupId: number) => ({
+      projectId,
+      projectName: "Project",
+      repositoryId,
+      folderId,
+      folderName: "Folder",
+      templateId,
+      templateName: "Default Template",
+      stateId,
+      stateName: "Draft",
+      maxOrder: 0,
+      autoGenerateTags: false,
+      source: "MANUAL" as const,
+      fieldMappings: [],
+      testCases: [
+        {
+          id: name,
+          name,
+          fieldValues: {},
+          steps: [{ step: "placeholder", sharedStepGroupId }],
+        },
+      ],
+    });
+
+    beforeAll(async () => {
+      const other = await raw.projects.create({
+        data: { name: `${STAMP}-other-project`, createdBy: userId },
+        select: { id: true },
+      });
+      otherProjectId = other.id;
+      const group = (ownerProjectId: number, label: string) =>
+        raw.sharedStepGroup.create({
+          data: {
+            name: `${STAMP}-${label}`,
+            projectId: ownerProjectId,
+            createdById: userId,
+            items: {
+              create: {
+                order: 0,
+                step: { text: `${STAMP}-${label}-step` },
+                expectedResult: { text: `${STAMP}-${label}-result` },
+              },
+            },
+          },
+          select: { id: true },
+        });
+      ownGroupId = (await group(projectId, "own-group")).id;
+      otherGroupId = (await group(otherProjectId, "other-group")).id;
+    });
+
+    afterAll(async () => {
+      await raw.sharedStepGroup.deleteMany({
+        where: { id: { in: [ownGroupId, otherGroupId] } },
+      });
+      await raw.projects.deleteMany({ where: { id: otherProjectId } });
+    });
+
+    it("links a step to a group of the case's own project", async () => {
+      const name = `${STAMP}-own-group-case`;
+      const result = await persistGeneratedTestCases(input(name, ownGroupId), {
+        userId,
+        userName: "Integration Runner",
+      });
+
+      expect(result.results[0].status).toBe("success");
+      const caseId = result.results[0].caseId as number;
+      caseIds.push(caseId);
+      const steps = await raw.steps.findMany({
+        where: { testCaseId: caseId },
+        select: { sharedStepGroupId: true },
+      });
+      expect(steps).toEqual([{ sharedStepGroupId: ownGroupId }]);
+    });
+
+    it("creates no case for a step that names a group of another project", async () => {
+      const name = `${STAMP}-other-group-case`;
+      const result = await persistGeneratedTestCases(
+        input(name, otherGroupId),
+        { userId, userName: "Integration Runner" }
+      );
+
+      expect(result.importedCount).toBe(0);
+      expect(result.results[0].status).toBe("error");
+      expect(
+        await raw.repositoryCases.count({ where: { projectId, name } })
+      ).toBe(0);
+      expect(
+        await raw.steps.count({ where: { sharedStepGroupId: otherGroupId } })
+      ).toBe(0);
+    });
+
+    it("creates no case for a step that names a deleted group", async () => {
+      await raw.sharedStepGroup.update({
+        where: { id: ownGroupId },
+        data: { isDeleted: true },
+      });
+      const name = `${STAMP}-deleted-group-case`;
+
+      const result = await persistGeneratedTestCases(input(name, ownGroupId), {
+        userId,
+        userName: "Integration Runner",
+      });
+
+      expect(result.results[0].status).toBe("error");
+      expect(
+        await raw.repositoryCases.count({ where: { projectId, name } })
+      ).toBe(0);
+    });
+  });
+
   describe("custom field values from API writers", () => {
     it("stores values in the web UI's shapes, from the real template", async () => {
       const loaded = await loadTemplateData(templateId);

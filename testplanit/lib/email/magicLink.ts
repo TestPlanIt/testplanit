@@ -4,6 +4,7 @@ import {
   getServerTranslation,
   getServerTranslations,
 } from "../server-translations";
+import { renderActionEmail } from "./actionEmail";
 
 interface SendMagicLinkEmailArgs {
   /** Recipient email address. */
@@ -15,8 +16,6 @@ interface SendMagicLinkEmailArgs {
   /** Override the From: address. Defaults to `process.env.EMAIL_FROM`. */
   from?: string;
 }
-
-const PURPLE = "#7c3aed";
 
 /**
  * Send a localized magic-link sign-in email.
@@ -65,17 +64,15 @@ export async function sendMagicLinkEmail(
     },
   });
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">${t["email.magicLink.heading"]}</h2>
-      <p>${t["email.magicLink.intro"]}</p>
-      <a href="${args.url}" style="display: inline-block; background-color: ${PURPLE}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 16px 0;">${t["email.magicLink.signInButton"]}</a>
-      <p style="color: #666; font-size: 14px;">${t["email.magicLink.copyPasteIntro"]}</p>
-      <p style="color: #666; font-size: 14px; word-break: break-all;">${args.url}</p>
-      <p style="color: #666; font-size: 14px; background-color: #f3f0ff; border-left: 3px solid ${PURPLE}; padding: 12px 16px; border-radius: 4px; margin: 24px 0;">${t["email.magicLink.singleUseNotice"]}</p>
-      <p style="color: #999; font-size: 12px; margin-top: 32px;">${t["email.magicLink.disclaimer"]}</p>
-    </div>
-  `;
+  const html = renderActionEmail({
+    heading: t["email.magicLink.heading"],
+    intro: t["email.magicLink.intro"],
+    buttonLabel: t["email.magicLink.signInButton"],
+    url: args.url,
+    copyPasteIntro: t["email.magicLink.copyPasteIntro"],
+    notice: t["email.magicLink.singleUseNotice"],
+    closingLine: t["email.magicLink.disclaimer"],
+  });
 
   await transport.sendMail({
     to: args.to,
@@ -158,19 +155,16 @@ export async function sendPasswordlessEmail(
     },
   });
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">${t["email.magicLink.heading"]}</h2>
-      <p>${t["email.magicLink.intro"]}</p>
-      <a href="${args.url}" style="display: inline-block; background-color: ${PURPLE}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 16px 0;">${t["email.magicLink.signInButton"]}</a>
-      <p style="color: #666; font-size: 14px;">${t["email.passwordless.codeIntro"]}</p>
-      <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px; font-family: monospace; color: #333; background-color: #f3f0ff; padding: 12px 16px; border-radius: 6px; display: inline-block;">${displayCode}</p>
-      <p style="color: #666; font-size: 14px;">${t["email.magicLink.copyPasteIntro"]}</p>
-      <p style="color: #666; font-size: 14px; word-break: break-all;">${args.url}</p>
-      <p style="color: #666; font-size: 14px; background-color: #f3f0ff; border-left: 3px solid ${PURPLE}; padding: 12px 16px; border-radius: 4px; margin: 24px 0;">${t["email.passwordless.deviceNotice"]}</p>
-      <p style="color: #999; font-size: 12px; margin-top: 32px;">${closingLine}</p>
-    </div>
-  `;
+  const html = renderActionEmail({
+    heading: t["email.magicLink.heading"],
+    intro: t["email.magicLink.intro"],
+    buttonLabel: t["email.magicLink.signInButton"],
+    url: args.url,
+    code: { intro: t["email.passwordless.codeIntro"], value: displayCode },
+    copyPasteIntro: t["email.magicLink.copyPasteIntro"],
+    notice: t["email.passwordless.deviceNotice"],
+    closingLine,
+  });
 
   await transport.sendMail({
     to: args.to,

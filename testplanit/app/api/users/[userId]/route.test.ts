@@ -11,6 +11,7 @@ vi.mock("~/lib/db", () => ({
   baseDb: {
     user: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       update: vi.fn(),
     },
     userPreferences: {
@@ -38,7 +39,27 @@ vi.mock("~/lib/session-cache", () => ({
   invalidateSessionUserCache: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/lib/utils/email-domain-validation", () => ({
+  isEmailDomainAllowed: vi.fn(),
+}));
+
+vi.mock("~/lib/email/emailChange", () => ({
+  EMAIL_CHANGE_LINK_HOURS: 24,
+  ownEmailChangeNeedsConfirmation: vi.fn(),
+  sendEmailChangeConfirmation: vi.fn(),
+}));
+
+vi.mock("~/lib/auth-security", () => ({
+  checkRateLimit: vi.fn(),
+}));
+
+import { checkRateLimit } from "~/lib/auth-security";
 import { baseDb } from "~/lib/db";
+import {
+  ownEmailChangeNeedsConfirmation,
+  sendEmailChangeConfirmation,
+} from "~/lib/email/emailChange";
+import { isEmailDomainAllowed } from "~/lib/utils/email-domain-validation";
 import { getServerAuthSession } from "~/server/auth";
 
 describe("User Update API Endpoint (PATCH /api/users/[userId])", () => {
@@ -87,6 +108,329 @@ describe("User Update API Endpoint (PATCH /api/users/[userId])", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerAuthSession as any).mockResolvedValue(mockAdminSession);
+    (isEmailDomainAllowed as any).mockResolvedValue(true);
+    (baseDb.user.findFirst as any).mockResolvedValue(null);
+    (ownEmailChangeNeedsConfirmation as any).mockResolvedValue(false);
+    (sendEmailChangeConfirmation as any).mockResolvedValue(undefined);
+    (checkRateLimit as any).mockResolvedValue(true);
+  });
+
+  describe("A person changing their own email", () => {
+    const ownAccount = { ...mockExistingUser, authMethod: "INTERNAL" };
+
+    beforeEach(() => {
+      (getServerAuthSession as any).mockResolvedValue(mockUserSession);
+      (baseDb.user.findUnique as any).mockResolvedValue(ownAccount);
+      (baseDb.$transaction as any).mockResolvedValue({
+        ...ownAccount,
+        email: "new@example.com",
+      });
+    });
+
+    it("goes through when the address is free and its domain allowed", async () => {
+      const response = await PATCH(
+        createRequest({ email: "new@example.com" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(200);
+      expect(isEmailDomainAllowed).toHaveBeenCalledWith("new@example.com");
+      expect(baseDb.user.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: { not: "user-123" },
+          email: { equals: "new@example.com", mode: "insensitive" },
+        },
+        select: { id: true },
+      });
+    });
+
+    it.each(["SSO", "SCIM"])(
+      "is refused for an account whose sign-in method is %s",
+      async (authMethod) => {
+        (baseDb.user.findUnique as any).mockResolvedValue({
+          ...ownAccount,
+          authMethod,
+        });
+
+        const response = await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(403);
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+      }
+    );
+
+    it("is refused for a domain registration does not allow", async () => {
+      (isEmailDomainAllowed as any).mockResolvedValue(false);
+
+      const response = await PATCH(
+        createRequest({ email: "new@elsewhere.test" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(403);
+      expect(baseDb.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("is refused when another account has the address in any casing", async () => {
+      (baseDb.user.findFirst as any).mockResolvedValue({ id: "other" });
+
+      const response = await PATCH(
+        createRequest({ email: "Taken@Example.com" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe("Email already exists");
+      expect(baseDb.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("asks none of this when the address stays the same", async () => {
+      const response = await PATCH(
+        createRequest({ email: ownAccount.email, name: "New Name" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(200);
+      expect(isEmailDomainAllowed).not.toHaveBeenCalled();
+      expect(baseDb.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("leaves an administrator's change of someone's address alone", async () => {
+      (getServerAuthSession as any).mockResolvedValue(mockAdminSession);
+      (isEmailDomainAllowed as any).mockResolvedValue(false);
+
+      const response = await PATCH(
+        createRequest({ email: "new@elsewhere.test" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(200);
+      expect(isEmailDomainAllowed).not.toHaveBeenCalled();
+    });
+
+    describe("and the new address has to be confirmed", () => {
+      /** Runs the route's transaction and returns what it wrote to the user. */
+      function captureUserUpdate(
+        row: Record<string, unknown> = ownAccount,
+        preferences: Record<string, unknown> | null = null
+      ) {
+        const update = vi.fn().mockResolvedValue(row);
+        (baseDb.$transaction as any).mockImplementation(async (callback: any) =>
+          callback({
+            user: { update, findUnique: vi.fn().mockResolvedValue(row) },
+            userPreferences: {
+              findUnique: vi.fn().mockResolvedValue(preferences),
+            },
+          })
+        );
+        return update;
+      }
+
+      beforeEach(() => {
+        (ownEmailChangeNeedsConfirmation as any).mockResolvedValue(true);
+      });
+
+      it("keeps the old address and stores the new one as pending", async () => {
+        const update = captureUserUpdate();
+
+        const response = await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(200);
+        const data = update.mock.calls[0][0].data;
+        expect(data).not.toHaveProperty("email");
+        expect(data.pendingEmail).toBe("new@example.com");
+        expect(data.pendingEmailToken).toMatch(/^[0-9a-f]{64}$/);
+        const hoursLeft =
+          (data.pendingEmailExpires.getTime() - Date.now()) / (60 * 60 * 1000);
+        expect(hoursLeft).toBeGreaterThan(23.9);
+        expect(hoursLeft).toBeLessThanOrEqual(24);
+      });
+
+      it("sends the link with the stored token to the new address", async () => {
+        const update = captureUserUpdate();
+
+        await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(sendEmailChangeConfirmation).toHaveBeenCalledWith(
+          "new@example.com",
+          update.mock.calls[0][0].data.pendingEmailToken,
+          undefined
+        );
+      });
+
+      it("sends the link in the account's language", async () => {
+        captureUserUpdate(ownAccount, { locale: "fr_FR" });
+
+        await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(sendEmailChangeConfirmation).toHaveBeenCalledWith(
+          "new@example.com",
+          expect.any(String),
+          "fr_FR"
+        );
+      });
+
+      it("still applies the rules for a new address first", async () => {
+        (baseDb.user.findFirst as any).mockResolvedValue({ id: "other" });
+
+        const response = await PATCH(
+          createRequest({ email: "taken@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(400);
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+        expect(sendEmailChangeConfirmation).not.toHaveBeenCalled();
+      });
+
+      it("answers 429 and stores nothing when the account asks too often", async () => {
+        (checkRateLimit as any).mockResolvedValue(false);
+
+        const response = await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(429);
+        expect(checkRateLimit).toHaveBeenCalledWith("email-change:user-123", {
+          windowMs: 15 * 60 * 1000,
+          maxAttempts: 5,
+        });
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+        expect(sendEmailChangeConfirmation).not.toHaveBeenCalled();
+      });
+
+      it("answers 502 and drops the pending address when the mail cannot be sent", async () => {
+        const update = captureUserUpdate();
+        (sendEmailChangeConfirmation as any).mockRejectedValue(
+          new Error("smtp down")
+        );
+        (baseDb.user.update as any).mockResolvedValue({});
+
+        const response = await PATCH(
+          createRequest({ email: "new@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(502);
+        expect(baseDb.user.update).toHaveBeenCalledWith({
+          where: {
+            id: "user-123",
+            pendingEmailToken: update.mock.calls[0][0].data.pendingEmailToken,
+          },
+          data: {
+            pendingEmail: null,
+            pendingEmailToken: null,
+            pendingEmailExpires: null,
+          },
+        });
+      });
+
+      it("does not hold back a change of name sent with it", async () => {
+        const update = captureUserUpdate();
+
+        await PATCH(
+          createRequest({ email: "new@example.com", name: "New Name" }),
+          createContext("user-123")
+        );
+
+        expect(update.mock.calls[0][0].data.name).toBe("New Name");
+      });
+
+      it("lets an administrator set an address at once and drops a pending one", async () => {
+        (getServerAuthSession as any).mockResolvedValue(mockAdminSession);
+        (baseDb.user.findUnique as any).mockResolvedValue({
+          ...ownAccount,
+          pendingEmail: "waiting@example.com",
+        });
+        const update = captureUserUpdate();
+
+        const response = await PATCH(
+          createRequest({ email: "set@example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(200);
+        expect(update.mock.calls[0][0].data).toEqual({
+          email: "set@example.com",
+          pendingEmail: null,
+          pendingEmailToken: null,
+          pendingEmailExpires: null,
+        });
+        expect(sendEmailChangeConfirmation).not.toHaveBeenCalled();
+      });
+
+      it("keeps a pending address when an administrator saves without changing the address", async () => {
+        (getServerAuthSession as any).mockResolvedValue(mockAdminSession);
+        (baseDb.user.findUnique as any).mockResolvedValue({
+          ...ownAccount,
+          pendingEmail: "waiting@example.com",
+        });
+        const update = captureUserUpdate();
+
+        await PATCH(
+          createRequest({ email: ownAccount.email, name: "Renamed" }),
+          createContext("user-123")
+        );
+
+        expect(update.mock.calls[0][0].data).toEqual({
+          email: ownAccount.email,
+          name: "Renamed",
+        });
+      });
+
+      it("limits the mail one address can be sent, whoever asks", async () => {
+        (checkRateLimit as any).mockImplementation(
+          async (key: string) => !key.startsWith("email-change-to:")
+        );
+
+        const response = await PATCH(
+          createRequest({ email: "New@Example.com" }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(429);
+        expect(checkRateLimit).toHaveBeenCalledWith(
+          "email-change-to:new@example.com",
+          { windowMs: 15 * 60 * 1000, maxAttempts: 5 }
+        );
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+      });
+    });
+
+    it("takes effect at once where sign-up does not confirm addresses", async () => {
+      const update = vi.fn().mockResolvedValue(ownAccount);
+      (baseDb.$transaction as any).mockImplementation(async (callback: any) =>
+        callback({
+          user: { update, findUnique: vi.fn().mockResolvedValue(ownAccount) },
+          userPreferences: { findUnique: vi.fn().mockResolvedValue(null) },
+        })
+      );
+
+      const response = await PATCH(
+        createRequest({ email: "new@example.com" }),
+        createContext("user-123")
+      );
+
+      expect(response.status).toBe(200);
+      expect(update.mock.calls[0][0].data).toEqual({
+        email: "new@example.com",
+      });
+      expect(checkRateLimit).not.toHaveBeenCalled();
+      expect(sendEmailChangeConfirmation).not.toHaveBeenCalled();
+    });
   });
 
   const createRequest = (body: any): NextRequest => {
@@ -307,6 +651,58 @@ describe("User Update API Endpoint (PATCH /api/users/[userId])", () => {
 
       expect(response.status).toBe(200);
       expect(data.data.image).toBe("https://example.com/avatar.jpg");
+    });
+
+    describe("a person setting their own avatar", () => {
+      beforeEach(() => {
+        (getServerAuthSession as any).mockResolvedValue(mockUserSession);
+        (baseDb.$transaction as any).mockResolvedValue(mockExistingUser);
+      });
+
+      it.each([
+        "/api/storage/uploads/avatars/user-123_1798394924552_abc_me.png",
+        "/api/storage/uploads/avatars/user-123_1700000000000",
+        "https://example.com/avatar.jpg",
+        null,
+      ])("accepts %j", async (image) => {
+        const response = await PATCH(
+          createRequest({ image }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(200);
+      });
+
+      it.each([
+        "/api/storage/uploads/attachments/case7_1_secret.pdf",
+        "/api/storage/uploads/document-images/5_1_shot.png",
+        "/api/storage/uploads/avatars/other-user_1_me.png",
+        "/api/storage/uploads/avatars/user-1234_1_me.png",
+      ])(
+        "refuses a stored file that is not their avatar: %s",
+        async (image) => {
+          const response = await PATCH(
+            createRequest({ image }),
+            createContext("user-123")
+          );
+
+          expect(response.status).toBe(403);
+          expect(baseDb.$transaction).not.toHaveBeenCalled();
+        }
+      );
+
+      it("leaves an administrator free to set any image", async () => {
+        (getServerAuthSession as any).mockResolvedValue(mockAdminSession);
+
+        const response = await PATCH(
+          createRequest({
+            image: "/api/storage/uploads/avatars/admin-123_1_picked.png",
+          }),
+          createContext("user-123")
+        );
+
+        expect(response.status).toBe(200);
+      });
     });
 
     it("removes user avatar by setting image to null", async () => {

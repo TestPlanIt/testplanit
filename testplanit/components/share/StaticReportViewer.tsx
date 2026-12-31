@@ -135,13 +135,13 @@ export function StaticReportViewer({
     []
   );
 
-  // A result field's metric arrives with its English label; show it in the
-  // viewer's language and keep the English one for reading the rows.
+  // Rows are keyed by the English label a metric arrives with, not its translation.
   const displayMetrics = useMemo(
     () =>
-      (reportData?.metrics ?? []).map((metric: any) =>
-        localizeResultFieldMetricOption(metric, tGlobal)
-      ),
+      (reportData?.metrics ?? []).map((metric: any) => ({
+        ...localizeResultFieldMetricOption(metric, tGlobal),
+        apiLabel: metric.apiLabel ?? metric.label,
+      })),
     [reportData?.metrics, tGlobal]
   );
 

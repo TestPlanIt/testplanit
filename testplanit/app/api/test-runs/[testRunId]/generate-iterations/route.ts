@@ -82,7 +82,13 @@ const handlePOST = withAuditContext(
       // the cardinality query and configId presence for the fan-out factor.
       const run = await db.testRuns.findFirst({
         where: { id: testRunId, isDeleted: false },
-        select: { id: true, projectId: true, configId: true },
+        select: {
+          id: true,
+          projectId: true,
+          configId: true,
+          isCompleted: true,
+          compositionLockedAt: true,
+        },
       });
       if (!run) {
         return NextResponse.json(
@@ -99,6 +105,17 @@ const handlePOST = withAuditContext(
         ))
       ) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (run.isCompleted || run.compositionLockedAt) {
+        return NextResponse.json(
+          run.isCompleted
+            ? {
+                error: "A completed test run's cases cannot be changed",
+                code: "RUN_COMPLETED",
+              }
+            : { error: "This test run's cases are locked", code: "RUN_LOCKED" },
+          { status: 409 }
+        );
       }
 
       const result = await generateRunIterations(

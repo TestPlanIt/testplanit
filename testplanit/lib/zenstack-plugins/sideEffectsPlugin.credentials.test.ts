@@ -16,13 +16,19 @@ async function open(blob: unknown): Promise<Record<string, string>> {
   return JSON.parse(await decrypt((blob as { encrypted: string }).encrypted));
 }
 
+/** A `findUnique` over one stored row, found under whatever key is asked for. */
+const storedRow = (row: Record<string, unknown> | null) =>
+  vi.fn(async ({ where }: { where: { id?: unknown } }) =>
+    row ? { id: where.id, ...row } : null
+  );
+
 describe("encryptCodeRepositoryCredentials", () => {
   beforeAll(() => {
     process.env.ENCRYPTION_KEY = "test-encryption-key-for-testing-purposes";
   });
 
   const client = (row: { credentials: unknown; provider: string } | null) => ({
-    codeRepository: { findUnique: vi.fn().mockResolvedValue(row) },
+    codeRepository: { findUnique: storedRow(row) },
   });
 
   it("encrypts the credentials of a create into the { encrypted } shape", async () => {
@@ -63,6 +69,63 @@ describe("encryptCodeRepositoryCredentials", () => {
       email: "a@b.c",
       apiToken: "new",
     });
+  });
+
+  it("reads the stored credentials of the row the caller's own client finds, by its key alone", async () => {
+    const stored = {
+      encrypted: await encrypt(JSON.stringify({ email: "a@b.c" })),
+    };
+    const reader = client({ credentials: stored, provider: "BITBUCKET" });
+    const where = { id: 9, name: { startsWith: "repo" } };
+    const found = {
+      codeRepository: { findUnique: vi.fn(async () => ({ id: 9 })) },
+    };
+    const args = { where, data: { credentials: { apiToken: "new" } } };
+
+    await encryptCredentialsOnWrite(
+      "codeRepository",
+      "update",
+      args,
+      reader,
+      found
+    );
+
+    expect(found.codeRepository.findUnique).toHaveBeenCalledWith({
+      where,
+      select: { id: true },
+    });
+    expect(reader.codeRepository.findUnique).toHaveBeenCalledTimes(1);
+    expect(reader.codeRepository.findUnique).toHaveBeenCalledWith({
+      where: { id: 9 },
+      select: { credentials: true, provider: true },
+    });
+    expect(await open(args.data.credentials)).toEqual({
+      email: "a@b.c",
+      apiToken: "new",
+    });
+  });
+
+  it("reads no stored credentials when the caller's own client finds no row", async () => {
+    const stored = {
+      encrypted: await encrypt(JSON.stringify({ email: "a@b.c" })),
+    };
+    const reader = client({ credentials: stored, provider: "BITBUCKET" });
+    const found = { codeRepository: { findUnique: vi.fn(async () => null) } };
+    const args = {
+      where: { id: 9 },
+      data: { credentials: { apiToken: "new" } },
+    };
+
+    await encryptCredentialsOnWrite(
+      "codeRepository",
+      "update",
+      args,
+      reader,
+      found
+    );
+
+    expect(reader.codeRepository.findUnique).not.toHaveBeenCalled();
+    expect(await open(args.data.credentials)).toEqual({ apiToken: "new" });
   });
 
   it("merges over legacy plaintext rows and re-encrypts them", async () => {
@@ -119,7 +182,7 @@ describe("encryptCredentialsOnWrite for AI model integrations", () => {
   });
 
   const llm = (row: { credentials: unknown; provider: string } | null) => ({
-    llmIntegration: { findUnique: vi.fn().mockResolvedValue(row) },
+    llmIntegration: { findUnique: storedRow(row) },
   });
 
   it("seals a new integration's key", async () => {
@@ -209,7 +272,7 @@ describe("encryptCredentialsOnWrite for issue integrations", () => {
   const integration = (
     row: { credentials: unknown; provider: string } | null
   ) => ({
-    integration: { findUnique: vi.fn().mockResolvedValue(row) },
+    integration: { findUnique: storedRow(row) },
   });
 
   it("seals a model-API write instead of storing the token in the clear", async () => {
@@ -262,7 +325,7 @@ describe("encryptCredentialsOnWrite for SSO providers", () => {
   });
 
   const sso = (row: { config: unknown; type: string } | null) => ({
-    ssoProvider: { findUnique: vi.fn().mockResolvedValue(row) },
+    ssoProvider: { findUnique: storedRow(row) },
   });
 
   it("seals a new provider's client secret", async () => {

@@ -257,6 +257,25 @@ describe("QueueManagement", () => {
     });
   });
 
+  test("shows no queue-wide buttons on an instance that shares its queues", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({ queues: mockQueues, queueActionsAvailable: false }),
+    });
+    render(<QueueManagement />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("admin.queues.queueNames.emails")
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getAllByRole("button").filter((b) => b.classList.contains("px-2"))
+    ).toHaveLength(0);
+  });
+
   test("clicking clean button opens confirmation dialog", async () => {
     global.fetch = makeSuccessFetch(mockQueues);
     render(<QueueManagement />);

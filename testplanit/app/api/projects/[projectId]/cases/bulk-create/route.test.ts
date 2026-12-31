@@ -17,6 +17,15 @@ beforeEach(() => {
   issueAccess.mayEdit = true;
 });
 
+// The projects the caller can open; null opens every project.
+const viewerScope = vi.hoisted(() => ({ ids: null as number[] | null }));
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: async () => viewerScope.ids,
+}));
+beforeEach(() => {
+  viewerScope.ids = null;
+});
+
 // Pass-through the audit wrapper so POST keeps its (request, { params }) shape.
 vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (h: any) => h,
@@ -269,6 +278,35 @@ describe("Bulk Create API Route", () => {
       const data = await res.json();
       expect(res.status).toBe(404);
       expect(data.error).toBe("Project not found or access denied");
+    });
+
+    it("returns 404 without reading the project when the caller cannot open it", async () => {
+      viewerScope.ids = [2];
+
+      const [req, ctx] = createRequest({
+        folderId: 12,
+        cases: [{ name: "A" }],
+      });
+      const res = await POST(req, ctx);
+      const data = await res.json();
+      expect(res.status).toBe(404);
+      expect(data.error).toBe("Project not found or access denied");
+      expect(baseDb.projects.findFirst).not.toHaveBeenCalled();
+      expect(persistGeneratedTestCases).not.toHaveBeenCalled();
+    });
+
+    it("goes on when the project is among those the caller can open", async () => {
+      viewerScope.ids = [1];
+      (userCanAddEditArea as any).mockResolvedValue(false);
+
+      const [req, ctx] = createRequest({
+        folderId: 12,
+        cases: [{ name: "A" }],
+      });
+      const res = await POST(req, ctx);
+
+      expect(res.status).toBe(403);
+      expect(baseDb.projects.findFirst).toHaveBeenCalled();
     });
 
     it("returns 403 when the user cannot add or edit repository cases", async () => {

@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { getMagicSelectQueue } from "~/lib/queues";
@@ -33,7 +34,7 @@ async function handleGET(
     }
 
     // Multi-tenant isolation: don't reveal job exists to other tenants
-    if (isMultiTenantMode()) {
+    if (queuesAreShared()) {
       const currentTenantId = getCurrentTenantId();
       if (!currentTenantId) {
         return NextResponse.json(

@@ -4,7 +4,8 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
-import { storageKeyForSrc } from "~/lib/storageKeys";
+import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
+import { UPLOAD_CONFIGS } from "~/lib/storageUploads";
 import { Readable } from "stream";
 
 /**
@@ -126,6 +127,13 @@ async function readStorageObject(
   };
 }
 
+function isFormUploadKey(key: string, keyPrefix: string): boolean {
+  return (
+    key.startsWith(keyPrefix) &&
+    isStorageKeyInFolder(key, UPLOAD_CONFIGS.attachment.folder)
+  );
+}
+
 export interface FormAttachmentRef {
   /** Where the browser uploaded the file. */
   url: string;
@@ -152,7 +160,7 @@ export async function resolveFormAttachments(
     const filename = sanitizeAttachmentName(name);
     try {
       const key = storageKeyForSrc(url);
-      if (!key || !bucketName || !key.startsWith(keyPrefix)) {
+      if (!key || !bucketName || !isFormUploadKey(key, keyPrefix)) {
         unreadable.push(filename);
         continue;
       }
@@ -190,7 +198,7 @@ export async function discardFormUploads(
 
   for (const { url, name } of files) {
     const key = storageKeyForSrc(url);
-    if (!key || !key.startsWith(keyPrefix)) continue;
+    if (!key || !isFormUploadKey(key, keyPrefix)) continue;
     try {
       s3Client ??= getS3Client();
       await s3Client.send(

@@ -324,7 +324,8 @@ const { enqueued } = await client.requestStepDerivation({
 
 Generate an AI-authored automation script from one or more stored test cases.
 QuickScript must be enabled for the project (**Project Settings → QuickScript**),
-and an AI provider must be configured. When a code repository is connected to
+an AI provider must be configured, and the token's user needs **Add/Edit**
+permission on the project's **Test Case Repository**. When a code repository is connected to
 the project, generation follows the repo's existing framework, fixtures, and
 page objects — this takes precedence over the export template's framework. When
 no AI provider is configured or generation fails, each file falls back to the

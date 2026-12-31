@@ -64,6 +64,7 @@ import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import {
+  isIssueLinkRefusedSubmitResultError,
   isIssueRequiredOnFailureSubmitResultError,
   isDependenciesNotPassedSubmitResultError,
   isJustificationRequiredSubmitResultError,
@@ -1372,7 +1373,11 @@ export function AddResultModal({
       void invalidateAfterSubmit();
     } catch (error) {
       console.error("Error submitting result:", error);
-      if (isPermissionDeniedSubmitResultError(error)) {
+      if (isIssueLinkRefusedSubmitResultError(error)) {
+        toast.error(tCommon("errors.accessDenied"), {
+          description: error.message,
+        });
+      } else if (isPermissionDeniedSubmitResultError(error)) {
         toast.error(tCommon("errors.accessDenied"), {
           description: tCommon("errors.resultSubmitPermissionDenied"),
         });

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock dependencies
 vi.mock("~/server/auth", () => ({
@@ -68,7 +68,14 @@ const setupAdminSession = () => {
 describe("Admin Elasticsearch Settings Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("MULTI_TENANT_MODE", "");
+    vi.stubEnv("INSTANCE_TENANT_ID", "");
+    vi.stubEnv("ELASTICSEARCH_REPLICAS", "");
     (auditSystemConfigChange as any).mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe("Authentication", () => {
@@ -289,6 +296,20 @@ describe("Admin Elasticsearch Settings Route", () => {
       expect(data.success).toBe(true);
       expect(data.numberOfReplicas).toBe(1);
       expect(data.clusterHealth).toBe("green");
+      expect(mockEsClient.indices.putSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          index: [
+            "testplanit-repository-cases",
+            "testplanit-shared-steps",
+            "testplanit-test-runs",
+            "testplanit-sessions",
+            "testplanit-projects",
+            "testplanit-issues",
+            "testplanit-milestones",
+          ],
+          ignore_unavailable: true,
+        })
+      );
     });
 
     it("returns 500 when ES indices update fails", async () => {
@@ -309,6 +330,103 @@ describe("Admin Elasticsearch Settings Route", () => {
 
       expect(response.status).toBe(500);
       expect(data.error).toContain("Failed to update Elasticsearch indices");
+    });
+  });
+
+  describe("on a tenant deployment", () => {
+    const refusal =
+      "Search replica settings cannot be changed on an instance that shares its search cluster";
+
+    it.each([
+      ["tenant-a", ""],
+      ["", "true"],
+    ])(
+      "refuses to save or apply a replica count (INSTANCE_TENANT_ID=%j, MULTI_TENANT_MODE=%j)",
+      async (tenantId, mode) => {
+        vi.stubEnv("INSTANCE_TENANT_ID", tenantId);
+        vi.stubEnv("MULTI_TENANT_MODE", mode);
+        setupAdminSession();
+
+        for (const handler of [POST, PUT]) {
+          const response = await handler(
+            createMockRequest({ body: { numberOfReplicas: 2 } })
+          );
+          expect(response.status).toBe(403);
+          expect(await response.json()).toEqual({ error: refusal });
+        }
+
+        expect(baseDb.appConfig.upsert).not.toHaveBeenCalled();
+        expect(auditSystemConfigChange).not.toHaveBeenCalled();
+        expect(getElasticsearchClient).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ["POST", POST],
+      ["PUT", PUT],
+    ])("%s refuses before reading the body", async (_method, handler) => {
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+      setupAdminSession();
+      const request = createMockRequest({ body: { numberOfReplicas: 99 } });
+      const readBody = vi.spyOn(request, "json");
+
+      const response = await handler(request);
+
+      expect(response.status).toBe(403);
+      expect(readBody).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["POST", POST],
+      ["PUT", PUT],
+    ])("%s checks for an administrator first", async (_method, handler) => {
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+      (getServerAuthSession as any).mockResolvedValue({
+        user: { id: "user-1" },
+      });
+      (baseDb.user.findUnique as any).mockResolvedValue({ access: "USER" });
+
+      const response = await handler(
+        createMockRequest({ body: { numberOfReplicas: 1 } })
+      );
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "Admin access required" });
+    });
+
+    it.each([
+      ["", 0],
+      ["1", 1],
+    ])(
+      "returns the operator's replica count, not the stored one (ELASTICSEARCH_REPLICAS=%j)",
+      async (configured, expected) => {
+        vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+        vi.stubEnv("ELASTICSEARCH_REPLICAS", configured);
+        setupAdminSession();
+        (baseDb.appConfig.findUnique as any).mockResolvedValue({
+          key: "elasticsearch_replicas",
+          value: 3,
+        });
+
+        const response = await GET(createMockRequest());
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ numberOfReplicas: expected });
+        expect(baseDb.appConfig.findUnique).not.toHaveBeenCalled();
+      }
+    );
+
+    it("GET checks for an administrator first", async () => {
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+      (getServerAuthSession as any).mockResolvedValue({
+        user: { id: "user-1" },
+      });
+      (baseDb.user.findUnique as any).mockResolvedValue({ access: "USER" });
+
+      const response = await GET(createMockRequest());
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "Admin access required" });
     });
   });
 });

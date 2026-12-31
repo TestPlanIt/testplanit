@@ -21,8 +21,14 @@ import {
   type RestrictedResultFieldReader,
 } from "~/lib/restrictedFieldGuard";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
-import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
-import { userMayLinkIssues } from "~/lib/services/issueAccess";
+import {
+  ISSUE_OF_ANOTHER_PROJECT_MESSAGE,
+  ISSUES_NOT_PERMITTED_MESSAGE,
+} from "~/lib/issues/issuePermission";
+import {
+  issuesOfOtherProjects,
+  userMayLinkIssues,
+} from "~/lib/services/issueAccess";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import {
@@ -350,18 +356,32 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     }
 
     // Linking an issue to the result or to one of its steps takes Add/Edit
-    // on Issues.
+    // on Issues, and the issue is not one written for another project.
+    const linkedIssueIds = [
+      ...(input.issueIds ?? []),
+      ...(input.stepResults ?? []).flatMap((entry) => entry.issueIds ?? []),
+    ];
     const linksIssues = await userMayLinkIssues(
       user.id,
       runCase.testRun.projectId,
-      [
-        ...(input.issueIds ?? []),
-        ...(input.stepResults ?? []).flatMap((entry) => entry.issueIds ?? []),
-      ]
+      linkedIssueIds
     );
     if (!linksIssues) {
       return NextResponse.json(
         { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
+        { status: 403 }
+      );
+    }
+    if (
+      user.access !== "ADMIN" &&
+      (await issuesOfOtherProjects(runCase.testRun.projectId, linkedIssueIds))
+        .length > 0
+    ) {
+      return NextResponse.json(
+        {
+          error: ISSUE_OF_ANOTHER_PROJECT_MESSAGE,
+          code: "ISSUE_OF_ANOTHER_PROJECT",
+        },
         { status: 403 }
       );
     }

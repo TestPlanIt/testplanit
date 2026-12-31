@@ -18,16 +18,26 @@ vi.mock("@/lib/db", () => ({
 
 const queue = vi.hoisted(() => ({
   pause: vi.fn(),
+  resume: vi.fn(),
+  clean: vi.fn(),
   drain: vi.fn(),
+  obliterate: vi.fn(),
+  getJob: vi.fn(),
 }));
 vi.mock("~/lib/services/queueAdmin", () => ({
   ActiveJobError: class extends Error {},
   getQueueByName: vi.fn(() => queue),
   removeJob: vi.fn(),
 }));
+vi.mock("@/lib/multiTenantDb", () => ({
+  getCurrentTenantId: vi.fn(),
+  isMultiTenantMode: vi.fn(),
+}));
 
 import { baseDb } from "@/lib/db";
+import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
+import { removeJob } from "~/lib/services/queueAdmin";
 import { getServerAuthSession } from "~/server/auth";
 import { DELETE, POST } from "./route";
 
@@ -45,6 +55,8 @@ describe("admin queue route authorization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerAuthSession as any).mockResolvedValue(null);
+    (isMultiTenantMode as any).mockReturnValue(false);
+    (getCurrentTenantId as any).mockReturnValue(undefined);
   });
 
   it.each([
@@ -102,5 +114,103 @@ describe("admin queue route authorization", () => {
     const response = await POST(request("POST"), params as any);
     expect(response.status).toBe(200);
     expect(queue.pause).toHaveBeenCalled();
+  });
+});
+
+describe("admin queue route on an instance that shares its queues", () => {
+  const removal = (jobId: string) =>
+    ({
+      method: "DELETE",
+      headers: new Headers(),
+      url: `http://localhost/api/admin/queues/auto-tag?jobId=${jobId}&force=true`,
+    }) as unknown as NextRequest;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getServerAuthSession as any).mockResolvedValue({ user: { id: "admin" } });
+    (baseDb.user.findUnique as any).mockResolvedValue({ access: "ADMIN" });
+    (isMultiTenantMode as any).mockReturnValue(true);
+    (getCurrentTenantId as any).mockReturnValue("tenant-a");
+    queue.clean.mockResolvedValue([]);
+  });
+
+  it.each(["pause", "resume", "clean", "drain", "obliterate"])(
+    "refuses %s for its administrator",
+    async (action) => {
+      const response = await POST(request("POST", { action }), params as any);
+
+      expect(response.status).toBe(403);
+      for (const act of [
+        queue.pause,
+        queue.resume,
+        queue.clean,
+        queue.drain,
+        queue.obliterate,
+      ]) {
+        expect(act).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it("refuses them too on a web instance that only names its tenant", async () => {
+    (isMultiTenantMode as any).mockReturnValue(false);
+
+    const response = await POST(
+      request("POST", { action: "obliterate" }),
+      params as any
+    );
+
+    expect(response.status).toBe(403);
+    expect(queue.obliterate).not.toHaveBeenCalled();
+
+    queue.getJob.mockResolvedValue({ id: "7", data: { tenantId: "tenant-b" } });
+    expect((await DELETE(removal("7"), params as any)).status).toBe(404);
+    expect(removeJob).not.toHaveBeenCalled();
+  });
+
+  it("keeps the actions for the administrator of an instance with queues of its own", async () => {
+    (getCurrentTenantId as any).mockReturnValue(undefined);
+    (isMultiTenantMode as any).mockReturnValue(false);
+
+    const response = await POST(
+      request("POST", { action: "drain" }),
+      params as any
+    );
+
+    expect(response.status).toBe(200);
+    expect(queue.drain).toHaveBeenCalled();
+  });
+
+  it("does not remove another tenant's job, or one that names no tenant", async () => {
+    for (const data of [{ tenantId: "tenant-b" }, {}, undefined]) {
+      queue.getJob.mockResolvedValue({ id: "7", data });
+
+      const response = await DELETE(removal("7"), params as any);
+
+      expect(response.status).toBe(404);
+    }
+    expect(removeJob).not.toHaveBeenCalled();
+  });
+
+  it("removes its own job", async () => {
+    const job = { id: "7", data: { tenantId: "tenant-a" } };
+    queue.getJob.mockResolvedValue(job);
+
+    const response = await DELETE(removal("7"), params as any);
+
+    expect(response.status).toBe(200);
+    expect(removeJob).toHaveBeenCalledWith(queue, "auto-tag", job, true);
+  });
+
+  it("removes any job on an instance with queues of its own", async () => {
+    (isMultiTenantMode as any).mockReturnValue(false);
+    (getCurrentTenantId as any).mockReturnValue(undefined);
+    const job = { id: "7", data: { tenantId: "tenant-b" } };
+    queue.getJob.mockResolvedValue(job);
+
+    const response = await DELETE(removal("7"), params as any);
+
+    expect(response.status).toBe(200);
+    expect(removeJob).toHaveBeenCalledWith(queue, "auto-tag", job, true);
   });
 });

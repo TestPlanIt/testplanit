@@ -1,7 +1,9 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import type { Job, Queue } from "bullmq";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { withBullPrefix } from "~/lib/bullPrefix";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -9,7 +11,7 @@ import { finishedJob } from "~/lib/finishedJob";
 
 /**
  * The job, when the user started it, or the response that refuses it. The
- * stored pages and generated cases are keyed by job id alone, so every handler
+ * stored pages and generated cases are keyed by the job's id, so every handler
  * below goes through this first.
  */
 async function findOwnJob(
@@ -24,7 +26,7 @@ async function findOwnJob(
   }
 
   // Multi-tenant isolation: don't reveal job exists to other tenants
-  if (isMultiTenantMode()) {
+  if (queuesAreShared()) {
     const currentTenantId = getCurrentTenantId();
     if (!currentTenantId) {
       return NextResponse.json(
@@ -85,13 +87,15 @@ async function handleGET(
 
         // Check for previously generated test cases (saved after SSE streaming)
         const savedResults = await connection.get(
-          `generate-from-url:generated:${jobId}`
+          withBullPrefix(`generate-from-url:generated:${jobId}`)
         );
         if (savedResults) {
           generatedTestCases = JSON.parse(savedResults);
         } else {
           // Fall back to crawled page content for fresh generation
-          const raw = await connection.get(`generate-from-url:pages:${jobId}`);
+          const raw = await connection.get(
+            withBullPrefix(`generate-from-url:pages:${jobId}`)
+          );
           if (raw) {
             result.crawledPages = JSON.parse(raw);
           }
@@ -153,7 +157,7 @@ async function handlePUT(
 
     const connection = await queue.getBackend().client;
     await connection.set(
-      `generate-from-url:generated:${jobId}`,
+      withBullPrefix(`generate-from-url:generated:${jobId}`),
       JSON.stringify(body),
       { EX: 604800 } // 7 day TTL
     );
@@ -198,8 +202,8 @@ async function handleDELETE(
 
     const connection = await queue.getBackend().client;
     await connection.del(
-      `generate-from-url:pages:${jobId}`,
-      `generate-from-url:generated:${jobId}`
+      withBullPrefix(`generate-from-url:pages:${jobId}`),
+      withBullPrefix(`generate-from-url:generated:${jobId}`)
     );
 
     return NextResponse.json({ message: "Cleaned up" });

@@ -138,7 +138,9 @@ export async function decideReviewRequest(
           // membership at the group level rather than per-user). Scoped to
           // groups the caller actually belongs to so the load is bounded.
           groupPermissions: {
-            where: { group: { assignedUsers: { some: { userId } } } },
+            where: {
+              group: { isDeleted: false, assignedUsers: { some: { userId } } },
+            },
             select: { accessType: true, roleId: true },
           },
         },

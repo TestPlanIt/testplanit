@@ -47,10 +47,12 @@ describe("POST /api/upload-project-icon", () => {
     process.env.AWS_SECRET_ACCESS_KEY = "test-secret";
     process.env.AWS_REGION = "us-east-1";
     mockSend.mockResolvedValue({});
-    mockGetServerAuthSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
     mockAuthenticateRequest.mockResolvedValue({
       authenticated: true,
-      user: { userId: "user-1" },
+      user: { userId: "user-1", access: "USER" },
     });
   });
 

@@ -60,16 +60,19 @@ type NestedEntry = {
 
 /**
  * Call before a TestRunCases or TestRuns write. Rewrites the restore so the
- * rows that are currently removed come back reset, and returns the follow-up
- * that restores their iterations, to run once the write has committed.
- * Returns null when the write restores nothing.
+ * rows that are currently removed come back reset, and returns their ids:
+ * the run cases whose iterations are to be restored once the write has
+ * brought them back.
+ *
+ * `client` finds the rows the write names: for a user's write it is the
+ * user's own client, so rows the user cannot read are not among them.
  */
-export async function prepareRunCaseRestore(
+export async function findRunCasesToRestore(
   model: string,
   operation: string,
   args: unknown,
-  client: RunCaseRestoreClient
-): Promise<(() => Promise<void>) | null> {
+  client: Pick<RunCaseRestoreClient, "testRunCases">
+): Promise<number[]> {
   const restoredIds: number[] = [];
 
   if (model === "TestRunCases") {
@@ -176,12 +179,68 @@ export async function prepareRunCaseRestore(
     }
   }
 
+  return restoredIds;
+}
+
+/**
+ * An iteration its run case's copy left out: no link to the copy, not from a
+ * CI import, on a run case that has a copy.
+ */
+export const LEFT_OUT_OF_COPY = {
+  dataSetSnapshotId: null,
+  ciExtended: false,
+  testRunCase: { dataSetSnapshot: { isNot: null } },
+} as const;
+
+/**
+ * Brings the removed iterations of restored run cases back, untested. One
+ * that the run case's copy left out stays removed.
+ */
+export async function restoreRunCaseIterations(
+  writer: Pick<RunCaseRestoreClient, "testRunCaseIteration">,
+  runCaseIds: number[]
+): Promise<void> {
+  if (runCaseIds.length === 0) return;
+  await writer.testRunCaseIteration.updateMany({
+    where: {
+      testRunCaseId: { in: runCaseIds },
+      isDeleted: true,
+      NOT: LEFT_OUT_OF_COPY,
+    },
+    data: { ...ITERATION_RESTORE_RESET },
+  });
+}
+
+/**
+ * `findRunCasesToRestore` for a writer that makes the write itself: returns
+ * the follow-up that restores the iterations of the rows the write did bring
+ * back, or null when the write restores nothing. A write that goes through
+ * the ORM's hooks is followed up inside its own transaction instead (see
+ * sideEffectsPlugin).
+ */
+export async function prepareRunCaseRestore(
+  model: string,
+  operation: string,
+  args: unknown,
+  client: RunCaseRestoreClient,
+  writer: RunCaseRestoreClient = client
+): Promise<(() => Promise<void>) | null> {
+  const restoredIds = await findRunCasesToRestore(
+    model,
+    operation,
+    args,
+    client
+  );
   if (restoredIds.length === 0) return null;
   return async () => {
-    await client.testRunCaseIteration.updateMany({
-      where: { testRunCaseId: { in: restoredIds }, isDeleted: true },
-      data: { ...ITERATION_RESTORE_RESET },
+    const restored = await writer.testRunCases.findMany({
+      where: { id: { in: restoredIds }, isDeleted: false },
+      select: { id: true, repositoryCaseId: true },
     });
+    await restoreRunCaseIterations(
+      writer,
+      restored.map((row) => row.id)
+    );
   };
 }
 

@@ -72,8 +72,12 @@ vi.mock("@/components/share/ShareLinkCreated", () => ({
   ),
 }));
 
+const listProps = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("@/components/share/ShareLinkList", () => ({
-  ShareLinkList: () => <div data-testid="share-link-list" />,
+  ShareLinkList: (props: Record<string, unknown>) => {
+    listProps.push(props);
+    return <div data-testid="share-link-list" />;
+  },
 }));
 
 // Mock date-fns format
@@ -175,6 +179,30 @@ describe("ShareDialog", () => {
     // Verify the list tab trigger exists and is accessible
     expect(listTab).toHaveAttribute("data-testid", "share-tab-list");
   });
+
+  it.each([
+    ["a project report", 1, false],
+    ["a cross-project report", undefined, true],
+  ])(
+    "lists only the signed-in user's own links under My Shares for %s",
+    async (_label, projectId, showProjectColumn) => {
+      listProps.length = 0;
+      render(<ShareDialog {...defaultProps} projectId={projectId} />);
+
+      const listTab = screen.getByTestId("share-tab-list");
+      fireEvent.mouseDown(listTab, { button: 0, ctrlKey: false });
+      fireEvent.focus(listTab);
+
+      expect(await screen.findByTestId("share-link-list")).toBeInTheDocument();
+      expect(listProps.at(-1)).toEqual({
+        projectId,
+        entityType: "REPORT",
+        showCreatorColumn: false,
+        showProjectColumn,
+        onlyMine: true,
+      });
+    }
+  );
 
   it("shows ShareLinkCreated when share is created successfully", async () => {
     mockMutateAsync.mockResolvedValueOnce({

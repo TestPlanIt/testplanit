@@ -1,6 +1,8 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { withBullPrefix } from "~/lib/bullPrefix";
 import { getCopyMoveQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -32,7 +34,7 @@ async function handlePOST(
     }
 
     // Multi-tenant isolation
-    if (isMultiTenantMode()) {
+    if (queuesAreShared()) {
       const currentTenantId = getCurrentTenantId();
       if (!currentTenantId) {
         return NextResponse.json(
@@ -65,7 +67,9 @@ async function handlePOST(
 
     // Active -- set Redis cancellation flag for worker to pick up between cases
     const connection = await queue.getBackend().client;
-    await connection.set(`copy-move:cancel:${jobId}`, "1", { EX: 3600 });
+    await connection.set(withBullPrefix(`copy-move:cancel:${jobId}`), "1", {
+      EX: 3600,
+    });
 
     return NextResponse.json({
       message: "Cancellation requested, job will stop after current case",

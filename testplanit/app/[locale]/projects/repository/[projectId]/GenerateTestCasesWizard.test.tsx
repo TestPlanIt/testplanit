@@ -397,3 +397,76 @@ describe("GenerateTestCasesWizard — outline review cards", () => {
     }
   });
 });
+
+describe("GenerateTestCasesWizard — error wording", () => {
+  const enLlmErrors = () =>
+    JSON.parse(
+      readFileSync(
+        path.join(
+          __dirname,
+          "..",
+          "..",
+          "..",
+          "..",
+          "..",
+          "messages",
+          "en-US.json"
+        ),
+        "utf8"
+      )
+    ).repository.generateTestCases.errors.llm;
+
+  it("suggests only what en-US.json has a text for", () => {
+    const map = /const suggestionKeyMap[^=]*= \{([\s\S]*?)\n      \};/.exec(
+      readWizard()
+    );
+    expect(map).not.toBeNull();
+    const keys = new Set(
+      Array.from(map![1].matchAll(/"([A-Za-z]+)"/g), (match) => match[1])
+    );
+    expect(keys.size).toBeGreaterThan(0);
+
+    const texts = enLlmErrors().suggestions;
+    for (const key of keys) {
+      expect(typeof texts[key], `suggestions.${key}`).toBe("string");
+    }
+  });
+
+  it("words a refusal as a missing permission in every flow, under the generic title", () => {
+    const src = readWizard();
+    const PERMISSION_TEXT =
+      /t\(\s*`\$\{llmErrorTranslationKey\}\.projectNotFound\.message` as any\s*\)/
+        .source;
+
+    // Outline: the answer is passed on whole, so its `code` reaches the
+    // classifier, which gives this code its own message and no server detail.
+    expect(src).toMatch(
+      /if \(!outlineRes\.ok\) \{[\s\S]{0,400}?JSON\.stringify\(\{\s*\.\.\.errData,/
+    );
+    expect(src).toMatch(
+      /case "project_not_found":(?:\s*\/\/[^\n]*)*\s*message = t\(`\$\{baseKey\}\.projectNotFound\.message`/
+    );
+    expect(src).not.toContain("projectNotFound.title");
+    expect(src).toMatch(
+      /if \(providerDetail && errorType !== "project_not_found"\)/
+    );
+    // Expand, the URL job's submit, and the URL job's pages.
+    expect(src).toMatch(
+      new RegExp(
+        `errData\\.errorCode === "project_not_found"\\s*\\? ${PERMISSION_TEXT}`
+      )
+    );
+    expect(src).toMatch(
+      new RegExp(
+        `submitData\\.errorCode === "project_not_found"\\s*\\? ${PERMISSION_TEXT}`
+      )
+    );
+    expect(src).toMatch(
+      new RegExp(
+        `errorCode === "project_not_found";[\\s\\S]{0,200}?if \\(refused\\) \\{[\\s\\S]{0,120}?toast\\.error\\(\\s*${PERMISSION_TEXT}\\s*\\);\\s*break;`
+      )
+    );
+    expect(typeof enLlmErrors().projectNotFound.message).toBe("string");
+    expect(typeof enLlmErrors().genericTitle).toBe("string");
+  });
+});

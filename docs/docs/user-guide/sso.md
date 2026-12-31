@@ -227,10 +227,10 @@ Toggle to enable/disable Microsoft / Azure AD authentication. When enabled, user
 3. Set the redirect URI to: `https://your-domain.com/api/auth/callback/azure-ad`
 4. Under **Certificates & secrets**, create a new client secret
 5. Copy the **Application (client) ID** and **Client secret**
-6. Note your **Directory (tenant) ID** if you want to restrict access to a single tenant
+6. Note your **Directory (tenant) ID**
 7. In TestPlanIt, go to `/admin/sso` and click "Configure" next to Microsoft
 8. Enter your Client ID and Client Secret
-9. Optionally enter a Tenant ID (leave blank for multi-tenant / "common" access)
+9. Enter your Tenant ID to restrict sign-in to accounts from your directory. Leave it blank only when accounts from other Microsoft tenants need to sign in (multi-tenant / "common" access)
 10. Save the configuration
 11. Enable Microsoft by toggling the switch
 
@@ -241,7 +241,7 @@ For deployment automation, you can also configure Microsoft SSO via environment 
 ```bash
 AZURE_AD_CLIENT_ID=your-application-client-id
 AZURE_AD_CLIENT_SECRET=your-client-secret
-AZURE_AD_TENANT_ID=your-tenant-id  # Optional, defaults to "common" (multi-tenant)
+AZURE_AD_TENANT_ID=your-tenant-id  # Recommended. Defaults to "common" (multi-tenant)
 ```
 
 When environment variables are set and no database-configured Microsoft provider exists, a fallback provider is created automatically.
@@ -616,6 +616,8 @@ When a user signs in via SSO for the first time:
 For users with existing TestPlanIt accounts:
 
 - Email address is used to match SSO identity with existing account
+- An account that signs in with a password keeps that password next to SSO when its email address was confirmed. When the address was never confirmed, the first sign-in through SSO, SAML, LDAP or Magic Link takes the account over and its password no longer works. This also applies to an account that was linked to an SSO provider earlier while its address was unconfirmed
+- A sign-in through a provider whose profile carries no email address is refused
 - User profile may be updated with SSO provider information
 - Access level remains unchanged (unless governed by [group role mapping](./scim.md#role-mapping) for users in mapped groups)
 

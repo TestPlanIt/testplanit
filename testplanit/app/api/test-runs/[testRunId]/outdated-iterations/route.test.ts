@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   authenticateRequest: vi.fn(),
   runFindFirst: vi.fn(),
   findRunCaseDataChanges: vi.fn(),
+  canReadSensitive: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => null) }));
@@ -24,12 +25,15 @@ vi.mock("~/lib/auth/utils", () => ({
 vi.mock("~/lib/services/runCaseDataChanges", () => ({
   findRunCaseDataChanges: mocks.findRunCaseDataChanges,
 }));
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: mocks.canReadSensitive,
+}));
 
 import { GET } from "./route";
 
-const call = (query = "") =>
+const call = (query = "", testRunId = "42") =>
   (GET as any)(new NextRequest(`http://localhost/x${query}`), {
-    params: Promise.resolve({ testRunId: "42" }),
+    params: Promise.resolve({ testRunId }),
   });
 
 const run = { id: 42, projectId: 7, isCompleted: false };
@@ -53,6 +57,7 @@ describe("GET /api/test-runs/[testRunId]/outdated-iterations", () => {
     });
     mocks.runFindFirst.mockResolvedValue(run);
     mocks.findRunCaseDataChanges.mockResolvedValue([changed]);
+    mocks.canReadSensitive.mockResolvedValue(false);
   });
 
   it("lists the run's cases whose copy is out of date", async () => {
@@ -62,6 +67,7 @@ describe("GET /api/test-runs/[testRunId]/outdated-iterations", () => {
     expect(await res.json()).toEqual({ cases: [changed] });
     expect(mocks.findRunCaseDataChanges).toHaveBeenCalledWith(run, "baseDb", {
       testRunCaseId: undefined,
+      withSensitiveValues: false,
     });
   });
 
@@ -70,7 +76,56 @@ describe("GET /api/test-runs/[testRunId]/outdated-iterations", () => {
 
     expect(mocks.findRunCaseDataChanges).toHaveBeenCalledWith(run, "baseDb", {
       testRunCaseId: 9,
+      withSensitiveValues: false,
     });
+  });
+
+  it("counts sensitive values for a caller who can read them in the run and on the test case", async () => {
+    mocks.canReadSensitive.mockResolvedValue(true);
+
+    await call();
+
+    expect(mocks.canReadSensitive.mock.calls.map(([asked]) => asked)).toEqual([
+      { userId: "user-1", projectId: 7, area: "TestRunResultRestrictedFields" },
+      { userId: "user-1", projectId: 7, area: "TestCaseRestrictedFields" },
+    ]);
+    expect(mocks.findRunCaseDataChanges).toHaveBeenCalledWith(run, "baseDb", {
+      testRunCaseId: undefined,
+      withSensitiveValues: true,
+    });
+  });
+
+  it.each([["TestRunResultRestrictedFields"], ["TestCaseRestrictedFields"]])(
+    "leaves sensitive values out for a caller without Read Sensitive on %s",
+    async (missing) => {
+      mocks.canReadSensitive.mockImplementation(
+        async ({ area }: { area: string }) => area !== missing
+      );
+
+      await call();
+
+      expect(mocks.findRunCaseDataChanges).toHaveBeenCalledWith(run, "baseDb", {
+        testRunCaseId: undefined,
+        withSensitiveValues: false,
+      });
+    }
+  );
+
+  it("reads the run only while its project is not in the Trash", async () => {
+    await call();
+
+    expect(mocks.runFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 42, isDeleted: false, project: { isDeleted: false } },
+      })
+    );
+  });
+
+  it("rejects an id that no record can have", async () => {
+    expect((await call("", "2147483648")).status).toBe(400);
+    expect(mocks.runFindFirst).not.toHaveBeenCalled();
+    expect((await call("?testRunCaseId=2147483648")).status).toBe(400);
+    expect(mocks.findRunCaseDataChanges).not.toHaveBeenCalled();
   });
 
   it("rejects a case id that is not a positive whole number", async () => {

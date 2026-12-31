@@ -4,6 +4,7 @@ import { getElasticsearchReindexQueue } from "@/lib/queues";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import { enqueueWithAuditContext } from "~/lib/auditContextEnqueue";
+import { instanceSearchIndexNames } from "~/lib/searchIndexNames";
 import {
   enrichFromApiAuth,
   withAuditContext,
@@ -159,25 +160,12 @@ const handleGET = withAuditContext(async (request: NextRequest) => {
         format: "json",
       });
 
-      // In single-tenant mode, filter out any tenant-prefixed indices
-      const knownEntities = [
-        "repository-cases",
-        "shared-steps",
-        "test-runs",
-        "sessions",
-        "projects",
-        "issues",
-        "milestones",
-      ];
-      const filteredIndices = tenantId
-        ? indices
-        : indices.filter((idx: any) => {
-            // Single-tenant indices: testplanit-repository-cases
-            // Multi-tenant indices: testplanit-tenantid-repository-cases
-            // Only show indices matching known single-tenant entity names
-            const entityPart = (idx.index || "").replace("testplanit-", "");
-            return knownEntities.includes(entityPart);
-          });
+      // The wildcard also matches other tenants' indices (and, with no tenant,
+      // every tenant's): keep the instance's own, by name.
+      const ownIndices = new Set(instanceSearchIndexNames(tenantId));
+      const filteredIndices = indices.filter((idx: any) =>
+        ownIndices.has(idx.index || "")
+      );
 
       return NextResponse.json({
         available: true,

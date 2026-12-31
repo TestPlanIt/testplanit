@@ -1,8 +1,9 @@
 import { ElasticsearchAdmin } from "@/components/admin/ElasticsearchAdmin";
+import { isTenantDeployment } from "~/lib/tenantDeployment";
 
 export default function ElasticsearchAdminPage() {
-  // Check if running in multi-tenant mode (server-side env var)
-  const isMultiTenantMode = process.env.MULTI_TENANT_MODE === "true";
+  // A tenant's instance shares the search cluster with the other tenants.
+  const isMultiTenantMode = isTenantDeployment();
 
   return (
     <div className="container mx-auto py-8">

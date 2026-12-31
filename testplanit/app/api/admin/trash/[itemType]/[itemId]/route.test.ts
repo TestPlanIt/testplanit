@@ -1,155 +1,163 @@
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { attachments, send } = vi.hoisted(() => ({
-  attachments: {
+const { records, plan, remove, audit, trashModel } = vi.hoisted(() => ({
+  records: {
     findUnique: vi.fn(),
-    findMany: vi.fn(),
     delete: vi.fn(),
   },
-  send: vi.fn(),
+  plan: vi.fn(),
+  remove: vi.fn(),
+  audit: vi.fn(),
+  trashModel: { name: "Attachments" },
 }));
 
-vi.mock("~/lib/s3Client", () => ({ getS3Client: () => ({ send }) }));
+vi.mock("~/lib/services/adminAttachmentActions", () => ({
+  planAttachmentFiles: plan,
+  removePlannedAttachmentFiles: remove,
+}));
 vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (handler: unknown) => handler,
 }));
-vi.mock("~/lib/services/auditLog", () => ({ captureAuditEvent: vi.fn() }));
+vi.mock("~/lib/services/auditLog", () => ({ captureAuditEvent: audit }));
 vi.mock("~/lib/services/runCaseStatusSync", () => ({
   syncRunCaseStatusAfterResultRemoval: vi.fn(),
 }));
-vi.mock("~/server/db", () => ({ db: { attachments } }));
+vi.mock("~/server/db", () => ({ db: { attachments: records } }));
 vi.mock("../../shared", () => ({
   checkAdminAuth: vi.fn().mockResolvedValue({ userId: "admin" }),
   getTrashModel: () => ({
-    modelName: "Attachments",
+    modelName: trashModel.name,
     idType: "Int",
-    model: attachments,
+    model: records,
   }),
 }));
 
 import { DELETE } from "./route";
 
-async function purge(row: Record<string, unknown>) {
-  attachments.findUnique.mockResolvedValue({ id: 7, isDeleted: true, ...row });
-  const response = await DELETE(
-    new NextRequest("http://localhost/api/admin/trash/Attachments/7", {
+const row = {
+  id: 7,
+  isDeleted: true,
+  name: "a.png",
+  url: "/api/storage/uploads/attachments/a.png",
+  mimeType: "image/png",
+  size: BigInt(1000),
+};
+
+const filePlan = {
+  remove: [
+    {
+      key: "uploads/attachments/a.png",
+      urls: ["/api/storage/uploads/attachments/a.png"],
+      bytes: 1000,
+    },
+  ],
+  refused: [],
+  shared: 0,
+  inVersions: 0,
+};
+
+function purge() {
+  return DELETE(
+    new NextRequest(`http://localhost/api/admin/trash/${trashModel.name}/7`, {
       method: "DELETE",
     }),
-    { params: Promise.resolve({ itemType: "Attachments", itemId: "7" }) }
+    { params: Promise.resolve({ itemType: trashModel.name, itemId: "7" }) }
   );
-  expect(response.status).toBe(200);
-}
-
-function deletedKeys() {
-  return send.mock.calls.map(([command]) => command.input);
 }
 
 describe("DELETE /api/admin/trash/[itemType]/[itemId] — attachment files", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    attachments.findMany.mockResolvedValue([]);
-    vi.stubEnv("AWS_BUCKET_NAME", "tpi-bucket");
-    vi.stubEnv("AWS_ENDPOINT_URL", "http://rustfs:9000");
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    trashModel.name = "Attachments";
+    records.findUnique.mockResolvedValue(row);
+    records.delete.mockResolvedValue(row);
+    plan.mockResolvedValue(filePlan);
+    remove.mockResolvedValue(0);
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
+  it("plans the stored file while the row exists, deletes the row, then removes the file", async () => {
+    const response = await purge();
+
+    expect(response.status).toBe(200);
+    expect(plan).toHaveBeenCalledWith([row], { countVersions: false });
+    expect(remove).toHaveBeenCalledWith(filePlan);
+    const [planned] = plan.mock.invocationCallOrder;
+    const [deleted] = records.delete.mock.invocationCallOrder;
+    const [removed] = remove.mock.invocationCallOrder;
+    expect(planned!).toBeLessThan(deleted!);
+    expect(deleted!).toBeLessThan(removed!);
   });
 
-  it("deletes the object behind a proxy URL", async () => {
-    await purge({
-      url: "/api/storage/uploads/attachments/a.png",
-      mimeType: "image/png",
+  it("records the stored keys it deletes and the ones it leaves", async () => {
+    plan.mockResolvedValue({
+      ...filePlan,
+      refused: ["uploads/avatars/user-1.png"],
     });
-    expect(deletedKeys()).toEqual([
-      { Bucket: "tpi-bucket", Key: "uploads/attachments/a.png" },
-    ]);
+
+    await purge();
+
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "DELETE",
+        entityType: "Attachments",
+        entityId: "7",
+        metadata: {
+          operation: "permanent_delete",
+          purgedFromTrash: true,
+          storageKeys: ["uploads/attachments/a.png"],
+          keptStorageKeys: ["uploads/avatars/user-1.png"],
+        },
+      })
+    );
   });
 
-  it("drops the bucket from a path-style URL", async () => {
-    await purge({
-      url: "http://rustfs:9000/tpi-bucket/uploads/attachments/a.png",
-      mimeType: "image/png",
+  it("answers success when storage would not give the file up", async () => {
+    remove.mockResolvedValue(1);
+
+    const response = await purge();
+
+    expect(response.status).toBe(200);
+    expect(records.delete).toHaveBeenCalled();
+  });
+
+  it("answers success when the file cannot be removed from storage", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    remove.mockRejectedValue(new Error("storage is down"));
+
+    const response = await purge();
+
+    expect(response.status).toBe(200);
+    expect(records.delete).toHaveBeenCalled();
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("keeps the row when the stored file cannot be planned", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    plan.mockRejectedValue(new Error("database is down"));
+
+    const response = await purge();
+
+    expect(response.status).toBe(500);
+    expect(records.delete).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("plans no stored file for another kind of record", async () => {
+    trashModel.name = "Tags";
+    records.findUnique.mockResolvedValue({ id: 7, isDeleted: true, name: "t" });
+
+    const response = await purge();
+
+    expect(response.status).toBe(200);
+    expect(records.delete).toHaveBeenCalled();
+    expect(plan).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(audit.mock.calls[0]![0].metadata).toEqual({
+      operation: "permanent_delete",
+      purgedFromTrash: true,
     });
-    expect(deletedKeys()).toEqual([
-      { Bucket: "tpi-bucket", Key: "uploads/attachments/a.png" },
-    ]);
-  });
-
-  it("keeps the object while another attachment uses the same file", async () => {
-    attachments.findMany.mockResolvedValue([
-      { url: "/api/storage/uploads/attachments/a.png" },
-    ]);
-    await purge({
-      url: "/api/storage/uploads/attachments/a.png",
-      mimeType: "image/png",
-    });
-    expect(attachments.findMany).toHaveBeenCalledWith({
-      where: {
-        OR: [{ url: { contains: "a.png" } }, { url: { contains: "a.png" } }],
-      },
-      select: { url: true },
-    });
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("keeps another row's file when the purged row spells its URL differently", async () => {
-    // The purged row was pointed at someone else's upload through a variant
-    // of its URL. The file still belongs to the other row.
-    attachments.findMany.mockResolvedValue([
-      { url: "/api/storage/uploads/attachments/victim.png" },
-    ]);
-    for (const url of [
-      "/api/storage/uploads/attachments/victim.png?v=1",
-      "https://evil.example.com/api/storage/uploads/attachments/victim.png",
-      "/api/storage/uploads%2Fattachments%2Fvictim.png",
-      "http://rustfs:9000/tpi-bucket/uploads/attachments/victim.png",
-    ]) {
-      await purge({ url, mimeType: "image/png" });
-    }
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("deletes the file when only an unrelated row matches the name", async () => {
-    attachments.findMany.mockResolvedValue([
-      { url: "/api/storage/uploads/attachments/old/a.png" },
-    ]);
-    await purge({
-      url: "/api/storage/uploads/attachments/a.png",
-      mimeType: "image/png",
-    });
-    expect(deletedKeys()).toEqual([
-      { Bucket: "tpi-bucket", Key: "uploads/attachments/a.png" },
-    ]);
-  });
-
-  it("never deletes files outside the attachment uploads", async () => {
-    for (const url of [
-      "/api/storage/uploads/avatars/user-1.png",
-      "/api/storage/uploads/document-images/12_1700000000000",
-      "/api/storage/uploads/project-icons/icon.png",
-      "/api/storage/uploads/imports/testmo/export.json",
-      "/api/storage/uploads/attachments/..%2Favatars%2Fuser-1.png",
-    ]) {
-      await purge({ url, mimeType: "image/png" });
-    }
-    expect(send).not.toHaveBeenCalled();
-    expect(attachments.findMany).not.toHaveBeenCalled();
-  });
-
-  it("never touches storage for an external link", async () => {
-    await purge({
-      url: "https://other.example.com/api/storage/uploads/a.png",
-      mimeType: "text/uri-list",
-    });
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("leaves storage alone when the URL is not ours", async () => {
-    await purge({ url: "https://example.com/a.png", mimeType: "image/png" });
-    expect(send).not.toHaveBeenCalled();
   });
 });

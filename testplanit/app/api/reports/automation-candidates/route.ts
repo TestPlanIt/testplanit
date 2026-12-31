@@ -39,6 +39,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import {
   buildAutomationCandidatesContext,
   DEFAULT_SELECTION_STRATEGY,
@@ -47,6 +48,7 @@ import {
 } from "~/lib/services/reports/automationCandidatesContext";
 import { buildHeuristicRanking } from "~/lib/services/reports/automationCandidatesHeuristic";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 // Long-running LLM completion needs the Node.js runtime; opt out of every
@@ -211,6 +213,24 @@ async function handlePOST(req: NextRequest) {
     )
   );
   const effectiveStrategy = requestedStrategy ?? DEFAULT_SELECTION_STRATEGY;
+
+  if (
+    !(await userHasAreaPermission(
+      session.user.id,
+      projectId,
+      ApplicationArea.Reporting,
+      "canAddEdit"
+    ))
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "You don't have permission to generate reports for this project.",
+        code: "forbidden",
+      },
+      { status: 403 }
+    );
+  }
 
   // --- Pre-snapshot gates (no row written until these all pass) ---------
 

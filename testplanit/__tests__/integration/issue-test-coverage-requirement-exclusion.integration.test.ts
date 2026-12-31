@@ -33,10 +33,15 @@ vi.mock("~/utils/reportApiUtils", async (importOriginal) => {
     await importOriginal<typeof import("~/utils/reportApiUtils")>();
   return {
     ...actual,
-    authorizeReportRequest: vi.fn(async () => ({
-      ok: true as const,
-      bypass: true,
-    })),
+    // The gate answers with the project the request names, as the real one
+    // does.
+    authorizeReportRequest: vi.fn(
+      async (_req: unknown, opts: { projectId?: unknown }) => ({
+        ok: true as const,
+        bypass: true,
+        projectId: actual.parseReportProjectId(opts.projectId),
+      })
+    ),
   };
 });
 

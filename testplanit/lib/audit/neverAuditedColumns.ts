@@ -1,8 +1,10 @@
 // lib/audit/neverAuditedColumns.ts
 /**
- * Columns that hold dataset values, some of them sensitive, and so never go
- * into an audit entry: the values an iteration ran with, and a parameter's
- * default value. A trigger cannot tell which of them are sensitive.
+ * Columns that never go into an audit entry. Some hold dataset values, a few
+ * of them sensitive: the values an iteration ran with, and a parameter's
+ * default value. A trigger cannot tell which of them are sensitive. The
+ * others hold a credential: the token that confirms a new e-mail address,
+ * and a share link's password hash.
  *
  * The trigger registry (scripts/trigger-registry.ts) keeps them out of new
  * change rows. The correlator drops them as well, for rows captured before
@@ -14,6 +16,8 @@ export const NEVER_AUDITED_COLUMNS: Readonly<
 > = {
   TestRunCaseIteration: ["valuesJson"],
   TestCaseParameter: ["defaultValue"],
+  User: ["pendingEmailToken"],
+  ShareLink: ["passwordHash"],
 };
 
 /** `changedCols` without the columns that are never audited for `table`. */

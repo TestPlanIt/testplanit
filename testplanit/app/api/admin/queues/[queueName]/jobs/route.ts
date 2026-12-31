@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { baseDb } from "@/lib/db";
 import { Job } from "bullmq";
 import { NextRequest, NextResponse } from "next/server";
@@ -65,7 +66,7 @@ async function handleGET(
 
     // Get current tenant ID for filtering in multi-tenant mode
     const currentTenantId = getCurrentTenantId();
-    const multiTenant = isMultiTenantMode();
+    const multiTenant = queuesAreShared();
 
     // In multi-tenant mode, tenant ID must be configured
     if (multiTenant && !currentTenantId) {

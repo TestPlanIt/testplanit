@@ -1,5 +1,7 @@
 import { request as playwrightRequest, type Page } from "@playwright/test";
 import { expect, test } from "../../fixtures";
+import { signInSecondaryContext } from "../../utils/secondary-context-login";
+import { uniqueEmail } from "../../utils/unique-email";
 
 /**
  * Uploaded-file access: every storage endpoint rejects anonymous callers,
@@ -89,7 +91,7 @@ test.describe("Storage access", () => {
 
   test("a signed-in user can upload and read back a file", async ({ page }) => {
     const { url, key } = await uploadPng(page, "/api/upload-attachment");
-    expect(key).toMatch(/^uploads\/attachments\/\d+_pixel\.png$/);
+    expect(key).toMatch(/^uploads\/attachments\/\d+_[0-9a-f]{32}_pixel\.png$/);
 
     const response = await page.request.get(url);
     expect(response.status()).toBe(200);
@@ -218,6 +220,53 @@ test.describe("Storage access", () => {
       ).toHaveAttribute("src", src);
     } finally {
       await api.updateUser({ userId: adminUserId, data: { image: null } });
+    }
+  });
+
+  test("a profile offers its owner a picture upload unless the account has no access level", async ({
+    api,
+    browser,
+    baseURL,
+  }) => {
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const password = "Password123!";
+    const created: string[] = [];
+
+    try {
+      for (const [access, offered] of [
+        ["NONE", 0],
+        ["USER", 1],
+      ] as const) {
+        const email = uniqueEmail(`picture-${access.toLowerCase()}`);
+        const user = await api.createUser({
+          name: `Picture ${access} ${stamp}`,
+          email,
+          password,
+          access,
+        });
+        created.push(user.data.id);
+
+        const context = await signInSecondaryContext(
+          browser,
+          baseURL!,
+          email,
+          password
+        );
+        try {
+          const profile = await context.newPage();
+          await profile.goto(`${baseURL}/en-US/users/profile/${user.data.id}`);
+          await expect(profile.getByTestId("profile-edit-button")).toBeVisible({
+            timeout: 30000,
+          });
+          await expect(
+            profile.getByTestId("profile-change-picture-button")
+          ).toHaveCount(offered);
+        } finally {
+          await context.close();
+        }
+      }
+    } finally {
+      for (const id of created) await api.deleteUser(id);
     }
   });
 });

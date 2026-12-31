@@ -11,8 +11,16 @@ import {
 } from "~/lib/rate-limit";
 import { frozenReportMeta } from "~/lib/reports/frozenReportMeta";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
+import {
+  liveShareIsUnavailable,
+  SHARE_CREATOR_STANDING_SELECT,
+  SHARE_UNAVAILABLE_ERROR,
+  shareCreatorHearsOfViews,
+} from "~/lib/shareCreatorAccess";
+import { pendingSignInStepOfCookies } from "~/lib/auth/completedSignIn";
 import { viewerHasShareAccess } from "~/lib/shareViewerAccess";
 import { NotificationService } from "~/lib/services/notificationService";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -33,16 +41,24 @@ const SNAPSHOT_META_SELECT = {
  * The project a share belongs to. A saved report keeps its project inside
  * its config (the row has none, which keeps it private).
  */
-async function resolveProjectName(shareLink: {
-  entityType: string;
-  entityConfig: unknown;
-  project: { name: string } | null;
-}): Promise<string | null> {
+async function resolveProjectName(
+  shareLink: {
+    entityType: string;
+    entityConfig: unknown;
+    project: { name: string } | null;
+  },
+  viewer: { id: string } | null | undefined
+): Promise<string | null> {
   if (shareLink.project) return shareLink.project.name;
   if (shareLink.entityType !== "SAVED_REPORT") return null;
   const projectId = (shareLink.entityConfig as { projectId?: unknown } | null)
     ?.projectId;
   if (typeof projectId !== "number" || !Number.isInteger(projectId)) {
+    return null;
+  }
+  // The config is the creator's own text: the name goes only to a viewer who
+  // can open that project.
+  if (!viewer?.id || !(await userHasProjectAccess(viewer, projectId))) {
     return null;
   }
   const project = await baseDb.projects.findUnique({
@@ -112,7 +128,11 @@ const handleGET = withAuditContext(
   ) => {
     try {
       const { shareKey } = await params;
-      const session = await getServerSession(authOptions);
+      // The proxy lets share requests through without its check of sign-in
+      // steps: a session that still owes one opens nothing here.
+      const session = (await pendingSignInStepOfCookies())
+        ? null
+        : await getServerSession(authOptions);
 
       // Fetch share link with project info (no auth required)
       const shareLink = await baseDb.shareLink.findUnique({
@@ -128,6 +148,7 @@ const handleGET = withAuditContext(
             select: {
               id: true,
               name: true,
+              ...SHARE_CREATOR_STANDING_SELECT,
             },
           },
           snapshot: SNAPSHOT_META_SELECT,
@@ -167,6 +188,13 @@ const handleGET = withAuditContext(
         );
       }
 
+      if (await liveShareIsUnavailable(shareLink)) {
+        return NextResponse.json(
+          { error: SHARE_UNAVAILABLE_ERROR, unavailable: true },
+          { status: 403 }
+        );
+      }
+
       // Return metadata (without passwordHash)
       return NextResponse.json({
         id: shareLink.id,
@@ -177,7 +205,7 @@ const handleGET = withAuditContext(
         title: shareLink.title,
         description: shareLink.description,
         projectId: shareLink.projectId,
-        projectName: await resolveProjectName(shareLink),
+        projectName: await resolveProjectName(shareLink, session?.user),
         createdBy: shareLink.createdBy.name,
         viewCount: shareLink.viewCount,
         requiresPassword: shareLink.mode === "PASSWORD_PROTECTED",
@@ -209,7 +237,11 @@ const handlePOST = withAuditContext(
   ) => {
     try {
       const { shareKey } = await params;
-      const session = await getServerSession(authOptions);
+      // The proxy lets share requests through without its check of sign-in
+      // steps: a session that still owes one opens nothing here.
+      const session = (await pendingSignInStepOfCookies())
+        ? null
+        : await getServerSession(authOptions);
       const body = await req.json();
       const { password, token } = body;
       // A reload of a share already opened in this browser session re-checks
@@ -232,6 +264,7 @@ const handlePOST = withAuditContext(
               id: true,
               name: true,
               email: true,
+              ...SHARE_CREATOR_STANDING_SELECT,
             },
           },
           snapshot: SNAPSHOT_META_SELECT,
@@ -267,6 +300,13 @@ const handlePOST = withAuditContext(
       if (shareLink.expiresAt && new Date(shareLink.expiresAt) < new Date()) {
         return NextResponse.json(
           { error: "This share link has expired" },
+          { status: 403 }
+        );
+      }
+
+      if (await liveShareIsUnavailable(shareLink)) {
+        return NextResponse.json(
+          { error: SHARE_UNAVAILABLE_ERROR },
           { status: 403 }
         );
       }
@@ -397,8 +437,15 @@ const handlePOST = withAuditContext(
           },
         });
 
-        // Trigger notification if enabled
-        if (shareLink.notifyOnView) {
+        // Trigger notification if enabled. A failed check of the creator
+        // costs the notification, not the view.
+        const notifyCreator =
+          shareLink.notifyOnView &&
+          (await shareCreatorHearsOfViews(shareLink).catch((error) => {
+            console.error("Error checking the share creator's access:", error);
+            return false;
+          }));
+        if (notifyCreator) {
           try {
             // Build a descriptive title for the notification
             let notificationTitle = shareLink.title;
@@ -448,7 +495,7 @@ const handlePOST = withAuditContext(
         title: shareLink.title,
         description: shareLink.description,
         projectId: shareLink.projectId,
-        projectName: await resolveProjectName(shareLink),
+        projectName: await resolveProjectName(shareLink, session?.user),
         viewCount: shareLink.viewCount + (recordView ? 1 : 0),
         accessed: true,
         frozen: shareLink.snapshot

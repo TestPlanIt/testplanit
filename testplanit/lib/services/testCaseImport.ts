@@ -1,5 +1,8 @@
 import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
-import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
+import {
+  issueInProjectWhere,
+  issueOfAnotherProjectWhere,
+} from "~/lib/issues/projectMembershipWhere";
 import type { TxClient } from "~/lib/zenstack";
 import {
   ParameterType,
@@ -226,6 +229,11 @@ export interface ImportAuthor {
   mayEditIssues?: boolean;
 }
 
+/** The case field a `fieldValuesById` key names: digits only, read one way. */
+function caseFieldIdOfKey(key: string): number | null {
+  return /^[0-9]+$/.test(key) ? Number(key) : null;
+}
+
 export function convertStepToTipTap(value: any) {
   if (typeof value === "string") {
     return ensureTipTapJSON(value);
@@ -327,10 +335,37 @@ export async function persistGeneratedTestCases(
           ? await loadLockedRestrictedCaseFields(tx as any, [
               ...data.fieldMappings.map((fm) => fm.caseFieldId),
               ...data.testCases.flatMap((testCase) =>
-                Object.keys(testCase.fieldValuesById ?? {}).map(Number)
+                Object.keys(testCase.fieldValuesById ?? {}).flatMap(
+                  (key) => caseFieldIdOfKey(key) ?? []
+                )
               ),
             ])
           : new Map();
+
+      // The shared step groups the cases name that are this project's own.
+      const namedStepGroupIds = [
+        ...new Set(
+          data.testCases.flatMap((testCase) =>
+            (testCase.steps ?? []).flatMap(
+              (step) => step.sharedStepGroupId ?? []
+            )
+          )
+        ),
+      ];
+      const projectStepGroupIds = new Set(
+        namedStepGroupIds.length === 0
+          ? []
+          : (
+              await tx.sharedStepGroup.findMany({
+                where: {
+                  id: { in: namedStepGroupIds },
+                  projectId: data.projectId,
+                  isDeleted: false,
+                },
+                select: { id: true },
+              })
+            ).map((group) => group.id)
+      );
 
       // Upsert issue once if needed
       let sharedIssue: {
@@ -396,6 +431,19 @@ export async function persistGeneratedTestCases(
       const namedIssueIds = [
         ...new Set(data.testCases.flatMap((tc) => tc.issueIds ?? [])),
       ];
+      const foreignIssueIds = new Set(
+        namedIssueIds.length === 0
+          ? []
+          : (
+              await tx.issue.findMany({
+                where: {
+                  id: { in: namedIssueIds },
+                  ...issueOfAnotherProjectWhere(data.projectId),
+                },
+                select: { id: true },
+              })
+            ).map((issue) => issue.id)
+      );
       const linkableIssueIds =
         linksIssues || namedIssueIds.length === 0
           ? null
@@ -617,6 +665,21 @@ export async function persistGeneratedTestCases(
             : sharedIssue
               ? [{ id: sharedIssue.id }]
               : [];
+
+          if (testCase.issueIds?.some((id) => foreignIssueIds.has(id))) {
+            throw new Error("The case names an issue of another project.");
+          }
+          if (
+            testCase.steps?.some(
+              (step) =>
+                step.sharedStepGroupId != null &&
+                !projectStepGroupIds.has(step.sharedStepGroupId)
+            )
+          ) {
+            throw new Error(
+              "A step names a shared step group that is not in this project."
+            );
+          }
 
           // The staged case this one comes from, looked up as the author's
           // own live staged case so a stale or foreign id cannot create a
@@ -854,8 +917,8 @@ export async function persistGeneratedTestCases(
             for (const [fieldIdStr, fieldValue] of Object.entries(
               testCase.fieldValuesById
             )) {
-              const fieldId = parseInt(fieldIdStr, 10);
-              if (Number.isNaN(fieldId) || fieldValue == null) continue;
+              const fieldId = caseFieldIdOfKey(fieldIdStr);
+              if (fieldId === null || fieldValue == null) continue;
               fieldValueData.push({
                 testCaseId: newCase.id,
                 fieldId,

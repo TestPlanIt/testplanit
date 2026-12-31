@@ -117,8 +117,10 @@ export function normalizeRichTextWrite(model: string, args: unknown): void {
 }
 
 /**
- * The reads `normalizeTextLongFieldValueWrite` needs, on a client without the
- * plugins (so the lookup neither re-enters this hook nor pays for policies).
+ * The reads `normalizeTextLongFieldValueWrite` needs. The first runs the
+ * write's own `where`, so for a user's write they are made on the user's
+ * client without the plugin that calls this (no re-entry), where they find
+ * only rows the user can read.
  */
 export type FieldTypeReader = {
   caseFields: {

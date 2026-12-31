@@ -6,6 +6,7 @@ import {
   type Dispatcher,
   EnvHttpProxyAgent,
 } from "undici";
+import { isTenantDeployment } from "~/lib/tenantDeployment";
 import {
   getAllowedPrivateHosts,
   isCloudMetadataAddress,
@@ -14,12 +15,14 @@ import {
 } from "~/lib/utils/ssrf";
 
 /**
- * Requests to issue trackers, whose addresses an administrator types in.
+ * Requests to issue trackers and outbound webhooks, whose addresses an
+ * administrator types in.
  *
  * Every connection checks the address it is about to connect to:
  * - Cloud metadata addresses are refused everywhere, allowlisted or not.
- * - In multi-tenant mode, private and internal addresses are refused unless
- *   the hostname is listed in ALLOWED_PRIVATE_HOSTS.
+ * - In a multi-tenant deployment (the shared worker, and a web instance that
+ *   names its tenant), private and internal addresses are refused unless the
+ *   hostname is listed in ALLOWED_PRIVATE_HOSTS.
  *
  * The check runs inside the connection itself, so it also covers redirects
  * and hostnames whose DNS answer is an internal address, and the socket
@@ -61,7 +64,7 @@ export function trackerAddressRefusal(
   }
 
   if (
-    process.env.MULTI_TENANT_MODE === "true" &&
+    isTenantDeployment() &&
     isPrivateOrInternalIp(address) &&
     !getAllowedPrivateHosts().has(host)
   ) {
@@ -173,7 +176,8 @@ function trackerDispatcher(): Dispatcher {
 }
 
 /**
- * `fetch` for issue tracker requests. A refused address rejects with
+ * `fetch` for issue tracker and outbound webhook requests. A refused address
+ * rejects with
  * {@link TrackerAddressRefusedError} rather than fetch's generic
  * "fetch failed".
  */

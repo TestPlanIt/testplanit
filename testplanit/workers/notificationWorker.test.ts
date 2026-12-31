@@ -12,6 +12,9 @@ const mockDb = {
     findUnique: vi.fn(),
     findMany: vi.fn(),
   },
+  user: {
+    findUnique: vi.fn(),
+  },
   appConfig: {
     findUnique: vi.fn(),
   },
@@ -75,6 +78,7 @@ describe("NotificationWorker", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+    mockDb.user.findUnique.mockReset();
   });
 
   describe("JOB_CREATE_NOTIFICATION", () => {
@@ -295,6 +299,76 @@ describe("NotificationWorker", () => {
       expect(mockDb.notification.create).toHaveBeenCalledTimes(1);
     });
 
+    describe("a recipient with no access level", () => {
+      const run = async (type: string) => {
+        mockDb.user.findUnique.mockResolvedValue({ access: "NONE" });
+        mockDb.userPreferences.findUnique.mockResolvedValue({
+          notificationMode: "IN_APP_EMAIL_IMMEDIATE",
+        });
+        mockDb.appConfig.findUnique.mockResolvedValue({
+          value: { defaultMode: "IN_APP" },
+        });
+        mockDb.notification.create.mockResolvedValue({ id: "notif-1" });
+        const { processor } = await import("./notificationWorker");
+        await processor({
+          id: "job-1",
+          name: "create-notification",
+          data: {
+            userId: "user-none",
+            type,
+            title: "Title",
+            message: "Message",
+          },
+        } as Job);
+      };
+
+      it("gets no notification and no email about work in a project", async () => {
+        await run("MILESTONE_DUE_REMINDER");
+
+        expect(mockDb.user.findUnique).toHaveBeenCalledWith({
+          where: { id: "user-none" },
+          select: { access: true },
+        });
+        expect(mockDb.notification.create).not.toHaveBeenCalled();
+        expect(mockEmailQueue.add).not.toHaveBeenCalled();
+      });
+
+      it("still gets a system announcement", async () => {
+        await run("SYSTEM_ANNOUNCEMENT");
+
+        expect(mockDb.notification.create).toHaveBeenCalledTimes(1);
+        expect(mockEmailQueue.add).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("delivers to a recipient with an access level, and to one the lookup does not find", async () => {
+      mockDb.userPreferences.findUnique.mockResolvedValue({
+        notificationMode: "IN_APP",
+      });
+      mockDb.appConfig.findUnique.mockResolvedValue({
+        value: { defaultMode: "IN_APP" },
+      });
+      mockDb.notification.create.mockResolvedValue({ id: "notif-1" });
+      const { processor } = await import("./notificationWorker");
+      const job = {
+        id: "job-1",
+        name: "create-notification",
+        data: {
+          userId: "user-1",
+          type: "MILESTONE_DUE_REMINDER",
+          title: "Title",
+          message: "Message",
+        },
+      } as Job;
+
+      mockDb.user.findUnique.mockResolvedValueOnce({ access: "USER" });
+      await processor(job);
+      mockDb.user.findUnique.mockResolvedValueOnce(null);
+      await processor(job);
+
+      expect(mockDb.notification.create).toHaveBeenCalledTimes(2);
+    });
+
     it("should handle notification creation errors", async () => {
       const jobData = {
         userId: "user-123",
@@ -427,6 +501,43 @@ describe("NotificationWorker", () => {
           createdAt: n.createdAt,
         })),
       });
+    });
+
+    it("mails an account with no access level its announcements only", async () => {
+      mockDb.appConfig.findUnique.mockResolvedValue({
+        value: { defaultMode: "IN_APP" },
+      });
+      mockDb.userPreferences.findMany.mockResolvedValue([
+        { userId: "user-none", user: { id: "user-none", access: "NONE" } },
+        { userId: "user-1", user: { id: "user-1", access: "USER" } },
+      ]);
+      mockDb.notification.findMany.mockResolvedValue([]);
+
+      const { processor } = await import("./notificationWorker");
+      await processor({
+        id: "job-456",
+        name: "send-daily-digest",
+        data: {},
+      } as Job);
+
+      const wheres = mockDb.notification.findMany.mock.calls.map(
+        ([args]) => args.where
+      );
+      expect(wheres).toEqual([
+        {
+          userId: "user-none",
+          isRead: false,
+          isDeleted: false,
+          createdAt: { gte: expect.any(Date) },
+          type: "SYSTEM_ANNOUNCEMENT",
+        },
+        {
+          userId: "user-1",
+          isRead: false,
+          isDeleted: false,
+          createdAt: { gte: expect.any(Date) },
+        },
+      ]);
     });
 
     it("should skip users with no notifications", async () => {

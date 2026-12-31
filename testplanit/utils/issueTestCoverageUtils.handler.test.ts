@@ -24,6 +24,11 @@ vi.mock("~/utils/reportApiUtils", () => ({
   authorizeReportRequest: vi.fn(),
 }));
 
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: vi.fn(),
+}));
+
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { authorizeReportRequest } from "~/utils/reportApiUtils";
 import {
   handleIssueTestCoveragePOST,
@@ -90,9 +95,46 @@ describe("handleIssueTestCoveragePOST", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedRows.mockReturnValue(fixtureRows());
-    (authorizeReportRequest as any).mockResolvedValue({
-      ok: true,
-      bypass: false,
+    // The gate answers with the project it checked, as the real one does.
+    (authorizeReportRequest as any).mockImplementation(
+      async (_req: unknown, opts: { projectId?: unknown }) => ({
+        ok: true,
+        bypass: false,
+        user: { userId: "user-1", access: "USER" },
+        projectId:
+          typeof opts?.projectId === "number" && opts.projectId > 0
+            ? opts.projectId
+            : undefined,
+      })
+    );
+    (resolveViewerProjectScope as any).mockResolvedValue([7, 9]);
+  });
+
+  describe("the cases a shared issue is linked to in other projects", () => {
+    it("are limited to the projects the caller can open", async () => {
+      const response = await handleIssueTestCoveragePOST(
+        post({ projectId: 7 }),
+        false
+      );
+
+      expect(response.status).toBe(200);
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+    });
+
+    it("are the project's own for a shared report, whoever opens it", async () => {
+      (authorizeReportRequest as any).mockResolvedValue({
+        ok: true,
+        bypass: true,
+        projectId: 7,
+      });
+
+      const response = await handleIssueTestCoveragePOST(
+        post({ projectId: 7 }),
+        false
+      );
+
+      expect(response.status).toBe(200);
+      expect(resolveViewerProjectScope).not.toHaveBeenCalled();
     });
   });
 

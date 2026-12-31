@@ -1,13 +1,21 @@
-import { DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { getS3Client } from "~/lib/s3Client";
-import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { DELETED_USER_ID } from "~/lib/deletedUser";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import {
+  planAttachmentFiles,
+  type PurgedFileRow,
+  removePlannedAttachmentFiles,
+} from "~/lib/services/adminAttachmentActions";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { enqueueRunCasesForecastUpdate } from "~/lib/services/forecastEnqueue";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
+import { LEFT_OUT_OF_COPY } from "~/lib/runCaseRestoreReset";
+import {
+  ITERATION_OF_EARLIER_ROWS,
+  RESULT_OF_EARLIER_ROWS,
+  resultsOfEarlierRows,
+} from "~/lib/services/resultRestore";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import { enqueueFailureTriageForRun } from "~/lib/services/triage/enqueue";
 import {
@@ -19,56 +27,6 @@ import { isForeignKeyError, isNotFoundError } from "~/lib/utils/errors";
 import { db } from "~/server/db";
 import { checkAdminAuth, getTrashModel, TrashModel } from "../../shared";
 import { withRequestRouting } from "~/lib/db/requestRouting";
-
-// This used to build its own client with no `endpoint`, so purge deletes always
-// went to real AWS S3 and silently missed the object on any S3-compatible
-// backend (MinIO). It also read only AWS_BUCKET_REGION, which .env.example does
-// not define. Going through the shared factory fixes both.
-const s3Client = getS3Client();
-
-// Helper function to delete an object from S3
-async function deleteS3Object(bucketName: string, key: string) {
-  const command = new DeleteObjectCommand({
-    Bucket: bucketName,
-    Key: key,
-  });
-
-  try {
-    await s3Client.send(command);
-  } catch (error) {
-    console.error(
-      `[S3 Delete] Error deleting object ${bucketName}/${key}:`,
-      error
-    );
-    throw error;
-  }
-}
-
-// Attachment uploads are stored here (lib/storageUploads.ts and the CLI
-// upload routes). A purge only ever deletes objects in this folder.
-const ATTACHMENT_FOLDER = "uploads/attachments";
-
-/**
- * Whether any attachment row still points at `key`. Compared by storage key,
- * not by URL text: one object has many URL spellings (query strings, an
- * origin, percent-encoding, a path-style endpoint), and an attachment whose
- * URL spells another row's file differently must not take that file with it.
- */
-async function attachmentStillUsesKey(key: string): Promise<boolean> {
-  const fileName = key.slice(key.lastIndexOf("/") + 1);
-  const candidates = await db.attachments.findMany({
-    where: {
-      OR: [
-        { url: { contains: fileName } },
-        { url: { contains: encodeURIComponent(fileName) } },
-      ],
-    },
-    select: { url: true },
-  });
-  return candidates.some(
-    (row: { url: string }) => storageKeyForSrc(row.url) === key
-  );
-}
 
 // Coerces the URL segment to the model's primary-key type.
 function parseItemId(
@@ -139,6 +97,35 @@ const handlePATCH = withAuditContext(
             "This is a system user that holds the content of purged users. It cannot be restored.",
         },
         { status: 400 }
+      );
+    }
+
+    if (
+      entry.modelName === "TestRunResults" &&
+      (await resultsOfEarlierRows(db as never, [{ id: idForQuery as number }]))
+        .length > 0
+    ) {
+      return NextResponse.json(
+        {
+          error: RESULT_OF_EARLIER_ROWS.message,
+          code: RESULT_OF_EARLIER_ROWS.code,
+        },
+        { status: 409 }
+      );
+    }
+
+    if (
+      entry.modelName === "TestRunCaseIteration" &&
+      (await db.testRunCaseIteration.count({
+        where: { id: idForQuery as number, ...LEFT_OUT_OF_COPY },
+      })) > 0
+    ) {
+      return NextResponse.json(
+        {
+          error: ITERATION_OF_EARLIER_ROWS.message,
+          code: ITERATION_OF_EARLIER_ROWS.code,
+        },
+        { status: 409 }
       );
     }
 
@@ -315,6 +302,15 @@ const handleDELETE = withAuditContext(
         );
       }
 
+      // An attachment's stored file goes with its row, by the rules of the
+      // attachment purge. They are worked out while the row still exists.
+      const filePlan =
+        entry.modelName === "Attachments"
+          ? await planAttachmentFiles([itemToPurge as PurgedFileRow], {
+              countVersions: false,
+            })
+          : null;
+
       await entry.model.delete({ where: { id: idForQuery as any } });
 
       // Audit the permanent delete (purge) operation
@@ -326,48 +322,26 @@ const handleDELETE = withAuditContext(
         metadata: {
           operation: "permanent_delete",
           purgedFromTrash: true,
+          ...(filePlan
+            ? {
+                storageKeys: filePlan.remove.map((file) => file.key),
+                ...(filePlan.refused.length > 0
+                  ? { keptStorageKeys: filePlan.refused }
+                  : {}),
+              }
+            : {}),
         },
       });
 
-      // The stored file goes with the row, unless the row is an external link
-      // (no file was ever uploaded), the file is not an attachment upload, or
-      // another attachment still points at the same file — copying a case
-      // copies its attachment rows, not the objects.
-      const purgedAttachment = itemToPurge as {
-        url?: string;
-        mimeType?: string;
-      };
-      if (
-        entry.modelName === "Attachments" &&
-        purgedAttachment.url &&
-        purgedAttachment.mimeType !== "text/uri-list"
-      ) {
-        const attachmentUrl = purgedAttachment.url;
+      if (filePlan) {
         try {
-          const bucketName = process.env.AWS_BUCKET_NAME;
-          const s3Key = storageKeyForSrc(attachmentUrl);
-
-          if (!bucketName) {
-            console.error(
-              "[S3 Delete] AWS_BUCKET_NAME environment variable is not set. Cannot delete from S3."
-            );
-          } else if (!s3Key) {
-            console.warn(
-              `[S3 Delete] Could not determine S3 key from URL: ${attachmentUrl}`
-            );
-          } else if (!isStorageKeyInFolder(s3Key, ATTACHMENT_FOLDER)) {
-            console.warn(
-              `[S3 Delete] Not deleting ${s3Key}: it is not an attachment upload.`
-            );
-          } else if (!(await attachmentStillUsesKey(s3Key))) {
-            await deleteS3Object(bucketName, s3Key);
-          }
-        } catch (s3Error) {
+          await removePlannedAttachmentFiles(filePlan);
+        } catch (storageError) {
           console.error(
-            `[PURGE /api/admin/trash/${itemType}/${itemId}] Failed to delete attachment from S3. URL: ${attachmentUrl}. Error:`,
-            s3Error
+            `[PURGE /api/admin/trash/${itemType}/${itemId}] Failed to delete the attachment's file from storage. Error:`,
+            storageError
           );
-          // The DB purge already succeeded; report success and log the S3 miss.
+          // The DB purge already succeeded; report success and log the miss.
         }
       }
 

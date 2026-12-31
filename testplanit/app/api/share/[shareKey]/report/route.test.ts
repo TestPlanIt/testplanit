@@ -6,6 +6,10 @@ vi.mock("next-auth/next", () => ({
   getServerSession: vi.fn(),
 }));
 
+vi.mock("~/lib/auth/completedSignIn", () => ({
+  pendingSignInStepOfCookies: vi.fn(async () => null),
+}));
+
 vi.mock("~/server/auth", () => ({
   authOptions: {},
 }));
@@ -28,6 +32,7 @@ vi.mock("~/lib/config/reportTypes", () => ({
 }));
 
 import { getServerSession } from "next-auth/next";
+import { pendingSignInStepOfCookies } from "~/lib/auth/completedSignIn";
 import { getAuditContext, type AuditContext } from "~/lib/auditContext";
 import {
   getCrossProjectReportTypes,
@@ -77,7 +82,10 @@ const mockShareLink = {
     name: "My Project",
     createdBy: "user-1",
   },
-  createdBy: { access: "USER" },
+  // The account that created the link: active, and able to open project 10
+  // unless a test says otherwise.
+  createdById: "creator-1",
+  createdBy: { access: "USER", isActive: true, isDeleted: false },
 };
 
 const mockMetadataResponse = {
@@ -107,7 +115,10 @@ describe("GET /api/share/[shareKey]/report", () => {
         endpoint: "/api/report-builder/cross-project-test-execution",
       },
     ]);
-    (userHasProjectAccess as any).mockResolvedValue(false);
+    // The link's creator can open the project; nobody else can.
+    (userHasProjectAccess as any).mockImplementation(
+      async (user: { id: string }) => user.id === "creator-1"
+    );
   });
 
   describe("Share link validation", () => {
@@ -190,6 +201,24 @@ describe("GET /api/share/[shareKey]/report", () => {
       expect(data.error).toBe("Authentication required");
     });
 
+    it("asks a session that still owes a sign-in step to sign in, whatever its account may open", async () => {
+      (pendingSignInStepOfCookies as any).mockResolvedValueOnce("two_factor");
+      (getServerSession as any).mockResolvedValue({
+        user: { id: "admin-user", access: "ADMIN" },
+      });
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "AUTHENTICATED",
+      });
+
+      const [req, ctx] = createRequest("abc123");
+      const response = await GET(req, ctx);
+
+      expect(response.status).toBe(401);
+      expect(getServerSession).not.toHaveBeenCalled();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
     it("returns 403 for AUTHENTICATED mode when user lacks project access", async () => {
       (getServerSession as any).mockResolvedValue({
         user: { id: "other-user", access: "USER" },
@@ -251,6 +280,54 @@ describe("GET /api/share/[shareKey]/report", () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["PASSWORD_PROTECTED", { passwordHash: "$2b$10$hashvalue" }],
+      ["AUTHENTICATED", {}],
+    ])(
+      "says so before asking a visitor of a %s link for anything",
+      async (mode, extra) => {
+        (getServerSession as any).mockResolvedValue(null);
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          ...extra,
+          mode,
+        });
+        (userHasProjectAccess as any).mockResolvedValue(false);
+
+        const response = await GET(...createRequest("abc123"));
+
+        expect(response.status).toBe(403);
+        expect((await response.json()).error).toBe(
+          "This share link can no longer show its report"
+        );
+        expect(mockFetch).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ["revoked", { isRevoked: true }, "This share link has been revoked"],
+      [
+        "expired",
+        { expiresAt: new Date("2020-01-01") },
+        "This share link has expired",
+      ],
+    ])(
+      "says first that a link is %s, whatever became of its creator",
+      async (_label, change, error) => {
+        (getServerSession as any).mockResolvedValue(null);
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          ...change,
+        });
+        (userHasProjectAccess as any).mockResolvedValue(false);
+
+        const response = await GET(...createRequest("abc123"));
+
+        expect(response.status).toBe(403);
+        expect((await response.json()).error).toBe(error);
+      }
+    );
+
     it("refuses a cross-project report whose creator is not a system admin", async () => {
       (getServerSession as any).mockResolvedValue(null);
       (baseDb.shareLink.findUnique as any).mockResolvedValue({
@@ -260,7 +337,66 @@ describe("GET /api/share/[shareKey]/report", () => {
           dimensions: [],
           metrics: [],
         },
-        createdBy: { access: "USER" },
+        createdBy: { access: "USER", isActive: true, isDeleted: false },
+      });
+
+      const response = await GET(...createRequest("abc123"));
+
+      expect(response.status).toBe(403);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("refuses a live project report once its creator can no longer open the project", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const response = await GET(...createRequest("abc123"));
+      const data = await response.json();
+
+      expect(response.status).toBe(403);
+      expect(data.error).toBe("This share link can no longer show its report");
+      expect(userHasProjectAccess).toHaveBeenCalledWith(
+        { id: "creator-1" },
+        10
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["deactivated", { access: "USER", isActive: false, isDeleted: false }],
+      ["deleted", { access: "USER", isActive: true, isDeleted: true }],
+      ["gone", null],
+    ])(
+      "refuses a live project report once its creator's account is %s",
+      async (_label, createdBy) => {
+        (getServerSession as any).mockResolvedValue(null);
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          createdBy,
+        });
+        // Rows that would still open the project do not bring the link back.
+        (userHasProjectAccess as any).mockResolvedValue(true);
+
+        const response = await GET(...createRequest("abc123"));
+
+        expect(response.status).toBe(403);
+        expect(mockFetch).not.toHaveBeenCalled();
+      }
+    );
+
+    it("refuses a cross-project report whose creator, an administrator, is deactivated", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        projectId: null,
+        project: null,
+        entityConfig: {
+          reportType: "cross-project-test-execution",
+          dimensions: [],
+          metrics: [],
+        },
+        createdBy: { access: "ADMIN", isActive: false, isDeleted: false },
       });
 
       const response = await GET(...createRequest("abc123"));
@@ -280,7 +416,7 @@ describe("GET /api/share/[shareKey]/report", () => {
           dimensions: [],
           metrics: [],
         },
-        createdBy: { access: "ADMIN" },
+        createdBy: { access: "ADMIN", isActive: true, isDeleted: false },
       });
       mockFetch
         .mockResolvedValueOnce({
@@ -589,6 +725,23 @@ describe("GET /api/share/[shareKey]/report", () => {
         totalRowCount: 1,
         truncated: false,
       });
+    });
+
+    it("serves a frozen link whatever became of its creator", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        snapshot: frozenSnapshot,
+        createdBy: { access: "NONE", isActive: false, isDeleted: true },
+      });
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const response = await GET(...createRequest("abc123"));
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.results).toEqual(frozenSnapshot.payload.results);
+      expect(userHasProjectAccess).not.toHaveBeenCalled();
     });
 
     it("still enforces revocation on a frozen link", async () => {

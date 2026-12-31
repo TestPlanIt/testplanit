@@ -98,7 +98,10 @@ export async function integrationGrantScope(
     : { granted: false };
 }
 
-/** Whether a project may use a code repository connection. */
+/**
+ * Whether a project may use a code repository connection. No project may use
+ * a deleted one.
+ */
 export async function codeRepositoryGranted(
   db: GrantReader,
   repositoryId: number,
@@ -107,11 +110,12 @@ export async function codeRepositoryGranted(
   const repository = await db.codeRepository.findUnique({
     where: { id: repositoryId },
     select: {
+      isDeleted: true,
       limitToProjects: true,
       grants: { where: { projectId }, select: { projectId: true } },
     },
   });
-  if (!repository) return false;
+  if (!repository || repository.isDeleted) return false;
   return !repository.limitToProjects || repository.grants.length > 0;
 }
 

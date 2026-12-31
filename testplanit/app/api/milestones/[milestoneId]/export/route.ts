@@ -177,13 +177,19 @@ async function handleGET(
         },
       },
     });
+    // Member issues are shared between projects: their linked cases count
+    // and are listed only in the projects the viewer can open.
+    const viewerScope =
+      memberRows.length > 0
+        ? await resolveViewerProjectScope(session.user.id)
+        : [];
+    const everyProject = viewerScope === null;
+    const viewerProjectIds = viewerScope ?? [];
     const memberCoverage =
       memberRows.length > 0
         ? await getMemberCoverage(milestoneId, {
             projectId: visible.projectId,
-            accessibleProjectIds: await resolveViewerProjectScope(
-              session.user.id
-            ),
+            accessibleProjectIds: viewerScope,
           })
         : {};
 
@@ -318,6 +324,7 @@ async function handleGET(
               JOIN "RepositoryCases" rc
                 ON rc.id = rci."caseId" AND rc."isDeleted" = false
               WHERE rci."issueId" IN (SELECT "issueId" FROM member_issues)
+                AND (${everyProject} OR rc."projectId" = ANY(${viewerProjectIds}::int[]))
             ),
             latest_result AS (
               SELECT DISTINCT ON (lc."issueId", lc."caseId")

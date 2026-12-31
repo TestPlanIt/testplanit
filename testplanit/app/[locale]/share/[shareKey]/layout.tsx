@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { baseDb } from "~/lib/db";
 import { PREVIEW_IMAGE } from "~/lib/linkPreview";
+import {
+  liveShareIsUnavailable,
+  SHARE_CREATOR_STANDING_SELECT,
+} from "~/lib/shareCreatorAccess";
 import type { Locale } from "~/i18n/navigation";
 
 /**
@@ -9,7 +13,8 @@ import type { Locale } from "~/i18n/navigation";
  * shared — with two exceptions: an AUTHENTICATED or PASSWORD_PROTECTED share
  * gates its content behind a check the unfurl fetch never passes, so naming it
  * in a chat card would hand out exactly what the gate withholds. Those fall
- * back to the generic card, as do revoked, expired, and deleted links.
+ * back to the generic card, as do revoked, expired, and deleted links and
+ * live report links whose creator could no longer run the report.
  */
 
 /** i18n key suffix per share entity kind. */
@@ -47,6 +52,11 @@ export async function generateMetadata({
         isDeleted: true,
         expiresAt: true,
         project: { select: { name: true } },
+        entityConfig: true,
+        projectId: true,
+        createdById: true,
+        createdBy: { select: SHARE_CREATOR_STANDING_SELECT },
+        snapshot: { select: { id: true } },
       },
     });
 
@@ -54,7 +64,8 @@ export async function generateMetadata({
       share &&
       !share.isDeleted &&
       !share.isRevoked &&
-      (!share.expiresAt || new Date(share.expiresAt) > new Date());
+      (!share.expiresAt || new Date(share.expiresAt) > new Date()) &&
+      !(await liveShareIsUnavailable(share));
 
     if (share && !usable) {
       description = t("shareUnavailable");

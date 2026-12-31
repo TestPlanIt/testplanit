@@ -14,6 +14,7 @@ export default defineConfig({
     // before setupFiles/test modules evaluate.)
     env: {
       SKIP_ENV_VALIDATION: "true",
+      BULLMQ_PREFIX: "",
     },
     css: true,
     testTimeout: 30000,

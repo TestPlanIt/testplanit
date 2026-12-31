@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   },
   projectOfIssueLinkEntity: vi.fn(),
   userMayEditIssues: vi.fn(),
+  issuesOfOtherProjects: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
@@ -25,6 +26,7 @@ vi.mock("@/lib/auth/utils", () => ({
 vi.mock("~/lib/services/issueAccess", () => ({
   projectOfIssueLinkEntity: mocks.projectOfIssueLinkEntity,
   userMayEditIssues: mocks.userMayEditIssues,
+  issuesOfOtherProjects: mocks.issuesOfOtherProjects,
 }));
 vi.mock("~/lib/db/requestRouting", () => ({
   withRequestRouting: (handler: unknown) => handler,
@@ -54,6 +56,7 @@ beforeEach(() => {
   mocks.db.issue.update.mockResolvedValue({ id: 9 });
   mocks.projectOfIssueLinkEntity.mockResolvedValue(7);
   mocks.userMayEditIssues.mockResolvedValue(true);
+  mocks.issuesOfOtherProjects.mockResolvedValue([]);
 });
 
 describe("POST /api/issues/[issueId]/link", () => {
@@ -99,6 +102,47 @@ describe("POST /api/issues/[issueId]/link", () => {
 
     expect(res.status).toBe(200);
     expect(mocks.userMayEditIssues).not.toHaveBeenCalled();
+    expect(wrote()).toBe(1);
+  });
+
+  it.each([
+    ["an issue", false],
+    ["a requirement", true],
+  ])(
+    "refuses %s written in the app for another project, on every kind of record",
+    async (_name, isRequirement) => {
+      mocks.db.issue.findFirst.mockResolvedValue({ id: 9, isRequirement });
+      mocks.issuesOfOtherProjects.mockResolvedValue([9]);
+
+      for (const entityType of [
+        "testCase",
+        "session",
+        "testRun",
+        "testRunResult",
+        "testRunStepResult",
+      ]) {
+        const res = await call({ entityType, entityId: "3" });
+
+        expect(res.status, entityType).toBe(403);
+        expect(await res.json()).toEqual({
+          error: "An issue of another project cannot be linked here.",
+        });
+      }
+      expect(mocks.issuesOfOtherProjects).toHaveBeenCalledWith(7, [9]);
+      expect(wrote()).toBe(0);
+    }
+  );
+
+  it("leaves that link to a system administrator", async () => {
+    mocks.session.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    mocks.issuesOfOtherProjects.mockResolvedValue([9]);
+
+    const res = await call({ entityType: "session", entityId: "3" });
+
+    expect(res.status).toBe(200);
+    expect(mocks.issuesOfOtherProjects).not.toHaveBeenCalled();
     expect(wrote()).toBe(1);
   });
 });

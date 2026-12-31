@@ -1,4 +1,5 @@
 import { baseDb } from "@/lib/db";
+import { jobBelongsToCurrentTenant, queuesAreShared } from "~/lib/queueTenancy";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import {
@@ -79,6 +80,17 @@ const handlePOST = withAuditContext(
     try {
       const auth = await checkAdminAuth(request);
       if (auth.error) return auth.error;
+
+      // These actions touch every job of the queue, other tenants' included.
+      if (queuesAreShared()) {
+        return NextResponse.json(
+          {
+            error:
+              "Queue-wide actions are not available on an instance that shares its queues",
+          },
+          { status: 403 }
+        );
+      }
 
       const { queueName } = await params;
       const queue = getQueueByName(queueName);
@@ -229,7 +241,7 @@ const handleDELETE = withAuditContext(
       }
 
       const job = await queue.getJob(jobId);
-      if (!job) {
+      if (!job || !jobBelongsToCurrentTenant(job)) {
         return NextResponse.json({ error: "Job not found" }, { status: 404 });
       }
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildUploadKey,
+  hasNoAccessLevel,
+  isAvatarKeyOf,
+  mayStoreUploads,
   sanitizeFileName,
   sanitizeKeyPrefix,
   storedObjectHeaders,
@@ -47,12 +50,58 @@ describe("sanitizeFileName", () => {
 describe("buildUploadKey", () => {
   it("places the key in the type's folder", () => {
     expect(buildUploadKey("avatar", "u1", "me.png")).toMatch(
-      /^uploads\/avatars\/u1_\d+_me\.png$/
+      /^uploads\/avatars\/u1_\d+_[0-9a-f]{32}_me\.png$/
     );
   });
 
   it("omits the separator without a prefix and the name without a file", () => {
-    expect(buildUploadKey("attachment")).toMatch(/^uploads\/attachments\/\d+$/);
+    expect(buildUploadKey("attachment")).toMatch(
+      /^uploads\/attachments\/\d+_[0-9a-f]{32}$/
+    );
+  });
+
+  it("gives every key its own random part", () => {
+    const keys = new Set(
+      Array.from({ length: 50 }, () => buildUploadKey("attachment", "u1"))
+    );
+    expect(keys.size).toBe(50);
+  });
+});
+
+describe("uploads of an account without an access level", () => {
+  it.each([
+    ["NONE", true],
+    [undefined, true],
+    [null, true],
+    ["USER", false],
+    ["PROJECTADMIN", false],
+    ["ADMIN", false],
+  ])("access %s has no access level: %s", (access, expected) => {
+    expect(hasNoAccessLevel(access)).toBe(expected);
+  });
+
+  it("stores nothing, an avatar included", () => {
+    expect(mayStoreUploads("NONE")).toBe(false);
+    expect(mayStoreUploads(undefined)).toBe(false);
+    expect(mayStoreUploads(null)).toBe(false);
+  });
+
+  it("leaves uploads open to an account with an access level", () => {
+    for (const access of ["USER", "PROJECTADMIN", "ADMIN"]) {
+      expect(mayStoreUploads(access)).toBe(true);
+    }
+  });
+
+  it("recognizes an avatar stored under an id", () => {
+    expect(isAvatarKeyOf("none1", "uploads/avatars/none1_1_a.png")).toBe(true);
+    expect(isAvatarKeyOf("none1", "uploads/avatars/none12_1_a.png")).toBe(
+      false
+    );
+    expect(isAvatarKeyOf("none1", "uploads/avatars/none1")).toBe(false);
+    expect(isAvatarKeyOf("none1", "uploads/attachments/none1_1_a.png")).toBe(
+      false
+    );
+    expect(isAvatarKeyOf("", "uploads/avatars/_1_a.png")).toBe(false);
   });
 });
 

@@ -169,4 +169,65 @@ describe("compareRunCaseData", () => {
     };
     expect(compareRunCaseData(early, { parameters, rows })).toBeNull();
   });
+
+  describe("for someone who is not shown a parameter's values", () => {
+    const hidden = new Set(["password"]);
+
+    it("does not count a change of its values", () => {
+      expect(
+        compareRunCaseData(
+          copy(parameters, rows),
+          {
+            parameters,
+            rows: [rows[0], row(1, { username: "bob", password: "changed" })],
+          },
+          hidden
+        )
+      ).toBeNull();
+    });
+
+    it("still counts a change of another parameter's values", () => {
+      const difference = compareRunCaseData(
+        copy(parameters, rows),
+        {
+          parameters,
+          rows: [rows[0], row(1, { username: "bobby", password: "changed" })],
+        },
+        hidden
+      );
+      expect(difference?.rowValuesChanged).toBe(true);
+    });
+
+    it("does not count a change of its default value", () => {
+      const stored = copy(
+        [parameters[0], parameter("password", { defaultValue: "old" })],
+        rows
+      );
+      const now = {
+        parameters: [
+          parameters[0],
+          parameter("password", { defaultValue: "new" }),
+        ],
+        rows,
+      };
+      expect(compareRunCaseData(stored, now, hidden)).toBeNull();
+      expect(compareRunCaseData(stored, now)?.parametersChanged).toEqual([
+        "password",
+      ]);
+    });
+
+    it.each([
+      ["type", { type: "INTEGER" }],
+      ["required", { required: true }],
+      ["sensitive", { sensitive: true }],
+      ["allowedValuesJson", { allowedValuesJson: ["a", "b"] }],
+    ])("still names it when its %s changed", (_property, change) => {
+      const difference = compareRunCaseData(
+        copy(parameters, rows),
+        { parameters: [parameters[0], parameter("password", change)], rows },
+        hidden
+      );
+      expect(difference?.parametersChanged).toEqual(["password"]);
+    });
+  });
 });

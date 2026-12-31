@@ -25,6 +25,14 @@ import type { DrillDownContext } from "~/lib/types/reportDrillDown";
 import { periodBoundsUtc } from "~/lib/reports/dateGrouping";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 
+/** What a drill-down row carries of a person. */
+export const PERSON_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  image: true,
+} as const;
+
 /**
  * Dimension ids each report type may send in a drill-down context. A key
  * outside this list means no builder handles it — the drawer would silently
@@ -443,7 +451,7 @@ export function buildTestExecutionQuery(
           color: true,
         },
       },
-      executedBy: true,
+      executedBy: { select: PERSON_SELECT },
       testRun: {
         select: {
           id: true,
@@ -655,7 +663,7 @@ export function buildJunitResultQuery(
           color: true,
         },
       },
-      createdBy: true,
+      createdBy: { select: PERSON_SELECT },
       repositoryCase: {
         select: {
           id: true,
@@ -913,7 +921,7 @@ export function buildTestRunsQuery(
           },
         },
       },
-      createdBy: true,
+      createdBy: { select: PERSON_SELECT },
       milestone: {
         select: {
           id: true,
@@ -1298,6 +1306,7 @@ export function buildTestCasesQuery(
       },
       state: {
         include: {
+          icon: true,
           color: true,
         },
       },
@@ -1392,7 +1401,7 @@ export function buildSessionsQuery(
           name: true,
         },
       },
-      createdBy: true,
+      createdBy: { select: PERSON_SELECT },
     },
     skip: offset,
     take: limit,
@@ -1490,7 +1499,7 @@ export function buildSessionResultsQuery(
           },
         },
       },
-      createdBy: true,
+      createdBy: { select: PERSON_SELECT },
     },
     skip: offset,
     take: limit,
@@ -1499,6 +1508,20 @@ export function buildSessionResultsQuery(
     >,
   };
 }
+
+/** What a drill-down row carries of an issue: the columns of the list. */
+export const ISSUE_LIST_SELECT = {
+  id: true,
+  name: true,
+  title: true,
+  externalKey: true,
+  status: true,
+  externalStatus: true,
+  priority: true,
+  createdAt: true,
+  createdById: true,
+  createdBy: { select: PERSON_SELECT },
+} as const;
 
 /**
  * Build query for issues drill-down
@@ -1603,15 +1626,7 @@ export function buildIssuesQuery(
 ): IssueFindManyArgs {
   return {
     where: buildIssueDimensionWhere(context),
-    include: {
-      project: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      createdBy: true,
-    },
+    select: ISSUE_LIST_SELECT,
     skip: offset,
     take: limit,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
@@ -1652,6 +1667,7 @@ export function buildLinkedCasesQuery(
       },
       state: {
         include: {
+          icon: true,
           color: true,
         },
       },

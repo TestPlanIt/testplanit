@@ -97,6 +97,28 @@ describe("lib/webhooks/replay", () => {
     mockQueueAdd.mockResolvedValue(undefined);
   });
 
+  it("stamps the replayed job with the instance's tenant", async () => {
+    vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+    try {
+      const db = buildDbMock({
+        deliveriesById: { orig_id: baseOutboundDelivery() },
+        outboxByEventId: { evt_orig: baseOutboxRow() },
+      });
+
+      await replayDelivery(
+        "orig_id",
+        { actorUserId: "u1", source: "single" },
+        db
+      );
+
+      expect(mockQueueAdd.mock.calls[0][1]).toMatchObject({
+        tenantId: "tenant-a",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("1. outbound-replay-loads-outbox-and-enqueues-job: queue.add called once + WEBHOOK_REPLAYED audit emitted", async () => {
     const db = buildDbMock({
       deliveriesById: { orig_id: baseOutboundDelivery() },

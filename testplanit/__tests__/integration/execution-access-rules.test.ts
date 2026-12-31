@@ -138,10 +138,8 @@ async function setupFixture(): Promise<Fixture> {
         accessType: "SPECIFIC_ROLE",
         roleId: userRole.id,
       },
-      // A NONE user WITH an explicit grant: computeAccessibleProjectIds keeps
-      // the project on the list (the explicit-grant branches do not test
-      // access), so the model's `@@deny('all', auth().access == 'NONE')` is
-      // what has to stop this read — not an empty project list.
+      // A NONE user WITH an explicit grant: the grant opens nothing, and the
+      // model's `@@deny('all', auth().access == 'NONE')` stops the read too.
       {
         userId: noneRow.id,
         projectId: projectA.id,
@@ -406,11 +404,11 @@ describeIntegration(
     });
 
     it("a NONE-access user reads nothing despite an explicit project grant", async () => {
-      // The grant puts project A on the user's accessibleProjectIds …
+      // The grant opens no project for the account …
       const { resolveAccessibleProjectIds } = await import("~/lib/authContext");
       const ids = await resolveAccessibleProjectIds(fixture!.noneUser);
-      expect(ids).toContain(fixture!.projectAId);
-      // … and the NONE deny still blocks the read.
+      expect(ids).toEqual([]);
+      // … and the model's own NONE deny blocks the read as well.
       expect(
         await readExecution(fixture!.noneUser, fixture!.executionAId)
       ).toBeNull();

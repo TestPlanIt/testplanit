@@ -3,6 +3,7 @@ import type { WebhookConfigUncheckedUpdateInput } from "~/zenstack/input";
 import type { TxClient } from "~/lib/zenstack";
 
 import { SYSTEM_ACTOR_ID } from "~/lib/auditContext";
+import { trackerFetch } from "~/lib/integrations/trackerFetch";
 import { SYSTEM_PROJECT_ID } from "~/lib/scim/constants";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { decrypt } from "~/utils/encryption";
@@ -265,7 +266,7 @@ export async function dispatchWebhook(
   let statusCode: number | null = null;
   let errorSentinel: string | null = null;
   try {
-    const response = await fetch(destination, {
+    const response = await trackerFetch(destination, {
       method: "POST",
       headers: { "Content-Type": formatted.contentType, ...signedHeaders },
       body,

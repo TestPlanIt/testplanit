@@ -45,6 +45,7 @@ async function handlePOST(request: NextRequest) {
   }
 
   const token = mintForgeStreamToken({
+    purpose: "generate",
     userId: auth.user.id,
     integrationId: auth.integrationId,
     projectId,

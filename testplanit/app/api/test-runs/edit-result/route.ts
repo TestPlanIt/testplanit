@@ -32,10 +32,15 @@ import {
 } from "~/lib/services/dependencyGate";
 import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
 import {
+  ISSUE_OF_ANOTHER_PROJECT_MESSAGE,
   ISSUES_NOT_PERMITTED_MESSAGE,
+  addedIssueIds,
   changedIssueIds,
 } from "~/lib/issues/issuePermission";
-import { userMayLinkIssues } from "~/lib/services/issueAccess";
+import {
+  issuesOfOtherProjects,
+  userMayLinkIssues,
+} from "~/lib/services/issueAccess";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { isNotFoundError } from "~/lib/utils/errors";
 import {
@@ -327,6 +332,35 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     if (!linksIssues) {
       return NextResponse.json(
         { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
+        { status: 403 }
+      );
+    }
+    // An issue the edit attaches is not one written for another project;
+    // links it leaves or removes are not asked about.
+    const attachedIssueIds = [
+      ...addedIssueIds(
+        existing.issues.map((issue) => issue.id),
+        input.issueIds
+      ),
+      ...stepUpdates.flatMap((entry) =>
+        addedIssueIds(stepIssues.get(entry.id) ?? [], entry.issueIds)
+      ),
+      ...stepCreates.flatMap((entry) => entry.issueIds ?? []),
+    ];
+    if (
+      user.access !== "ADMIN" &&
+      (
+        await issuesOfOtherProjects(
+          existing.testRunCase.testRun.projectId,
+          attachedIssueIds
+        )
+      ).length > 0
+    ) {
+      return NextResponse.json(
+        {
+          error: ISSUE_OF_ANOTHER_PROJECT_MESSAGE,
+          code: "ISSUE_OF_ANOTHER_PROJECT",
+        },
         { status: 403 }
       );
     }

@@ -6,6 +6,7 @@ const {
   mockAuthenticateApiTokenForMethod,
   mockExtractBearerToken,
   mockUserHasProjectAccess,
+  mockUserHasAreaPermission,
   mockGetQuickScriptReadiness,
   mockResolveQuickScriptTemplate,
   mockFetchQuickScriptCases,
@@ -15,6 +16,7 @@ const {
   mockAuthenticateApiTokenForMethod: vi.fn(),
   mockExtractBearerToken: vi.fn(),
   mockUserHasProjectAccess: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
   mockGetQuickScriptReadiness: vi.fn(),
   mockResolveQuickScriptTemplate: vi.fn(),
   mockFetchQuickScriptCases: vi.fn(),
@@ -30,6 +32,9 @@ vi.mock("~/lib/api-token-auth", () => ({
 }));
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mockUserHasProjectAccess,
+}));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mockUserHasAreaPermission,
 }));
 vi.mock("~/lib/services/quickscript-generation", () => ({
   getQuickScriptReadiness: mockGetQuickScriptReadiness,
@@ -66,6 +71,7 @@ beforeEach(() => {
   });
   mockExtractBearerToken.mockReturnValue(null);
   mockUserHasProjectAccess.mockResolvedValue(true);
+  mockUserHasAreaPermission.mockResolvedValue(true);
   mockGetQuickScriptReadiness.mockResolvedValue({
     quickScriptEnabled: true,
     hasActiveLlm: true,
@@ -112,6 +118,22 @@ describe("POST /api/export/quickscript", () => {
 
     const res = await POST(req(validBody));
     expect(res.status).toBe(404);
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("403 when the caller cannot add or edit test cases in the project", async () => {
+    mockUserHasAreaPermission.mockResolvedValue(false);
+
+    const res = await POST(req(validBody));
+
+    expect(res.status).toBe(403);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      expect.any(String),
+      validBody.projectId,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mockGetQuickScriptReadiness).not.toHaveBeenCalled();
     expect(mockGenerateQuickScript).not.toHaveBeenCalled();
   });
 

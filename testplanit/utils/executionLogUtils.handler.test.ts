@@ -51,8 +51,18 @@ vi.mock("kysely", () => {
   return { sql };
 });
 
+// The gate answers with the project it checked, as the real one does.
 vi.mock("~/utils/reportApiUtils", () => ({
-  authorizeReportRequest: vi.fn(async () => ({ ok: true, bypass: false })),
+  authorizeReportRequest: vi.fn(
+    async (_req: unknown, opts: { projectId?: unknown }) => ({
+      ok: true,
+      bypass: false,
+      projectId:
+        typeof opts?.projectId === "number" && opts.projectId > 0
+          ? opts.projectId
+          : undefined,
+    })
+  ),
 }));
 
 import { handleExecutionLogPOST } from "~/utils/executionLogUtils";

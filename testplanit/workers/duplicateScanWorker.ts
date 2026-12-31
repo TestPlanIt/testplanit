@@ -12,7 +12,7 @@ import { DUPLICATE_SCAN_QUEUE_NAME } from "../lib/queueNames";
 import { getElasticsearchClient } from "../services/elasticsearchService";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 import { DuplicateAnalysisService } from "../lib/llm/services/duplicate-detection/duplicate-analysis.service";
 import { LlmManager } from "../lib/llm/services/llm-manager.service";
 import { PromptResolver } from "../lib/llm/services/prompt-resolver.service";
@@ -34,7 +34,7 @@ export interface DuplicateScanJobResult {
 // ─── Redis cancellation key helper ──────────────────────────────────────────
 
 function cancelKey(jobId: string | undefined): string {
-  return `duplicate-scan:cancel:${jobId}`;
+  return withBullPrefix(`duplicate-scan:cancel:${jobId}`);
 }
 
 // ─── Processor ──────────────────────────────────────────────────────────────

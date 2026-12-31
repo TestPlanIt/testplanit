@@ -1,8 +1,12 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
+}));
+
+vi.mock("~/lib/auth/completedSignIn", () => ({
+  pendingSignInStepOfCookies: vi.fn(async () => null),
 }));
 
 vi.mock("~/server/auth", () => ({
@@ -45,6 +49,7 @@ vi.mock("~/lib/services/notificationService", () => ({
 
 import bcrypt from "bcrypt";
 import { getServerSession } from "next-auth";
+import { pendingSignInStepOfCookies } from "~/lib/auth/completedSignIn";
 import { getAuditContext, type AuditContext } from "~/lib/auditContext";
 import { baseDb } from "~/lib/db";
 import { expectAuditRowComplete } from "~/lib/testing/auditAssertions";
@@ -101,13 +106,24 @@ const mockShareLink = {
     id: "user-1",
     name: "Test User",
     email: "test@example.com",
+    access: "USER",
+    isActive: true,
+    isDeleted: false,
   },
 };
+
+/** The link's creator opens its project; a viewer does when `viewerToo`. */
+const projectOpensFor = (viewerToo: boolean) =>
+  (userHasProjectAccess as any).mockImplementation(
+    async (user: { id: string }) =>
+      user.id === mockShareLink.createdById || viewerToo
+  );
 
 describe("GET /api/share/[shareKey]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(null);
+    projectOpensFor(false);
   });
 
   it("returns share link metadata without authentication", async () => {
@@ -180,6 +196,112 @@ describe("GET /api/share/[shareKey]", () => {
     expect(data.expired).toBe(true);
   });
 
+  describe("a live report link whose creator could no longer run the report", () => {
+    const crossProject = {
+      ...mockShareLink,
+      projectId: null,
+      project: null,
+      entityConfig: { reportType: "cross-project-test-execution" },
+    };
+
+    it.each([
+      [
+        "cannot open the project any more",
+        mockShareLink,
+        () => (userHasProjectAccess as any).mockResolvedValue(false),
+      ],
+      [
+        "was deactivated",
+        {
+          ...mockShareLink,
+          createdBy: { ...mockShareLink.createdBy, isActive: false },
+        },
+        () => {},
+      ],
+      [
+        "was deleted",
+        {
+          ...mockShareLink,
+          createdBy: { ...mockShareLink.createdBy, isDeleted: true },
+        },
+        () => {},
+      ],
+      [
+        "is not a system admin, for a cross-project report",
+        crossProject,
+        () => (userHasProjectAccess as any).mockResolvedValue(true),
+      ],
+    ])(
+      "answers like a revoked link when the creator %s",
+      async (_label, shareLink, arrange) => {
+        arrange();
+        (baseDb.shareLink.findUnique as any).mockResolvedValue(shareLink);
+
+        const response = await GET(...createGetRequest("abc123"));
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({
+          error: "This share link can no longer show its report",
+          unavailable: true,
+        });
+      }
+    );
+
+    it("asks for the creator's standing with the link", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+
+      await GET(...createGetRequest("abc123"));
+
+      expect(
+        (baseDb.shareLink.findUnique as any).mock.calls[0][0].include.createdBy
+          .select
+      ).toMatchObject({ access: true, isActive: true, isDeleted: true });
+    });
+
+    it("keeps a cross-project report of a system admin", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...crossProject,
+        createdBy: { ...mockShareLink.createdBy, access: "ADMIN" },
+      });
+
+      expect((await GET(...createGetRequest("abc123"))).status).toBe(200);
+    });
+
+    it("keeps a frozen link, which never runs the report again", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        createdBy: { ...mockShareLink.createdBy, isActive: false },
+        snapshot: {
+          capturedAt: new Date("2026-09-01T10:00:00.000Z"),
+          capturedBy: { name: "Jane Tester" },
+          rowCount: 1,
+          totalRowCount: 1,
+          truncated: false,
+        },
+      });
+
+      expect((await GET(...createGetRequest("abc123"))).status).toBe(200);
+    });
+
+    it.each([
+      ["revoked", { isRevoked: true }],
+      ["deleted", { isDeleted: true }],
+      ["expired", { expiresAt: new Date("2020-01-01") }],
+    ])("says first that such a link is %s", async (flag, change) => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        ...change,
+      });
+
+      const data = await (await GET(...createGetRequest("abc123"))).json();
+
+      expect(data[flag]).toBe(true);
+      expect(data.unavailable).toBeUndefined();
+    });
+  });
+
   it("sets requiresPassword=true for PASSWORD_PROTECTED mode", async () => {
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
@@ -212,7 +334,7 @@ describe("POST /api/share/[shareKey]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetPasswordLimits();
-    (userHasProjectAccess as any).mockResolvedValue(false);
+    projectOpensFor(false);
     (baseDb.shareLinkAccessLog.create as any).mockResolvedValue({});
     (baseDb.shareLink.update as any).mockResolvedValue({});
     (baseDb.auditLog.create as any).mockResolvedValue({});
@@ -272,6 +394,95 @@ describe("POST /api/share/[shareKey]", () => {
     expect(response.status).toBe(403);
   });
 
+  describe("a live report link whose creator could no longer run the report", () => {
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(null);
+      (userHasProjectAccess as any).mockResolvedValue(false);
+    });
+
+    it("counts no view and tells nobody", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        notifyOnView: true,
+      });
+
+      const response = await POST(...createPostRequest("abc123", {}));
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: "This share link can no longer show its report",
+      });
+      expect(baseDb.shareLinkAccessLog.create).not.toHaveBeenCalled();
+      expect(baseDb.shareLink.update).not.toHaveBeenCalled();
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
+      expect(
+        NotificationService.createShareLinkAccessedNotification
+      ).not.toHaveBeenCalled();
+    });
+
+    it("checks no password", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "PASSWORD_PROTECTED",
+        passwordHash: "$2b$10$hashvalue",
+      });
+
+      const response = await POST(
+        ...createPostRequest("abc123", { password: "guess" })
+      );
+
+      expect(response.status).toBe(403);
+      expect(bcrypt.compare).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["revoked", { isRevoked: true }, 403, "This share link has been revoked"],
+      ["deleted", { isDeleted: true }, 404, "This share link has been deleted"],
+      [
+        "expired",
+        { expiresAt: new Date("2020-01-01") },
+        403,
+        "This share link has expired",
+      ],
+    ])(
+      "says first that such a link is %s",
+      async (_label, change, status, error) => {
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          ...change,
+        });
+
+        const response = await POST(...createPostRequest("abc123", {}));
+
+        expect(response.status).toBe(status);
+        expect((await response.json()).error).toBe(error);
+      }
+    );
+
+    it("asks nobody to sign in", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "AUTHENTICATED",
+      });
+
+      const response = await POST(...createPostRequest("abc123", {}));
+
+      expect(response.status).toBe(403);
+      expect((await response.json()).requiresAuth).toBeUndefined();
+    });
+
+    it("asks for the creator's standing with the link", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+
+      await POST(...createPostRequest("abc123", {}));
+
+      expect(
+        (baseDb.shareLink.findUnique as any).mock.calls[0][0].include.createdBy
+          .select
+      ).toMatchObject({ access: true, isActive: true, isDeleted: true });
+    });
+  });
+
   it("allows PUBLIC mode access without auth", async () => {
     (getServerSession as any).mockResolvedValue(null);
     (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
@@ -304,7 +515,7 @@ describe("POST /api/share/[shareKey]", () => {
     (getServerSession as any).mockResolvedValue({
       user: { id: "user-1", access: "USER" },
     });
-    (userHasProjectAccess as any).mockResolvedValue(true);
+    projectOpensFor(true);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
       mode: "AUTHENTICATED",
@@ -341,6 +552,62 @@ describe("POST /api/share/[shareKey]", () => {
 
     expect(response.status).toBe(200);
     expect(data.accessed).toBe(true);
+  });
+
+  describe("a session that still owes a sign-in step", () => {
+    const fullSession = { user: { id: "admin-user", access: "ADMIN" } };
+
+    beforeEach(() => {
+      (pendingSignInStepOfCookies as any).mockResolvedValue("two_factor");
+      (getServerSession as any).mockResolvedValue(fullSession);
+    });
+
+    afterEach(() => {
+      (pendingSignInStepOfCookies as any).mockResolvedValue(null);
+    });
+
+    it("is asked to sign in for an AUTHENTICATED share", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "AUTHENTICATED",
+      });
+
+      const [req, ctx] = createPostRequest("abc123", {});
+      const response = await POST(req, ctx);
+      const data = await response.json();
+
+      expect(response.status).toBe(401);
+      expect(data.requiresAuth).toBe(true);
+      expect(getServerSession).not.toHaveBeenCalled();
+    });
+
+    it("is asked for the password of a PASSWORD_PROTECTED share", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "PASSWORD_PROTECTED",
+        passwordHash: "$2b$10$hashvalue",
+      });
+
+      const [req, ctx] = createPostRequest("abc123", {});
+      const response = await POST(req, ctx);
+      const data = await response.json();
+
+      expect(response.status).toBe(401);
+      expect(data.requiresPassword).toBe(true);
+      expect(getServerSession).not.toHaveBeenCalled();
+    });
+
+    it("still opens a PUBLIC share", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "PUBLIC",
+      });
+
+      const [req, ctx] = createPostRequest("abc123", {});
+      const response = await POST(req, ctx);
+
+      expect(response.status).toBe(200);
+    });
   });
 
   it("returns 401 for PASSWORD_PROTECTED mode without password or token", async () => {
@@ -434,6 +701,7 @@ describe("POST /api/share/[shareKey]", () => {
       projectId: null,
       project: null,
       entityConfig: { reportType: "cross-project-test-execution" },
+      createdBy: { ...mockShareLink.createdBy, access: "ADMIN" },
     };
     (baseDb.shareLink.findUnique as any).mockResolvedValue(crossProject);
 
@@ -460,6 +728,8 @@ describe("POST /api/share/[shareKey]", () => {
       passwordHash: "$2b$10$hashvalue",
       projectId: null,
       project: null,
+      entityConfig: { reportType: "cross-project-test-execution" },
+      createdBy: { ...mockShareLink.createdBy, access: "ADMIN" },
     });
 
     const [req, ctx] = createPostRequest("abc123", {});
@@ -473,7 +743,7 @@ describe("POST /api/share/[shareKey]", () => {
     (getServerSession as any).mockResolvedValue({
       user: { id: "member", access: "USER" },
     });
-    (userHasProjectAccess as any).mockResolvedValue(true);
+    projectOpensFor(true);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
       mode: "PASSWORD_PROTECTED",
@@ -627,7 +897,7 @@ describe("POST /api/share/[shareKey]", () => {
         access: "USER",
       },
     });
-    (userHasProjectAccess as any).mockResolvedValue(true);
+    projectOpensFor(true);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
       mode: "AUTHENTICATED",
@@ -709,6 +979,7 @@ describe("POST /api/share/[shareKey]", () => {
 describe("Saved and frozen reports on share/[shareKey]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    projectOpensFor(false);
   });
 
   const savedReport = {
@@ -758,6 +1029,20 @@ describe("Saved and frozen reports on share/[shareKey]", () => {
     expect((await response.json()).frozen).toBeNull();
   });
 
+  it("GET gives the owner what a stranger gets while the sign-in still owes a step", async () => {
+    (pendingSignInStepOfCookies as any).mockResolvedValueOnce("two_factor");
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "owner-1", access: "USER" },
+    });
+    (baseDb.shareLink.findUnique as any).mockResolvedValue(savedReport);
+
+    const [req, ctx] = createGetRequest("abc123");
+    const response = await GET(req, ctx);
+
+    expect(getServerSession).not.toHaveBeenCalled();
+    expect(response.status).toBe(404);
+  });
+
   it("GET reports frozen metadata for a frozen link", async () => {
     (getServerSession as any).mockResolvedValue(null);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
@@ -790,6 +1075,7 @@ describe("recordView on share/[shareKey] POST", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(null);
+    projectOpensFor(false);
   });
 
   it("counts a view by default", async () => {
@@ -837,10 +1123,122 @@ describe("recordView on share/[shareKey] POST", () => {
   });
 });
 
+describe("the note to a link's creator that someone viewed it", () => {
+  const frozen = {
+    ...mockShareLink,
+    notifyOnView: true,
+    snapshot: {
+      capturedAt: new Date("2026-09-01T10:00:00.000Z"),
+      capturedBy: { name: "Jane Tester" },
+      rowCount: 1,
+      totalRowCount: 1,
+      truncated: false,
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getServerSession as any).mockResolvedValue(null);
+    (baseDb.shareLinkAccessLog.create as any).mockResolvedValue({});
+    (baseDb.shareLink.update as any).mockResolvedValue({});
+    (baseDb.auditLog.create as any).mockResolvedValue({});
+    projectOpensFor(false);
+  });
+
+  const visit = async () =>
+    (await POST(...createPostRequest("abc123", {}))).status;
+
+  it("goes out for a live link, without asking about the creator a second time", async () => {
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      notifyOnView: true,
+    });
+
+    expect(await visit()).toBe(200);
+
+    expect(
+      NotificationService.createShareLinkAccessedNotification
+    ).toHaveBeenCalledOnce();
+    expect(
+      (NotificationService.createShareLinkAccessedNotification as any).mock
+        .calls[0][0]
+    ).toBe("user-1");
+    expect(userHasProjectAccess).toHaveBeenCalledOnce();
+  });
+
+  it("goes out for a frozen link while its creator can open the project", async () => {
+    (baseDb.shareLink.findUnique as any).mockResolvedValue(frozen);
+
+    expect(await visit()).toBe(200);
+
+    expect(
+      NotificationService.createShareLinkAccessedNotification
+    ).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      "cannot open the project any more",
+      frozen,
+      () => (userHasProjectAccess as any).mockResolvedValue(false),
+    ],
+    [
+      "was deactivated",
+      { ...frozen, createdBy: { ...frozen.createdBy, isActive: false } },
+      () => {},
+    ],
+    [
+      "was deleted",
+      { ...frozen, createdBy: { ...frozen.createdBy, isDeleted: true } },
+      () => {},
+    ],
+  ])(
+    "counts the view of a frozen link but tells a creator who %s nothing",
+    async (_label, shareLink, arrange) => {
+      arrange();
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(shareLink);
+
+      expect(await visit()).toBe(200);
+
+      expect(baseDb.shareLinkAccessLog.create).toHaveBeenCalledOnce();
+      expect(baseDb.shareLink.update).toHaveBeenCalledOnce();
+      expect(
+        NotificationService.createShareLinkAccessedNotification
+      ).not.toHaveBeenCalled();
+    }
+  );
+
+  it("still shows a frozen link when the check of its creator fails", async () => {
+    (userHasProjectAccess as any).mockRejectedValue(new Error("pool timeout"));
+    (baseDb.shareLink.findUnique as any).mockResolvedValue(frozen);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await visit()).toBe(200);
+
+    expect(baseDb.shareLink.update).toHaveBeenCalledOnce();
+    expect(
+      NotificationService.createShareLinkAccessedNotification
+    ).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("asks nothing about the creator when the link does not notify", async () => {
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...frozen,
+      notifyOnView: false,
+    });
+
+    expect(await visit()).toBe(200);
+
+    expect(userHasProjectAccess).not.toHaveBeenCalled();
+  });
+});
+
 describe("withAuditContext on share/[shareKey] GET", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(null);
+    projectOpensFor(false);
   });
 
   it("seeds ALS with request headers inside the GET handler", async () => {

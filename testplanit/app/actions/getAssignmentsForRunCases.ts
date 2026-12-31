@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 
 // Define the input schema using Zod
@@ -50,6 +51,15 @@ export async function getAssignmentsForRunCases(
   const { originalRunId, repositoryCaseIds } = validation.data;
 
   try {
+    // A run in a project the caller cannot open answers like a missing run.
+    const run = await baseDb.testRuns.findUnique({
+      where: { id: originalRunId },
+      select: { projectId: true },
+    });
+    if (!run || !(await userHasProjectAccess(session.user, run.projectId))) {
+      return { success: false, error: "Test run not found", data: [] };
+    }
+
     const assignments = await baseDb.testRunCases.findMany({
       where: {
         testRunId: originalRunId,

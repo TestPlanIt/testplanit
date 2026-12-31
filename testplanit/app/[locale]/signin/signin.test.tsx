@@ -218,6 +218,144 @@ describe("Signin Page", () => {
     }
   });
 
+  describe("the notice for a confirmation link opened signed out", () => {
+    async function noticeWith(search: Record<string, string>) {
+      const navigation = await import("next/navigation");
+      const spy = vi
+        .spyOn(navigation, "useSearchParams")
+        .mockReturnValue(new URLSearchParams(search) as never);
+      try {
+        render(<Signin />);
+        await waitForFormToRender();
+        expect(screen.getByTestId("signin-button")).toBeInTheDocument();
+        return screen.queryByTestId("signin-confirm-email-notice");
+      } finally {
+        spy.mockRestore();
+      }
+    }
+
+    it.each([
+      "/verify-email?email=a%40b.example&token=x",
+      "/verify-email?token=x&email=a%40b.example",
+      "/en-US/verify-email?email=a%40b.example&token=x",
+    ])("is shown with callbackUrl %s", async (callbackUrl) => {
+      const notice = await noticeWith({ callbackUrl });
+
+      expect(notice).toHaveTextContent("auth.signin.confirmEmailChange");
+    });
+
+    it.each([
+      "/",
+      "/projects/overview/3",
+      "/verify-email",
+      "/verify-email?email=a%40b.example",
+      "/verify-email?token=x",
+      "/verify-email?email=&token=x",
+      "/verify-email?email=a%40b.example&token=",
+      "/verify-email/x?email=a%40b.example&token=x",
+      "/share/verify-email?email=a%40b.example&token=x",
+      "//evil.example/verify-email?email=a%40b.example&token=x",
+      "/.//evil.example/verify-email?email=a%40b.example&token=x",
+      "https://evil.example/verify-email?email=a%40b.example&token=x",
+      "verify-email?email=a%40b.example&token=x",
+    ])("is not shown with callbackUrl %s", async (callbackUrl) => {
+      expect(await noticeWith({ callbackUrl })).toBeNull();
+    });
+
+    it("is not shown for the same link as an absolute address, which a server render cannot place", async () => {
+      const callbackUrl = `${window.location.origin}/verify-email?email=a%40b.example&token=x`;
+
+      expect(await noticeWith({ callbackUrl })).toBeNull();
+    });
+
+    it("is not shown without a callbackUrl", async () => {
+      expect(await noticeWith({})).toBeNull();
+      expect(
+        screen.queryByText("auth.signin.confirmEmailChange")
+      ).not.toBeInTheDocument();
+    });
+
+    it("is shown together with the reason an ended session was sent back with", async () => {
+      const notice = await noticeWith({
+        error: "SessionEnded",
+        callbackUrl: "/verify-email?email=a%40b.example&token=x",
+      });
+
+      expect(notice).toHaveTextContent("auth.signin.confirmEmailChange");
+      expect(screen.getByText("auth.errors.sessionEnded")).toBeInTheDocument();
+    });
+
+    it("stays next to the error of a failed sign-in", async () => {
+      const navigation = await import("next/navigation");
+      const spy = vi.spyOn(navigation, "useSearchParams").mockReturnValue(
+        new URLSearchParams({
+          callbackUrl: "/verify-email?email=a%40b.example&token=x",
+        }) as never
+      );
+      try {
+        const user = userEvent.setup();
+        mockSignIn.mockResolvedValue({
+          ok: false,
+          error: "CredentialsSignin",
+        });
+
+        render(<Signin />);
+        await waitForFormToRender();
+        await user.type(screen.getByTestId("email-input"), "a@b.example");
+        await user.type(screen.getByTestId("password-input"), "wrongpassword");
+        await user.click(screen.getByTestId("signin-button"));
+
+        expect(
+          await screen.findByText("common.errors.invalidCredentials")
+        ).toBeInTheDocument();
+        expect(
+          screen.getByTestId("signin-confirm-email-notice")
+        ).toBeInTheDocument();
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  describe("where it goes after a password sign-in", () => {
+    it.each([
+      ["https://evil.example/phish", "/"],
+      ["https:evil.example", "/"],
+      ["//evil.example/x", "/"],
+      ["/.//evil.example/login", "/"],
+      ["javascript:alert(1)", "/"],
+      ["/share/abc", "/share/abc"],
+      ["/en-US/projects/overview/3", "/projects/overview/3"],
+      [
+        "/verify-email?email=a%40b.example&token=x",
+        "/verify-email?email=a%40b.example&token=x",
+      ],
+    ])("with callbackUrl %s it goes to %s", async (callbackUrl, target) => {
+      const navigation = await import("next/navigation");
+      const spy = vi
+        .spyOn(navigation, "useSearchParams")
+        .mockReturnValue(new URLSearchParams({ callbackUrl }) as never);
+      try {
+        const user = userEvent.setup();
+        mockSignIn.mockResolvedValue({ ok: true, error: null });
+
+        render(<Signin />);
+        await waitForFormToRender();
+        await user.type(screen.getByTestId("email-input"), "test@example.com");
+        await user.type(screen.getByTestId("password-input"), "password123!");
+        await user.click(screen.getByTestId("signin-button"));
+
+        await waitFor(() => {
+          expect(mockRouterPush).toHaveBeenCalledWith(target);
+        });
+        expect(mockRouterPush).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   it("shows 2FA dialog when sign-in returns 2FA_REQUIRED error", async () => {
     const user = userEvent.setup();
     mockSignIn.mockResolvedValue({
@@ -245,6 +383,53 @@ describe("Signin Page", () => {
       const otpGroup = document.querySelector("[data-input-otp-container]");
       expect(otpInputs.length > 0 || otpGroup !== null).toBe(true);
     });
+  });
+
+  it("goes home after the second factor when the page came with an address outside the app", async () => {
+    const navigation = await import("next/navigation");
+    const spy = vi.spyOn(navigation, "useSearchParams").mockReturnValue(
+      new URLSearchParams({
+        callbackUrl: "https://evil.example/phish",
+      }) as never
+    );
+    try {
+      const user = userEvent.setup();
+      mockSignIn
+        .mockResolvedValueOnce({
+          ok: false,
+          error: "2FA_REQUIRED:test-auth-token",
+        })
+        .mockResolvedValue({ ok: true, error: null });
+
+      render(<Signin />);
+      await waitForFormToRender();
+      await user.type(screen.getByTestId("email-input"), "test@example.com");
+      await user.type(screen.getByTestId("password-input"), "mypassword");
+      await user.click(screen.getByTestId("signin-button"));
+
+      const code = await waitFor(() => {
+        const input =
+          document.querySelector<HTMLInputElement>("[data-input-otp]");
+        expect(input).not.toBeNull();
+        return input!;
+      });
+      await user.type(code, "123456");
+
+      await waitFor(() => {
+        expect(mockSignIn).toHaveBeenCalledWith(
+          "credentials",
+          expect.objectContaining({ pendingAuthToken: "test-auth-token" })
+        );
+      });
+      await waitFor(() => {
+        expect(mockRouterPush).toHaveBeenCalledWith("/");
+      });
+      for (const [target] of mockRouterPush.mock.calls) {
+        expect(String(target)).not.toContain("evil");
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("shows loading state during sign-in submission", async () => {
@@ -476,6 +661,30 @@ describe("Signin Page", () => {
       await waitFor(() => {
         expect(mockRouterPush).toHaveBeenCalledWith("/");
       });
+    });
+
+    it("goes home after a passkey sign-in that came with an address outside the app", async () => {
+      const navigation = await import("next/navigation");
+      const spy = vi.spyOn(navigation, "useSearchParams").mockReturnValue(
+        new URLSearchParams({
+          callbackUrl: "https://evil.example/phish",
+        }) as never
+      );
+      try {
+        const user = userEvent.setup();
+        mockSignIn.mockResolvedValue({ ok: true, error: null });
+
+        render(<Signin />);
+        await waitForFormToRender();
+        await user.click(screen.getByTestId("passkey-signin-button"));
+
+        await waitFor(() => {
+          expect(mockRouterPush).toHaveBeenCalledWith("/");
+        });
+        expect(mockRouterPush).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it("stays quiet when the browser's prompt is dismissed", async () => {

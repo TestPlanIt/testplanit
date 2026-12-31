@@ -68,15 +68,20 @@ vi.mock("./ExportPreviewPane", () => ({
     results,
     onDownload,
     onClose,
+    onRetry,
   }: {
     results: any[];
     onDownload: () => void;
     onClose: () => void;
+    onRetry?: (caseId: number) => Promise<void> | void;
   }) => (
     <div data-testid="export-preview">
       <span data-testid="preview-results-count">{results.length}</span>
       <button onClick={onDownload}>download</button>
       <button onClick={onClose}>close-preview</button>
+      <button onClick={() => void onRetry?.(results[0]?.caseId)}>
+        retry-first
+      </button>
     </div>
   ),
 }));
@@ -513,5 +518,46 @@ describe("QuickScriptModal", () => {
         projectId: 42,
       });
     });
+  });
+
+  it("tells the user when a retry is refused, and keeps the preview", async () => {
+    const user = userEvent.setup();
+    const { toast } = await import("sonner");
+    mockCheckAiExportAvailable.mockResolvedValue({
+      available: true,
+      hasCodeContext: false,
+    });
+    // The stream is refused, so every file ends as an error with a Retry.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 403 })
+    );
+    mockGenerateAiExport.mockRejectedValue(new Error("Forbidden"));
+    mockGenerateAiExportBatch.mockRejectedValue(new Error("Forbidden"));
+
+    try {
+      render(<QuickScriptModal {...defaultProps} />);
+      await waitFor(() => {
+        expect(
+          (screen.getByTestId("ai-switch") as HTMLInputElement).checked
+        ).toBe(true);
+      });
+      await user.click(screen.getByTestId("quickscript-button"));
+      await waitFor(() => {
+        expect(screen.getByTestId("preview-results-count").textContent).toBe(
+          "2"
+        );
+      });
+
+      await user.click(screen.getByText("retry-first"));
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith("exportError");
+      });
+      expect(mockGenerateAiExport).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("export-preview")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

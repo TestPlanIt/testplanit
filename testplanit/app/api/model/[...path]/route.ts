@@ -430,6 +430,7 @@ function writeGateRejectionResponse(
         { status: 403 }
       );
     case "RUN_COMPLETED":
+    case "RESULT_OF_EARLIER_ROWS":
       return NextResponse.json(
         { error: { code: rejection.code, message: rejection.message } },
         { status: 409 }
@@ -440,6 +441,7 @@ function writeGateRejectionResponse(
         { status: 422 }
       );
     case "RESTRICTED_FIELD":
+    case "SENSITIVE_FLAG":
       return NextResponse.json(
         { error: { code: rejection.code, message: rejection.message } },
         { status: 403 }
@@ -589,6 +591,16 @@ async function handleRequest(
     const authenticatedUserEmail =
       session?.user?.email ?? apiAuthContext?.email ?? undefined;
 
+    // A write needs a caller. The checks below read the database on the
+    // caller's behalf, and so do the hooks a write passes before the access
+    // rules decide about it.
+    if (isMutation && !authenticatedUserId) {
+      return NextResponse.json(
+        { error: "No Bearer token provided", code: "NO_TOKEN" },
+        { status: 401 }
+      );
+    }
+
     // The actor's `User.access`, for the guards below that grant system
     // admins a bypass — the create-time state remap and the result edit
     // window — and for the write-gate frame opened around the handler.
@@ -626,6 +638,58 @@ async function handleRequest(
       return row !== null;
     };
 
+    const modelMeta = (model: string) =>
+      (schema.models as any)[model.charAt(0).toUpperCase() + model.slice(1)];
+
+    const plainKey = (
+      fields: string[],
+      named: unknown
+    ): Record<string, unknown> | null => {
+      if (fields.length === 0 || !named || typeof named !== "object") {
+        return null;
+      }
+      const key: Record<string, unknown> = {};
+      for (const field of fields) {
+        const value = (named as Record<string, unknown>)[field];
+        if (typeof value !== "string" && typeof value !== "number") return null;
+        key[field] = value;
+      }
+      return key;
+    };
+
+    // The key of the one row a request's `where` names, taken from the
+    // `where` itself: the id or another unique key of the model, or null when
+    // it gives no plain value for one. A read made around a write by a client
+    // without the access rules goes by this key alone: the caller's other
+    // conditions are no part of it.
+    const keyOfWhere = (
+      model: string,
+      where: unknown
+    ): Record<string, unknown> | null => {
+      if (!where || typeof where !== "object") return null;
+      for (const [name, definition] of Object.entries(
+        modelMeta(model)?.uniqueFields ?? {}
+      )) {
+        const fields =
+          typeof (definition as { type?: unknown })?.type === "string"
+            ? [name]
+            : Object.keys(definition as object);
+        // A key of several fields comes as one object under its name.
+        const joined = (where as Record<string, unknown>)[name];
+        const key = plainKey(
+          fields,
+          fields.length > 1 && joined && typeof joined === "object"
+            ? joined
+            : where
+        );
+        if (key) return key;
+      }
+      return null;
+    };
+
+    const idOfRow = (model: string, row: unknown) =>
+      plainKey(modelMeta(model)?.idFields ?? [], row);
+
     // Create states this request has already had resolved, so writeGatePlugin
     // does not look the same ones up again.
     const resolvedCreateStates = new Set<string>();
@@ -645,7 +709,9 @@ async function handleRequest(
         { status: 400 }
       );
 
-    if (isMutation && parsedPath) {
+    // A DELETE carries its args in `?q=`, and the handler reads nothing else
+    // of it: a body sent along is no part of the request that runs.
+    if (isMutation && parsedPath && req.method !== "DELETE") {
       const text = await req
         .clone()
         .text()
@@ -688,6 +754,14 @@ async function handleRequest(
     let resolvedWhere: any = requestBody?.where ?? null;
     if (!resolvedWhere && req.method === "DELETE" && parsedPath) {
       const searchParams = new URL(req.url).searchParams;
+      // One `q` and one `meta`: of several, this route and the handler would
+      // each read another one.
+      if (
+        searchParams.getAll("q").length > 1 ||
+        searchParams.getAll("meta").length > 1
+      ) {
+        return unreadablePayload();
+      }
       const q = searchParams.get("q");
       if (q) {
         try {
@@ -927,7 +1001,8 @@ async function handleRequest(
             await assertConfigurationGroupWriteAllowed(
               baseDb,
               configGroupModel,
-              { recordIds, groupId: intent.groupId }
+              { recordIds, groupId: intent.groupId },
+              (callerDb ??= await getDb()) as never
             );
           } catch (err) {
             if (isConfigurationGroupError(err)) {
@@ -941,7 +1016,11 @@ async function handleRequest(
         }
         if (recordIds && recordIds.length > 0) {
           try {
-            const priorRows = await (baseDb as any)[configGroupModel].findMany({
+            // As the caller reads them: a record the caller cannot read is
+            // not one this write takes out of its group.
+            const priorRows = await ((callerDb ??= await getDb()) as any)[
+              configGroupModel
+            ].findMany({
               where: { id: { in: recordIds } },
               select: { configurationGroupId: true },
             });
@@ -1078,7 +1157,10 @@ async function handleRequest(
           : typeof rawSessionId === "string" && rawSessionId !== ""
             ? Number(rawSessionId)
             : NaN;
-      if (Number.isFinite(sessionId)) {
+      if (
+        Number.isFinite(sessionId) &&
+        (await callerCanRead("sessions", sessionId))
+      ) {
         const session = await baseDb.sessions.findUnique({
           where: { id: sessionId },
           select: { templateId: true, name: true, projectId: true },
@@ -1184,9 +1266,12 @@ async function handleRequest(
     // Audit before-snapshot. For audited update/delete we capture the full
     // pre-mutation row so the audit event can record before/after values.
     // Reuses the webhook snapshot when the model is both webhook-emitting and
-    // audited to avoid a second read; uses the request's own `where` so it
-    // works for any primary key (id or key).
+    // audited to avoid a second read. Otherwise the row is read by the key the
+    // request's `where` names (its id or another unique key) and by nothing
+    // else of it; what it holds is used only once the write on that key
+    // succeeded. After the write the row is read again by its id.
     let auditPreSnapshot: any = null;
+    let auditRowKey: Record<string, unknown> | null = null;
     if (
       isMutation &&
       parsedPath &&
@@ -1196,11 +1281,17 @@ async function handleRequest(
     ) {
       if (webhookPreSnapshot && webhookMutation?.model === parsedPath.model) {
         auditPreSnapshot = webhookPreSnapshot;
+        auditRowKey = { id: webhookPreSnapshot.id };
       } else {
         try {
-          auditPreSnapshot = await (baseDb as any)[parsedPath.model].findUnique(
-            { where: resolvedWhere }
-          );
+          auditRowKey = keyOfWhere(parsedPath.model, resolvedWhere);
+          if (auditRowKey) {
+            auditPreSnapshot = await (baseDb as any)[
+              parsedPath.model
+            ].findFirst({ where: auditRowKey });
+            auditRowKey =
+              idOfRow(parsedPath.model, auditPreSnapshot) ?? auditRowKey;
+          }
         } catch (e) {
           console.error("[AuditLog] Failed to capture pre-snapshot:", e);
         }
@@ -1730,6 +1821,14 @@ async function handleRequest(
               : await (baseDb as any)[parsedPath.model]
                   .findUnique({ where: { id: entityId } })
                   .catch(() => null);
+          // An upsert that created its row has no earlier state: the row its
+          // `where` named is another one.
+          const oldRow =
+            webhookPreSnapshot &&
+            postRow &&
+            webhookPreSnapshot.id === postRow.id
+              ? webhookPreSnapshot
+              : null;
 
           // Open our own transaction — webhookEvents.emit requires a tx
           // (Plan 02-02). The atomicity compromise vs Plan 02-05's
@@ -1746,11 +1845,7 @@ async function handleRequest(
                   ["update", "upsert"].includes(parsedPath.operation) &&
                   postRow
                 ) {
-                  await emitTestRunUpdateEvents(
-                    webhookPreSnapshot,
-                    postRow,
-                    tx
-                  );
+                  await emitTestRunUpdateEvents(oldRow, postRow, tx);
                 }
                 break;
               }
@@ -1761,11 +1856,7 @@ async function handleRequest(
                   ["update", "upsert"].includes(parsedPath.operation) &&
                   postRow
                 ) {
-                  await emitSessionUpdateEvents(
-                    webhookPreSnapshot,
-                    postRow,
-                    tx
-                  );
+                  await emitSessionUpdateEvents(oldRow, postRow, tx);
                 }
                 break;
               }
@@ -1776,7 +1867,7 @@ async function handleRequest(
                   ["update", "upsert"].includes(parsedPath.operation) &&
                   postRow
                 ) {
-                  await emitIssueUpdated(webhookPreSnapshot, postRow, tx);
+                  await emitIssueUpdated(oldRow, postRow, tx);
                 } else if (
                   parsedPath.operation === "delete" &&
                   webhookPreSnapshot
@@ -1792,7 +1883,7 @@ async function handleRequest(
                   ["update", "upsert"].includes(parsedPath.operation) &&
                   postRow
                 ) {
-                  await emitCaseUpdated(webhookPreSnapshot, postRow, tx);
+                  await emitCaseUpdated(oldRow, postRow, tx);
                 } else if (
                   parsedPath.operation === "delete" &&
                   webhookPreSnapshot
@@ -1812,11 +1903,7 @@ async function handleRequest(
                   ) &&
                   postRow
                 ) {
-                  await emitCaseFieldValueChanged(
-                    webhookPreSnapshot,
-                    postRow,
-                    tx
-                  );
+                  await emitCaseFieldValueChanged(oldRow, postRow, tx);
                 } else if (
                   parsedPath.operation === "delete" &&
                   webhookPreSnapshot
@@ -2004,6 +2091,7 @@ async function handleRequest(
             // The create snapshot uses the JSON-decoded response `data` (BigInt
             // columns already arrive as strings there) so it stays serializable.
             let auditChanges: AuditEvent["changes"];
+            let rowNotFoundAgain = false;
             try {
               if (parsedPath.operation === "create") {
                 auditChanges = calculateDiff(null, data);
@@ -2011,12 +2099,18 @@ async function handleRequest(
                 parsedPath.operation === "update" &&
                 auditPreSnapshot
               ) {
-                const afterRow = resolvedWhere
-                  ? await (baseDb as any)[parsedPath.model].findUnique({
-                      where: resolvedWhere,
+                const writtenKey =
+                  idOfRow(parsedPath.model, data) ?? auditRowKey;
+                const afterRow = writtenKey
+                  ? await (baseDb as any)[parsedPath.model].findFirst({
+                      where: writtenKey,
                     })
                   : null;
-                auditChanges = calculateDiff(auditPreSnapshot, afterRow);
+                if (afterRow) {
+                  auditChanges = calculateDiff(auditPreSnapshot, afterRow);
+                } else {
+                  rowNotFoundAgain = true;
+                }
               } else if (
                 parsedPath.operation === "delete" &&
                 auditPreSnapshot
@@ -2058,8 +2152,11 @@ async function handleRequest(
             // shim must match so every UPDATE row that survives carries real
             // before/after values. CREATE/DELETE always diff non-empty, and bulk
             // ops carry a count instead of a diff, so only `update` is gated.
+            // An update whose row was not found again after the write is
+            // recorded without values.
             const isEmptyUpdate =
               parsedPath.operation === "update" &&
+              !rowNotFoundAgain &&
               (!event.changes || Object.keys(event.changes).length === 0);
 
             if (!isEmptyUpdate) {

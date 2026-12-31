@@ -58,6 +58,7 @@ export function QueueManagement() {
   const tGlobal = useTranslations();
 
   const [queues, setQueues] = useState<QueueInfo[]>([]);
+  const [queueActionsAvailable, setQueueActionsAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [selectedQueue, setSelectedQueue] = useState<string | null>(null);
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
@@ -81,6 +82,7 @@ export function QueueManagement() {
       }
       const data = await response.json();
       setQueues(data.queues);
+      setQueueActionsAvailable(data.queueActionsAvailable !== false);
     } catch (error: any) {
       console.error("Error loading queues:", error);
       toast.error(t("error.loadFailed"), {
@@ -414,7 +416,11 @@ export function QueueManagement() {
             </AlertDescription>
           </Alert>
           <DataTable
-            columns={queueColumns}
+            columns={
+              queueActionsAvailable
+                ? queueColumns
+                : queueColumns.filter((column) => column.id !== "actions")
+            }
             data={queueRows}
             columnVisibility={columnVisibility}
             onColumnVisibilityChange={setColumnVisibility}

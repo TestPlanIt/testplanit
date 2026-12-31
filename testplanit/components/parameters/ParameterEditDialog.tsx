@@ -21,13 +21,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { TestCaseParameter } from "~/zenstack/models";
+import { ApplicationArea, type TestCaseParameter } from "~/zenstack/models";
 import { useQueryClient } from "@tanstack/react-query";
 import { Asterisk } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { apiFetch } from "~/lib/basePath";
 import { LookupDatasetSelect } from "./LookupDatasetSelect";
 import { ParameterDefaultInput } from "./ParameterDefaultInput";
@@ -88,6 +90,16 @@ export function ParameterEditDialog({
   const tGlobal = useTranslations();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
+
+  const { data: session } = useSession();
+  const { permissions: restrictedFields } = useProjectPermissions(
+    projectId,
+    ApplicationArea.TestCaseRestrictedFields
+  );
+  const maySwitchSensitiveOff =
+    !parameter.sensitive ||
+    session?.user?.access === "ADMIN" ||
+    restrictedFields?.canReadSensitive === true;
 
   const form = useForm<FormValues>({
     defaultValues: defaultsFromParameter(parameter),
@@ -267,6 +279,12 @@ export function ParameterEditDialog({
                     id="parameter-edit-sensitive"
                     data-testid="parameter-edit-sensitive"
                     checked={field.value}
+                    disabled={!maySwitchSensitiveOff}
+                    title={
+                      maySwitchSensitiveOff
+                        ? undefined
+                        : t("datasetSensitiveDeniedTooltip")
+                    }
                     onCheckedChange={(v) => field.onChange(Boolean(v))}
                   />
                 )}

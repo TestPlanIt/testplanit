@@ -9,8 +9,9 @@ import { NotificationService } from "~/lib/services/notificationService";
  * Tell the people who look after an outbound webhook endpoint that it was
  * switched off after too many failed deliveries in a row: the project's
  * creator and its project administrators, or the system administrators when
- * none of them is an active user. A system-level endpoint has no project, so
- * the system administrators are told. Returns how many people were told.
+ * none of them is an active user with an access level. A system-level
+ * endpoint has no project, so the system administrators are told. Returns how
+ * many people were told.
  */
 export async function notifyEndpointDisabled(
   db: any,

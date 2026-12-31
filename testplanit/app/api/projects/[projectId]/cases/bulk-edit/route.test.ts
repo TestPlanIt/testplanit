@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getServerSession: vi.fn(),
+  resolveViewerProjectScope: vi.fn(),
   userCanAddEditArea: vi.fn(),
   userMayLinkIssues: vi.fn(),
+  issuesOfOtherProjects: vi.fn(),
   projectFindFirst: vi.fn(),
   caseFieldsFindMany: vi.fn(),
   auditedTransaction: vi.fn(),
@@ -28,11 +30,16 @@ vi.mock("~/lib/db", () => ({
     caseFields: { findMany: mocks.caseFieldsFindMany },
   },
 }));
+// The projects the caller can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: mocks.resolveViewerProjectScope,
+}));
 vi.mock("~/lib/services/projectPermissions", () => ({
   userCanAddEditArea: mocks.userCanAddEditArea,
 }));
 vi.mock("~/lib/services/issueAccess", () => ({
   userMayLinkIssues: mocks.userMayLinkIssues,
+  issuesOfOtherProjects: mocks.issuesOfOtherProjects,
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedTransaction: mocks.auditedTransaction,
@@ -93,10 +100,12 @@ describe("POST /api/projects/[projectId]/cases/bulk-edit", () => {
     mocks.getServerSession.mockResolvedValue({
       user: { id: "user-1", access: "USER" },
     });
+    mocks.resolveViewerProjectScope.mockResolvedValue([7]);
     mocks.projectFindFirst.mockResolvedValue({ id: 7 });
     mocks.caseFieldsFindMany.mockResolvedValue([]);
     mocks.userCanAddEditArea.mockResolvedValue(true);
     mocks.userMayLinkIssues.mockResolvedValue(true);
+    mocks.issuesOfOtherProjects.mockResolvedValue([]);
     mocks.auditedTransaction.mockImplementation(
       async (fn: (tx: unknown) => unknown) => fn(TX)
     );
@@ -143,12 +152,36 @@ describe("POST /api/projects/[projectId]/cases/bulk-edit", () => {
       mocks.getServerSession.mockResolvedValue({
         user: { id: "admin-1", access: "ADMIN" },
       });
+      mocks.resolveViewerProjectScope.mockResolvedValue(null);
 
       await post({ caseIds: [1], updates: { state: 2 } });
 
       expect(mocks.projectFindFirst).toHaveBeenCalledWith({
         where: { id: 7, isDeleted: false },
       });
+    });
+
+    it("lets in a caller whose scope holds the project", async () => {
+      const response = await post({ caseIds: [1], updates: { state: 2 } });
+
+      expect(response.status).toBe(200);
+      expect(mocks.resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+      expect(mocks.projectFindFirst).toHaveBeenCalledWith({
+        where: { id: 7, isDeleted: false },
+      });
+    });
+
+    it("answers 404 for a project the caller cannot open", async () => {
+      mocks.resolveViewerProjectScope.mockResolvedValue([8]);
+
+      const response = await post({ caseIds: [1], updates: { state: 2 } });
+
+      expect(response.status).toBe(404);
+      expect((await response.json()).error).toBe(
+        "Project not found or access denied"
+      );
+      expect(mocks.projectFindFirst).not.toHaveBeenCalled();
+      expect(mocks.applyBulkCaseEdit).not.toHaveBeenCalled();
     });
 
     it("refuses a caller without add/edit on the repository", async () => {
@@ -201,6 +234,37 @@ describe("POST /api/projects/[projectId]/cases/bulk-edit", () => {
       expect(response.status).toBe(403);
       expect(mocks.userMayLinkIssues).toHaveBeenCalledWith("user-1", 7, [5, 6]);
       expect(mocks.applyBulkCaseEdit).not.toHaveBeenCalled();
+    });
+
+    it("refuses to attach an issue written for another project", async () => {
+      mocks.issuesOfOtherProjects.mockResolvedValue([5]);
+
+      const response = await post({
+        caseIds: [1],
+        updates: {
+          issues: { connect: [{ id: 5 }], disconnect: [{ id: 6 }] },
+        },
+      });
+
+      expect(response.status).toBe(403);
+      expect(mocks.issuesOfOtherProjects).toHaveBeenCalledWith(7, [5]);
+      expect(mocks.applyBulkCaseEdit).not.toHaveBeenCalled();
+    });
+
+    it("does not ask that of an administrator", async () => {
+      mocks.getServerSession.mockResolvedValue({
+        user: { id: "admin-1", access: "ADMIN" },
+      });
+      mocks.resolveViewerProjectScope.mockResolvedValue(null);
+      mocks.issuesOfOtherProjects.mockResolvedValue([5]);
+
+      const response = await post({
+        caseIds: [1],
+        updates: { issues: { connect: [{ id: 5 }] } },
+      });
+
+      expect(response.status).toBe(200);
+      expect(mocks.issuesOfOtherProjects).not.toHaveBeenCalled();
     });
   });
 

@@ -28,17 +28,21 @@ vi.mock("~/lib/services/tagResolution", () => ({
   resolveTagByName: vi.fn(),
 }));
 
-const { mockConfigurations, mockProjects, mockMilestones } = vi.hoisted(() => ({
-  mockConfigurations: { findFirst: vi.fn() },
-  mockProjects: { findFirst: vi.fn() },
-  mockMilestones: { findFirst: vi.fn() },
-}));
+const { mockConfigurations, mockProjects, mockMilestones, mockUser } =
+  vi.hoisted(() => ({
+    mockConfigurations: { findFirst: vi.fn() },
+    mockProjects: { findFirst: vi.fn() },
+    mockMilestones: { findFirst: vi.fn() },
+    // The caller's access level; a user unless a test says otherwise.
+    mockUser: { findUnique: vi.fn(async () => ({ access: "USER" })) },
+  }));
 
 vi.mock("@/lib/db", () => ({
   baseDb: {
     configurations: mockConfigurations,
     projects: mockProjects,
     milestones: mockMilestones,
+    user: mockUser,
   },
 }));
 
@@ -241,4 +245,59 @@ describe("CLI lookup route — tags and read-only tokens", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: 3, name: "smoke" });
   });
+});
+
+describe("CLI lookup route — request shape and access level", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getServerAuthSession as any).mockResolvedValue({ user: { id: "u_1" } });
+    (userHasProjectAccess as any).mockResolvedValue(true);
+    mockUser.findUnique.mockResolvedValue({ access: "USER" });
+    mockMilestones.findFirst.mockResolvedValue({ id: 7, name: "M1" });
+    mockConfigurations.findFirst.mockResolvedValue({ id: 9, name: "Chrome" });
+  });
+
+  it.each([
+    [
+      "a filter as the project",
+      { type: "milestone", name: "M1", projectId: { in: [1, 2] } },
+    ],
+    [
+      "a list as the project",
+      { type: "milestone", name: "M1", projectId: [1] },
+    ],
+    [
+      "a string as the project",
+      { type: "milestone", name: "M1", projectId: "42" },
+    ],
+    [
+      "a filter as the name",
+      { type: "milestone", name: { contains: "" }, projectId: 42 },
+    ],
+    ["a list as the name", { type: "config", name: ["Chrome"] }],
+    ["an unknown type", { type: "user", name: "x", projectId: 42 }],
+  ])("answers 400 for %s and looks nothing up", async (_label, body) => {
+    const res = await POST(createMockRequest(body));
+
+    expect(res.status).toBe(400);
+    expect(userHasProjectAccess).not.toHaveBeenCalled();
+    expect(mockMilestones.findFirst).not.toHaveBeenCalled();
+    expect(mockConfigurations.findFirst).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a configuration", { type: "config", name: "Chrome" }],
+    ["a tag", { type: "tag", name: "smoke" }],
+  ])(
+    "refuses an account with no access level that looks up %s",
+    async (_label, body) => {
+      mockUser.findUnique.mockResolvedValue({ access: "NONE" });
+
+      const res = await POST(createMockRequest(body));
+
+      expect(res.status).toBe(403);
+      expect(mockConfigurations.findFirst).not.toHaveBeenCalled();
+      expect(resolveTagByName).not.toHaveBeenCalled();
+    }
+  );
 });

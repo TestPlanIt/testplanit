@@ -9,7 +9,9 @@
 //
 // It acts only on a client bound to a user (the policy client), for every
 // user, system administrators included. Server code on the unrestricted
-// clients (tracker sync, the trash) is not affected.
+// clients (tracker sync, the trash) is not affected. It looks the runs up
+// under the caller's own access rules: the write's `where` is the caller's,
+// and an answer about rows the caller cannot read would tell what they hold.
 import { definePlugin } from "@zenstackhq/orm";
 
 import { noteModelApiWriteRejection } from "~/lib/modelApiWriteGate";
@@ -86,8 +88,10 @@ function linkWrite(relation: unknown): LinkWrite | null {
   return removesSomething ? write : null;
 }
 
-/** The reads below, on a client without plugins or policy. */
-interface PlainClient {
+const PLUGIN_ID = "testplanit-completed-run-links";
+
+/** The reads below, on the caller's client without this plugin. */
+interface CallerClient {
   testRuns: { findMany(args: unknown): Promise<Row[]> };
   issue: { findMany(args: unknown): Promise<Row[]> };
 }
@@ -110,7 +114,7 @@ function takesAway(write: LinkWrite, linked: number[]): boolean {
 }
 
 export const completedRunLinksPlugin = definePlugin(schema, {
-  id: "testplanit-completed-run-links",
+  id: PLUGIN_ID,
 
   onQuery: async ({ model, operation, args, proceed, client }) => {
     const bound = (client as unknown as { $auth?: unknown }).$auth;
@@ -129,12 +133,13 @@ export const completedRunLinksPlugin = definePlugin(schema, {
     if (!change) return proceed(args as never);
 
     // The plugin client has no model accessors; a derived client shares the
-    // connection and, without plugins, does not re-enter this hook.
-    const plain = client.$unuseAll() as unknown as PlainClient;
+    // connection and the caller's access rules and, without this plugin, does
+    // not re-enter the hook.
+    const caller = client.$unuse(PLUGIN_ID) as unknown as CallerClient;
 
     if (model === "TestRuns") {
       // The completed runs this write reaches, with the issues linked now.
-      const runs = await plain.testRuns.findMany({
+      const runs = await caller.testRuns.findMany({
         where: { AND: [write.where ?? {}, { isCompleted: true }] },
         select: { id: true, issues: { select: { id: true } } },
       });
@@ -143,7 +148,7 @@ export const completedRunLinksPlugin = definePlugin(schema, {
       }
     } else {
       // The issues this write reaches, with their completed runs linked now.
-      const issues = await plain.issue.findMany({
+      const issues = await caller.issue.findMany({
         where: write.where ?? {},
         select: {
           id: true,

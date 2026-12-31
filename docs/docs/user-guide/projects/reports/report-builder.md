@@ -137,7 +137,7 @@ The **Root Cause** dimension groups automated results by the root cause of their
 
 ### Issue Dimension and Linked Cases
 
-On Test Execution and Repository Stats, the **Issue** dimension groups rows by the [issues linked to the test case](../issues.md), labeled by issue key and title — cases written per ticket, or executions per ticket, read straight off the report. A case linked to several issues counts in each; cases with no linked issues fall into **None**. The dimension's filter picker searches issues by key or title. On Issue Tracking, the **Linked Cases** metric counts the distinct test cases linked to each group's issues — a case linked to two issues in the same group counts once.
+On Test Execution and Repository Stats, the **Issue** dimension groups rows by the [issues linked to the test case](../issues.md), labeled by issue key and title — cases written per ticket, or executions per ticket, read straight off the report. A case linked to several issues counts in each; cases with no linked issues fall into **None**. The dimension's filter picker searches issues by key or title. On Issue Tracking, the **Linked Cases** metric counts the distinct test cases linked to each group's issues — a case linked to two issues in the same group counts once. An issue can be linked to test cases in several projects: the count, the totals and the list behind the count cover the projects you can open, so the numbers can differ between viewers with different project access. An issue written in TestPlanIt for a project you cannot open is left out of Issue Tracking. A live [share link](../../share-links.md) counts the test cases of the shared project only.
 
 ### Case Creation Metrics
 

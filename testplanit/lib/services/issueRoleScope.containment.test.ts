@@ -421,7 +421,6 @@ const EXEMPT_MILESTONE_MEMBERSHIP_FILES = [
 // kept separate because the identifier is a tracker key rather than a
 // local numeric id.
 const EXEMPT_EXTERNAL_KEY_LOOKUP_FILES = [
-  "app/api/integrations/jira/search/route.ts",
   "app/api/integrations/jira/test-info/route.ts",
   // The Jira panel's on-expand companion to test-info: the same tracker-key
   // lookup (shared panelIssueWhere), reading only the issue's run links to

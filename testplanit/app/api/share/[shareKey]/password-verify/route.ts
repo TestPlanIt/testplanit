@@ -12,6 +12,11 @@ import {
   createShareAccessToken,
   SHARE_ACCESS_TOKEN_TTL_SECONDS,
 } from "~/lib/shareAccessToken";
+import {
+  liveShareIsUnavailable,
+  SHARE_CREATOR_STANDING_SELECT,
+  SHARE_UNAVAILABLE_ERROR,
+} from "~/lib/shareCreatorAccess";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 export const dynamic = "force-dynamic";
@@ -66,11 +71,23 @@ const handlePOST = withAuditContext(
           passwordHash: true,
           mode: true,
           isRevoked: true,
+          isDeleted: true,
           expiresAt: true,
+          entityType: true,
+          entityConfig: true,
+          projectId: true,
+          createdById: true,
+          createdBy: { select: SHARE_CREATOR_STANDING_SELECT },
+          snapshot: { select: { id: true } },
         },
       });
 
-      if (!shareLink) {
+      if (
+        !shareLink ||
+        shareLink.isDeleted ||
+        // A saved report is private to its owner and never asks for a password.
+        shareLink.entityType === "SAVED_REPORT"
+      ) {
         return NextResponse.json(
           { error: "Share link not found" },
           { status: 404 }
@@ -89,6 +106,13 @@ const handlePOST = withAuditContext(
       if (shareLink.expiresAt && new Date(shareLink.expiresAt) < new Date()) {
         return NextResponse.json(
           { error: "This share link has expired" },
+          { status: 403 }
+        );
+      }
+
+      if (await liveShareIsUnavailable(shareLink)) {
+        return NextResponse.json(
+          { error: SHARE_UNAVAILABLE_ERROR },
           { status: 403 }
         );
       }

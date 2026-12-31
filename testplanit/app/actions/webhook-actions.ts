@@ -221,7 +221,11 @@ export async function saveWebhookAction(input: {
 }): Promise<Result> {
   const { projectId, webhookConfigId } = input;
   return asWebhookManager(projectId, async () => {
-    const config = await findInboundConfig(projectId, webhookConfigId);
+    const config =
+      typeof webhookConfigId === "string" &&
+      (input.id === undefined || typeof input.id === "string")
+        ? await findInboundConfig(projectId, webhookConfigId)
+        : null;
     if (!config) return { success: false, error: "Webhook not found" };
     if (!AVAILABLE_ACTIONS.includes(input.action)) {
       return { success: false, error: VALIDATION_MESSAGES.action_not_allowed };
@@ -267,7 +271,7 @@ export async function saveWebhookAction(input: {
     };
     if (input.id) {
       const updated = await baseDb.webhookAction.updateMany({
-        where: { id: input.id, webhookConfigId, projectId },
+        where: { id: input.id, webhookConfigId: config.id, projectId },
         data,
       });
       if (updated.count === 0) {
@@ -276,14 +280,14 @@ export async function saveWebhookAction(input: {
       return { success: true, id: input.id };
     }
     const last = await baseDb.webhookAction.findFirst({
-      where: { webhookConfigId },
+      where: { webhookConfigId: config.id },
       orderBy: { order: "desc" },
       select: { order: true },
     });
     const created = await baseDb.webhookAction.create({
       data: {
         ...data,
-        webhookConfigId,
+        webhookConfigId: config.id,
         projectId,
         order: (last?.order ?? -1) + 1,
       },
@@ -300,6 +304,9 @@ export async function setWebhookActionEnabled(input: {
   isEnabled: boolean;
 }): Promise<Result> {
   return asWebhookManager(input.projectId, async () => {
+    if (typeof input.id !== "string" || typeof input.isEnabled !== "boolean") {
+      return { success: false, error: "Webhook action not found" };
+    }
     const updated = await baseDb.webhookAction.updateMany({
       where: { id: input.id, projectId: input.projectId },
       data: { isEnabled: input.isEnabled },
@@ -317,6 +324,9 @@ export async function deleteWebhookAction(input: {
   id: string;
 }): Promise<Result> {
   return asWebhookManager(input.projectId, async () => {
+    if (typeof input.id !== "string") {
+      return { success: false, error: "Webhook action not found" };
+    }
     const deleted = await baseDb.webhookAction.deleteMany({
       where: { id: input.id, projectId: input.projectId },
     });
@@ -339,10 +349,13 @@ export async function reorderWebhookActions(input: {
       input.webhookConfigId
     );
     if (!config) return { success: false, error: "Webhook not found" };
+    const orderedIds = Array.isArray(input.orderedIds)
+      ? input.orderedIds.filter((id) => typeof id === "string")
+      : [];
     await baseDb.$transaction(async (tx) => {
-      for (const [index, id] of input.orderedIds.entries()) {
+      for (const [index, id] of orderedIds.entries()) {
         await tx.webhookAction.updateMany({
-          where: { id, webhookConfigId: input.webhookConfigId },
+          where: { id, webhookConfigId: config.id },
           data: { order: index },
         });
       }

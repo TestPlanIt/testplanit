@@ -81,11 +81,12 @@ export interface MaterializeIterationsOptions {
 }
 
 /**
- * Run cases that fan-out has yet to give iterations. One with a result was
- * executed as a whole case already, and keeps that.
+ * Run cases without iterations: fan-out has yet to give them any, or their
+ * dataset had no rows when it last did. One with a result was executed as a
+ * whole case already, and keeps that.
  */
 export const WITHOUT_ITERATIONS = {
-  iterations: { none: {} },
+  iterations: { none: { isDeleted: false } },
   results: { none: { isDeleted: false } },
 } as const;
 
@@ -209,6 +210,9 @@ export async function refreshIterations(
   testRunCaseIds: number[],
   tx: TxClient
 ): Promise<void> {
+  // Held before the cases without results are picked: a result that is being
+  // recorded is waited for.
+  await tx.$queryRaw`SELECT id FROM "TestRunCases" WHERE id = ANY(${testRunCaseIds}::int[]) ORDER BY id FOR UPDATE`;
   const runCases = await tx.testRunCases.findMany({
     where: {
       id: { in: testRunCaseIds },
@@ -222,6 +226,7 @@ export async function refreshIterations(
       repositoryCaseId: true,
       testRun: { select: { projectId: true } },
     },
+    orderBy: { id: "asc" },
   });
   for (const { id, repositoryCaseId, testRun } of runCases) {
     await materializeForOneCase(testRun.projectId, id, repositoryCaseId, tx);
@@ -438,11 +443,40 @@ export async function resolveRunCaseData(
         ? { ...parameter, sensitive: true }
         : parameter
     ),
-    rows: (resolvedSource?.rows ?? []).map((row) => ({
-      ...row,
-      valuesJson: runValues(row.valuesJson, parameters),
-    })),
+    // A case without parameters has nothing to run a row with.
+    rows: (parameters.length > 0 ? (resolvedSource?.rows ?? []) : []).map(
+      (row) => ({
+        ...row,
+        valuesJson: runValues(row.valuesJson, parameters),
+      })
+    ),
   };
+}
+
+/**
+ * Whether these parameters and rows differ from the run case's copy, or from
+ * the values its iterations hold.
+ */
+async function givesOtherRows(
+  tx: TxClient,
+  testRunCaseId: number,
+  parameters: unknown,
+  rows: unknown
+): Promise<boolean> {
+  const rowsJson = JSON.stringify(rows);
+  const [{ changed }] = await tx.$queryRaw<Array<{ changed: boolean }>>`
+    SELECT NOT EXISTS (
+             SELECT 1 FROM "TestRunCaseDataSetSnapshot" s
+              WHERE s."testRunCaseId" = ${testRunCaseId}
+                AND s."parametersJson" = ${JSON.stringify(parameters)}::jsonb
+                AND s."rowsJson" = ${rowsJson}::jsonb)
+        OR EXISTS (
+             SELECT 1 FROM "TestRunCaseIteration" i
+              WHERE i."testRunCaseId" = ${testRunCaseId}
+                AND i."dataSetSnapshotId" IS NOT NULL
+                AND i."valuesJson" IS DISTINCT FROM
+                    (${rowsJson}::jsonb -> i."rowIndex" -> 'valuesJson')) AS changed`;
+  return changed;
 }
 
 /**
@@ -458,11 +492,25 @@ export async function materializeForOneCase(
   tx: TxClient,
   data?: RunCaseData
 ): Promise<{ snapshotId: number; iterationCount: number }> {
+  // Held before the copy and its iterations are replaced; a result holds it
+  // from the moment it is written.
+  await tx.$queryRaw`SELECT id FROM "TestRunCases" WHERE id = ${testRunCaseId} FOR UPDATE`;
   const {
     parameters,
     rows: snapshotRows,
     ...source
   } = data ?? (await resolveRunCaseData(projectId, repositoryCaseId, tx));
+
+  // A case put back into a run has the iterations from before it was removed.
+  // Their indexes are taken, so those are filled with the new rows.
+  const existing = await tx.testRunCaseIteration.findMany({
+    where: { testRunCaseId },
+    select: { id: true, rowIndex: true },
+  });
+  const existingByIndex = new Map(existing.map((it) => [it.rowIndex, it.id]));
+  const changed =
+    existing.length === 0 ||
+    (await givesOtherRows(tx, testRunCaseId, parameters, snapshotRows));
 
   // Iterations FK to the snapshot, so we must insert it first.
   const snapshotData = {
@@ -473,17 +521,14 @@ export async function materializeForOneCase(
   const snapshot = await tx.testRunCaseDataSetSnapshot.upsert({
     where: { testRunCaseId },
     create: { testRunCaseId, ...snapshotData },
-    update: { ...snapshotData, snapshotAt: new Date(), isDeleted: false },
+    update: {
+      ...snapshotData,
+      ...(changed ? { snapshotAt: new Date() } : {}),
+      isDeleted: false,
+    },
     select: { id: true },
   });
 
-  // A case put back into a run has the iterations from before it was removed.
-  // Their indexes are taken, so those are filled with the new rows.
-  const existing = await tx.testRunCaseIteration.findMany({
-    where: { testRunCaseId },
-    select: { id: true, rowIndex: true },
-  });
-  const existingByIndex = new Map(existing.map((it) => [it.rowIndex, it.id]));
   if (existing.length > 0) {
     await tx.testRunCaseIteration.updateMany({
       where: { testRunCaseId, isDeleted: false },
@@ -518,6 +563,17 @@ export async function materializeForOneCase(
   }
   if (fresh.length > 0) {
     await tx.testRunCaseIteration.createMany({ data: fresh });
+  }
+  if (existing.length > 0) {
+    // The copy no longer says which values of a row it left out are sensitive.
+    await tx.testRunCaseIteration.updateMany({
+      where: { testRunCaseId, isDeleted: true },
+      data: { valuesJson: {}, dataSetSnapshotId: null, ciExtended: false },
+    });
+  }
+  if (existing.length > 0 && changed) {
+    // The database's clock, which also times the removal of a result.
+    await tx.$executeRaw`UPDATE "TestRunCaseDataSetSnapshot" SET "snapshotAt" = clock_timestamp() WHERE id = ${snapshot.id}`;
   }
 
   // Update the run-case counter. passedIterations / failedIterations /

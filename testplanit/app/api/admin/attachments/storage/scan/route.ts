@@ -5,12 +5,15 @@ import {
   startStorageScan,
 } from "~/lib/services/storageObjects";
 import { checkAdminAuth } from "../../../trash/shared";
+import { storageScanRefusal } from "../shared";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /** The last storage scan and what it found, for Admin > Attachments. */
 async function handleGET(request: NextRequest) {
   const auth = await checkAdminAuth(request);
   if (auth.error) return auth.error;
+  const refusal = storageScanRefusal();
+  if (refusal) return refusal;
 
   try {
     return NextResponse.json(await getStorageScanState());
@@ -34,6 +37,8 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     );
   }
+  const refusal = storageScanRefusal();
+  if (refusal) return refusal;
 
   try {
     const outcome = await startStorageScan(auth.userId);

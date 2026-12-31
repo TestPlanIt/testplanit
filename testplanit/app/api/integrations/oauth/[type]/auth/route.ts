@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { AuthenticationService } from "~/lib/integrations/AuthenticationService";
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import {
   integrationErrorBody,
@@ -10,6 +11,7 @@ import {
   toIntegrationError,
 } from "~/lib/integrations/errors";
 import { withPrimaryRequestRouting } from "~/lib/db/requestRouting";
+import { appPathOf } from "~/lib/redirectPath";
 
 async function handleGET(
   request: NextRequest,
@@ -40,6 +42,15 @@ async function handleGET(
     });
 
     if (!integration) {
+      return NextResponse.json(
+        { error: "Integration not found" },
+        { status: 404 }
+      );
+    }
+
+    // Authorizing puts the caller's own tracker account behind this
+    // integration: that is for people who can open a project that uses it.
+    if (!(await externalProjectScope(session.user, integration.id))) {
       return NextResponse.json(
         { error: "Integration not found" },
         { status: 404 }
@@ -93,14 +104,10 @@ async function handleGET(
       );
     }
 
-    // Where to send the user after the callback finishes. Only same-origin
-    // relative paths are accepted — anything else would turn the OAuth
-    // callback into an open redirect.
-    const returnUrlParam = request.nextUrl.searchParams.get("returnUrl");
+    // Where to send the user after the callback finishes: a path inside the
+    // app. Anything else would turn the OAuth callback into an open redirect.
     const returnUrl =
-      returnUrlParam && /^\/(?!\/)/.test(returnUrlParam)
-        ? returnUrlParam
-        : undefined;
+      appPathOf(request.nextUrl.searchParams.get("returnUrl"), []) ?? undefined;
 
     // Generate state token and store it
     const state = AuthenticationService.generateState();

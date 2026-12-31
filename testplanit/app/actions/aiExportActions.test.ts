@@ -7,9 +7,11 @@ const {
   mockCheckProjectHasCodeContext,
   mockGetProjectAiGate,
   mockUserHasProjectAccess,
+  mockUserHasAreaPermission,
   mockGenerateQuickScript,
 } = vi.hoisted(() => ({
   mockDb: {
+    projects: { findFirst: vi.fn() },
     projectLlmIntegration: { findFirst: vi.fn() },
     projectCodeRepositoryConfig: { findUnique: vi.fn() },
   },
@@ -17,6 +19,7 @@ const {
   mockCheckProjectHasCodeContext: vi.fn(),
   mockGetProjectAiGate: vi.fn(),
   mockUserHasProjectAccess: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
   mockGenerateQuickScript: vi.fn(),
 }));
 
@@ -27,6 +30,9 @@ vi.mock("~/server/auth", () => ({
 }));
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mockUserHasProjectAccess,
+}));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mockUserHasAreaPermission,
 }));
 vi.mock("~/lib/services/quickscript-generation", async (importOriginal) => ({
   ...(await importOriginal<
@@ -155,6 +161,7 @@ describe("checkAiExportAvailable", () => {
       systemDefaultModelId: null,
     });
     mockUserHasProjectAccess.mockResolvedValue(true);
+    mockUserHasAreaPermission.mockResolvedValue(true);
   });
 
   it("answers nothing about a project the caller cannot open", async () => {
@@ -257,6 +264,8 @@ describe("generateAiExport / generateAiExportBatch", () => {
     vi.clearAllMocks();
     mockGetServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
     mockUserHasProjectAccess.mockResolvedValue(true);
+    mockUserHasAreaPermission.mockResolvedValue(true);
+    mockDb.projects.findFirst.mockResolvedValue({ quickScriptEnabled: true });
     mockGenerateQuickScript.mockResolvedValue(result);
   });
 
@@ -274,6 +283,52 @@ describe("generateAiExport / generateAiExportBatch", () => {
         cases: [caseData],
       })
     ).rejects.toThrow("Not authenticated");
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("generates nothing for a caller who cannot add or edit test cases", async () => {
+    mockUserHasAreaPermission.mockResolvedValue(false);
+
+    await expect(
+      generateAiExport({ caseId: 1, projectId: 1, templateId: 3, caseData })
+    ).rejects.toThrow("Forbidden");
+    await expect(
+      generateAiExportBatch({
+        caseIds: [1],
+        projectId: 1,
+        templateId: 3,
+        cases: [caseData],
+      })
+    ).rejects.toThrow("Forbidden");
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("generates nothing in a project with QuickScript switched off, or in the trash", async () => {
+    for (const project of [{ quickScriptEnabled: false }, null]) {
+      mockDb.projects.findFirst.mockResolvedValue(project);
+
+      await expect(
+        generateAiExport({ caseId: 1, projectId: 1, templateId: 3, caseData })
+      ).rejects.toThrow("Forbidden");
+      await expect(
+        generateAiExportBatch({
+          caseIds: [1],
+          projectId: 1,
+          templateId: 3,
+          cases: [caseData],
+        })
+      ).rejects.toThrow("Forbidden");
+    }
+    expect(mockDb.projects.findFirst).toHaveBeenCalledWith({
+      where: { id: 1, isDeleted: false },
+      select: { quickScriptEnabled: true },
+    });
     expect(mockGenerateQuickScript).not.toHaveBeenCalled();
   });
 

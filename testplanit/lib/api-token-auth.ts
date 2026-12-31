@@ -84,6 +84,52 @@ export function extractBearerToken(request: NextRequest): string | null {
  * @param request - The Next.js request object
  * @returns Authentication result with user info or error
  */
+type TokenOwnerState = {
+  access: string;
+  isActive: boolean;
+  isDeleted: boolean;
+  isApi: boolean;
+};
+
+/**
+ * Why a token's owner may not use it, or null when they may: the account has
+ * to be active, to have API access switched on, and to have a system access
+ * level.
+ */
+function refuseTokenOwner(
+  owner: TokenOwnerState | null | undefined
+): ApiTokenAuthResult | null {
+  if (!owner || !owner.isActive || owner.isDeleted) {
+    return {
+      authenticated: false,
+      error: "User account is inactive",
+      errorCode: "INACTIVE_USER",
+    };
+  }
+  if (!owner.isApi) {
+    return {
+      authenticated: false,
+      error: "API access is disabled for this user",
+      errorCode: "API_ACCESS_DISABLED",
+    };
+  }
+  if (owner.access === "NONE") {
+    return {
+      authenticated: false,
+      error: "User account has no access",
+      errorCode: "INACTIVE_USER",
+    };
+  }
+  return null;
+}
+
+const TOKEN_OWNER_STATE = {
+  access: true,
+  isActive: true,
+  isDeleted: true,
+  isApi: true,
+} as const;
+
 export async function authenticateApiToken(
   request: NextRequest
 ): Promise<ApiTokenAuthResult> {
@@ -121,6 +167,18 @@ export async function authenticateApiToken(
       };
     }
 
+    // The token lookup is cached; the owner's state is read every time, so
+    // a deactivated, deleted or demoted account loses its tokens at once.
+    const owner = await baseDb.user.findUnique({
+      where: { id: cached.userId },
+      select: TOKEN_OWNER_STATE,
+    });
+    const refusal = refuseTokenOwner(owner);
+    if (refusal) {
+      await invalidateApiTokenCache(tokenHash);
+      return refusal;
+    }
+
     // Update lastUsedAt asynchronously, same as the slow path.
     const clientIp =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -140,7 +198,7 @@ export async function authenticateApiToken(
       userId: cached.userId,
       userName: cached.userName ?? undefined,
       userEmail: cached.userEmail ?? undefined,
-      access: cached.userAccess ?? undefined,
+      access: owner!.access,
       scopes: cached.scopes,
     };
   }
@@ -189,23 +247,9 @@ export async function authenticateApiToken(
     };
   }
 
-  // Check if user is active
-  if (!apiToken.user.isActive || apiToken.user.isDeleted) {
-    return {
-      authenticated: false,
-      error: "User account is inactive",
-      errorCode: "INACTIVE_USER",
-    };
-  }
-
-  // Check if user has API access enabled
-  if (!apiToken.user.isApi) {
-    return {
-      authenticated: false,
-      error: "API access is disabled for this user",
-      errorCode: "API_ACCESS_DISABLED",
-    };
-  }
+  // The owner has to be active, have API access and a system access level.
+  const ownerRefusal = refuseTokenOwner(apiToken.user);
+  if (ownerRefusal) return ownerRefusal;
 
   // Cache the successful lookup for subsequent requests.
   await setCachedTokenInfo(tokenHash, {
@@ -265,16 +309,14 @@ export async function isLiveApiToken(token: string): Promise<boolean> {
     select: {
       isActive: true,
       expiresAt: true,
-      user: { select: { isActive: true, isDeleted: true, isApi: true } },
+      user: { select: TOKEN_OWNER_STATE },
     },
   });
   return (
     !!apiToken &&
     apiToken.isActive &&
     (!apiToken.expiresAt || apiToken.expiresAt >= new Date()) &&
-    apiToken.user.isActive &&
-    !apiToken.user.isDeleted &&
-    apiToken.user.isApi
+    refuseTokenOwner(apiToken.user) === null
   );
 }
 

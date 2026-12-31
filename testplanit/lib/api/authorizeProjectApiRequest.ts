@@ -5,9 +5,9 @@ import {
   extractBearerToken,
 } from "~/lib/api-token-auth";
 import { enrichFromApiAuth } from "~/lib/auditContextWrappers";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
-import { ProjectAccessType } from "~/zenstack/models";
 
 /**
  * Session-or-token authorization for a project-scoped API route.
@@ -82,39 +82,15 @@ export async function authorizeProjectApiRequest(
   // Attribute downstream audit hooks to the authenticated actor.
   enrichFromApiAuth({ userId, userEmail, userName, scopes: tokenScopes });
 
-  const isAdmin = userAccess === "ADMIN";
-  const isProjectAdmin = userAccess === "PROJECTADMIN";
-  const projectAccessWhere = isAdmin
-    ? { id: projectId, isDeleted: false }
-    : {
-        id: projectId,
-        isDeleted: false,
-        OR: [
-          {
-            userPermissions: {
-              some: {
-                userId,
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          {
-            groupPermissions: {
-              some: {
-                group: { assignedUsers: { some: { userId } } },
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          { defaultAccessType: ProjectAccessType.GLOBAL_ROLE },
-          ...(isProjectAdmin ? [{ assignedUsers: { some: { userId } } }] : []),
-        ],
-      };
-
-  const project = await baseDb.projects.findFirst({
-    where: projectAccessWhere,
-    select: { id: true, name: true },
-  });
+  // A null scope opens every project.
+  const scope = await resolveViewerProjectScope(userId);
+  const project =
+    scope === null || scope.includes(projectId)
+      ? await baseDb.projects.findFirst({
+          where: { id: projectId, isDeleted: false },
+          select: { id: true, name: true },
+        })
+      : null;
   if (!project) {
     return {
       ok: false,

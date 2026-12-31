@@ -6,6 +6,8 @@ import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import { testmoUploadFolder } from "~/services/imports/testmo/uploadFolder";
 
 const bucketName = process.env.AWS_BUCKET_NAME;
 
@@ -42,7 +44,7 @@ async function handlePOST(request: NextRequest) {
 
     const uniqueId = randomUUID();
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9.\-_]/g, "_");
-    const objectKey = `uploads/imports/testmo/${uniqueId}-${sanitizedName}`;
+    const objectKey = `${testmoUploadFolder(getCurrentTenantId())}/${uniqueId}-${sanitizedName}`;
 
     const command = new PutObjectCommand({
       Bucket: bucketName,

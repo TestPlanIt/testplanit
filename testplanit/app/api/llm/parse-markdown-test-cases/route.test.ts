@@ -10,6 +10,8 @@ const {
   mockPromptResolverResolve,
   mockDbProjectsFindFirst,
   mockDbLlmProviderConfigFindFirst,
+  mockResolveViewerProjectScope,
+  mockUserCanAddEditArea,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockLlmManagerGetInstance: vi.fn(),
@@ -18,6 +20,8 @@ const {
   mockPromptResolverResolve: vi.fn(),
   mockDbProjectsFindFirst: vi.fn(),
   mockDbLlmProviderConfigFindFirst: vi.fn(),
+  mockResolveViewerProjectScope: vi.fn(),
+  mockUserCanAddEditArea: vi.fn(),
 }));
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
@@ -28,6 +32,16 @@ vi.mock("next-auth", () => ({
 
 vi.mock("~/server/auth", () => ({
   authOptions: {},
+}));
+
+// The projects the caller can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: (...args: any[]) =>
+    mockResolveViewerProjectScope(...args),
+}));
+
+vi.mock("~/lib/services/projectPermissions", () => ({
+  userCanAddEditArea: (...args: any[]) => mockUserCanAddEditArea(...args),
 }));
 
 vi.mock("@/lib/llm/services/llm-manager.service", () => ({
@@ -82,6 +96,7 @@ describe("POST /api/llm/parse-markdown-test-cases", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUserCanAddEditArea.mockResolvedValue(true);
 
     mockManager = {
       resolveIntegration: mockResolveIntegration,
@@ -93,6 +108,8 @@ describe("POST /api/llm/parse-markdown-test-cases", () => {
     });
 
     mockLlmManagerGetInstance.mockReturnValue(mockManager);
+
+    mockResolveViewerProjectScope.mockResolvedValue(null);
 
     mockDbProjectsFindFirst.mockResolvedValue({
       id: 1,
@@ -262,5 +279,81 @@ describe("POST /api/llm/parse-markdown-test-cases", () => {
     expect(data.success).toBe(true);
     expect(data.testCases).toBeDefined();
     expect(data.testCases.length).toBeGreaterThan(0);
+  });
+
+  describe("project access", () => {
+    it("lets a system admin into any live project", async () => {
+      const { POST } = await import("./route");
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(mockResolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+      expect(mockDbProjectsFindFirst.mock.calls[0][0].where).toEqual({
+        id: 1,
+        isDeleted: false,
+      });
+    });
+
+    it("opens a project the caller's scope holds", async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: "user-1", access: "USER" },
+      });
+      mockResolveViewerProjectScope.mockResolvedValue([1]);
+
+      const { POST } = await import("./route");
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(mockDbProjectsFindFirst.mock.calls[0][0].where).toEqual({
+        id: 1,
+        isDeleted: false,
+      });
+    });
+
+    it("answers 404 for a project the caller cannot open, without calling the LLM", async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: "user-1", access: "USER" },
+      });
+      mockResolveViewerProjectScope.mockResolvedValue([2]);
+
+      const { POST } = await import("./route");
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({
+        error: "Project not found or access denied",
+      });
+      expect(mockDbProjectsFindFirst).not.toHaveBeenCalled();
+      expect(mockChat).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 for a project that is deleted or missing", async () => {
+      mockDbProjectsFindFirst.mockResolvedValue(null);
+
+      const { POST } = await import("./route");
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(404);
+      expect(mockChat).not.toHaveBeenCalled();
+    });
+
+    it("answers 403 to a member without Add/Edit on the Test Case Repository, without calling the LLM", async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: "user-1", access: "USER" },
+      });
+      mockResolveViewerProjectScope.mockResolvedValue([1]);
+      mockUserCanAddEditArea.mockResolvedValue(false);
+
+      const { POST } = await import("./route");
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(403);
+      expect(mockUserCanAddEditArea).toHaveBeenCalledWith(
+        "user-1",
+        1,
+        "TestCaseRepository"
+      );
+      expect(mockChat).not.toHaveBeenCalled();
+    });
   });
 });

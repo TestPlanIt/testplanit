@@ -40,6 +40,9 @@ vi.mock("@/lib/db", () => {
       findUnique: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    milestones: {
+      findFirst: vi.fn(),
+    },
     repositories: {
       findFirst: vi.fn(),
       create: vi.fn(),
@@ -811,6 +814,66 @@ describe("Test Results Import API Route", () => {
       const completeEvent = events.find((e) => e.complete === true);
       expect(completeEvent).toBeDefined();
       expect(completeEvent).toHaveProperty("testRunId");
+    });
+
+    it("refuses a milestone that is not the project's own before creating anything", async () => {
+      (baseDb.milestones.findFirst as any).mockResolvedValueOnce(null);
+      const formData = new FormData();
+      formData.append("files", createMockFile("results.xml"));
+      formData.append("name", "CI Run");
+      formData.append("projectId", "1");
+      formData.append("milestoneId", "55");
+
+      const events = await readSseResponse(
+        await POST(createFormDataRequest(formData))
+      );
+
+      expect(events).toEqual([{ error: "Milestone not found" }]);
+      expect(baseDb.milestones.findFirst).toHaveBeenCalledWith({
+        where: { id: 55, projectId: 1, isDeleted: false },
+        select: { id: true },
+      });
+      expect(baseDb.testRuns.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a parent folder that is not the project's own before creating anything", async () => {
+      (baseDb.repositoryFolders.findFirst as any).mockResolvedValueOnce(null);
+      const formData = new FormData();
+      formData.append("files", createMockFile("results.xml"));
+      formData.append("name", "CI Run");
+      formData.append("projectId", "1");
+      formData.append("parentFolderId", "77");
+
+      const events = await readSseResponse(
+        await POST(createFormDataRequest(formData))
+      );
+
+      expect(events).toEqual([{ error: "Folder not found" }]);
+      expect(baseDb.repositoryFolders.findFirst).toHaveBeenCalledWith({
+        where: { id: 77, projectId: 1, isDeleted: false },
+        select: { id: true },
+      });
+      expect(baseDb.testRuns.create).not.toHaveBeenCalled();
+    });
+
+    it("goes on with a milestone of the project", async () => {
+      (baseDb.milestones.findFirst as any).mockResolvedValueOnce({ id: 55 });
+      const formData = new FormData();
+      formData.append("files", createMockFile("results.xml"));
+      formData.append("name", "CI Run");
+      formData.append("projectId", "1");
+      formData.append("milestoneId", "55");
+
+      const events = await readSseResponse(
+        await POST(createFormDataRequest(formData))
+      );
+
+      expect(events.find((e) => e.complete === true)).toBeDefined();
+      expect(baseDb.testRuns.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ milestoneId: 55 }),
+        })
+      );
     });
 
     it("emits error event when required fields are missing", async () => {

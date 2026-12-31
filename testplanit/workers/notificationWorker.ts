@@ -64,6 +64,21 @@ const processor = async (job: Job) => {
       const createData = job.data as CreateNotificationJobData;
 
       try {
+        // An account with no access level is told announcements only.
+        const recipient = await db.user.findUnique({
+          where: { id: createData.userId },
+          select: { access: true },
+        });
+        if (
+          recipient?.access === "NONE" &&
+          createData.type !== "SYSTEM_ANNOUNCEMENT"
+        ) {
+          console.log(
+            `Skipping notification for user ${createData.userId} - no access level`
+          );
+          return;
+        }
+
         // Check user preferences first
         const userPreferences = await db.userPreferences.findUnique({
           where: { userId: createData.userId },
@@ -234,6 +249,9 @@ const processor = async (job: Job) => {
               isRead: false,
               isDeleted: false,
               createdAt: { gte: yesterday },
+              ...(userPref.user?.access === "NONE"
+                ? { type: "SYSTEM_ANNOUNCEMENT" as const }
+                : {}),
             },
             orderBy: { createdAt: "desc" },
           });

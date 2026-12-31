@@ -85,6 +85,36 @@ export function storageKeyForSrc(src: string): string | null {
   return null;
 }
 
+/** The decoded path a URL parser makes of `src`, or null when it cannot. */
+function parsedPath(src: string): string | null {
+  try {
+    return safeDecode(new URL(src, "http://address.invalid").pathname);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the address `src` could name the object `key`, on any host and in
+ * any spelling: as this instance reads it, as a URL parser resolves it, or as
+ * text that ends in the key, with or without its query string and
+ * percent-decoding, letter case aside. It decides what keeps a file, never
+ * what is deleted.
+ */
+export function addressMayNameKey(src: string, key: string): boolean {
+  const wanted = key.toLowerCase();
+  const read = storageKeyForSrc(src);
+  if (read !== null && read.toLowerCase() === wanted) return true;
+  const cut = src.split(/[?#]/)[0] ?? "";
+  return [src, cut, safeDecode(src), safeDecode(cut), parsedPath(src)].some(
+    (text) => {
+      if (text === null) return false;
+      const lowered = text.toLowerCase();
+      return lowered === wanted || lowered.endsWith(`/${wanted}`);
+    }
+  );
+}
+
 /** The origins of the storage endpoints this instance is configured with. */
 export function configuredStorageOrigins(): string[] {
   return [process.env.AWS_PUBLIC_ENDPOINT_URL, process.env.AWS_ENDPOINT_URL]

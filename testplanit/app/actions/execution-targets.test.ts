@@ -964,6 +964,43 @@ describe("execution-targets actions", () => {
       });
     });
 
+    it("refuses a connection limited to other projects without reading it", async () => {
+      asManager();
+      mockRepositoryGranted.mockResolvedValueOnce(false);
+
+      const result = await getRepositoryDispatchOptions(PROJECT_ID, REPO_ID);
+
+      expect(result).toEqual({
+        success: false,
+        error: "Code repository not found",
+      });
+      expect(mockRepositoryGranted).toHaveBeenCalledWith(
+        expect.anything(),
+        REPO_ID,
+        PROJECT_ID
+      );
+      expect(findRepo).not.toHaveBeenCalled();
+      expect(mockedCreateGitAdapter).not.toHaveBeenCalled();
+    });
+
+    it.each([[{ not: 0 }], [undefined], ["7"]])(
+      "refuses %j in place of the connection id",
+      async (repositoryId) => {
+        asManager();
+
+        const result = await getRepositoryDispatchOptions(
+          PROJECT_ID,
+          repositoryId as never
+        );
+
+        expect(result).toEqual({
+          success: false,
+          error: "Code repository not found",
+        });
+        expect(findRepo).not.toHaveBeenCalled();
+      }
+    );
+
     it("refuses a deleted repository and never reaches an adapter", async () => {
       asManager();
       findRepo.mockResolvedValue(null);

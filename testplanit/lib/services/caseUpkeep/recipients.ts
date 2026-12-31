@@ -146,11 +146,11 @@ export async function reviewersOf(
  * Who hears about an Update test cases rule's work on an issue: the rule's
  * own recipients; when it names nobody, those of the Draft rule that drafted
  * the issue's cases; when there are none of those either, the project's
- * administrators; and when none of them is an active user, the system
- * administrators, so a check is never silent. `alsoTell` (case reviewers,
- * review requesters) is added to whichever list applies. Each person appears
- * once; the System user, anyone inactive or deleted, and anyone who cannot
- * open the project, never.
+ * administrators; and when none of them is an active user with an access
+ * level, the system administrators, so a check is never silent. `alsoTell`
+ * (case reviewers, review requesters) is added to whichever list applies. Each
+ * person appears once; the System user, anyone inactive or deleted, and anyone
+ * who cannot open the project, never.
  */
 export async function upkeepRecipients(
   db: any,
@@ -187,8 +187,8 @@ export async function upkeepRecipients(
 /**
  * The active users among `base` and `alsoTell`. When nobody in `base` is an
  * active user, the active system administrators are told as well, so the
- * news is never silent. Each person appears once; the System user, and
- * anyone inactive or deleted, never.
+ * news is never silent. Each person appears once; the System user, anyone
+ * inactive or deleted, and an account with no access level, never.
  */
 export async function activeOrSystemAdmins(
   db: any,
@@ -209,6 +209,7 @@ export async function activeOrSystemAdmins(
             id: { in: wanted, not: SYSTEM_USER_ID },
             isActive: true,
             isDeleted: false,
+            access: { not: "NONE" },
           },
           select: { id: true },
         });

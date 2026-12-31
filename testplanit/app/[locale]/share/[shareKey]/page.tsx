@@ -2,6 +2,7 @@ import { ShareContent } from "@/components/share/ShareContent";
 import { SharedReportLoading } from "@/components/share/SharedReportLoading";
 import { PageTitle } from "@/components/ui/typography";
 import { getServerSession } from "next-auth";
+import { pendingSignInStepOfCookies } from "~/lib/auth/completedSignIn";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -38,12 +39,7 @@ async function fetchShareMetadata(shareKey: string) {
     // Parse response body even for error status codes (403 for revoked/expired, 404 for not found)
     const data = await response.json().catch(() => null);
 
-    if (!response.ok) {
-      // Return error data with status flags (revoked, expired, deleted)
-      return data;
-    }
-
-    return data;
+    return { status: response.status, data };
   } catch (error) {
     console.error("Error fetching share metadata:", error);
     return null;
@@ -52,13 +48,38 @@ async function fetchShareMetadata(shareKey: string) {
 
 export default async function SharePage({ params }: SharePageProps) {
   const { shareKey } = await params;
-  const session = await getServerSession(authOptions);
+  // This page is public for the proxy: a session that still owes a sign-in
+  // step is no session here.
+  const owesSignInStep = Boolean(await pendingSignInStepOfCookies());
+  const session = owesSignInStep ? null : await getServerSession(authOptions);
   const t = await getTranslations("reports.shareDialog.status");
+  const tPreview = await getTranslations("linkPreview");
+  const toSignIn = () =>
+    redirect({
+      href: `/signin?callbackUrl=${withBasePath(`/share/${shareKey}`)}`,
+      locale: "en-US",
+    });
 
   // Fetch share link metadata
-  const shareData = await fetchShareMetadata(shareKey);
+  const metadata = await fetchShareMetadata(shareKey);
 
-  if (!shareData) {
+  // No answer, or the server's own failure: not a link that does not exist.
+  if (!metadata || metadata.status >= 500) {
+    throw new Error("The share link could not be looked up");
+  }
+  const shareData = metadata.data;
+
+  if (
+    !shareData ||
+    shareData.deleted ||
+    (!shareData.mode &&
+      !shareData.revoked &&
+      !shareData.expired &&
+      !shareData.unavailable)
+  ) {
+    // A link only its owner may open answers the same as one that does not
+    // exist, so an unfinished sign-in is finished before either is said.
+    if (owesSignInStep) toSignIn();
     notFound();
   }
 
@@ -90,14 +111,26 @@ export default async function SharePage({ params }: SharePageProps) {
     );
   }
 
+  if (shareData.unavailable) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="max-w-md text-center">
+          <PageTitle as="h1" className="mb-2">
+            {tPreview("shareReportLabel")}
+          </PageTitle>
+          <p className="text-muted-foreground">
+            {tPreview("shareUnavailable")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // Handle AUTHENTICATED mode
   if (shareData.mode === "AUTHENTICATED") {
     if (!session) {
       // Redirect to signin with callback
-      redirect({
-        href: `/signin?callbackUrl=${withBasePath(`/share/${shareKey}`)}`,
-        locale: "en-US",
-      });
+      toSignIn();
     }
 
     // User is authenticated, ShareContent will handle project access check

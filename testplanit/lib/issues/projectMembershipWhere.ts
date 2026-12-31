@@ -23,6 +23,32 @@ export function issueInProjectWhere(projectId: number) {
 }
 
 /**
+ * "Written in the app for another project": such an issue is attached only to
+ * records of its own project. Tracker issues are shared between projects.
+ */
+export function issueOfAnotherProjectWhere(projectId: number) {
+  return {
+    integrationId: null,
+    AND: [{ projectId: { not: null } }, { projectId: { not: projectId } }],
+  };
+}
+
+/**
+ * The Issue read rule as a filter, for readers that do not go through the
+ * policy client: a tracker issue, an issue with no home project, or one whose
+ * home project is among `projectIds`.
+ */
+export function issueReadableWhere(projectIds: number[]) {
+  return {
+    OR: [
+      { integrationId: { not: null } },
+      { projectId: null },
+      { projectId: { in: projectIds } },
+    ],
+  };
+}
+
+/**
  * The relation `select` that answers "which projects is this issue visible
  * in" for a batch of rows; pair with `collectIssueProjectIds`.
  */

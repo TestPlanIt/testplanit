@@ -571,6 +571,86 @@ describe("CSV Import API Route", () => {
       );
     });
 
+    it("reads a name that is not text as no name, and restores nothing for it", async () => {
+      mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue({ id: 77 });
+      const request = createRequest({
+        projectId: 1,
+        fileType: "markdown",
+        hasHeaders: true,
+        templateId: 1,
+        importLocation: "single_folder",
+        folderId: 1,
+        rowMode: "single",
+        fieldMappings: [
+          { csvColumn: "name", templateField: "name" },
+          { csvColumn: "description", templateField: "description" },
+        ],
+        parsedData: [
+          { name: { contains: "" }, description: "d" },
+          { name: ["a"], description: "d" },
+        ],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.error?.error).toBe("Validation failed");
+      expect(result.error?.errors).toContainEqual(
+        expect.objectContaining({ row: 1, field: "Name" })
+      );
+      expect(result.error?.errors).toContainEqual(
+        expect.objectContaining({ row: 2, field: "Name" })
+      );
+      expect(baseDb.repositoryCases.update).not.toHaveBeenCalled();
+      expect(mockEnhancedDb.repositoryCases.update).not.toHaveBeenCalled();
+      expect(mockEnhancedDb.repositoryCases.create).not.toHaveBeenCalled();
+    });
+
+    it("reads a workflow state, a creator and run names as text, never as a filter", async () => {
+      const request = createRequest({
+        projectId: 1,
+        fileType: "markdown",
+        hasHeaders: true,
+        templateId: 1,
+        importLocation: "single_folder",
+        folderId: 1,
+        rowMode: "single",
+        fieldMappings: [
+          { csvColumn: "name", templateField: "name" },
+          { csvColumn: "description", templateField: "description" },
+          { csvColumn: "state", templateField: "workflowState" },
+          { csvColumn: "author", templateField: "createdBy" },
+          { csvColumn: "runs", templateField: "testRuns" },
+        ],
+        parsedData: [
+          {
+            name: "Checkout",
+            description: "d",
+            state: { contains: "" },
+            author: { startsWith: "a" },
+            runs: JSON.stringify([{ name: { startsWith: "R" } }, "Nightly"]),
+          },
+        ],
+      });
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      // The row is imported, so the lookups below really ran.
+      expect(result.complete?.importedCount).toBe(1);
+      expect(
+        JSON.stringify(mockEnhancedDb.testRuns.findFirst.mock.calls)
+      ).toContain("Nightly");
+
+      const filters = JSON.stringify([
+        ...mockEnhancedDb.workflows.findFirst.mock.calls,
+        ...mockEnhancedDb.user.findFirst.mock.calls,
+        ...mockEnhancedDb.testRuns.findFirst.mock.calls,
+      ]);
+      expect(filters).not.toContain("contains");
+      expect(filters).not.toContain("startsWith");
+    });
+
     it("validates field types", async () => {
       const request = createRequest({
         projectId: 1,

@@ -47,6 +47,8 @@ Each queue row offers:
 - **Resume** — resume processing waiting jobs.
 - **Clean** — remove completed **and** failed jobs from the queue. This cannot be undone.
 
+Queue actions are not available on an instance that shares its queues with other tenants. See [Multi-Tenant Workers](../multi-tenant-workers.md#job-queue-admin-ui).
+
 ## Managing individual jobs
 
 Click a queue row to open the **Queue Jobs** panel, filterable by state (Waiting, Active, Completed, Failed, Delayed). Each job lists its ID, name, state, attempts, creation time, and duration. Per-job actions:

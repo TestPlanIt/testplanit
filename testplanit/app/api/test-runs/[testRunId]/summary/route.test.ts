@@ -24,8 +24,13 @@ vi.mock("~/utils/testResultTypes", () => ({
   isHybridTestRunType: vi.fn(() => false),
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
 
 describe("Test Run Summary API Route", () => {
@@ -90,6 +95,7 @@ describe("Test Run Summary API Route", () => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
     (baseDb.testRuns.findUnique as any).mockResolvedValue(mockTestRun);
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (isAutomatedTestRunType as any).mockReturnValue(false);
     (baseDb.$queryRaw as any)
       .mockResolvedValueOnce(mockCommentsCount) // comments count
@@ -120,6 +126,31 @@ describe("Test Run Summary API Route", () => {
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("Unauthorized");
+    });
+  });
+
+  describe("Access", () => {
+    it("asks whether the caller can open the run's project", async () => {
+      const [request, context] = createRequest();
+      const response = await GET(request, context);
+
+      expect(response.status).toBe(200);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 10);
+    });
+
+    it("answers like a missing run, and reads no summary, when the caller cannot open the project", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const [request, context] = createRequest("1", {
+        includeCaseDetails: "true",
+      });
+      const response = await GET(request, context);
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data).toEqual({ error: "Test run not found" });
+      expect(baseDb.$queryRaw).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.findUnique).toHaveBeenCalledTimes(1);
     });
   });
 

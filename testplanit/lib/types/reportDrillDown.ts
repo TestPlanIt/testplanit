@@ -224,20 +224,16 @@ export interface IssueRecord extends BaseDrillDownRecord {
   id: number;
   name: string; // Issue name
   title: string;
-  description?: string;
-  status?: string;
-  priority?: string;
-  externalKey?: string;
-  projectId: number;
-  project: {
-    id: number;
-    name: string;
-  };
+  status?: string | null;
+  externalStatus?: string | null;
+  priority?: string | null;
+  externalKey?: string | null;
   createdById: string;
   createdBy: {
     id: string;
     name: string;
     email: string;
+    image?: string | null;
   };
   createdAt: string;
 }

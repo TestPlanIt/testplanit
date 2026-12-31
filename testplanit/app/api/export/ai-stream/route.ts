@@ -38,8 +38,9 @@ async function handlePOST(req: NextRequest) {
   const body = (await req.json()) as ExportStreamBody;
 
   // The export reads the project's connected repository into the prompt, so
-  // it needs what the QuickScript button in the repository needs: Add/Edit on
-  // the Test Case Repository of a project that is not deleted.
+  // it needs what the QuickScript button in the repository needs: QuickScript
+  // switched on and Add/Edit on the Test Case Repository, in a project that
+  // is not deleted.
   const projectId = body?.projectId;
   if (!Number.isInteger(projectId) || projectId <= 0) {
     return NextResponse.json(
@@ -49,10 +50,10 @@ async function handlePOST(req: NextRequest) {
   }
   const project = await baseDb.projects.findFirst({
     where: { id: projectId, isDeleted: false },
-    select: { id: true },
+    select: { id: true, quickScriptEnabled: true },
   });
   if (
-    !project ||
+    !project?.quickScriptEnabled ||
     !(await userHasAreaPermission(
       session.user.id,
       project.id,

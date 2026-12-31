@@ -69,7 +69,10 @@ export function useProjectAi(
         aiEnabled: true,
         aiUseSystemDefault: true,
         projectLlmIntegrations: {
-          where: { isActive: true },
+          where: {
+            isActive: true,
+            llmIntegration: { isDeleted: false, status: "ACTIVE" },
+          },
           select: { llmIntegration: { select: MODEL_SELECT } },
           take: 1,
         },

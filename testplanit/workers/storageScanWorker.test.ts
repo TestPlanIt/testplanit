@@ -1,5 +1,5 @@
 import { Job } from "bullmq";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { runStorageScan, update, updateMany, updateProgress } = vi.hoisted(
   () => ({
@@ -19,6 +19,7 @@ vi.mock("../lib/multiTenantDb", () => ({
   validateMultiTenantJobData: vi.fn(),
 }));
 
+import { STORAGE_SCAN_UNAVAILABLE } from "../lib/services/storageScanRules";
 import { markScanFailed, processStorageScan } from "./storageScanWorker";
 
 const db = { storageScan: { update } } as any;
@@ -30,10 +31,39 @@ const job = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("MULTI_TENANT_MODE", "");
+  vi.stubEnv("INSTANCE_TENANT_ID", "");
   update.mockResolvedValue({});
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("processStorageScan", () => {
+  it.each([
+    ["MULTI_TENANT_MODE", "true"],
+    ["INSTANCE_TENANT_ID", "tenant-a"],
+  ])(
+    "fails the scan without reading the bucket where tenants share it (%s)",
+    async (variable, value) => {
+      vi.stubEnv(variable, value);
+
+      await expect(processStorageScan(job, db)).rejects.toThrow(
+        STORAGE_SCAN_UNAVAILABLE
+      );
+
+      expect(runStorageScan).not.toHaveBeenCalled();
+      expect(update).toHaveBeenLastCalledWith({
+        where: { id: 9 },
+        data: expect.objectContaining({
+          status: "FAILED",
+          error: STORAGE_SCAN_UNAVAILABLE,
+        }),
+      });
+    }
+  );
+
   it("records what the scan found on its row", async () => {
     runStorageScan.mockImplementation(async (_db, _scanId, onProgress) => {
       await onProgress(1000);

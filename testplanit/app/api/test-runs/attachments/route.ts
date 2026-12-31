@@ -11,6 +11,7 @@
 
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
+import { uniqueKeyPart } from "~/lib/storageUploads";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { updateAuditContext } from "~/lib/auditContext";
@@ -111,9 +112,8 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
       try {
         // Generate unique object key
-        const timestamp = Date.now();
         const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const objectKey = `uploads/attachments/testrun_${testRunId}_${timestamp}_${sanitizedName}`;
+        const objectKey = `uploads/attachments/testrun_${testRunId}_${uniqueKeyPart()}_${sanitizedName}`;
 
         // Convert File to Buffer
         const buffer = Buffer.from(await file.arrayBuffer());

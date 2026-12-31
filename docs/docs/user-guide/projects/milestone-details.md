@@ -206,7 +206,7 @@ The report aggregates the milestone **and all of its descendant sub-milestones**
 - **Sub-milestones**: descendant milestones with their status.
 - **In Scope**: the milestone's member issues with their status, coverage, and source, plus milestone-wide coverage totals.
 - **Found in Testing**: issues surfaced by the contributing test runs and sessions, with their status.
-- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**, and so does one whose only in-scope status is Untested.
+- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**, and so does one whose only in-scope status is Untested. Linked cases in projects you cannot open are left out, as on the page.
 - **Review & Approval Decisions**: the decision (approved, rejected, etc.), reviewer, date, and comment for contributing runs and sessions that went through review.
 
 Dates and durations are formatted for your locale. As with the test run and session PDF exports, the document body text is in English by design — see [Exported PDFs are in English](../../import-export.md#pdf-export).

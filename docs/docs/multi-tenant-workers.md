@@ -111,11 +111,17 @@ TENANT_TENANT_B_AUDIT_LOG_RETENTION_MODE="delete"
 
 ### Web Application Instance
 
-| Variable             | Description                                  | Required           |
-| -------------------- | -------------------------------------------- | ------------------ |
-| `INSTANCE_TENANT_ID` | Unique identifier for this tenant instance   | Yes (multi-tenant) |
-| `DATABASE_URL`       | PostgreSQL connection string for this tenant | Yes                |
-| `VALKEY_URL`         | Shared Valkey/Redis connection string        | Yes                |
+| Variable                 | Description                                                                                          | Required           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------ |
+| `INSTANCE_TENANT_ID`     | Unique identifier for this tenant instance                                                           | Yes (multi-tenant) |
+| `DATABASE_URL`           | PostgreSQL connection string for this tenant                                                         | Yes                |
+| `VALKEY_URL`             | Shared Valkey/Redis connection string                                                                | Yes                |
+| `ALLOWED_PRIVATE_HOSTS`  | Private or internal hostnames this instance may reach, such as an issue tracker or an LDAP directory | No                 |
+| `ELASTICSEARCH_REPLICAS` | Same value as on the worker; this instance's search settings API reports it (default `0`)            | No                 |
+
+An instance that sets `INSTANCE_TENANT_ID` blocks requests to private and internal addresses for issue trackers and LDAP directories, as the shared worker does. List the hosts it has to reach in `ALLOWED_PRIVATE_HOSTS` on the web instance and on the worker. Outbound webhooks are sent by the shared worker, which blocks private and internal addresses for them in the same way: list a webhook receiver's host in `ALLOWED_PRIVATE_HOSTS` on the worker. The worker's list applies to every tenant it serves, and to every kind of request the list covers.
+
+API token requests are counted against the [API rate limit](api-reference.md#rate-limiting) per `INSTANCE_TENANT_ID`: each tenant has its own hourly count.
 
 ### Worker Container
 
@@ -128,6 +134,8 @@ TENANT_TENANT_B_AUDIT_LOG_RETENTION_MODE="delete"
 | `TENANT_<ID>_DATABASE_URL`        | Database URL for tenant `<ID>`              | One of these |
 | `TENANT_<ID>_ELASTICSEARCH_NODE`  | Elasticsearch URL for tenant                | Optional     |
 | `TENANT_<ID>_ELASTICSEARCH_INDEX` | Elasticsearch index prefix                  | Optional     |
+| `ALLOWED_PRIVATE_HOSTS`           | Private or internal hostnames the worker may reach, such as an issue tracker or the receiver of an outbound webhook | Optional     |
+| `ELASTICSEARCH_REPLICAS`          | Replica count of the search indices the worker creates, `0` to `10` (default `0`) | Optional     |
 
 ## Scheduler Configuration
 
@@ -155,17 +163,22 @@ This creates separate scheduled jobs per tenant:
 
 ## Job Queue Admin UI
 
-In multi-tenant mode, the Admin > Job Queues page automatically filters:
+On an instance that sets `INSTANCE_TENANT_ID`, the Admin > Job Queues page keeps to that tenant:
 
 - **Job counts** show only jobs for the current tenant
 - **Job list** shows only jobs belonging to the current tenant
 - **Job actions** (retry, remove, etc.) are restricted to the current tenant's jobs
+- **Queue actions** (pause, resume, clean) are not available, because a queue is shared with the other tenants
 
-This prevents cross-tenant data leakage in the admin interface.
+Job status and cancel requests elsewhere in the app are limited to the current tenant's jobs in the same way.
+
+## Storage Scan
+
+On an instance that sets `INSTANCE_TENANT_ID`, Admin > Attachments has no **Storage** tab. Storage scans and deleting orphaned files are not available there, and the shared worker fails any storage scan job it receives.
 
 ## Supported Workers
 
-All workers support multi-tenant mode:
+Workers in multi-tenant mode:
 
 | Worker                         | Multi-tenant | Notes                                                                                                                                                                                                                                                                           |
 | ------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -200,6 +213,7 @@ All workers support multi-tenant mode:
 | Generate from URL Worker       | Yes          | Uses the tenant database named by each job's `tenantId` |
 | Iteration Generation Worker    | Yes          | Uses the tenant database named by each job's `tenantId` |
 | SCIM Access Recompute Worker   | Yes          | Uses the tenant database named by each job's `tenantId` |
+| Storage Scan Worker            | No           | Fails every storage scan job; see [Storage Scan](#storage-scan) |
 
 ### Testmo Import Worker Note
 
@@ -306,7 +320,7 @@ TENANT_TENANT_X_DATABASE_URL="postgresql://..."
 
 ### Jobs visible across tenants
 
-Ensure web apps have `INSTANCE_TENANT_ID` set correctly. Jobs created without `tenantId` won't be filtered.
+Ensure web apps have `INSTANCE_TENANT_ID` set correctly. A job created without `tenantId` fails on the shared worker and is hidden on every instance that sets `INSTANCE_TENANT_ID`.
 
 ### Database connection errors
 
@@ -393,10 +407,10 @@ services:
 
 To migrate an existing single-tenant deployment to multi-tenant:
 
-1. **Assign Tenant ID**: Set `INSTANCE_TENANT_ID` on web app
-2. **Update Workers**: Configure `MULTI_TENANT_MODE=true` and tenant configs
-3. **Rerun Scheduler**: Clear old scheduled jobs and run scheduler with multi-tenant config
-4. **Existing Jobs**: Jobs without `tenantId` will fail in multi-tenant mode; let them complete or remove them first
+1. **Existing Jobs**: Jobs without `tenantId` will fail in multi-tenant mode; let them complete or remove them in **Administration → Job Queues**, and clear the old scheduled jobs there. Do this first: once `INSTANCE_TENANT_ID` is set, the page shows only that tenant's jobs and offers no queue actions
+2. **Assign Tenant ID**: Set `INSTANCE_TENANT_ID` on web app
+3. **Update Workers**: Configure `MULTI_TENANT_MODE=true` and tenant configs. Set `ELASTICSEARCH_REPLICAS` on the workers and on each web app to the replica count the installation uses: the count saved under **Administration → Search Engine** no longer applies to new indices
+4. **Rerun Scheduler**: Run scheduler with multi-tenant config
 5. **Reindex Elasticsearch**: Trigger a full reindex to create tenant-prefixed indices:
    - Go to **Administration → Search Engine** in each tenant's web app
    - Under **Reindex Data**, leave **All Entities** selected and click **Start Reindex** to create the new tenant-prefixed indices

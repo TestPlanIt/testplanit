@@ -55,6 +55,7 @@ describe("POST /api/integrations/jira/generate-token", () => {
       }
     );
     expect(mocks.mintForgeStreamToken).toHaveBeenCalledWith({
+      purpose: "generate",
       userId: "user-1",
       integrationId: 9,
       projectId: 42,

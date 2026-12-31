@@ -10,7 +10,11 @@ vi.mock("~/lib/services/sensitiveColumns", async (original) => ({
 
 // Add/Edit on Issues, which is asked for before an issue is created or a
 // link to one is written. `mayEdit` is what the user is taken to have.
-const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+// `otherProjects` are the ids of issues written in the app for another project.
+const issueAccess = vi.hoisted(() => ({
+  mayEdit: true,
+  otherProjects: [] as number[],
+}));
 vi.mock("~/lib/services/issueAccess", () => ({
   userMayEditIssues: async () => issueAccess.mayEdit,
   userMayLinkIssues: async (
@@ -18,10 +22,15 @@ vi.mock("~/lib/services/issueAccess", () => ({
     _projectId: number,
     issueIds: readonly number[]
   ) => issueIds.length === 0 || issueAccess.mayEdit,
+  issuesOfOtherProjects: async (
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.filter((id) => issueAccess.otherProjects.includes(id)),
   resolveIssueProjects: async () => new Set<number>(),
 }));
 beforeEach(() => {
   issueAccess.mayEdit = true;
+  issueAccess.otherProjects = [];
 });
 import { POST } from "./route";
 
@@ -1349,6 +1358,51 @@ describe("Submit Result API Route", () => {
             ...validBody,
             stepResults: [{ stepId: 501, statusId: 2 }],
           })
+        );
+
+        expect(response.status).toBe(200);
+      });
+    });
+
+    describe("an issue written in the app for another project", () => {
+      beforeEach(() => {
+        issueAccess.otherProjects = [8];
+      });
+
+      it.each([
+        ["the result", { issueIds: [8] }],
+        [
+          "a step result",
+          { stepResults: [{ stepId: 501, statusId: 2, issueIds: [7, 8] }] },
+        ],
+      ])("is not linked to %s", async (_label, links) => {
+        const response = await POST(createRequest({ ...validBody, ...links }));
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({
+          error: "An issue of another project cannot be linked here.",
+          code: "ISSUE_OF_ANOTHER_PROJECT",
+        });
+        expect(txMocks.testRunResults.create).not.toHaveBeenCalled();
+        expect(txMocks.testRunStepResults.create).not.toHaveBeenCalled();
+      });
+
+      it("does not stop a result that links other issues", async () => {
+        const response = await POST(
+          createRequest({ ...validBody, issueIds: [7] })
+        );
+
+        expect(response.status).toBe(200);
+      });
+
+      it("is left to a system administrator", async () => {
+        (baseDb.user.findUnique as any).mockResolvedValue({
+          ...baseUser,
+          access: "ADMIN",
+        });
+
+        const response = await POST(
+          createRequest({ ...validBody, issueIds: [8] })
         );
 
         expect(response.status).toBe(200);

@@ -8,8 +8,10 @@ import {
   type QuickScriptCaseData,
   type QuickScriptResult,
 } from "~/lib/services/quickscript-generation";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * These read the project's LLM settings and code repository on the raw client,
@@ -23,6 +25,29 @@ async function callerCanOpenProject(
     typeof projectId === "number" &&
     Number.isInteger(projectId) &&
     (await userHasProjectAccess(user, projectId))
+  );
+}
+
+/**
+ * Generating takes what the QuickScript button in the repository takes: the
+ * project's QuickScript switch and Add/Edit on its test cases.
+ */
+async function callerCanGenerate(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  const project = await baseDb.projects.findFirst({
+    where: { id: projectId, isDeleted: false },
+    select: { quickScriptEnabled: true },
+  });
+  return (
+    project?.quickScriptEnabled === true &&
+    (await userHasAreaPermission(
+      userId,
+      projectId,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
   );
 }
 
@@ -84,6 +109,9 @@ export async function generateAiExportBatch(args: {
   if (!(await callerCanOpenProject(session.user, args.projectId))) {
     throw new Error("Project not found");
   }
+  if (!(await callerCanGenerate(session.user.id, args.projectId))) {
+    throw new Error("Forbidden");
+  }
 
   return generateQuickScript({
     projectId: args.projectId,
@@ -110,6 +138,9 @@ export async function generateAiExport(args: {
   }
   if (!(await callerCanOpenProject(session.user, args.projectId))) {
     throw new Error("Project not found");
+  }
+  if (!(await callerCanGenerate(session.user.id, args.projectId))) {
+    throw new Error("Forbidden");
   }
 
   return generateQuickScript({

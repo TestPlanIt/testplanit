@@ -36,7 +36,7 @@ QuickScript generation is also reachable outside the repository UI, backed by th
 - **MCP** — the [MCP server](../../sdk/mcp-overview.md)'s `testplanit_cases_generate_script` tool lets AI agents generate scripts from stored cases.
 - **API** — [`@testplanit/api`](../../sdk/api-client.md#quickscript-generation)'s `generateQuickScript()` method, for scripts and CI pipelines.
 
-Each requires QuickScript to be enabled for the project and an active AI provider. See [AI-Powered QuickScript](../llm-quickscript.md#generating-quickscript-outside-the-app) for details.
+Each requires QuickScript to be enabled for the project, an active AI provider, and **Add/Edit** permission on the project's **Test Case Repository**. See [AI-Powered QuickScript](../llm-quickscript.md#generating-quickscript-outside-the-app) for details.
 
 ## Using the QuickScript Dialog
 

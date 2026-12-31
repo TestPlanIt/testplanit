@@ -460,29 +460,34 @@ export function QuickScriptModal({
     async (caseId: number) => {
       if (!effectiveTemplateId) return;
 
-      if (isBatchMode) {
-        const result = await generateAiExportBatch({
-          caseIds: selectedCaseIds,
+      try {
+        if (isBatchMode) {
+          const result = await generateAiExportBatch({
+            caseIds: selectedCaseIds,
+            projectId,
+            templateId: parseInt(effectiveTemplateId),
+            cases: casesDataRef.current,
+          });
+          setPreviewResults([result]);
+          return;
+        }
+
+        const idx = previewResults.findIndex((r) => r.caseId === caseId);
+        if (idx === -1) return;
+
+        const result = await generateAiExport({
+          caseId,
           projectId,
           templateId: parseInt(effectiveTemplateId),
-          cases: casesDataRef.current,
+          caseData: casesDataRef.current[idx],
         });
-        setPreviewResults([result]);
-        return;
+        const updated = [...previewResults];
+        updated[idx] = result;
+        setPreviewResults(updated);
+      } catch (error) {
+        console.error("QuickScript retry failed:", error);
+        toast.error(tExportModal("exportError"));
       }
-
-      const idx = previewResults.findIndex((r) => r.caseId === caseId);
-      if (idx === -1) return;
-
-      const result = await generateAiExport({
-        caseId,
-        projectId,
-        templateId: parseInt(effectiveTemplateId),
-        caseData: casesDataRef.current[idx],
-      });
-      const updated = [...previewResults];
-      updated[idx] = result;
-      setPreviewResults(updated);
     },
     [
       previewResults,
@@ -490,6 +495,7 @@ export function QuickScriptModal({
       projectId,
       selectedCaseIds,
       isBatchMode,
+      tExportModal,
     ]
   );
 

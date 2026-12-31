@@ -139,7 +139,10 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
     fieldVersionValues?: any;
   }) {
     return {
-      issue: { findFirst: vi.fn(async () => null) },
+      issue: {
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async (): Promise<any[]> => []),
+      },
       tags: { upsert: vi.fn() },
       repositoryFolders: {
         findUnique: vi.fn(),
@@ -283,7 +286,10 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
 
     it("leaves off the issues a case names, keeping the requirements among them", async () => {
       const tx = issueTx();
-      tx.issue.findMany.mockResolvedValue([{ id: 78 }]);
+      // 78 is a requirement; no named issue belongs to another project.
+      tx.issue.findMany.mockImplementation(async ({ where }: any) =>
+        where.isRequirement ? [{ id: 78 }] : []
+      );
 
       const result = await persistGeneratedTestCases(
         importInput({}, [77, 78]),
@@ -465,6 +471,220 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
       expect(captured.created).not.toHaveProperty("stagedAt");
       expect(tx.caseDraft.findFirst).not.toHaveBeenCalled();
       expect(tx.caseDraft.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("field values keyed by field id", () => {
+    const inputWithFieldValues = (fieldValuesById: Record<string, unknown>) =>
+      ({
+        projectId: 1,
+        projectName: "Project",
+        repositoryId: 1,
+        folderId: 1,
+        folderName: "Folder",
+        templateId: 1,
+        templateName: "Template",
+        stateId: 1,
+        stateName: "Draft",
+        maxOrder: 0,
+        autoGenerateTags: false,
+        source: "MANUAL",
+        testCases: [
+          {
+            id: "case-1",
+            name: "Imported case",
+            fieldValues: {},
+            fieldValuesById,
+          },
+        ],
+        fieldMappings: [],
+      }) as any;
+
+    it("reads a key the same way for the restricted-field check and for the write", async () => {
+      const tx = stubTx({});
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      await persistGeneratedTestCases(
+        inputWithFieldValues({
+          "12": "kept",
+          "12x": "dropped",
+          " 13": "dropped",
+        }),
+        { userId: "u1", userName: "User", canEditRestrictedFields: false }
+      );
+
+      // The lock list is asked about field 12 only, and only field 12 is written.
+      expect(tx.caseFields.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: { in: [12] } }),
+        })
+      );
+      const written = (tx.caseFieldValues.createMany as any).mock.calls.flatMap(
+        ([args]: any) => args.data
+      );
+      expect(written.map((row: any) => row.fieldId)).toEqual([12]);
+    });
+  });
+
+  describe("a case that names an issue", () => {
+    const inputWithIssues = (issueIds: number[]) =>
+      ({
+        projectId: 1,
+        projectName: "Project",
+        repositoryId: 1,
+        folderId: 1,
+        folderName: "Folder",
+        templateId: 1,
+        templateName: "Template",
+        stateId: 1,
+        stateName: "Draft",
+        maxOrder: 0,
+        autoGenerateTags: false,
+        source: "MANUAL",
+        testCases: [
+          { id: "case-1", name: "Imported case", fieldValues: {}, issueIds },
+        ],
+        fieldMappings: [],
+      }) as any;
+
+    it("asks which of the named issues were written for another project", async () => {
+      const tx = stubTx({});
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      await persistGeneratedTestCases(inputWithIssues([77, 78, 77]), {
+        userId: "u1",
+        userName: "User",
+      });
+
+      expect(tx.issue.findMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: [77, 78] },
+          integrationId: null,
+          AND: [{ projectId: { not: null } }, { projectId: { not: 1 } }],
+        },
+        select: { id: true },
+      });
+    });
+
+    it("creates nothing for a case that names one of them", async () => {
+      const tx = stubTx({});
+      tx.issue.findMany = vi.fn(async () => [{ id: 78 }]);
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      const result = await persistGeneratedTestCases(
+        inputWithIssues([77, 78]),
+        { userId: "u1", userName: "User" }
+      );
+
+      expect(result.importedCount).toBe(0);
+      expect(result.results[0]).toMatchObject({
+        status: "error",
+        error: "The case names an issue of another project.",
+      });
+      expect(tx.repositoryCases.create).not.toHaveBeenCalled();
+      expect(tx.repositoryCaseIssue.createMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a step that names a shared step group", () => {
+    const inputWithGroups = (groupIds: number[]) =>
+      ({
+        projectId: 1,
+        projectName: "Project",
+        repositoryId: 1,
+        folderId: 1,
+        folderName: "Folder",
+        templateId: 1,
+        templateName: "Template",
+        stateId: 1,
+        stateName: "Draft",
+        maxOrder: 0,
+        autoGenerateTags: false,
+        source: "MANUAL",
+        testCases: [
+          {
+            id: "case-1",
+            name: "Imported case",
+            fieldValues: {},
+            steps: groupIds.map((sharedStepGroupId) => ({
+              step: RICH_STEP,
+              expectedResult: RICH_RESULT,
+              sharedStepGroupId,
+            })),
+          },
+        ],
+        fieldMappings: [],
+      }) as any;
+
+    function groupTx(captured: { steps?: any }, projectGroupIds: number[]) {
+      const tx = stubTx(captured) as ReturnType<typeof stubTx> & {
+        sharedStepGroup: { findMany: ReturnType<typeof vi.fn> };
+      };
+      tx.sharedStepGroup = {
+        findMany: vi.fn(async () => projectGroupIds.map((id) => ({ id }))),
+      };
+      return tx;
+    }
+
+    it("asks only for groups of the project that are not deleted", async () => {
+      const tx = groupTx({}, [5]);
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      await persistGeneratedTestCases(inputWithGroups([5, 5]), {
+        userId: "u1",
+        userName: "User",
+      });
+
+      expect(tx.sharedStepGroup.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [5] }, projectId: 1, isDeleted: false },
+        select: { id: true },
+      });
+    });
+
+    it("keeps the link to a group of the project", async () => {
+      const captured: { steps?: any } = {};
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) =>
+        fn(groupTx(captured, [5]))
+      );
+
+      const result = await persistGeneratedTestCases(inputWithGroups([5]), {
+        userId: "u1",
+        userName: "User",
+      });
+
+      expect(result.errors).toEqual([]);
+      expect(captured.steps[0].sharedStepGroupId).toBe(5);
+    });
+
+    it("creates nothing for a case that names a group of another project", async () => {
+      const captured: { steps?: any } = {};
+      const tx = groupTx(captured, [5]);
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      const result = await persistGeneratedTestCases(inputWithGroups([5, 6]), {
+        userId: "u1",
+        userName: "User",
+      });
+
+      expect(result.importedCount).toBe(0);
+      expect(result.results[0]).toMatchObject({
+        status: "error",
+        error: "A step names a shared step group that is not in this project.",
+      });
+      expect(tx.repositoryCases.create).not.toHaveBeenCalled();
+      expect(captured.steps).toBeUndefined();
+    });
+
+    it("reads no group when no step names one", async () => {
+      const tx = groupTx({}, []);
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+
+      await persistGeneratedTestCases(inputWithGroups([]), {
+        userId: "u1",
+        userName: "User",
+      });
+
+      expect(tx.sharedStepGroup.findMany).not.toHaveBeenCalled();
     });
   });
 

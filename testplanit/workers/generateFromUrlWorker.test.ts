@@ -292,6 +292,25 @@ describe("GenerateFromUrlWorker", () => {
       );
     });
 
+    it("stores the pages and reads the cancel flag under a worker group's queue prefix", async () => {
+      process.env.BULLMQ_PREFIX = "bull-a";
+      try {
+        const { processor } = await loadWorker();
+        await processor(makeMockJob({ id: "job-redis-1" }) as Job);
+
+        expect(mockRedisSet).toHaveBeenCalledWith(
+          "bull-a:generate-from-url:pages:job-redis-1",
+          expect.any(String),
+          { EX: 604800 }
+        );
+        expect(mockRedisGet).toHaveBeenCalledWith(
+          "bull-a:generate-from-url:cancel:job-redis-1"
+        );
+      } finally {
+        delete process.env.BULLMQ_PREFIX;
+      }
+    });
+
     it("should include markdown in stored Redis content", async () => {
       mockExtractContent.mockReturnValue({
         markdown: "# Page\n\nMarkdown content here.",

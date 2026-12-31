@@ -24,6 +24,11 @@ vi.mock("next-auth", () => ({
   getServerSession: getServerSessionMock,
 }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+// Whether the caller can open a project that uses the integration.
+const externalProjectScopeMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/projectAccess", () => ({
+  externalProjectScope: externalProjectScopeMock,
+}));
 vi.mock("@/lib/auth/utils", () => ({ getEnhancedDb: getEnhancedDbMock }));
 vi.mock("~/lib/integrations/AuthenticationService", () => ({
   AuthenticationService: {
@@ -49,6 +54,7 @@ describe("GET /api/integrations/oauth/[type]/auth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getServerSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    externalProjectScopeMock.mockResolvedValue({ unrestricted: true });
     getEnhancedDbMock.mockResolvedValue({
       integration: { findUnique: integrationFindUniqueMock },
     });
@@ -154,6 +160,37 @@ describe("GET /api/integrations/oauth/[type]/auth", () => {
     for (const call of storeOAuthStateMock.mock.calls) {
       expect(call[4]).toBeUndefined();
     }
+  });
+
+  it.each([
+    ["a backslash", "%2F%5Cevil.example"],
+    ["dot segments before two slashes", "%2F..%2F%2Fevil.example"],
+    ["a tab", "%2F%09%2Fevil.example"],
+    ["a dot segment before two slashes", "%2F.%2F%2Fevil.example"],
+  ])("drops a returnUrl with %s", async (_name, value) => {
+    await GET(buildGet(`?integrationId=2&returnUrl=${value}`), params);
+
+    expect(storeOAuthStateMock.mock.calls[0][4]).toBeUndefined();
+  });
+
+  it("stores a returnUrl as the app path it names", async () => {
+    await GET(
+      buildGet("?integrationId=2&returnUrl=%2F..%2Fother-app%2Fx%3Ftab%3D1"),
+      params
+    );
+
+    expect(storeOAuthStateMock.mock.calls[0][4]).toBe("/other-app/x?tab=1");
+  });
+
+  it("answers like a missing integration, and starts no flow, for a caller no project of theirs uses it", async () => {
+    externalProjectScopeMock.mockResolvedValue(null);
+
+    const response = await GET(buildGet("?integrationId=2"), params);
+
+    expect(response.status).toBe(404);
+    expect(externalProjectScopeMock).toHaveBeenCalledWith({ id: "user-1" }, 2);
+    expect(getAdapterMock).not.toHaveBeenCalled();
+    expect(storeOAuthStateMock).not.toHaveBeenCalled();
   });
 
   it("returns 400 when integrationId is missing", async () => {

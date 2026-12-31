@@ -1,7 +1,11 @@
 import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 
-/** The reads needed, on a client without access rules. */
+/**
+ * The reads needed. The first runs the write's own `where`, so for a user's
+ * write they are made on the user's client, where they find only rows the
+ * user can read.
+ */
 export interface StepReferenceReader {
   steps: {
     findMany(args: unknown): Promise<{ testCaseId: number }[]>;

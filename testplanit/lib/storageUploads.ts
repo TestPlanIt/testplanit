@@ -66,6 +66,11 @@ export function sanitizeFileName(name: string | null | undefined): string {
   return cleaned || "file";
 }
 
+/** The part of a new object key that makes it unique and not guessable. */
+export function uniqueKeyPart(): string {
+  return `${Date.now()}_${crypto.randomUUID().replace(/-/g, "")}`;
+}
+
 export function buildUploadKey(
   uploadType: UploadType,
   prependString?: string | null,
@@ -73,7 +78,26 @@ export function buildUploadKey(
 ): string {
   const prefix = sanitizeKeyPrefix(prependString);
   const name = fileName == null ? "" : `_${sanitizeFileName(fileName)}`;
-  return `${UPLOAD_CONFIGS[uploadType].folder}/${prefix}${prefix ? "_" : ""}${Date.now()}${name}`;
+  return `${UPLOAD_CONFIGS[uploadType].folder}/${prefix}${prefix ? "_" : ""}${uniqueKeyPart()}${name}`;
+}
+
+/** Whether an account has no access level that lets it use the instance. */
+export function hasNoAccessLevel(access: string | null | undefined): boolean {
+  return access == null || access === "NONE";
+}
+
+/** Whether an account with this access level may store files. */
+export function mayStoreUploads(access: string | null | undefined): boolean {
+  return !hasNoAccessLevel(access);
+}
+
+/** Whether `objectKey` is an avatar stored under `userId`. */
+export function isAvatarKeyOf(userId: string, objectKey: string): boolean {
+  const prefix = sanitizeKeyPrefix(userId);
+  return (
+    prefix.length > 0 &&
+    objectKey.startsWith(`${UPLOAD_CONFIGS.avatar.folder}/${prefix}_`)
+  );
 }
 
 /** Returns an error message when the file is not acceptable for the type. */

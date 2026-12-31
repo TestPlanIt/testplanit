@@ -54,6 +54,21 @@ describe("useProjectAi", () => {
     expect(systemDefaultQueryOptions()).toEqual({ enabled: false });
   });
 
+  it("asks only for an own model whose connection is active and not deleted", () => {
+    projectFindFirst.mockReturnValue(
+      project({ projectLlmIntegrations: [{ llmIntegration: OWN }] })
+    );
+
+    renderHook(() => useProjectAi(12));
+
+    expect(
+      projectFindFirst.mock.calls[0][0].select.projectLlmIntegrations.where
+    ).toEqual({
+      isActive: true,
+      llmIntegration: { isDeleted: false, status: "ACTIVE" },
+    });
+  });
+
   it("offers nothing when the project's AI switch is off", () => {
     projectFindFirst.mockReturnValue(
       project({

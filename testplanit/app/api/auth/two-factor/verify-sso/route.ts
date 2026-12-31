@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "~/lib/auth-security";
+import { secondFactorAttemptKey } from "~/lib/auth/completedSignIn";
 import { reissueSessionCookie } from "~/lib/auth/sessionCookie";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
@@ -36,7 +37,7 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
     // Rate limit by user ID
     if (
-      !(await checkRateLimit(`2fa-verify-sso:${session.user.id}`, {
+      !(await checkRateLimit(secondFactorAttemptKey(session.user.id), {
         windowMs: 60000,
         maxAttempts: 5,
       }))

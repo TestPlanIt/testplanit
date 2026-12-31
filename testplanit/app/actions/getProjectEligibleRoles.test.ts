@@ -35,6 +35,12 @@ vi.mock("~/server/auth", () => ({
   getServerAuthSession: () => mockGetServerAuthSession(),
 }));
 
+const mockUserHasProjectAccess = vi.fn();
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: (...args: unknown[]) =>
+    mockUserHasProjectAccess(...args),
+}));
+
 // Import after mocks are set up so the action wires up the spies.
 import { getProjectEligibleRoles } from "./getProjectEligibleRoles";
 
@@ -56,12 +62,34 @@ describe("getProjectEligibleRoles — union of four eligibility paths", () => {
     // no per-user notification preferences, global default IN_APP. Cases
     // that exercise the recipient projection override these.
     mockGetServerAuthSession.mockResolvedValue({ user: { id: "requester" } });
+    mockUserHasProjectAccess.mockResolvedValue(true);
     mockUserPreferencesFindMany.mockResolvedValue([]);
     mockAppConfigFindUnique.mockResolvedValue(null);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("names no role without a session, and reads nothing", async () => {
+    mockGetServerAuthSession.mockResolvedValue(null);
+    setupNoPermissions();
+
+    expect(await getProjectEligibleRoles(7)).toEqual([]);
+    expect(mockUserHasProjectAccess).not.toHaveBeenCalled();
+    expect(mockRolesFindMany).not.toHaveBeenCalled();
+  });
+
+  it("names no role to a caller who cannot open the project, and reads nothing", async () => {
+    mockUserHasProjectAccess.mockResolvedValue(false);
+    setupNoPermissions();
+
+    expect(await getProjectEligibleRoles(7)).toEqual([]);
+    expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+      { id: "requester" },
+      7
+    );
+    expect(mockRolesFindMany).not.toHaveBeenCalled();
   });
 
   it("returns an empty array when no roles exist", async () => {

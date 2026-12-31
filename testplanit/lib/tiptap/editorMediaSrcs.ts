@@ -65,11 +65,12 @@ function safeDecode(value: string): string {
  * Derive a human-readable filename for an editor media src.
  *
  * Editor uploads land in storage under two key shapes, both ending in a
- * basename that embeds the original filename next to an upload timestamp:
- *  - presigned PUT:  `<original name>_<epoch millis>`
- *  - upload proxy:   `<original name>_<epoch millis>_<original name>`
- * Strip the timestamp decoration back off so the attachment carries the name
- * the user uploaded. Base64 data URIs have no name — synthesize one from the
+ * basename that embeds the original filename next to an upload timestamp,
+ * which newer keys follow with 32 random hex digits:
+ *  - presigned PUT:  `<original name>_<epoch millis>[_<random>]`
+ *  - upload proxy:   `<original name>_<epoch millis>[_<random>]_<original name>`
+ * Strip that decoration back off so the attachment carries the name the user
+ * uploaded. Base64 data URIs have no name — synthesize one from the
  * mime subtype and the media's position in the document.
  */
 export function filenameForEditorMediaSrc(src: string, index: number): string {
@@ -85,7 +86,11 @@ export function filenameForEditorMediaSrc(src: string, index: number): string {
     return `embedded-media-${index + 1}`;
   }
 
-  const proxyShape = /^.*_\d{13}_(.+)$/.exec(basename);
+  const presignedShape = /^(.+)_\d{13}_[0-9a-f]{32}$/.exec(basename);
+  if (presignedShape) {
+    return presignedShape[1];
+  }
+  const proxyShape = /^.*_\d{13}(?:_[0-9a-f]{32})?_(.+)$/.exec(basename);
   if (proxyShape) {
     return proxyShape[1];
   }

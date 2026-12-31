@@ -109,7 +109,7 @@ A report opened through a share link is confined to the shared project. A coveri
 
 ## Snapshots
 
-The traceability matrix is live — it changes with every execution, link, and sync. A **snapshot** is a saved, point-in-time copy of it: every requirement in scope, its covering test cases, and their latest results at the moment of capture, stamped with who captured it and when. Snapshots never change afterwards, which makes them the evidence to keep for a release sign-off, an audit, or a compliance review — *"this is what coverage looked like when we shipped 2.4."*
+The traceability matrix is live — it changes with every execution, link, and sync. A **snapshot** is a saved, point-in-time copy of it: every requirement in scope, its covering test cases, and their latest results at the moment of capture, stamped with who captured it and when. A snapshot holds what the person who captured it could see, covering test cases in other projects included, and shows that record to everyone who can open it. Snapshots never change afterwards, which makes them the evidence to keep for a release sign-off, an audit, or a compliance review — *"this is what coverage looked like when we shipped 2.4."*
 
 ### Saving a snapshot
 

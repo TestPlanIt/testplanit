@@ -1,6 +1,11 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
+import {
+  hasCompletedSignIn,
+  secondFactorAttemptKey,
+} from "~/lib/auth/completedSignIn";
+import { checkRateLimit } from "~/lib/auth-security";
 import { baseDb } from "~/lib/db";
 import { decryptSecret, verifyBackupCode, verifyTOTP } from "~/lib/two-factor";
 import { authOptions } from "~/server/auth";
@@ -16,6 +21,13 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!(await hasCompletedSignIn(request))) {
+      return NextResponse.json(
+        { error: "Finish signing in first" },
+        { status: 403 }
+      );
     }
 
     // Check if system settings require 2FA
@@ -40,6 +52,18 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       return NextResponse.json(
         { error: "Token or backup code is required" },
         { status: 400 }
+      );
+    }
+
+    if (
+      !(await checkRateLimit(secondFactorAttemptKey(session.user.id), {
+        windowMs: 60000,
+        maxAttempts: 5,
+      }))
+    ) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again later." },
+        { status: 429 }
       );
     }
 

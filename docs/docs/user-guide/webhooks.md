@@ -120,7 +120,7 @@ The action's options:
 
 Each person is told once per check, with the number of drafts rewritten, added and deleted and of changes suggested, through the **Test cases updated after an issue change** notification. It goes to:
 
-- the users and groups the action names; when it names nobody, those named on the **Generate Test Cases with AI** action that drafted the issue's test cases; when there are none of those either, the project's creator and its project administrators; and when none of them is an active user, the system administrators
+- the users and groups the action names; when it names nobody, those named on the **Generate Test Cases with AI** action that drafted the issue's test cases; when there are none of those either, the project's creator and its project administrators; and when none of them is an active user with an access level other than None, the system administrators
 - for a suggested change, the test case's reviewer, and the person who requested the review that reviewer approved
 
 Nobody is told when the check finds nothing to change. A check that fails is reported to the same people, with the reason.
@@ -270,7 +270,7 @@ The state machine is failure-driven:
 - After ten consecutive failures the webhook is automatically **Disabled** and stops dispatching. The next attempt would have been delivery 11.
 - A single successful delivery resets the counter and returns the webhook to **Healthy**.
 
-When a webhook is disabled, the project's creator and its project administrators receive a **Webhook endpoint disabled** [notification](./notifications.md#notification-types) with a link to this page. When none of them is an active user, the system administrators receive it. For a system webhook it goes to the system administrators.
+When a webhook is disabled, the project's creator and its project administrators receive a **Webhook endpoint disabled** [notification](./notifications.md#notification-types) with a link to this page. When none of them is an active user with an access level other than None, the system administrators receive it. For a system webhook it goes to the system administrators.
 
 Hovering the badge shows the most recent failure or success timestamp.
 
@@ -333,6 +333,7 @@ Plaintext secrets are never read back from the database. They are returned only 
 - **Reveal-once UX** — Plaintext secrets and full webhook URLs (with the embedded token) are shown only once per create or rotate. After dismissal, the URL renders with the token redacted.
 - **Redacted logs** — Webhook URLs that contain a token are redacted in application logs. Audit events store webhook config IDs, not secrets.
 - **HTTPS-only outbound** — TestPlanIt rejects `http://` URLs when creating outbound webhooks. (A deployment-only environment override exists for E2E test rigs but is not available through the user interface.)
+- **Private addresses** — In a multi-tenant deployment, an outbound webhook cannot reach a private or internal address unless its host is listed in the `ALLOWED_PRIVATE_HOSTS` [environment variable](../environment-variables.md#outbound-requests-and-link-previews). No outbound webhook reaches the link-local range `169.254.0.0/16`, which holds the cloud metadata address `169.254.169.254`. Redirects are checked the same way. A refused delivery fails with a reason that starts with `Request blocked:` on the **Deliveries** tab and is retried like any other failure.
 - **Authorization** — Creating, rotating, and deleting webhooks requires a project-admin role on the target project.
 
 ## Live updates from inbound webhooks

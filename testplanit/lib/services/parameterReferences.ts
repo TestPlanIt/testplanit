@@ -290,42 +290,17 @@ export async function rewriteParameterReferences(
               WHERE value = to_jsonb(${oldName}::text))
   `;
 
-  const dataset = await tx.dataSet.findFirst({
-    where: { ownerCaseId: caseId, isDeleted: false },
-    select: { id: true },
-  });
-  if (!dataset) return;
-
-  // The rows are rewritten whole, so they are read with raw SQL: a read
-  // through the caller's client masks sensitive values for a user without
-  // the grant to read them, and the mask must never be written back.
-  const rows = await tx.$queryRaw<Array<{ id: number; valuesJson: unknown }>>`
-    SELECT id, "valuesJson"
-      FROM "DataSetRow"
-     WHERE "dataSetId" = ${dataset.id} AND "isDeleted" = false
+  // Removed rows too, and in SQL: a value keeps its parameter's name, and a
+  // read through the caller's client could put a mask where a value was.
+  await tx.$executeRaw`
+    UPDATE "DataSetRow" AS r
+       SET "valuesJson" = (r."valuesJson" - ${oldName}::text)
+             || jsonb_build_object(${newName}::text, r."valuesJson" -> ${oldName}::text)
+      FROM "DataSet" AS d
+     WHERE d.id = r."dataSetId"
+       AND d."ownerCaseId" = ${caseId}
+       AND jsonb_exists(r."valuesJson", ${oldName}::text)
   `;
-
-  for (const row of rows) {
-    const values = (row.valuesJson ?? {}) as JsonObject;
-    if (
-      !values ||
-      typeof values !== "object" ||
-      !Object.prototype.hasOwnProperty.call(values, oldName)
-    ) {
-      continue;
-    }
-    const next: JsonObject = { ...values };
-    next[newName] = next[oldName];
-    delete next[oldName];
-    // Written with raw SQL too. Renaming a parameter is a change to the test
-    // case, which the caller has already been allowed; the row keeps its
-    // values, so the right to edit datasets is not asked for.
-    await tx.$executeRaw`
-      UPDATE "DataSetRow"
-         SET "valuesJson" = ${JSON.stringify(next)}::jsonb
-       WHERE id = ${row.id}
-    `;
-  }
 }
 
 /**

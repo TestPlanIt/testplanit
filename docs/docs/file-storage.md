@@ -15,7 +15,7 @@ The file storage system provides:
 - **Multiple storage backends** (AWS S3, RustFS, and other S3-compatible services)
 - **File type validation** and size limits
 - **Attachment management** across all entities
-- **Access control** based on user permissions
+- **Access control** for attachment records, and signed-in file access in proxy mode
 
 ## Supported File Types
 
@@ -334,7 +334,7 @@ Attachments appear in several locations:
 - **Direct Download**: Click attachment name to download
 - **Preview**: Supported file types show inline preview (see [Inline Previews](#inline-previews))
 - **Secure Access**: In proxy mode, downloads require a signed-in session or an API token
-- **Permission Checks**: Access based on entity permissions
+- **Permission Checks**: The attachments listed on an entity follow that entity's permissions. A file's address is not checked against the entity (see [Access Control](#access-control))
 
 ### Inline Previews
 
@@ -358,7 +358,7 @@ Users with appropriate permissions can:
 2. Confirm deletion in dialog
 3. The attachment moves to the Trash; its file stays in storage
 
-An administrator can restore a deleted attachment from **Admin > Trash**, or purge it. Purging removes the database record and deletes the file from storage. The file is kept when another attachment still uses it, which happens when a test case with attachments has been copied. External-link attachments have no file to delete.
+An administrator can restore a deleted attachment from **Admin > Trash**, or purge it. Purging removes the database record and deletes the file from storage. The file is kept when another attachment still uses it, which happens when a test case with attachments has been copied, or when its address is not a file in the attachments folder (see [Acting on attachments](#acting-on-attachments)). External-link attachments have no file to delete.
 
 :::warning
 Purged attachments cannot be recovered. Ensure you have backups if needed.
@@ -400,11 +400,15 @@ Before anything changes, a confirmation shows how many of the selected attachmen
 - how many files stay in storage because another attachment still uses them
 - how many files are still shown in a saved test case or session version; those versions will no longer be able to open the file
 
+A purge, here or in **Admin > Trash**, deletes a file only when the attachment's address names a file in the attachments folder (`uploads/attachments`), with no empty, `.` or `..` path segment, no backslash and no ASCII control character in its key, and at least one letter or digit (A–Z, 0–9) in its name. For any other address the attachment is removed and the stored file stays. A file also stays while any other attachment's address could name it, on any host and in the spellings this instance or a URL parser reads.
+
 Each action is recorded in the audit log. An action on several attachments is recorded as a single entry that lists them.
 
 #### Finding what storage holds
 
 The **Storage** tab compares the files in the storage bucket with the database. Select **Scan** to start a scan; it runs in the background and the tab updates when it finishes. Scans are only started by hand.
+
+The **Storage** tab is not shown on an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true`. Storage scans and deleting orphaned files are not available there, and their API routes answer `403`.
 
 A scan looks at everything under `uploads/` and gives each file a status:
 
@@ -425,10 +429,12 @@ A file whose address points at a host other than the configured storage, such as
 
 ### Access Control
 
-- **Permission-Based**: Access follows entity permissions
-- **Uploads**: Presigned upload URLs are valid for 60 seconds
-- **Proxy mode**: Every file request goes through `/api/storage` and requires a signed-in session or an API token
-- **Direct mode**: Files are read straight from the bucket, which must be publicly readable (see [Storage Modes](#storage-modes))
+- **Attachment records**: Which attachments a user sees on an entity follows that entity's permissions
+- **Attachment addresses**: After an attachment is created, only an administrator can change its address (`url`)
+- **File addresses**: A file is served to anyone who is allowed to request its address, without a check against the entity it is attached to. The address of a new file contains a random part
+- **Uploads**: Presigned upload URLs are valid for 60 seconds. An account with access level `NONE` cannot upload files
+- **Proxy mode**: Every file request goes through `/api/storage` and requires a signed-in session or an API token. An account with access level `NONE` gets only its own avatar
+- **Direct mode**: Files are read straight from the bucket, which must be publicly readable (see [Storage Modes](#storage-modes)). Anyone who has a file's address can read it without signing in
 
 ### File Validation
 
@@ -475,15 +481,15 @@ Response:
 ```json
 {
   "success": {
-    "url": "/api/storage/uploads/attachments/1700000000000_screenshot.png",
-    "key": "uploads/attachments/1700000000000_screenshot.png"
+    "url": "/api/storage/uploads/attachments/1700000000000_9f2c4e7a1b3d4f6a8c0e2b4d6f8a1c3e_screenshot.png",
+    "key": "uploads/attachments/1700000000000_9f2c4e7a1b3d4f6a8c0e2b4d6f8a1c3e_screenshot.png"
   }
 }
 ```
 
 ### File Downloads
 
-- **Proxy mode**: `GET /api/storage/<key>` returns the file. It requires a signed-in session or an API token.
+- **Proxy mode**: `GET /api/storage/<key>` returns the file. It requires a signed-in session or an API token. An account with access level `NONE` gets only its own avatar.
 - **Direct mode**: Files are downloaded from the storage URL saved with the attachment.
 
 ## Troubleshooting

@@ -42,7 +42,9 @@ describe("GET /api/get-avatar-url", () => {
     process.env.AWS_ACCESS_KEY_ID = "test-key-id";
     process.env.AWS_SECRET_ACCESS_KEY = "test-secret";
     process.env.AWS_REGION = "us-east-1";
-    mockGetServerAuthSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
     mockGetSignedUrl.mockResolvedValue(
       "https://s3.example.com/presigned-url?sig=xyz"
     );

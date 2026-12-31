@@ -20,7 +20,9 @@ export type ModelApiWriteRejection =
   | { code: "EDIT_WINDOW_EXPIRED" }
   | { code: "ID_CHANGE_NOT_PERMITTED" }
   | { code: "RUN_COMPLETED"; message: string }
+  | { code: "RESULT_OF_EARLIER_ROWS"; message: string }
   | { code: "SENSITIVE_VALUE_MASKED"; message: string }
+  | { code: "SENSITIVE_FLAG"; message: string }
   | { code: "RESTRICTED_FIELD"; message: string }
   | { code: "ISSUES_NOT_PERMITTED" }
   | { code: "CONNECTION_NOT_GRANTED"; message: string };

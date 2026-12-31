@@ -216,6 +216,30 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         const overwriteSteps =
           (formData.get("overwriteSteps") as string | null) === "true";
 
+        const foreignReference =
+          milestoneId &&
+          !(await baseDb.milestones.findFirst({
+            where: { id: milestoneId, projectId, isDeleted: false },
+            select: { id: true },
+          }))
+            ? "Milestone not found"
+            : parentFolderId &&
+                !(await baseDb.repositoryFolders.findFirst({
+                  where: { id: parentFolderId, projectId, isDeleted: false },
+                  select: { id: true },
+                }))
+              ? "Folder not found"
+              : null;
+        if (foreignReference) {
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ error: foreignReference })}\n\n`
+            )
+          );
+          controller.close();
+          return;
+        }
+
         sendProgress(5, progressMessages.validating);
 
         // Per-file format detection map (file index -> format)

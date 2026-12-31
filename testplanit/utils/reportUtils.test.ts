@@ -1374,6 +1374,60 @@ describe("reportUtils", () => {
       );
     });
 
+    const readableIn = (projectIds: number[]) => ({
+      OR: [
+        { integrationId: { not: null } },
+        { projectId: null },
+        { projectId: { in: projectIds } },
+      ],
+    });
+    const emptyIssueDb = () => {
+      const findMany = vi.fn().mockResolvedValue([]);
+      return { db: { issue: { findMany } } as unknown as DbClient, findMany };
+    };
+
+    it("leaves out an issue written in the app for a project the viewer cannot open", async () => {
+      const { db, findMany } = emptyIssueDb();
+
+      await createIssueTrackingMetricRegistry(
+        true,
+        [370, 9]
+      ).issueCount.aggregate(db, 370, [], {});
+
+      expect(findMany.mock.calls[0][0].where.AND).toEqual([
+        readableIn([370, 9]),
+      ]);
+    });
+
+    it("reads the whole population for a viewer with no limit", async () => {
+      const { db, findMany } = emptyIssueDb();
+
+      await createIssueTrackingMetricRegistry(true, null).issueCount.aggregate(
+        db,
+        370,
+        [],
+        {}
+      );
+
+      expect(findMany.mock.calls[0][0].where.AND).toBeUndefined();
+    });
+
+    it.each([
+      "creator",
+      "issueType",
+      "issueTracker",
+      "issueStatus",
+      "priority",
+      "date",
+    ])("offers the %s values of the readable issues only", async (id) => {
+      const { db, findMany } = emptyIssueDb();
+      const registry = createIssueTrackingDimensionRegistry(true, [370]) as any;
+
+      await registry[id].getValues(db, 370);
+
+      expect(findMany.mock.calls[0][0].where.AND).toEqual([readableIn([370])]);
+    });
+
     it("findProjectIssues scopes to defect rows by default", async () => {
       const dbMock = {
         issue: {
@@ -2084,6 +2138,46 @@ describe("reportUtils", () => {
           rows.map((r) => [r.issueTypeName, r.linkedCaseCount])
         )
       ).toEqual({ Story: 2, Bug: 0 });
+    });
+
+    it("counts the linked cases of the projects the viewer can open", async () => {
+      const db = makeDb();
+      await createIssueTrackingMetricRegistry(
+        true,
+        [370, 9]
+      ).linkedCaseCount.aggregate(db, 370, ["issueTypeName"], {});
+
+      const args = (db as any).issue.findMany.mock.calls[0][0];
+      expect(args.select.caseIssues.where).toEqual({
+        case: { isDeleted: false, projectId: { in: [370, 9] } },
+      });
+    });
+
+    it("counts every linked case for a viewer with no limit", async () => {
+      const db = makeDb();
+      await createIssueTrackingMetricRegistry(
+        true,
+        null
+      ).linkedCaseCount.aggregate(db, 370, ["issueTypeName"], {});
+
+      const args = (db as any).issue.findMany.mock.calls[0][0];
+      expect(args.select.caseIssues.where).toEqual({
+        case: { isDeleted: false },
+      });
+    });
+
+    it("sets no limit on the cross-project report", async () => {
+      const db = makeDb();
+      await createIssueTrackingMetricRegistry(
+        false,
+        [370]
+      ).linkedCaseCount.aggregate(db, undefined, ["priority"], {});
+
+      const args = (db as any).issue.findMany.mock.calls[0][0];
+      expect(args.select.caseIssues.where).toEqual({
+        case: { isDeleted: false },
+      });
+      expect(args.where.AND).toBeUndefined();
     });
 
     it("counts distinct cases overall when there is no grouping", async () => {

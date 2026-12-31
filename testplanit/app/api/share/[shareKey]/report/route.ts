@@ -5,11 +5,16 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { frozenReportMeta } from "~/lib/reports/frozenReportMeta";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
+import {
+  liveShareIsUnavailable,
+  SHARE_CREATOR_STANDING_SELECT,
+  SHARE_UNAVAILABLE_ERROR,
+} from "~/lib/shareCreatorAccess";
+import { pendingSignInStepOfCookies } from "~/lib/auth/completedSignIn";
 import { viewerHasShareAccess } from "~/lib/shareViewerAccess";
 import {
   buildSharedReportPayload,
   callerAuthHeaders,
-  isCrossProjectReportType,
 } from "~/lib/reports/sharedReportPayload";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -28,7 +33,11 @@ const handleGET = withAuditContext(
   ) => {
     try {
       const { shareKey } = await params;
-      const session = await getServerSession(authOptions);
+      // The proxy lets share requests through without its check of sign-in
+      // steps: a session that still owes one opens nothing here.
+      const session = (await pendingSignInStepOfCookies())
+        ? null
+        : await getServerSession(authOptions);
 
       // Get token from query params (for password-protected shares)
       const { searchParams } = new URL(req.url);
@@ -48,7 +57,7 @@ const handleGET = withAuditContext(
           snapshot: {
             include: { capturedBy: { select: { name: true } } },
           },
-          createdBy: { select: { access: true } },
+          createdBy: { select: SHARE_CREATOR_STANDING_SELECT },
         },
         // passwordHash is @omit; the access token is bound to it.
         omit: { passwordHash: false },
@@ -79,6 +88,13 @@ const handleGET = withAuditContext(
       if (shareLink.expiresAt && new Date(shareLink.expiresAt) < new Date()) {
         return NextResponse.json(
           { error: "This share link has expired" },
+          { status: 403 }
+        );
+      }
+
+      if (await liveShareIsUnavailable(shareLink)) {
+        return NextResponse.json(
+          { error: SHARE_UNAVAILABLE_ERROR },
           { status: 403 }
         );
       }
@@ -155,23 +171,6 @@ const handleGET = withAuditContext(
       const config = shareLink.entityConfig as any;
       const isSavedReport = shareLink.entityType === "SAVED_REPORT";
 
-      // A share link replays its report with the share-replay token, which
-      // skips the report routes' own checks. So a project report replays
-      // only on the share's own project, and a cross-project report only
-      // while the link's creator is still a system admin.
-      if (!isSavedReport) {
-        const crossProject = isCrossProjectReportType(config?.reportType);
-        if (
-          crossProject
-            ? shareLink.createdBy?.access !== "ADMIN"
-            : shareLink.projectId === null
-        ) {
-          return NextResponse.json(
-            { error: "This share link can no longer show its report" },
-            { status: 403 }
-          );
-        }
-      }
       const result = await buildSharedReportPayload({
         config,
         // Saved reports keep their project inside the config (the row itself

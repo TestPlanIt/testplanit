@@ -1,8 +1,9 @@
 /**
- * Finds which run cases actually change hands in an assignment write, so
- * the assignee can be told afterwards. Reads the current assignees before
- * the write (TestRunCases keeps no before-image: it is the hottest table in
- * the app) and hands back the ids whose assignee differs.
+ * Finds which run cases would change hands in an assignment write, so the
+ * assignee can be told afterwards. Reads the current assignees before the
+ * write (TestRunCases keeps no before-image: it is the hottest table in the
+ * app) and hands back the ids whose assignee differs. The read runs the
+ * write's own `where`: for a user's write it is made on the user's client.
  */
 
 export type AssigneeReader = {

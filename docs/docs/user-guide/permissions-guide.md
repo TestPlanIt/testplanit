@@ -108,7 +108,10 @@ Every user has a system-wide access level that determines their baseline permiss
 
 - Cannot access any functionality
 - Account exists but is inactive
-- Can log in but sees no content
+- Can log in but sees no content: no project, no other user, and none of the instance's lists, whatever project roles, groups or assignments the account still has
+- Can open its own profile and change its own password, two-factor settings and preferences
+- Its API tokens are refused
+- Receives no new notifications except [system announcements](./system-announcements.md) and What's New after an upgrade; the notifications it already has stay in its list
 
 **Use Cases**:
 
@@ -587,7 +590,7 @@ To keep permission checks off the database on every request, TestPlanIt caches e
 - Changing a project's default access type or default role
 - Adding or removing a user from a group in **Administration > Groups**
 - Changing a role's permissions, or deleting a role
-- Deactivating a user account. The active check is read from the database on every request and is never cached.
+- Deactivating a user account. The active check is read from the database on every request and is never cached. This also holds for requests made with the account's API tokens.
 - Changing a user's password, which invalidates their existing sessions.
 
 **Can take up to 60 seconds**

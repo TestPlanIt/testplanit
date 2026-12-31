@@ -1,5 +1,6 @@
 import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 import { rawDb as defaultDb } from "~/lib/rawDb";
+import { sharedClusterReplicaCount } from "~/lib/searchReplicaCount";
 import { CustomFieldDocument, SearchableEntityType } from "~/types/search";
 import { getElasticsearchClient } from "./elasticsearchService";
 import { resolveSearchDb, resolveSearchTenantId } from "./searchTenant";
@@ -382,9 +383,13 @@ export const ENTITY_MAPPINGS = {
 };
 
 /**
- * Get Elasticsearch replica settings from database
+ * The replica count of a new index: the operator's on a tenant deployment,
+ * else the saved setting.
  */
 async function getElasticsearchSettings(dbClient?: DbClientType) {
+  const sharedCluster = sharedClusterReplicaCount();
+  if (sharedCluster !== null) return { numberOfReplicas: sharedCluster };
+
   const rawDb = resolveSearchDb(dbClient);
   try {
     const config = await rawDb.appConfig.findUnique({
@@ -422,7 +427,6 @@ export async function createEntityIndex(
   const mapping = ENTITY_MAPPINGS[entityType];
 
   try {
-    // Get settings from database
     const settings = await getElasticsearchSettings(dbClient);
 
     const indexExists = await client.indices.exists({ index: indexName });

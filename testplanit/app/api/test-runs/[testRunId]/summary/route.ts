@@ -1,6 +1,8 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
+import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import {
   getTestRunSummary,
   TestRunNotFoundError,
@@ -28,6 +30,18 @@ async function handleGET(
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // A run in a project the caller cannot open answers like a missing run.
+    const run = await baseDb.testRuns.findUnique({
+      where: { id: testRunId },
+      select: { projectId: true },
+    });
+    if (!run || !(await userHasProjectAccess(session.user, run.projectId))) {
+      return NextResponse.json(
+        { error: "Test run not found" },
+        { status: 404 }
+      );
     }
 
     const summary = await getTestRunSummary(testRunId, { includeCaseDetails });

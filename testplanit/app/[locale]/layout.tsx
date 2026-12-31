@@ -44,6 +44,10 @@ export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
 export default async function RootLayout(props: any) {
+  // The header below is set by the proxy; a path that reached this layout
+  // under any other first segment is not a page.
+  const { locale: segment } = await props.params;
+  if (!locales.includes(segment)) notFound();
   const headerList = await headers();
   const locale = (headerList.get("x-next-intl-locale") || "en-US") as
     "en-US" | "es-ES";

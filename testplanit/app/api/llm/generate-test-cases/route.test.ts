@@ -13,6 +13,7 @@ const {
   mockDbRepositoryFoldersFindMany,
   mockDbRepositoryCasesFindMany,
   mockUserHasProjectAccess,
+  mockUserCanAddEditArea,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockLlmManagerGetInstance: vi.fn(),
@@ -24,6 +25,7 @@ const {
   mockDbRepositoryFoldersFindMany: vi.fn(),
   mockDbRepositoryCasesFindMany: vi.fn(),
   mockUserHasProjectAccess: vi.fn(),
+  mockUserCanAddEditArea: vi.fn(),
 }));
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
@@ -67,6 +69,10 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: (...args: any[]) => mockUserHasProjectAccess(...args),
+}));
+
+vi.mock("~/lib/services/projectPermissions", () => ({
+  userCanAddEditArea: (...args: any[]) => mockUserCanAddEditArea(...args),
 }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -116,6 +122,7 @@ describe("POST /api/llm/generate-test-cases", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUserHasProjectAccess.mockResolvedValue(true);
+    mockUserCanAddEditArea.mockResolvedValue(true);
 
     mockManager = {
       resolveIntegration: mockResolveIntegration,
@@ -180,6 +187,38 @@ describe("POST /api/llm/generate-test-cases", () => {
       1
     );
     expect(mockChat).not.toHaveBeenCalled();
+  });
+
+  it("answers 403 without generating to a member without Add/Edit on the Test Case Repository", async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
+    mockUserCanAddEditArea.mockResolvedValue(false);
+
+    const { POST } = await import("./route");
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(403);
+    expect(mockUserCanAddEditArea).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "TestCaseRepository"
+    );
+    expect(mockPromptResolverResolve).not.toHaveBeenCalled();
+    expect(mockChat).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stack trace out of a 500 answer", async () => {
+    mockUserHasProjectAccess.mockRejectedValue(new Error("lookup failed"));
+
+    const { POST } = await import("./route");
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: "Failed to generate test cases",
+      details: "lookup failed",
+    });
   });
 
   // ── Test 1 (RETRY-02): SYNC_RETRY_PROFILE constant has correct shape ───────
@@ -339,6 +378,7 @@ describe("TOKEN-05: prompt budget estimation and truncation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUserHasProjectAccess.mockResolvedValue(true);
+    mockUserCanAddEditArea.mockResolvedValue(true);
 
     mockManager = {
       resolveIntegration: mockResolveIntegration,
@@ -663,6 +703,7 @@ describe("CR-03: includeParameters admin gate (T-06-04-01)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUserHasProjectAccess.mockResolvedValue(true);
+    mockUserCanAddEditArea.mockResolvedValue(true);
 
     mockLlmManagerGetInstance.mockReturnValue({
       resolveIntegration: mockResolveIntegration,

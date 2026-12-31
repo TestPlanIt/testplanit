@@ -129,6 +129,35 @@ describe("trackerAddressRefusal", () => {
       expect(trackerAddressRefusal("example.com", "93.184.215.14")).toBeNull();
     });
   });
+
+  describe("on a web instance that only names its tenant", () => {
+    it("refuses private and internal addresses, as the shared worker does", () => {
+      vi.stubEnv("MULTI_TENANT_MODE", "");
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+
+      expect(trackerAddressRefusal("jira.corp", "10.0.0.5")).toBe(
+        'Request blocked: "jira.corp" resolves to a private or internal address. ' +
+          'To allow it, add "jira.corp" to the ALLOWED_PRIVATE_HOSTS environment variable.'
+      );
+      expect(trackerAddressRefusal("example.com", "93.184.215.14")).toBeNull();
+    });
+
+    it("allows a private host listed in ALLOWED_PRIVATE_HOSTS", () => {
+      vi.stubEnv("MULTI_TENANT_MODE", "");
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+      vi.stubEnv("ALLOWED_PRIVATE_HOSTS", "jira.corp");
+
+      expect(trackerAddressRefusal("jira.corp", "10.0.0.5")).toBeNull();
+    });
+  });
+
+  it("leaves private addresses to an install that names no tenant and runs its own worker", () => {
+    vi.stubEnv("MULTI_TENANT_MODE", "");
+    vi.stubEnv("INSTANCE_TENANT_ID", "");
+
+    expect(trackerAddressRefusal("jira.corp", "10.0.0.5")).toBeNull();
+    expect(trackerAddressRefusal("127.0.0.1", "127.0.0.1")).toBeNull();
+  });
 });
 
 /**

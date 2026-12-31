@@ -423,6 +423,13 @@ export function SharedDatasetEditor({
           );
           return;
         }
+        if (res.status === 403) {
+          const json = await res.json().catch(() => null);
+          setSaveError(
+            json?.code === "SENSITIVE_FLAG" ? json.error : tEditor("saveError")
+          );
+          return;
+        }
         if (!res.ok) {
           setSaveError(tEditor("saveError"));
           return;

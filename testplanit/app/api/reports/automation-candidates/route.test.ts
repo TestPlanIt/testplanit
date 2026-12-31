@@ -14,6 +14,9 @@ import { internalReportBypassToken } from "~/lib/internalReportBypass";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn(async () => true),
+}));
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
@@ -126,6 +129,34 @@ describe("POST /api/reports/automation-candidates (pre-stream gates)", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.code).toBe("no_manual_cases");
+  });
+
+  it("403s before reading anything of the project when the caller may not generate reports", async () => {
+    const { userHasAreaPermission } =
+      await import("~/lib/services/areaPermission");
+    vi.mocked(userHasAreaPermission).mockResolvedValueOnce(false);
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: "u1" },
+    } as never);
+
+    const res = await POST(
+      new NextRequest("http://localhost/api/reports/automation-candidates", {
+        method: "POST",
+        body: JSON.stringify({ projectId: 7 }),
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("forbidden");
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      7,
+      "Reporting",
+      "canAddEdit"
+    );
+    expect(findLlm).not.toHaveBeenCalled();
+    expect(findProject).not.toHaveBeenCalled();
+    expect(findCases).not.toHaveBeenCalled();
   });
 
   it("403s when the user does not have Reporting.canAddEdit (ZenStack create denial)", async () => {

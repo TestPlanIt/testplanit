@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  codeRepositoryGranted,
   externalProjectAllowed,
   normalizeExternalProjectPatterns,
 } from "./connectionGrants";
@@ -57,5 +58,66 @@ describe("normalizeExternalProjectPatterns", () => {
     expect(
       normalizeExternalProjectPatterns([" mobile/* ", "", "MOBILE/*", "b"])
     ).toEqual(["mobile/*", "b"]);
+  });
+});
+
+describe("codeRepositoryGranted", () => {
+  const dbWith = (repository: unknown) => {
+    const findUnique = vi.fn().mockResolvedValue(repository);
+    return { db: { codeRepository: { findUnique } } as never, findUnique };
+  };
+
+  it("lets every project use a connection that is not limited", async () => {
+    const { db, findUnique } = dbWith({
+      isDeleted: false,
+      limitToProjects: false,
+      grants: [],
+    });
+
+    expect(await codeRepositoryGranted(db, 4, 3)).toBe(true);
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 4 },
+      select: {
+        isDeleted: true,
+        limitToProjects: true,
+        grants: { where: { projectId: 3 }, select: { projectId: true } },
+      },
+    });
+  });
+
+  it("lets only the listed projects use a limited connection", async () => {
+    expect(
+      await codeRepositoryGranted(
+        dbWith({ isDeleted: false, limitToProjects: true, grants: [] }).db,
+        4,
+        3
+      )
+    ).toBe(false);
+    expect(
+      await codeRepositoryGranted(
+        dbWith({
+          isDeleted: false,
+          limitToProjects: true,
+          grants: [{ projectId: 3 }],
+        }).db,
+        4,
+        3
+      )
+    ).toBe(true);
+  });
+
+  it("lets no project use a deleted connection, listed or not", async () => {
+    for (const repository of [
+      { isDeleted: true, limitToProjects: false, grants: [] },
+      { isDeleted: true, limitToProjects: true, grants: [{ projectId: 3 }] },
+    ]) {
+      expect(await codeRepositoryGranted(dbWith(repository).db, 4, 3)).toBe(
+        false
+      );
+    }
+  });
+
+  it("lets no project use a connection that does not exist", async () => {
+    expect(await codeRepositoryGranted(dbWith(null).db, 4, 3)).toBe(false);
   });
 });

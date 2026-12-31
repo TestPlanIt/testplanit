@@ -3,6 +3,7 @@ import valkeyConnection from "./valkey";
 import { getAppUrl } from "~/lib/appUrl";
 import { signSignInToken, verifySignInToken } from "~/lib/auth/signInTokens";
 import { BASE_PATH } from "~/lib/basePath";
+import { appPathOf } from "~/lib/redirectPath";
 
 // Generate secure state parameter for OAuth/SAML flows
 export function generateSecureState(): string {
@@ -28,28 +29,26 @@ export function hashData(data: string): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
-// Validate redirect URLs to prevent open redirects
-export function isValidRedirectUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url, process.env.NEXTAUTH_URL);
-
-    // Only allow relative URLs or URLs to the same origin
-    if (url.startsWith("/") && !url.startsWith("//")) {
-      return true;
+function appOrigins(): string[] {
+  const origins: string[] = [];
+  for (const value of [getAppUrl(), process.env.NEXTAUTH_URL]) {
+    if (!value) continue;
+    try {
+      origins.push(new URL(value).origin);
+    } catch {
+      // Not a URL: names no origin.
     }
-
-    const appUrl = new URL(process.env.NEXTAUTH_URL || "");
-    return parsed.origin === appUrl.origin;
-  } catch {
-    return false;
   }
+  return origins;
 }
 
-// Sanitize callback URL
+/**
+ * The path inside the app a callback value names, or "/" when it names
+ * anything else. Never the caller's own string for an absolute URL.
+ */
 export function sanitizeCallbackUrl(url: string | null | undefined): string {
   if (!url) return "/";
-  if (isValidRedirectUrl(url)) return url;
-  return "/";
+  return appPathOf(url, appOrigins()) ?? "/";
 }
 
 /**

@@ -12,7 +12,9 @@ import {
   runStorageScan,
   type StorageScanResult,
 } from "../lib/services/storageScan";
+import { STORAGE_SCAN_UNAVAILABLE } from "../lib/services/storageScanRules";
 import { withTenantContext } from "../lib/tenantContext";
+import { isTenantDeployment } from "../lib/tenantDeployment";
 import valkeyConnection from "../lib/valkey";
 import { BULLMQ_PREFIX } from "../lib/bullPrefix";
 
@@ -37,6 +39,7 @@ export async function processStorageScan(
   );
 
   try {
+    if (isTenantDeployment()) throw new Error(STORAGE_SCAN_UNAVAILABLE);
     const result = await runStorageScan(db, scanId, async (objects) => {
       await job.updateProgress({ objects });
       await db.storageScan.update({

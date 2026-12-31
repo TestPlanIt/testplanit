@@ -1,6 +1,7 @@
 import { Client } from "@elastic/elasticsearch";
 import { env } from "../env.js";
 import { rawDb as defaultDb } from "../lib/rawDb";
+import { sharedClusterReplicaCount } from "../lib/searchReplicaCount";
 import { resolveSearchDb, resolveSearchTenantId } from "./searchTenant";
 
 type DbClientType = typeof defaultDb;
@@ -151,9 +152,13 @@ export const repositoryCaseMapping = {
 };
 
 /**
- * Get Elasticsearch replica settings from database
+ * The replica count of a new index: the operator's on a tenant deployment,
+ * else the saved setting.
  */
 async function getElasticsearchSettings(dbClient?: DbClientType) {
+  const sharedCluster = sharedClusterReplicaCount();
+  if (sharedCluster !== null) return { numberOfReplicas: sharedCluster };
+
   const rawDb = resolveSearchDb(dbClient);
   try {
     const config = await rawDb.appConfig.findUnique({
@@ -188,7 +193,6 @@ export async function createRepositoryCaseIndex(
   const indexName = getRepositoryCaseIndexName(tenantId);
 
   try {
-    // Get settings from database
     const settings = await getElasticsearchSettings(dbClient);
 
     // Check if index exists

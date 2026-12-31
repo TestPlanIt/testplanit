@@ -1,5 +1,4 @@
 import type { Client } from "@elastic/elasticsearch";
-import { ProjectAccessType } from "~/zenstack/models";
 import { parseIdListQuery } from "~/lib/recordKey";
 import {
   CustomFieldFilter,
@@ -349,66 +348,25 @@ export async function buildSearchQueryParts(
     }
   }
 
-  // Add user access control
-  if (user.access !== "ADMIN") {
-    const { db } = await import("~/server/db");
-
-    // Resolve the full set of projects this user can access, mirroring the
-    // ZenStack access rules on the Projects model:
-    //   1. Directly assigned to the project (ProjectAssignment)
-    //   2. Explicit user-level permission (UserProjectPermission, not NO_ACCESS)
-    //   3. Group-based permission (GroupProjectPermission, not NO_ACCESS)
-    //   4. Project has an open default access type (GLOBAL_ROLE / SPECIFIC_ROLE / DEFAULT)
-    // All paths are vetoed if the user has an explicit NO_ACCESS UserProjectPermission.
-    const accessibleProjects = await db.projects.findMany({
-      where: {
-        isDeleted: false,
-        userPermissions: {
-          none: { userId: user.id, accessType: ProjectAccessType.NO_ACCESS },
-        },
-        OR: [
-          { assignedUsers: { some: { userId: user.id } } },
-          {
-            userPermissions: {
-              some: {
-                userId: user.id,
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          {
-            groupPermissions: {
-              some: {
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-                group: { assignedUsers: { some: { userId: user.id } } },
-              },
-            },
-          },
-          ...(user.access !== "NONE"
-            ? [
-                {
-                  defaultAccessType: {
-                    in: [
-                      ProjectAccessType.GLOBAL_ROLE,
-                      ProjectAccessType.SPECIFIC_ROLE,
-                      ProjectAccessType.DEFAULT,
-                    ],
-                  },
-                },
-              ]
-            : []),
-        ],
-      },
-      select: { id: true },
-    });
-
-    const userProjectIds = accessibleProjects.map((p) => p.id);
-
-    if (userProjectIds.length === 0) {
-      filter.push({ terms: { projectId: [-1] } });
-    } else {
-      filter.push({ terms: { projectId: userProjectIds } });
+  // Limit the search to the live projects the user can open; a null scope
+  // opens every project.
+  const { resolveViewerProjectScope } = await import("~/lib/authContext");
+  const projectScope = await resolveViewerProjectScope(user.id);
+  if (projectScope !== null) {
+    let liveProjectIds: number[] = [];
+    if (projectScope.length > 0) {
+      const { db } = await import("~/server/db");
+      const liveProjects = await db.projects.findMany({
+        where: { id: { in: projectScope }, isDeleted: false },
+        select: { id: true },
+      });
+      liveProjectIds = liveProjects.map((p) => p.id);
     }
+    // -1 stands in for an empty list: it is the system project's id, and
+    // nothing indexed belongs to that project.
+    filter.push({
+      terms: { projectId: liveProjectIds.length > 0 ? liveProjectIds : [-1] },
+    });
   }
 
   // Filter deleted items unless admin has explicitly requested them
@@ -432,25 +390,41 @@ export async function buildSearchQueryParts(
 }
 
 /**
+ * A list filter from the request: a non-empty array of plain values. Anything
+ * else, an object the index would read as a lookup included, is no filter.
+ */
+function plainList(value: unknown): value is Array<string | number> {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (item) =>
+        typeof item === "string" ||
+        (typeof item === "number" && Number.isFinite(item))
+    )
+  );
+}
+
+/**
  * Add repository case specific filters
  */
 export function addRepositoryCaseFilters(filter: any[], rcFilters: any) {
-  if (rcFilters.projectIds && rcFilters.projectIds.length > 0) {
+  if (plainList(rcFilters.projectIds)) {
     filter.push({ terms: { projectId: rcFilters.projectIds } });
   }
-  if (rcFilters.repositoryIds && rcFilters.repositoryIds.length > 0) {
+  if (plainList(rcFilters.repositoryIds)) {
     filter.push({ terms: { repositoryId: rcFilters.repositoryIds } });
   }
-  if (rcFilters.folderIds && rcFilters.folderIds.length > 0) {
+  if (plainList(rcFilters.folderIds)) {
     filter.push({ terms: { folderId: rcFilters.folderIds } });
   }
-  if (rcFilters.templateIds && rcFilters.templateIds.length > 0) {
+  if (plainList(rcFilters.templateIds)) {
     filter.push({ terms: { templateId: rcFilters.templateIds } });
   }
-  if (rcFilters.stateIds && rcFilters.stateIds.length > 0) {
+  if (plainList(rcFilters.stateIds)) {
     filter.push({ terms: { stateId: rcFilters.stateIds } });
   }
-  if (rcFilters.creatorIds && rcFilters.creatorIds.length > 0) {
+  if (plainList(rcFilters.creatorIds)) {
     filter.push({ terms: { createdById: rcFilters.creatorIds } });
   }
   if (typeof rcFilters.automated === "boolean") {
@@ -459,10 +433,10 @@ export function addRepositoryCaseFilters(filter: any[], rcFilters: any) {
   if (typeof rcFilters.isArchived === "boolean") {
     filter.push({ term: { isArchived: rcFilters.isArchived } });
   }
-  if (rcFilters.source && rcFilters.source.length > 0) {
+  if (plainList(rcFilters.source)) {
     filter.push({ terms: { source: rcFilters.source } });
   }
-  if (rcFilters.tagIds && rcFilters.tagIds.length > 0) {
+  if (plainList(rcFilters.tagIds)) {
     filter.push({
       nested: {
         path: "tags",
@@ -640,22 +614,22 @@ export function addDateRangeFilter(filter: any[], dateRange: any) {
  * Add test run filters
  */
 export function addTestRunFilters(filter: any[], trFilters: any) {
-  if (trFilters.projectIds && trFilters.projectIds.length > 0) {
+  if (plainList(trFilters.projectIds)) {
     filter.push({ terms: { projectId: trFilters.projectIds } });
   }
-  if (trFilters.stateIds && trFilters.stateIds.length > 0) {
+  if (plainList(trFilters.stateIds)) {
     filter.push({ terms: { stateId: trFilters.stateIds } });
   }
-  if (trFilters.configurationIds && trFilters.configurationIds.length > 0) {
+  if (plainList(trFilters.configurationIds)) {
     filter.push({ terms: { configId: trFilters.configurationIds } });
   }
-  if (trFilters.milestoneIds && trFilters.milestoneIds.length > 0) {
+  if (plainList(trFilters.milestoneIds)) {
     filter.push({ terms: { milestoneId: trFilters.milestoneIds } });
   }
-  if (trFilters.creatorIds && trFilters.creatorIds.length > 0) {
+  if (plainList(trFilters.creatorIds)) {
     filter.push({ terms: { createdById: trFilters.creatorIds } });
   }
-  if (trFilters.tagIds && trFilters.tagIds.length > 0) {
+  if (plainList(trFilters.tagIds)) {
     filter.push({
       nested: {
         path: "tags",
@@ -687,28 +661,28 @@ export function addTestRunFilters(filter: any[], trFilters: any) {
  * Add session filters
  */
 export function addSessionFilters(filter: any[], sFilters: any) {
-  if (sFilters.projectIds && sFilters.projectIds.length > 0) {
+  if (plainList(sFilters.projectIds)) {
     filter.push({ terms: { projectId: sFilters.projectIds } });
   }
-  if (sFilters.templateIds && sFilters.templateIds.length > 0) {
+  if (plainList(sFilters.templateIds)) {
     filter.push({ terms: { templateId: sFilters.templateIds } });
   }
-  if (sFilters.stateIds && sFilters.stateIds.length > 0) {
+  if (plainList(sFilters.stateIds)) {
     filter.push({ terms: { stateId: sFilters.stateIds } });
   }
-  if (sFilters.assignedToIds && sFilters.assignedToIds.length > 0) {
+  if (plainList(sFilters.assignedToIds)) {
     filter.push({ terms: { assignedToId: sFilters.assignedToIds } });
   }
-  if (sFilters.configurationIds && sFilters.configurationIds.length > 0) {
+  if (plainList(sFilters.configurationIds)) {
     filter.push({ terms: { configId: sFilters.configurationIds } });
   }
-  if (sFilters.milestoneIds && sFilters.milestoneIds.length > 0) {
+  if (plainList(sFilters.milestoneIds)) {
     filter.push({ terms: { milestoneId: sFilters.milestoneIds } });
   }
-  if (sFilters.creatorIds && sFilters.creatorIds.length > 0) {
+  if (plainList(sFilters.creatorIds)) {
     filter.push({ terms: { createdById: sFilters.creatorIds } });
   }
-  if (sFilters.tagIds && sFilters.tagIds.length > 0) {
+  if (plainList(sFilters.tagIds)) {
     filter.push({
       nested: {
         path: "tags",
@@ -740,10 +714,10 @@ export function addSessionFilters(filter: any[], sFilters: any) {
  * Add shared step filters
  */
 export function addSharedStepFilters(filter: any[], ssFilters: any) {
-  if (ssFilters.projectIds && ssFilters.projectIds.length > 0) {
+  if (plainList(ssFilters.projectIds)) {
     filter.push({ terms: { projectId: ssFilters.projectIds } });
   }
-  if (ssFilters.creatorIds) {
+  if (plainList(ssFilters.creatorIds)) {
     filter.push({ terms: { createdById: ssFilters.creatorIds } });
   }
   if (ssFilters.dateRange) {
@@ -755,7 +729,7 @@ export function addSharedStepFilters(filter: any[], ssFilters: any) {
  * Add project filters
  */
 export function addProjectFilters(filter: any[], pFilters: any) {
-  if (pFilters.creatorIds && pFilters.creatorIds.length > 0) {
+  if (plainList(pFilters.creatorIds)) {
     filter.push({ terms: { createdById: pFilters.creatorIds } });
   }
   if (typeof pFilters.isDeleted === "boolean") {
@@ -770,16 +744,16 @@ export function addProjectFilters(filter: any[], pFilters: any) {
  * Add issue filters
  */
 export function addIssueFilters(filter: any[], iFilters: any) {
-  if (iFilters.projectIds && iFilters.projectIds.length > 0) {
+  if (plainList(iFilters.projectIds)) {
     filter.push({ terms: { projectId: iFilters.projectIds } });
   }
-  if (iFilters.issueIds && iFilters.issueIds.length > 0) {
+  if (plainList(iFilters.issueIds)) {
     filter.push({ terms: { id: iFilters.issueIds } });
   }
-  if (iFilters.externalIds && iFilters.externalIds.length > 0) {
+  if (plainList(iFilters.externalIds)) {
     filter.push({ terms: { externalId: iFilters.externalIds } });
   }
-  if (iFilters.creatorIds) {
+  if (plainList(iFilters.creatorIds)) {
     filter.push({ terms: { createdById: iFilters.creatorIds } });
   }
   if (iFilters.dateRange) {
@@ -791,19 +765,19 @@ export function addIssueFilters(filter: any[], iFilters: any) {
  * Add milestone filters
  */
 export function addMilestoneFilters(filter: any[], mFilters: any) {
-  if (mFilters.projectIds && mFilters.projectIds.length > 0) {
+  if (plainList(mFilters.projectIds)) {
     filter.push({ terms: { projectId: mFilters.projectIds } });
   }
-  if (mFilters.milestoneTypeIds && mFilters.milestoneTypeIds.length > 0) {
+  if (plainList(mFilters.milestoneTypeIds)) {
     filter.push({ terms: { milestoneTypeId: mFilters.milestoneTypeIds } });
   }
-  if (mFilters.parentIds && mFilters.parentIds.length > 0) {
+  if (plainList(mFilters.parentIds)) {
     filter.push({ terms: { parentId: mFilters.parentIds } });
   }
   if (typeof mFilters.isCompleted === "boolean") {
     filter.push({ term: { isCompleted: mFilters.isCompleted } });
   }
-  if (mFilters.creatorIds && mFilters.creatorIds.length > 0) {
+  if (plainList(mFilters.creatorIds)) {
     filter.push({ terms: { createdById: mFilters.creatorIds } });
   }
   if (mFilters.dateRange) {

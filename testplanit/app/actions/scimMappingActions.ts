@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 import { runWithAuditContext } from "~/lib/auditContext";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { getScimAccessRecomputeQueue } from "~/lib/queues";
 import { baseDb } from "~/lib/db";
 import { ACCESS_RANK, resolveEffectiveAccess } from "~/lib/scim/access/resolve";
@@ -193,6 +194,7 @@ export async function saveMappingChange(
         const jobData: ScimAccessRecomputeJobData = {
           adminUserId: session.user.id,
           groupId: validatedGroupId,
+          tenantId: getCurrentTenantId(),
         };
         await queue.add("scim-access-recompute", jobData);
       }
@@ -219,6 +221,7 @@ export async function enqueueFallbackDefaultRecompute(): Promise<{
     if (queue) {
       const jobData: ScimAccessRecomputeJobData = {
         adminUserId: session.user.id,
+        tenantId: getCurrentTenantId(),
       };
       await queue.add("scim-access-recompute", jobData);
     }

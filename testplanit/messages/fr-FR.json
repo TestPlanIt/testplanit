@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "Problèmes de connexion ?",
       "contactAdmin": "Contactez l'administrateur système",
+      "confirmEmailChange": "Connectez-vous avec votre adresse e-mail actuelle pour confirmer la nouvelle.",
       "ldap": {
         "description": "Connectez-vous avec votre nom d'utilisateur et votre mot de passe {name}.",
         "unavailable": "L'annuaire est actuellement inaccessible. Veuillez contacter votre administrateur.",
@@ -1279,6 +1280,7 @@
       "error": "Échec de la vérification de l'adresse e-mail",
       "expired": "Le lien de vérification a expiré.",
       "invalid": "Lien de vérification invalide",
+      "otherAccount": "Ce lien appartient à un autre compte. Déconnectez-vous, puis connectez-vous au compte qui a demandé la modification.",
       "toast": {
         "verifySuccess": {
           "description": "Vous pouvez maintenant vous connecter à votre compte."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "Révoqué",
-          "expired": "Expiré"
+          "expired": "Expiré",
+          "unavailable": "Indisponible"
         },
         "notifications": {
           "disabled": "Désactivé"
@@ -10419,6 +10422,14 @@
       "textBody": "Connectez-vous à TestPlanIt\n\nCliquez sur le lien ci-dessous pour vous connecter :\n{url}\n\nVous ouvrez ceci sur un autre appareil ? Saisissez ce code sur l'écran de connexion où vous avez demandé le lien : {code}\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer en toute sécurité.",
       "newAddressNotice": "Quelqu'un a demandé à se connecter à TestPlanIt avec cette adresse e-mail. Si ce n'était pas vous, ignorez cet e-mail : aucun compte n'a été créé.",
       "newAddressTextBody": "Se connecter à TestPlanIt\n\nCliquez sur le lien ci-dessous pour vous connecter :\n{url}\n\nVous ouvrez ceci sur un appareil différent ? Entrez ce code sur l'écran de connexion où vous avez demandé le lien : {code}\n\nQuelqu'un a demandé à se connecter à TestPlanIt avec cette adresse e-mail. Si ce n'était pas vous, ignorez cet e-mail : aucun compte n'a été créé."
+    },
+    "emailChange": {
+      "subject": "Confirmez votre nouvelle adresse e-mail TestPlanIt",
+      "heading": "Confirmez votre nouvelle adresse e-mail",
+      "intro": "Un compte TestPlanIt a demandé de modifier son adresse e-mail pour celle-ci. Connectez-vous à ce compte, puis cliquez sur le bouton ci-dessous pour confirmer la modification :",
+      "confirmButton": "Confirmer l'adresse e-mail",
+      "expiryNotice": "Ce lien expire dans {hours} heures.",
+      "textBody": "Confirmez votre nouvelle adresse e-mail\n\nUn compte TestPlanIt a demandé de modifier son adresse e-mail pour celle-ci. Connectez-vous à ce compte, puis ouvrez le lien ci-dessous pour confirmer la modification :\n{url}\n\nCe lien expire dans {hours} heures.\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer sans risque."
     }
   },
   "comments": {

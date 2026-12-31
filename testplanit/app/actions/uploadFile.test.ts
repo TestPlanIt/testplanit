@@ -46,7 +46,9 @@ describe("uploadFile validation", () => {
     delete process.env.UPLOAD_MAX_MB;
     mockSend.mockReset();
     mockSend.mockResolvedValue({});
-    mockGetServerAuthSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
   });
 
   afterEach(() => {
@@ -127,6 +129,31 @@ describe("uploadFile validation", () => {
 
       expect(result).toEqual({ error: "Storage bucket not configured" });
     });
+  });
+
+  describe("an account without an access level", () => {
+    beforeEach(() => {
+      mockGetServerAuthSession.mockResolvedValue({
+        user: { id: "none1", access: "NONE" },
+      });
+    });
+
+    it.each(["attachment", "docimage", "project-icon", "avatar"] as const)(
+      "stores no %s",
+      async (uploadType) => {
+        const uploadFile = await getUploadFile();
+        const formData = new FormData();
+        formData.append(
+          "file",
+          new File(["x"], "x.png", { type: "image/png" })
+        );
+
+        const result = await uploadFile(formData, uploadType);
+
+        expect(result).toEqual({ error: "Forbidden" });
+        expect(mockSend).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe("file size validation", () => {

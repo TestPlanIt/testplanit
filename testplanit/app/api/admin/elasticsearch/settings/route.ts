@@ -5,7 +5,10 @@ import {
   enrichFromApiAuth,
   withAuditContext,
 } from "~/lib/auditContextWrappers";
+import { instanceSearchIndexNames } from "~/lib/searchIndexNames";
+import { sharedClusterReplicaCount } from "~/lib/searchReplicaCount";
 import { auditSystemConfigChange } from "~/lib/services/auditLog";
+import { isTenantDeployment } from "~/lib/tenantDeployment";
 import { getServerAuthSession } from "~/server/auth";
 import { getElasticsearchClient } from "~/services/elasticsearchService";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -66,11 +69,19 @@ async function checkAdminAuth(
   return { userId };
 }
 
+const SHARED_CLUSTER_REFUSAL =
+  "Search replica settings cannot be changed on an instance that shares its search cluster";
+
 // GET: Retrieve current replica settings
 const handleGET = withAuditContext(async (request: NextRequest) => {
   try {
     const auth = await checkAdminAuth(request);
     if (auth.error) return auth.error;
+
+    const sharedCluster = sharedClusterReplicaCount();
+    if (sharedCluster !== null) {
+      return NextResponse.json({ numberOfReplicas: sharedCluster });
+    }
 
     // Get settings from database
     const config = await baseDb.appConfig.findUnique({
@@ -96,6 +107,13 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
   try {
     const auth = await checkAdminAuth(request);
     if (auth.error) return auth.error;
+
+    if (isTenantDeployment()) {
+      return NextResponse.json(
+        { error: SHARED_CLUSTER_REFUSAL },
+        { status: 403 }
+      );
+    }
 
     const { numberOfReplicas } = await request.json();
 
@@ -152,6 +170,13 @@ const handlePUT = withAuditContext(async (request: NextRequest) => {
     const auth = await checkAdminAuth(request);
     if (auth.error) return auth.error;
 
+    if (isTenantDeployment()) {
+      return NextResponse.json(
+        { error: SHARED_CLUSTER_REFUSAL },
+        { status: 403 }
+      );
+    }
+
     const { numberOfReplicas } = await request.json();
 
     // Validate input
@@ -175,9 +200,10 @@ const handlePUT = withAuditContext(async (request: NextRequest) => {
     }
 
     try {
-      // Update all TestPlanIt indices
+      // The instance's own indices, by name: the cluster can hold others.
       await esClient.indices.putSettings({
-        index: "testplanit-*",
+        index: instanceSearchIndexNames(),
+        ignore_unavailable: true,
         settings: {
           index: {
             number_of_replicas: numberOfReplicas,

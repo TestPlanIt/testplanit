@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "Gặp sự cố khi đăng nhập?",
       "contactAdmin": "Liên hệ với Quản trị viên hệ thống",
+      "confirmEmailChange": "Đăng nhập bằng địa chỉ email hiện tại của bạn để xác nhận cái mới.",
       "ldap": {
         "description": "Đăng nhập bằng tên người dùng và mật khẩu {name} của bạn.",
         "unavailable": "Thư mục không thể truy cập được ngay bây giờ. Vui lòng liên hệ với quản trị viên của bạn.",
@@ -1279,6 +1280,7 @@
       "error": "Xác minh email không thành công",
       "expired": "Liên kết xác minh đã hết hạn",
       "invalid": "Liên kết xác minh không hợp lệ",
+      "otherAccount": "Liên kết này thuộc về một tài khoản khác. Đăng xuất, sau đó đăng nhập vào tài khoản đã yêu cầu thay đổi.",
       "toast": {
         "verifySuccess": {
           "description": "Bạn có thể đăng nhập vào tài khoản của mình ngay bây giờ."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "Đã bị thu hồi",
-          "expired": "Hết hạn"
+          "expired": "Hết hạn",
+          "unavailable": "Không khả dụng"
         },
         "notifications": {
           "disabled": "Tắt"
@@ -10419,6 +10422,14 @@
       "textBody": "Đăng nhập vào TestPlanIt\n\nNhấp vào liên kết dưới đây để đăng nhập:\n{url}\n\nĐang mở trên một thiết bị khác? Hãy nhập mã này trên màn hình đăng nhập nơi bạn đã yêu cầu liên kết: {code}\n\nNếu bạn không yêu cầu email này, bạn có thể yên tâm bỏ qua nó.",
       "newAddressNotice": "Ai đó yêu cầu đăng nhập vào TestPlanIt bằng địa chỉ email này. Nếu không phải là bạn, hãy bỏ qua email này: không có tài khoản nào được tạo.",
       "newAddressTextBody": "Đăng nhập vào TestPlanIt\n\nNhấp vào liên kết bên dưới để đăng nhập:\n{url}\n\nMở trên thiết bị khác? Nhập mã này trên màn hình đăng nhập nơi bạn yêu cầu liên kết: {code}\n\nAi đó yêu cầu đăng nhập vào TestPlanIt bằng địa chỉ email này. Nếu không phải là bạn, hãy bỏ qua email này: không có tài khoản nào được tạo."
+    },
+    "emailChange": {
+      "subject": "Xác nhận địa chỉ email TestPlanIt mới của bạn",
+      "heading": "Xác nhận địa chỉ email mới của bạn",
+      "intro": "Một tài khoản TestPlanIt đã yêu cầu thay đổi địa chỉ email của nó thành cái này. Đăng nhập vào tài khoản đó, sau đó nhấp vào nút bên dưới để xác nhận thay đổi:",
+      "confirmButton": "Xác nhận địa chỉ email",
+      "expiryNotice": "Liên kết này hết hạn trong {hours} giờ.",
+      "textBody": "Xác nhận địa chỉ email mới của bạn\n\nMột tài khoản TestPlanIt đã yêu cầu thay đổi địa chỉ email của nó thành cái này. Đăng nhập vào tài khoản đó, sau đó mở liên kết bên dưới để xác nhận thay đổi:\n{url}\n\nLinh kết này hết hạn trong {hours} giờ.\n\nNếu bạn không yêu cầu email này, bạn có thể bỏ qua nó một cách an toàn."
     }
   },
   "comments": {

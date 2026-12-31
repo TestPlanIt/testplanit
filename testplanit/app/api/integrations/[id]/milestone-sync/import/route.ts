@@ -1,3 +1,4 @@
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
 import { getSyncQueue } from "@/lib/queues";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -99,6 +100,7 @@ const handlePOST = withAuditContext(
         projectId: String(auth.projectId),
         action: "sync",
         data: { externalIds, kinds },
+        tenantId: getCurrentTenantId(),
       };
 
       await enqueueWithAuditContext(syncQueue, "import-milestones", jobData, {

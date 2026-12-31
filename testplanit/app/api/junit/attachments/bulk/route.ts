@@ -11,6 +11,7 @@
 
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
+import { uniqueKeyPart } from "~/lib/storageUploads";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { authenticateRequest } from "~/lib/api-token-auth";
@@ -182,9 +183,8 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
       try {
         // Generate unique object key
-        const timestamp = Date.now();
         const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const objectKey = `uploads/attachments/junit_${junitTestResultId}_${timestamp}_${sanitizedName}`;
+        const objectKey = `uploads/attachments/junit_${junitTestResultId}_${uniqueKeyPart()}_${sanitizedName}`;
 
         // Convert File to Buffer
         const buffer = Buffer.from(await file.arrayBuffer());

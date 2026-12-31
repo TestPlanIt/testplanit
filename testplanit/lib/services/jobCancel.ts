@@ -3,6 +3,7 @@ import {
   JOB_SCAN_REPO_ISSUES,
   REPO_CACHE_QUEUE_NAME,
 } from "~/lib/queueNames";
+import { withBullPrefix } from "~/lib/bullPrefix";
 import { impactCancelKey, issueScanCancelKey } from "./impact/jobKeys";
 
 /** How long a cancel request stays set if nothing consumes it. */
@@ -25,7 +26,7 @@ export interface CancelFlagStore {
  * so an admin can cancel any job whose processor checks it.
  */
 export function jobCancelKey(queueName: string, jobId: string): string {
-  return `job:cancel:${queueName}:${jobId}`;
+  return withBullPrefix(`job:cancel:${queueName}:${jobId}`);
 }
 
 /**
