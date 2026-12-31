@@ -289,7 +289,7 @@
     "eslint-config-next": "^16.5.3",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "glob": "^15.0.8",
+    "glob": "^15.0.20",
     "lucide-react": "^1.94.0",
     "pdf-parse": "^2.4.5",
     "pm2": "^7.1.4",
