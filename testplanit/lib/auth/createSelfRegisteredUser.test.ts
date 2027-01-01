@@ -102,7 +102,7 @@ describe("createSelfRegisteredUser", () => {
     });
   });
 
-  it("falls back to USER access without settings and to the 'user' role", async () => {
+  it("falls back to no access level without settings and to the 'user' role", async () => {
     const db = makeDb({ defaultAccess: null, defaultRole: null });
 
     await createSelfRegisteredUser(db, {
@@ -111,7 +111,7 @@ describe("createSelfRegisteredUser", () => {
     });
 
     expect(db.user.create.mock.calls[0][0].data).toMatchObject({
-      access: "USER",
+      access: "NONE",
       roleId: 2,
     });
   });

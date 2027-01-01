@@ -38,18 +38,22 @@
 // flagged sensitive is a fifth place a value sits. It is masked for the same
 // viewers (Read Sensitive on Test Case Restricted Fields in the case's
 // project), and so is the `defaultValue` a snapshot or a version keeps for a
-// sensitive entry of its `parametersJson`. A mask sent back as a default value
-// is left out of the write, which keeps the stored one.
+// sensitive entry of its `parametersJson`, and the one a version of a test
+// case keeps in its `parameters`. A mask sent back as a default value is left
+// out of the write, which keeps the stored one.
 //
-// Filters: a query that filters, sorts or groups on one of the four columns
-// tells its caller something about the values even when the rows come back
-// masked (does a value start with "a"?). Such a query is refused unless the
-// viewer may read sensitive values in every project it can reach.
+// Filters: a query that filters, sorts or groups on one of the four columns,
+// on a default value or on a parameter list that keeps default values tells
+// its caller something about the values even when the rows come back masked
+// (does a value start with "a"?). Such a query is refused unless the viewer
+// may read sensitive values in every project it can reach.
 import { definePlugin } from "@zenstackhq/orm";
 
 import { noteModelApiWriteRejection } from "~/lib/modelApiWriteGate";
 import {
   REDACTION_SENTINEL,
+  SENSITIVE_FLAG_CODE,
+  SENSITIVE_FLAG_MESSAGE,
   SENSITIVE_VALUE_FILTER_CODE,
   SENSITIVE_VALUE_FILTER_MESSAGE,
   hasMaskedValue,
@@ -59,6 +63,7 @@ import {
   sensitiveColumnsByDataSet,
   sensitiveNames,
   sensitiveNamesByRunCase,
+  sensitiveParametersByCase,
 } from "~/lib/services/sensitiveColumns";
 import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { schema } from "~/zenstack/schema";
@@ -98,14 +103,34 @@ export const SENSITIVE_VALUE_TARGETS: Record<string, Target> = {
 const PARAMETER_MODEL = "TestCaseParameter";
 const PARAMETER_COLUMN = "defaultValue";
 
-/** Every column that holds values: the four targets and the default value. */
+/** A version of a test case keeps the parameters it had, defaults included. */
+const CASE_VERSION_MODEL = "RepositoryCaseVersions";
+const CASE_VERSION_COLUMN = "parameters";
+
+/** Every column that holds values or default values, by model. */
 const VALUE_COLUMNS: Record<
   string,
-  { column: string; area: SensitiveValuesArea }
+  { columns: readonly string[]; area: SensitiveValuesArea }
 > = {
-  ...SENSITIVE_VALUE_TARGETS,
+  DataSetRow: { columns: ["valuesJson"], area: "TestCaseRestrictedFields" },
+  DataSetVersion: {
+    columns: ["rowsJson", "parametersJson"],
+    area: "TestCaseRestrictedFields",
+  },
+  TestRunCaseIteration: {
+    columns: ["valuesJson"],
+    area: "TestRunResultRestrictedFields",
+  },
+  TestRunCaseDataSetSnapshot: {
+    columns: ["rowsJson", "parametersJson"],
+    area: "TestRunResultRestrictedFields",
+  },
   [PARAMETER_MODEL]: {
-    column: PARAMETER_COLUMN,
+    columns: [PARAMETER_COLUMN],
+    area: "TestCaseRestrictedFields",
+  },
+  [CASE_VERSION_MODEL]: {
+    columns: [CASE_VERSION_COLUMN],
     area: "TestCaseRestrictedFields",
   },
 };
@@ -169,7 +194,8 @@ function collectTargets(model: string, value: unknown, found: Found[]): void {
   if (!fields) return;
   if (
     SENSITIVE_VALUE_TARGETS[model] ||
-    (model === PARAMETER_MODEL && value[PARAMETER_COLUMN] != null)
+    (model === PARAMETER_MODEL && value[PARAMETER_COLUMN] != null) ||
+    (model === CASE_VERSION_MODEL && value[CASE_VERSION_COLUMN] != null)
   ) {
     found.push({ model, row: value });
   }
@@ -203,7 +229,7 @@ function selectIds(
     if (
       clause === "select" &&
       target &&
-      selection[target.column] &&
+      target.columns.some((column) => selection[column]) &&
       !selection.id
     ) {
       next = { ...next, id: true };
@@ -247,10 +273,15 @@ function maskRows(rows: unknown, names: Set<string> | null): unknown {
   if (!Array.isArray(rows)) return rows;
   return rows.map((row) => {
     if (!isRow(row)) return row;
-    // A version row is { label, valuesJson }; older rows are the values map.
-    return "valuesJson" in row
-      ? { ...row, valuesJson: maskValues(row.valuesJson, names) }
-      : maskValues(row, names);
+    // A version row is { label, valuesJson }, or { rowIndex, label, values }
+    // where an import wrote it; older rows are the values map.
+    if ("valuesJson" in row) {
+      return { ...row, valuesJson: maskValues(row.valuesJson, names) };
+    }
+    if (isRow(row.values)) {
+      return { ...row, values: maskValues(row.values, names) };
+    }
+    return maskValues(row, names);
   });
 }
 
@@ -261,7 +292,10 @@ type Viewer = {
   accessibleProjectIds?: number[];
 };
 
-/** The reads the lookups below make, on a client without plugins or policy. */
+/**
+ * The reads the lookups below make: on a client without plugins or policy,
+ * or, where a lookup runs the viewer's own `where`, on the viewer's client.
+ */
 interface PlainClient {
   dataSet: { findMany(args: unknown): Promise<Row[]> };
   dataSetRow: { findMany(args: unknown): Promise<Row[]> };
@@ -272,6 +306,7 @@ interface PlainClient {
   testRunCases: { findMany(args: unknown): Promise<Row[]> };
   caseSharedDataSetAssignment: { findMany(args: unknown): Promise<Row[]> };
   repositoryCases: { findMany(args: unknown): Promise<Row[]> };
+  repositoryCaseVersions: { findMany(args: unknown): Promise<Row[]> };
 }
 
 const ids = (values: Iterable<unknown>): number[] => [
@@ -418,7 +453,8 @@ async function projectsOfWrite(
     update?: unknown;
     where?: unknown;
   },
-  plain: PlainClient
+  plain: PlainClient,
+  asViewer: PlainClient
 ): Promise<Array<number | undefined>> {
   const column = PROJECT_LINK[model];
   const relation = column === "dataSetId" ? "dataSet" : "testRunCase";
@@ -434,7 +470,7 @@ async function projectsOfWrite(
     if (typeof link === "number") links.add(link);
   }
   if (isRow(write.where)) {
-    const rows = await plain[PLAIN_ACCESSOR[model]].findMany({
+    const rows = await asViewer[PLAIN_ACCESSOR[model]].findMany({
       where: write.where,
       select: { [column]: true },
     });
@@ -669,6 +705,53 @@ async function maskParameterDefaults(
   }
 }
 
+/**
+ * Masks the defaults a test case version keeps for parameters that the
+ * version or its test case flags; all of them when the case is not found.
+ */
+async function maskVersionDefaults(
+  rows: Row[],
+  plain: PlainClient,
+  mayRead: (
+    area: SensitiveValuesArea,
+    projectId: number | undefined
+  ) => Promise<boolean>
+): Promise<void> {
+  if (rows.length === 0) return;
+  const complete = (row: Row) =>
+    typeof row.projectId === "number" &&
+    typeof row.repositoryCaseId === "number";
+  const incomplete = ids(
+    rows.filter((row) => !complete(row)).map((row) => row.id)
+  );
+  const stored = new Map<number, Row>();
+  if (incomplete.length > 0) {
+    for (const row of await plain.repositoryCaseVersions.findMany({
+      where: { id: { in: incomplete } },
+      select: { id: true, projectId: true, repositoryCaseId: true },
+    })) {
+      stored.set(row.id as number, row);
+    }
+  }
+  const known = (row: Row) =>
+    complete(row) ? row : stored.get(row.id as number);
+  const flaggedNow = await sensitiveParametersByCase(
+    plain,
+    ids(rows.map((row) => known(row)?.repositoryCaseId))
+  );
+  for (const row of rows) {
+    const facts = known(row);
+    const projectId = facts?.projectId as number | undefined;
+    if (await mayRead("TestCaseRestrictedFields", projectId)) continue;
+    row[CASE_VERSION_COLUMN] = maskParameterEntries(
+      row[CASE_VERSION_COLUMN],
+      facts
+        ? new Set(flaggedNow.get(facts.repositoryCaseId as number) ?? [])
+        : null
+    );
+  }
+}
+
 /** `parametersJson` with the default value of its sensitive entries masked. */
 function maskParameterEntries(
   parametersJson: unknown,
@@ -705,11 +788,13 @@ function writesMask(target: Target, data: unknown): boolean {
     if (target.shape === "values") return hasMaskedValue(value);
     return (
       Array.isArray(value) &&
-      value.some((row) =>
-        isRow(row) && "valuesJson" in row
-          ? hasMaskedValue(row.valuesJson)
-          : hasMaskedValue(row)
-      )
+      value.some((row) => {
+        if (isRow(row) && "valuesJson" in row) {
+          return hasMaskedValue(row.valuesJson);
+        }
+        if (isRow(row) && isRow(row.values)) return hasMaskedValue(row.values);
+        return hasMaskedValue(row);
+      })
     );
   });
 }
@@ -745,7 +830,7 @@ function whereReferences(
   for (const [key, child] of Object.entries(where)) {
     if (key === "AND" || key === "OR" || key === "NOT") {
       whereReferences(model, child, refs, topLevel);
-    } else if (target && key === target.column) {
+    } else if (target?.columns.includes(key)) {
       refs.push({ model, topLevel });
     } else if (fields[key]?.relation && isRow(child)) {
       const wrapped = RELATION_FILTERS.filter((name) => name in child);
@@ -773,14 +858,14 @@ function orderReferences(
   if (!fields) return;
   const target = VALUE_COLUMNS[model];
   for (const [key, child] of Object.entries(orderBy)) {
-    if (target && key === target.column) refs.push({ model, topLevel });
+    if (target?.columns.includes(key)) refs.push({ model, topLevel });
     else if (fields[key]?.relation) {
       orderReferences(fields[key].type, child, refs, false);
     }
   }
 }
 
-/** Every filter, sort or grouping on one of the four columns in a query, at any depth. */
+/** Every filter, sort or grouping on a value column in a query, at any depth. */
 function valueReferences(
   model: string,
   args: unknown,
@@ -792,14 +877,19 @@ function valueReferences(
   if (!fields) return refs;
   whereReferences(model, args.where, refs, topLevel);
   whereReferences(model, args.having, refs, topLevel);
+  // A cursor picks its row by itself, whatever the `where` narrows to, so a
+  // condition in it reaches every project the viewer can open.
+  whereReferences(model, args.cursor, refs, false);
   orderReferences(model, args.orderBy, refs, topLevel);
   const target = VALUE_COLUMNS[model];
   if (target) {
     const named = (list: unknown) =>
-      list === target.column ||
-      (Array.isArray(list) && list.includes(target.column));
+      target.columns.some(
+        (column) =>
+          list === column || (Array.isArray(list) && list.includes(column))
+      );
     const picked = (selector: unknown) =>
-      isRow(selector) && Boolean(selector[target.column]);
+      isRow(selector) && target.columns.some((column) => selector[column]);
     if (
       named(args.by) ||
       named(args.distinct) ||
@@ -827,16 +917,38 @@ function valueReferences(
   return refs;
 }
 
-/** `where` without its conditions on the model's value column. */
+/** True when `where` has a condition on a value column of the model at its own level. */
+function namesValueColumn(model: string, where: unknown): boolean {
+  if (Array.isArray(where)) {
+    return where.some((entry) => namesValueColumn(model, entry));
+  }
+  if (!isRow(where)) return false;
+  const columns = VALUE_COLUMNS[model]?.columns ?? [];
+  return Object.entries(where).some(
+    ([key, child]) =>
+      columns.includes(key) ||
+      ((key === "AND" || key === "OR" || key === "NOT") &&
+        namesValueColumn(model, child))
+  );
+}
+
+/**
+ * `where` without its conditions on the model's value columns. It matches at
+ * least the rows `where` does: an OR or NOT that holds such a condition goes
+ * as a whole, since what is left of it would match fewer rows.
+ */
 function withoutValueConditions(model: string, where: unknown): unknown {
   if (Array.isArray(where)) {
     return where.map((entry) => withoutValueConditions(model, entry));
   }
   if (!isRow(where)) return where;
-  const column = VALUE_COLUMNS[model]?.column;
+  const columns = VALUE_COLUMNS[model]?.columns ?? [];
   const out: Row = {};
   for (const [key, child] of Object.entries(where)) {
-    if (key === column) continue;
+    if (columns.includes(key)) continue;
+    if ((key === "OR" || key === "NOT") && namesValueColumn(model, child)) {
+      continue;
+    }
     out[key] =
       key === "AND" || key === "OR" || key === "NOT"
         ? withoutValueConditions(model, child)
@@ -856,7 +968,8 @@ async function projectsReached(
   args: unknown,
   refs: ValueReference[],
   viewer: Viewer,
-  plain: PlainClient
+  plain: PlainClient,
+  asViewer: PlainClient
 ): Promise<Array<number | undefined>> {
   const open = Array.isArray(viewer.accessibleProjectIds)
     ? viewer.accessibleProjectIds
@@ -865,7 +978,7 @@ async function projectsReached(
     return open ?? [undefined];
   }
   const column = PROJECT_LINK[model];
-  const rows = await plain[PLAIN_ACCESSOR[model]].findMany({
+  const rows = await asViewer[PLAIN_ACCESSOR[model]].findMany({
     where: withoutValueConditions(model, isRow(args) ? args.where : undefined),
     select: { [column]: true },
     distinct: [column],
@@ -886,8 +999,49 @@ async function projectsReached(
       );
 }
 
+/** Thrown when a write would take a sensitive parameter's values out of the mask. */
+export class SensitiveFlagError extends Error {
+  readonly code = SENSITIVE_FLAG_CODE;
+  constructor() {
+    super(SENSITIVE_FLAG_MESSAGE);
+    this.name = "SensitiveFlagError";
+  }
+}
+
+/** The client a row hook is given: the write's own connection. */
+type HookClient = {
+  $auth?: Viewer;
+  $unuseAll(): PlainClient;
+};
+
+/**
+ * Refuses unless the viewer may read sensitive values of test cases in the
+ * project of every one of these cases.
+ */
+async function assertMayUnmask(
+  viewer: Viewer,
+  client: HookClient,
+  caseIds: unknown[]
+): Promise<void> {
+  const plain = client.$unuseAll();
+  const cases = await plain.repositoryCases.findMany({
+    where: { id: { in: [...new Set(caseIds)] } },
+    select: { projectId: true },
+  });
+  const mayRead = sensitiveAccess(viewer, plain);
+  for (const projectId of new Set(cases.map((row) => row.projectId))) {
+    if (!(await mayRead("TestCaseRestrictedFields", projectId as number))) {
+      const error = new SensitiveFlagError();
+      noteModelApiWriteRejection({ code: error.code, message: error.message });
+      throw error;
+    }
+  }
+}
+
+const PLUGIN_ID = "testplanit-sensitive-values";
+
 export const sensitiveValuesPlugin = definePlugin(schema, {
-  id: "testplanit-sensitive-values",
+  id: PLUGIN_ID,
 
   onQuery: async ({ model, operation, args, proceed, client }) => {
     const viewer = (client as unknown as { $auth?: Viewer }).$auth;
@@ -897,13 +1051,24 @@ export const sensitiveValuesPlugin = definePlugin(schema, {
 
     // The plugin client has no model accessors; a derived client shares the
     // connection and, without plugins, neither re-enters this hook nor
-    // subjects the lookups to the reader's policy.
+    // subjects the lookups to the reader's policy. A lookup that runs the
+    // viewer's own `where` is made as the viewer, on the viewer's client
+    // without this plugin: an answer that depended on rows the viewer cannot
+    // read would tell what those rows hold.
     const plain = client.$unuseAll() as unknown as PlainClient;
+    const asViewer = client.$unuse(PLUGIN_ID) as unknown as PlainClient;
     const mayRead = sensitiveAccess(viewer, plain);
 
     const refs = valueReferences(model, args);
     if (refs.length > 0) {
-      const projects = await projectsReached(model, args, refs, viewer, plain);
+      const projects = await projectsReached(
+        model,
+        args,
+        refs,
+        viewer,
+        plain,
+        asViewer
+      );
       const areas = new Set(refs.map((ref) => VALUE_COLUMNS[ref.model].area));
       for (const area of areas) {
         for (const projectId of projects) {
@@ -946,7 +1111,7 @@ export const sensitiveValuesPlugin = definePlugin(schema, {
         // Only a viewer who would have been shown the mask can be sending it
         // back; one who reads the real values everywhere the write reaches
         // may store whatever they typed.
-        const projects = await projectsOfWrite(model, write, plain);
+        const projects = await projectsOfWrite(model, write, plain, asViewer);
         const allowed = await Promise.all(
           projects.map((projectId) => mayRead(target.area, projectId))
         );
@@ -977,7 +1142,16 @@ export const sensitiveValuesPlugin = definePlugin(schema, {
       plain,
       mayRead
     );
-    const found = everything.filter((entry) => entry.model !== PARAMETER_MODEL);
+    await maskVersionDefaults(
+      everything
+        .filter((entry) => entry.model === CASE_VERSION_MODEL)
+        .map((entry) => entry.row),
+      plain,
+      mayRead
+    );
+    const found = everything.filter(
+      (entry) => SENSITIVE_VALUE_TARGETS[entry.model] !== undefined
+    );
     if (found.length > 0) {
       const projectOf = await projectOfEachRow(found, plain);
       const masked: Found[] = [];
@@ -994,5 +1168,66 @@ export const sensitiveValuesPlugin = definePlugin(schema, {
       dropIds(result, path.split("/").filter(Boolean));
     }
     return result;
+  },
+
+  // Stored values are masked by their parameter's name and setting: a write
+  // that changes either, or deletes the parameter for good, is for a viewer
+  // who is shown the values.
+  onEntityMutation: {
+    $all: {
+      runAfterMutationWithinTransaction: true,
+
+      beforeEntityMutation: async ({
+        model,
+        action,
+        client,
+        loadBeforeMutationEntities,
+      }) => {
+        if (model !== PARAMETER_MODEL || action === "create") return;
+        const hook = client as unknown as HookClient;
+        const viewer = hook.$auth;
+        if (!viewer || viewer.access === "ADMIN") return;
+        const flagged = (
+          ((await loadBeforeMutationEntities()) ?? []) as Row[]
+        ).filter((row) => row.sensitive === true);
+        if (action === "delete" && flagged.length > 0) {
+          await assertMayUnmask(
+            viewer,
+            hook,
+            flagged.map((row) => row.testCaseId)
+          );
+        }
+      },
+
+      afterEntityMutation: async ({
+        model,
+        action,
+        client,
+        loadAfterMutationEntities,
+        beforeMutationEntities,
+      }) => {
+        if (model !== PARAMETER_MODEL || action !== "update") return;
+        const hook = client as unknown as HookClient;
+        const viewer = hook.$auth;
+        if (!viewer || viewer.access === "ADMIN") return;
+        const flagged = new Map(
+          ((beforeMutationEntities ?? []) as Row[])
+            .filter((row) => row.sensitive === true)
+            .map((row) => [row.id, row])
+        );
+        if (flagged.size === 0) return;
+
+        const unmasked: unknown[] = [];
+        for (const row of ((await loadAfterMutationEntities()) ??
+          []) as Row[]) {
+          const was = flagged.get(row.id);
+          if (!was) continue;
+          if (row.sensitive !== true || row.name !== was.name) {
+            unmasked.push(was.testCaseId);
+          }
+        }
+        if (unmasked.length > 0) await assertMayUnmask(viewer, hook, unmasked);
+      },
+    },
   },
 });

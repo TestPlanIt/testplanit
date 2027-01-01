@@ -2478,7 +2478,68 @@ describe("webhook-config server actions", () => {
     });
   });
 
+  describe("an id that is not one string", () => {
+    it.each([
+      [undefined],
+      [null],
+      [{ not: "" }],
+      [new Date(0)],
+      [new Map()],
+      [["cfg_a"]],
+    ])(
+      "is refused by every action that takes one, before anything is read: %j",
+      async (id) => {
+        const actions = await import("./webhook-config");
+        const bad = id as never;
+
+        const results = await Promise.all([
+          actions.deleteInboundWebhook({ webhookConfigId: bad, projectId: 42 }),
+          actions.deleteJiraWebhook(bad),
+          actions.setWebhookActive(bad, false),
+          actions.setWebhookAllowUnsigned(bad, true),
+          actions.sendTestWebhook(bad, "{}"),
+          actions.deleteOutboundWebhook(bad),
+          actions.updateOutboundSubscriptions(bad, []),
+          actions.rotateOutboundSecret(bad),
+          actions.retireOutboundSecretNow(bad),
+          actions.extendRetiringSecret(bad),
+          actions.sendTestOutboundWebhook(bad),
+          actions.replayWebhookDelivery(bad),
+          actions.reEnableWebhookConfig(bad),
+          actions.updateCodeRepositoryWebhookBaseBranch({
+            projectId: 42,
+            webhookConfigId: bad,
+            baseBranch: "main",
+          }),
+        ]);
+
+        for (const result of results) {
+          expect(result).toMatchObject({ error: "Not found" });
+        }
+        expect(mockWebhookConfigFindUnique).not.toHaveBeenCalled();
+        expect(mockWebhookConfigFindFirst).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe("bulkReplayFailedDeliveries", () => {
+    it.each([[undefined], [{ not: "" }], [new Date(0)], [["cfg_a"]]])(
+      "looks nothing up for %j in place of the webhook id",
+      async (webhookConfigId) => {
+        const { bulkReplayFailedDeliveries } = await import("./webhook-config");
+
+        const result = await bulkReplayFailedDeliveries({
+          webhookConfigId: webhookConfigId as never,
+          sinceTimestamp: "2026-04-22T00:00:00Z",
+        });
+
+        expect(result).toEqual({ ok: false, error: "Not found" });
+        expect(mockWebhookConfigFindUnique).not.toHaveBeenCalled();
+        expect(mockWebhookDeliveryFindMany).not.toHaveBeenCalled();
+        expect(mockBulkReplayDeliveries).not.toHaveBeenCalled();
+      }
+    );
+
     it("returns Unauthorized when session is missing", async () => {
       mockGetServerAuthSession.mockResolvedValue(null);
       const { bulkReplayFailedDeliveries } = await import("./webhook-config");
@@ -2759,6 +2820,32 @@ describe("webhook-config server actions", () => {
   });
 
   describe("getReplayBatchStatus", () => {
+    it.each([[undefined], [null], [""], [{ not: "" }]])(
+      "reads no audit row for %j in place of the batch id",
+      async (batchId) => {
+        const { getReplayBatchStatus } = await import("./webhook-config");
+
+        const result = await getReplayBatchStatus(batchId as never);
+
+        expect(result).toEqual({ ok: false, error: "Not found" });
+        expect(mockAuditLogFindMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it("refuses a batch whose rows belong to more than one project", async () => {
+      mockAuditLogFindMany.mockResolvedValue([
+        { metadata: { batchId: "bat_x" }, projectId: 42 },
+        { metadata: { batchId: "bat_x" }, projectId: 999 },
+      ]);
+      mockCanManageWebhookConfig.mockResolvedValue(true);
+      const { getReplayBatchStatus } = await import("./webhook-config");
+
+      const result = await getReplayBatchStatus("bat_x");
+
+      expect(result).toEqual({ ok: false, error: "Forbidden" });
+      expect(mockWebhookDeliveryFindMany).not.toHaveBeenCalled();
+    });
+
     it("returns Unauthorized when session is missing", async () => {
       mockGetServerAuthSession.mockResolvedValue(null);
       const { getReplayBatchStatus } = await import("./webhook-config");
@@ -2938,7 +3025,11 @@ describe("webhook-config server actions", () => {
         })
       );
       expect(mockWebhookConfigFindFirst).toHaveBeenCalledWith({
-        where: { codeRepositoryConfigId: 9, direction: "INBOUND" },
+        where: {
+          codeRepositoryConfigId: 9,
+          projectId: 42,
+          direction: "INBOUND",
+        },
         select: { id: true },
       });
       expect(mockWebhookConfigCreate).toHaveBeenCalledWith({
@@ -3055,6 +3146,31 @@ describe("webhook-config server actions", () => {
         create: [],
       });
     });
+
+    it.each([
+      [{ in: [9, 10] }],
+      [{ not: 0 }],
+      [undefined],
+      [null],
+      ["9"],
+      [9.5],
+    ])(
+      "refuses %j in place of the connection id without looking anything up",
+      async (codeRepositoryConfigId) => {
+        const result = await createOrRotateCodeRepositoryWebhook({
+          projectId: 42,
+          codeRepositoryConfigId: codeRepositoryConfigId as never,
+        });
+
+        expect(result).toEqual({
+          success: false,
+          error: "Failed to save webhook configuration",
+        });
+        expect(mockProjectCodeRepositoryConfigFindFirst).not.toHaveBeenCalled();
+        expect(mockWebhookConfigFindFirst).not.toHaveBeenCalled();
+        expect(mockWebhookConfigCreate).not.toHaveBeenCalled();
+      }
+    );
 
     it("refuses when the connection is not this project's Impact connection", async () => {
       mockProjectCodeRepositoryConfigFindFirst.mockResolvedValueOnce(null);

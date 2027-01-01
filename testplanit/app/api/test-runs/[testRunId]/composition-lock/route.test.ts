@@ -9,6 +9,9 @@ const { updateMock } = vi.hoisted(() => ({ updateMock: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(async () => true),
+}));
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
@@ -178,6 +181,22 @@ describe("PATCH /api/test-runs/[testRunId]/composition-lock", () => {
           data: { compositionLockedAt: null, compositionLockedById: null },
         })
       );
+    });
+
+    it("refuses the run creator once they cannot open the project", async () => {
+      const { userHasProjectAccess } =
+        await import("~/lib/services/projectAccess");
+      vi.mocked(userHasProjectAccess).mockResolvedValueOnce(false);
+      mockedSession.mockResolvedValue({
+        user: { id: "creator-1", access: "USER" },
+      });
+      mockedFindFirst.mockResolvedValue({ ...LOCKED });
+      mockedIsAdmin.mockResolvedValue({ ok: false, status: 403 });
+
+      const res = await PATCH(makeReq({ locked: false }), { params });
+
+      expect(res.status).toBe(403);
+      expect(mockedUpdate).not.toHaveBeenCalled();
     });
 
     it("allows a Project Admin (not creator) to unlock", async () => {

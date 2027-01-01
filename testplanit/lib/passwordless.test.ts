@@ -562,11 +562,12 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
         isActive: true,
         isDeleted: true,
         emailVerified: true,
+        authMethod: true,
       },
     });
   });
 
-  it("confirms the address of an unverified account, as the emailed code proves it", async () => {
+  it("takes over a password account whose address was never confirmed", async () => {
     const { db } = makeFakeDb();
     const created = await createPendingAuth(db, { email: "a@example.com" });
     db.user.findUnique.mockResolvedValue({
@@ -575,6 +576,34 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
       name: "Alice",
       isActive: true,
       emailVerified: null,
+      authMethod: "INTERNAL",
+    });
+
+    await authorizePasswordlessComplete(db)(
+      { pendingId: created.id, linkToken: created.linkToken },
+      makeReq(encodeVerifierCookie(created.id, created.verifier))
+    );
+
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        authMethod: "SSO",
+        password: null,
+        emailVerified: expect.any(Date),
+      },
+    });
+  });
+
+  it("confirms the address of an unverified account without a password, as the emailed code proves it", async () => {
+    const { db } = makeFakeDb();
+    const created = await createPendingAuth(db, { email: "a@example.com" });
+    db.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      email: "a@example.com",
+      name: "Alice",
+      isActive: true,
+      emailVerified: null,
+      authMethod: "SSO",
     });
 
     await authorizePasswordlessComplete(db)(

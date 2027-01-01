@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { type NextRequest, NextResponse } from "next/server";
 import { baseDb } from "~/lib/db";
@@ -47,7 +48,7 @@ async function findRecomputeJob(projectId: number) {
   );
   if (!job) return { queue, job: null };
   const tenantOk =
-    !isMultiTenantMode() ||
+    !queuesAreShared() ||
     (job.data as { tenantId?: string }).tenantId === getCurrentTenantId();
   return { queue, job: tenantOk ? job : null };
 }

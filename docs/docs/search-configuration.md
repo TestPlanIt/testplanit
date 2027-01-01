@@ -58,13 +58,18 @@ Configure the Elasticsearch connection in your `.env` file:
 ```env
 # Elasticsearch URL. Leave unset to disable search.
 ELASTICSEARCH_NODE=http://localhost:9200
+
+# Replica count of new indices in a multi-tenant deployment (0 to 10, default 0).
+# ELASTICSEARCH_REPLICAS=1
 ```
 
 `ELASTICSEARCH_NODE` is the only connection setting. If the cluster requires credentials, put them in the URL (`https://user:password@host:9200`). In multi-tenant mode, each tenant's `elasticsearchNode` overrides this value — see [Multi-Tenant Workers](./multi-tenant-workers.md).
 
+`ELASTICSEARCH_REPLICAS` applies only on an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true`; see [Index Settings](#index-settings).
+
 ## Administration Interface
 
-**Administration → Search Engine** (`/admin/elasticsearch`) is available to system administrators. It shows the connection and cluster health, lists each index with its document count, sets the **Number of Replicas**, and runs **Reindex Data**. See [Search Engine](./user-guide/search-engine.md).
+**Administration → Search Engine** (`/admin/elasticsearch`) is available to system administrators. It shows the connection and cluster health, lists each index with its document count, sets the **Number of Replicas** (not on an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true`), and runs **Reindex Data**. See [Search Engine](./user-guide/search-engine.md).
 
 ## Index Configuration
 
@@ -96,7 +101,7 @@ When a TestPlanIt upgrade changes a mapping, reindex (see below) so the indices 
 
 ### Index Settings
 
-Each index is created with one primary shard, the standard analyzer with English stop words, and the replica count from **Administration → Search Engine → Number of Replicas**. Use `0` replicas on a single-node cluster; with a higher value the cluster health stays at Warning because the replicas cannot be allocated.
+Each index is created with one primary shard, the standard analyzer with English stop words, and the replica count from **Administration → Search Engine → Number of Replicas**. On an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true` that setting is not offered (see [Search Engine](./user-guide/search-engine.md#configuration)), and the replica count comes from the `ELASTICSEARCH_REPLICAS` environment variable, `0` when it is unset. A reindex creates the indices it rebuilds with this count, and a Qase import creates the test case and shared step indices with it. Both run on the workers, so set the variable there; set the same value on the web instances, whose settings API reports it. An existing index keeps its replica count until a reindex recreates it. An index that the application writes to before it exists is created by Elasticsearch with its own default settings, so run **Reindex Data** with **All Entities** once for each new tenant. Use `0` replicas on a single-node cluster; with a higher value the cluster health stays at Warning because the replicas cannot be allocated.
 
 ## Indexing Process
 
@@ -166,7 +171,9 @@ curl -X GET "localhost:9200/_cat/nodes?v"
 
 ### Cluster Health Shows Warning
 
-On a single-node cluster this is almost always unallocated replicas. Set **Number of Replicas** to `0` on the Search Engine page.
+On a single-node cluster this is almost always unallocated replicas. Set **Number of Replicas** to `0` on the Search Engine page. Saving changes the instance's own indices only; the health shown is the whole cluster's, so any other index with unallocated replicas keeps it at Warning until its replica count is changed in Elasticsearch itself.
+
+On an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true`, the count comes from `ELASTICSEARCH_REPLICAS` and applies when an index is created: change the variable on the workers, restart them, and in each tenant's web app run **Reindex Data** with **All Entities** selected. A reindex recreates only that tenant's indices. The Warning stays until every tenant has reindexed and every other index with unallocated replicas, such as an index without a tenant id in its name, has its replica count changed in Elasticsearch itself or is deleted.
 
 ### Slow Searches
 

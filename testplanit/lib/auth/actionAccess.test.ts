@@ -36,6 +36,17 @@ describe("action access", () => {
     expect(await actionUserAdministering(1)).toBeNull();
   });
 
+  it.each(["NONE", undefined, null])(
+    "answers null for an account whose access level is %s",
+    async (access) => {
+      mocks.session.mockResolvedValue({ user: { ...user, access } });
+      expect(await actionUser()).toBeNull();
+      expect(await actionUserInProject(1)).toBeNull();
+      expect(await actionUserAdministering(1)).toBeNull();
+      expect(mocks.hasProjectAccess).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([[undefined], ["1"], [1.5], [{ in: [1] }]])(
     "refuses a project id of %j without a lookup",
     async (projectId) => {

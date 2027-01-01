@@ -411,6 +411,35 @@ describeIntegration("sensitive dataset values (live DB)", () => {
       ).toEqual({ username: "alice", password: "s3cret-alice" });
     });
 
+    // Whether a write of the mask is refused goes by the rows the writer can
+    // read: a condition on what the writer cannot read must not change it.
+    it("answers a write of the mask the same whether or not a condition on a hidden column would match", async () => {
+      await raw.user.update({
+        where: { id: userIds[0] },
+        data: { password: "$2a$10$fixturefixturefixturefixturefixturefixture" },
+      });
+      const told = async (prefix: string) => {
+        try {
+          return await trusted.dataSetRow.updateMany({
+            where: {
+              id: ownedRowId,
+              dataSet: { createdBy: { password: { startsWith: prefix } } },
+            },
+            data: { valuesJson: { password: "[REDACTED]" } },
+          });
+        } catch (error) {
+          return (error as Error).message;
+        }
+      };
+
+      expect(await told("$2a$10$fixture")).toEqual(await told("another"));
+      const stored = await raw.dataSetRow.findUniqueOrThrow({
+        where: { id: ownedRowId },
+        select: { valuesJson: true },
+      });
+      expect(JSON.stringify(stored.valuesJson)).not.toContain("[REDACTED]");
+    });
+
     it("can still write a value, and gets the saved row back masked", async () => {
       const saved = await member.dataSetRow.update({
         where: { id: ownedRowId },
@@ -433,6 +462,50 @@ describeIntegration("sensitive dataset values (live DB)", () => {
       await expect(
         member.dataSetRow.count({ where: { id: ownedRowId, ...startsWith } })
       ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    it("refuses the filter wrapped in OR or NOT, and as a cursor condition", async () => {
+      await expect(
+        member.dataSetRow.count({
+          where: { id: ownedRowId, OR: [startsWith] },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+      await expect(
+        member.dataSetRow.count({
+          where: { id: ownedRowId, NOT: [{ NOT: startsWith }] },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+      await expect(
+        member.dataSetRow.findMany({
+          cursor: { id: ownedRowId, ...startsWith } as never,
+          select: { id: true },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    // The refusal goes by the rows the member can read: a condition on what
+    // the member cannot read must not change the answer.
+    it("answers the same whether or not a condition on a hidden column would match", async () => {
+      // The member, who created the dataset.
+      await raw.user.update({
+        where: { id: userIds[0] },
+        data: { password: "$2a$10$fixturefixturefixturefixturefixturefixture" },
+      });
+      const told = async (prefix: string) => {
+        try {
+          return await member.dataSetRow.count({
+            where: {
+              id: ownedRowId,
+              ...startsWith,
+              dataSet: { createdBy: { password: { startsWith: prefix } } },
+            },
+          });
+        } catch (error) {
+          return (error as Error).message;
+        }
+      };
+
+      expect(await told("$2a$10$fixture")).toEqual(await told("another"));
     });
 
     it("refuses the same filter reached through a relation", async () => {
@@ -499,6 +572,15 @@ describeIntegration("sensitive dataset values (live DB)", () => {
         const reader = await clientFor(userIds[1]);
         await expect(
           reader.dataSet.count({ where: { rows: { some: startsWith } } })
+        ).rejects.toThrow(/sensitive|values/i);
+        // A cursor picks its row by itself: narrowing the where to a project
+        // where the user may read the values does not make it allowed.
+        await expect(
+          reader.dataSetRow.findMany({
+            where: { dataSetId: ownedDataSetId },
+            cursor: { id: ownedRowId, ...startsWith } as never,
+            select: { id: true },
+          })
         ).rejects.toThrow(/sensitive|values/i);
       } finally {
         await raw.projects.deleteMany({ where: { id: elsewhere.id } });

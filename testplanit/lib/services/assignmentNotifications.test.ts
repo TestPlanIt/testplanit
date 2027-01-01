@@ -36,6 +36,26 @@ const actor = { id: "u-lead", name: "Lead" };
 describe("notifyRunCaseAssignment", () => {
   beforeEach(() => createNotification.mockClear());
 
+  it("asks only for the named run cases that now hold the assignee", async () => {
+    const client = db([runCase(1, 7)]);
+
+    await notifyRunCaseAssignment(client, {
+      testRunCaseIds: [1, 2],
+      assignedToId: "u-tester",
+      actor,
+    });
+
+    expect(client.testRunCases.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: { in: [1, 2] },
+          isDeleted: false,
+          assignedToId: "u-tester",
+        },
+      })
+    );
+  });
+
   it("sends the single-case notification for one run case", async () => {
     await notifyRunCaseAssignment(db([runCase(1, 7)]), {
       testRunCaseIds: [1],

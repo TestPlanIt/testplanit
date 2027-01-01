@@ -34,6 +34,7 @@
 // by the Phase 7 E2E pass: GUC attribution lands in the mutation's tx via the
 // before-hook client; onEntityMutation fires once per affected entity, so we
 // iterate (v2 only hooked single-row operations).
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   linkStepReferencesOnWrite,
   type StepReferenceReader,
@@ -69,12 +70,14 @@ import {
   type EligibilityClient,
 } from "~/lib/runCaseEligibilityGuard";
 import {
-  prepareRunCaseRestore,
+  findRunCasesToRestore,
+  restoreRunCaseIterations,
   type RunCaseRestoreClient,
 } from "~/lib/runCaseRestoreReset";
 import {
   prepareRunCaseAssignment,
   type AssigneeReader,
+  type PendingAssignment,
 } from "~/lib/runCaseAssignmentHook";
 import {
   notifyRunCaseAssignment,
@@ -542,7 +545,8 @@ export async function encryptCredentialsOnWrite<
   modelKey: K,
   operation: string,
   args: Record<string, unknown> | undefined,
-  client: Pick<CredentialReader, K>
+  client: Pick<CredentialReader, K>,
+  finder: Pick<CredentialReader, K> = client
 ): Promise<void> {
   if (!args || !CREDENTIAL_WRITE_OPERATIONS.has(operation)) return;
   const { field, label } = SEALED_FIELDS[modelKey];
@@ -558,10 +562,18 @@ export async function encryptCredentialsOnWrite<
     const plain = await openPerFieldSecrets(value as Record<string, unknown>);
     let existing: Record<string, unknown> | undefined;
     if (where) {
-      const row = await (client[modelKey] as CredentialModelReader).findUnique({
-        where,
-        select: { [field]: true, [label]: true },
-      });
+      // `finder` decides which row the caller's `where` names; the stored
+      // value is then read by that row's key alone.
+      const found = await (
+        finder[modelKey] as CredentialModelReader
+      ).findUnique({ where, select: { id: true } });
+      const row =
+        found && found.id !== undefined && found.id !== null
+          ? await (client[modelKey] as CredentialModelReader).findUnique({
+              where: { id: found.id },
+              select: { [field]: true, [label]: true },
+            })
+          : null;
       if (row) {
         try {
           existing = await resolveStoredCredentials(
@@ -613,23 +625,47 @@ function assignmentActor(): AssignmentActor | null {
   return { id: ctx.userId, name: ctx.userName };
 }
 
+const PLUGIN_ID = "testplanit-side-effects";
+
+/**
+ * What a run case write owes once its rows are written. The query hook finds
+ * it before the write; the TestRunCases case of afterEntityMutation settles it
+ * on the rows the write changed, inside the write's own transaction.
+ */
+interface RunCaseFollowUps {
+  /** Run cases that were removed when the write started. */
+  toRestore: Set<number>;
+  assignment: PendingAssignment | null;
+}
+
+const runCaseFollowUpStore = new AsyncLocalStorage<RunCaseFollowUps>();
+
 export const sideEffectsPlugin = definePlugin(schema, {
-  id: "testplanit-side-effects",
+  id: PLUGIN_ID,
 
   // Arg-rewriting business logic that must run before the write SQL.
   onQuery: async ({ model, operation, args, proceed, client }) => {
+    // The client an onQuery hook receives is ZenStack's un-proxied instance:
+    // `$`-members work but model accessors (`client.codeRepository`) do not.
+    // A derived client is proxied again and shares the connection.
+    //
+    // This hook runs before the access rules decide about the write. A read
+    // that runs the caller's own `where` is therefore made as the caller: on
+    // the caller's client without this plugin, where it finds only rows the
+    // caller can read. An answer about any other row would tell the caller
+    // what that row holds. Without plugins a read also skips the access
+    // rules.
+    const asCaller = () => client.$unuse(PLUGIN_ID);
+
     const credentialModel =
       CREDENTIAL_MODELS[model as keyof typeof CREDENTIAL_MODELS];
     if (credentialModel) {
-      // The client an onQuery hook receives is ZenStack's un-proxied instance:
-      // `$`-members work but model accessors (`client.codeRepository`) do not.
-      // A derived client is proxied again and shares the connection; without
-      // plugins the read also skips the policy layer and this hook itself.
       await encryptCredentialsOnWrite(
         credentialModel,
         operation,
         args,
-        client.$unuseAll() as unknown as CredentialReader
+        client.$unuseAll() as unknown as CredentialReader,
+        asCaller() as unknown as CredentialReader
       );
     }
 
@@ -642,7 +678,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
       if (model === "Steps") {
         await linkStepReferencesOnWrite(
           args,
-          client.$unuseAll() as unknown as StepReferenceReader
+          asCaller() as unknown as StepReferenceReader
         );
       }
       normalizeRichTextWrite(model, args);
@@ -653,13 +689,13 @@ export const sideEffectsPlugin = definePlugin(schema, {
           args,
           (client as unknown as { $auth?: { id?: string; access?: string } })
             .$auth,
-          client.$unuseAll() as unknown as RestrictedFieldReader
+          asCaller() as unknown as RestrictedFieldReader
         );
         await normalizeTextLongFieldValueWrite(
           model,
           operation,
           args,
-          client.$unuseAll() as unknown as FieldTypeReader
+          asCaller() as unknown as FieldTypeReader
         );
       }
       // Inside the model API's frame writeGatePlugin makes this decision on
@@ -675,7 +711,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
           args,
           (client as unknown as { $auth?: { id?: string; access?: string } })
             .$auth,
-          client.$unuseAll() as unknown as SessionResultFieldReader
+          asCaller() as unknown as SessionResultFieldReader
         );
       }
     }
@@ -721,7 +757,7 @@ export const sideEffectsPlugin = definePlugin(schema, {
         model,
         operation,
         args,
-        client.$unuseAll() as unknown as CompletedRunReader
+        asCaller() as unknown as CompletedRunReader
       );
     }
 
@@ -740,30 +776,30 @@ export const sideEffectsPlugin = definePlugin(schema, {
     // Run membership: keep Not Started cases out where the project says so,
     // bring restored cases back untested, and tell new assignees. All three
     // used to live in the browser, so API clients skipped them.
-    let afterRestore: (() => Promise<void>) | null = null;
-    let pendingAssignment: Awaited<
-      ReturnType<typeof prepareRunCaseAssignment>
-    > = null;
+    let followUps: RunCaseFollowUps | null = null;
     if (model === "TestRunCases" || model === "TestRuns") {
-      const raw = client.$unuseAll();
+      const caller = asCaller();
       await applyRunCaseEligibility(
         model,
         operation,
         args,
-        raw as unknown as EligibilityClient
+        caller as unknown as EligibilityClient
       );
-      afterRestore = await prepareRunCaseRestore(
+      const toRestore = await findRunCasesToRestore(
         model,
         operation,
         args,
-        raw as unknown as RunCaseRestoreClient
+        caller as unknown as RunCaseRestoreClient
       );
-      pendingAssignment = await prepareRunCaseAssignment(
+      const assignment = await prepareRunCaseAssignment(
         model,
         operation,
         args,
-        raw as unknown as AssigneeReader
+        caller as unknown as AssigneeReader
       );
+      if (toRestore.length > 0 || assignment) {
+        followUps = { toRestore: new Set(toRestore), assignment };
+      }
     }
 
     // A run created with a nested `createMany` of its cases: the rows are
@@ -773,30 +809,13 @@ export const sideEffectsPlugin = definePlugin(schema, {
       model === "TestRuns" && operation === "create"
         ? takeNestedRunCases(args)
         : null;
-    const result = deferredRunCases
-      ? await deferredRunCasesStore.run(deferredRunCases, () =>
-          proceed(args as never)
-        )
-      : await proceed(args as never);
-
-    if (afterRestore) {
-      // Bookkeeping on rows the write just restored; never fails the write.
-      await afterRestore().catch((error) =>
-        console.error("[runCaseRestore] iteration restore failed:", error)
-      );
-    }
-    if (pendingAssignment) {
-      const actor = assignmentActor();
-      if (actor) {
-        void notifyRunCaseAssignment(client.$unuseAll() as any, {
-          ...pendingAssignment,
-          actor,
-        }).catch((error) =>
-          console.error("[assignment] notification failed:", error)
-        );
-      }
-    }
-    return result;
+    const write = () =>
+      deferredRunCases
+        ? deferredRunCasesStore.run(deferredRunCases, () =>
+            proceed(args as never)
+          )
+        : proceed(args as never);
+    return followUps ? runCaseFollowUpStore.run(followUps, write) : write();
   },
 
   onEntityMutation: {
@@ -1376,10 +1395,59 @@ export const sideEffectsPlugin = definePlugin(schema, {
                 void enqueueRunForecastUpdate(runId, tenantId);
               }
             }
+            // What the query hook found this write owes, settled on the rows
+            // it changed: the access rules chose those, and this client reads
+            // them inside the write's transaction, committed or not.
+            const owed =
+              action === "update" ? runCaseFollowUpStore.getStore() : undefined;
+            if (owed) {
+              const restored = after
+                .filter(
+                  (row) =>
+                    row?.isDeleted === false && owed.toRestore.has(row.id)
+                )
+                .map((row) => row.id as number);
+              if (restored.length > 0) {
+                for (const id of restored) owed.toRestore.delete(id);
+                // Bookkeeping on rows the write just restored; never fails it.
+                await restoreRunCaseIterations(
+                  (
+                    client as unknown as { $unuseAll(): RunCaseRestoreClient }
+                  ).$unuseAll(),
+                  restored
+                ).catch((error) =>
+                  console.error(
+                    "[runCaseRestore] iteration restore failed:",
+                    error
+                  )
+                );
+              }
+
+              const assignment = owed.assignment;
+              const assigned = assignment
+                ? after
+                    .filter(
+                      (row) =>
+                        row?.assignedToId === assignment.assignedToId &&
+                        assignment.testRunCaseIds.includes(row.id)
+                    )
+                    .map((row) => row.id as number)
+                : [];
+              const actor = assigned.length > 0 ? assignmentActor() : null;
+              if (assignment && actor) {
+                void notifyRunCaseAssignment(tx as any, {
+                  testRunCaseIds: assigned,
+                  assignedToId: assignment.assignedToId,
+                  actor,
+                }).catch((error) =>
+                  console.error("[assignment] notification failed:", error)
+                );
+              }
+            }
             // Cases created already assigned (a duplicated run that copies
             // assignments, an API client): the assignee is told, as for an
-            // assignment made later. Updates are handled in onQuery, where
-            // the previous assignee can still be read.
+            // assignment made later. Updates are settled above, with what the
+            // query hook read before the write.
             if (action === "create") {
               const byAssignee = new Map<string, number[]>();
               for (const row of after) {

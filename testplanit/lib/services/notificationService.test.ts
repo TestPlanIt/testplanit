@@ -1386,6 +1386,53 @@ describe("NotificationService", () => {
       expect(new Set(result)).toEqual(new Set(["u-1", "u-2", "u-3", "u-4"]));
     });
 
+    it("counts no account with access level NONE and no group in the Trash", async () => {
+      await NotificationService.resolveRoleHolderUserIds(10, 99, "requester");
+
+      const holder = {
+        isActive: true,
+        isDeleted: false,
+        access: { not: "NONE" },
+      };
+      const [specific, global] =
+        mockDbUserProjectPermissionFindMany.mock.calls.map(
+          ([args]) => (args as any).where
+        );
+      expect(specific).toEqual({
+        projectId: 10,
+        accessType: "SPECIFIC_ROLE",
+        roleId: 99,
+        user: holder,
+      });
+      expect(global).toEqual({
+        projectId: 10,
+        accessType: "GLOBAL_ROLE",
+        user: { ...holder, roleId: 99 },
+      });
+
+      const [groupSpecific, groupGlobal] =
+        mockDbGroupProjectPermissionFindMany.mock.calls.map(
+          ([args]) => args as any
+        );
+      expect(groupSpecific.where).toEqual({
+        projectId: 10,
+        accessType: "SPECIFIC_ROLE",
+        roleId: 99,
+        group: { isDeleted: false },
+      });
+      expect(groupSpecific.select.group.select.assignedUsers.where).toEqual({
+        user: holder,
+      });
+      expect(groupGlobal.where).toEqual({
+        projectId: 10,
+        accessType: "GLOBAL_ROLE",
+        group: { isDeleted: false },
+      });
+      expect(groupGlobal.select.group.select.assignedUsers.where).toEqual({
+        user: { ...holder, roleId: 99 },
+      });
+    });
+
     it("when option is present and the role lacks canApprove, returns [] and skips the four findManys", async () => {
       mockDbRolePermissionFindUnique.mockResolvedValue({
         canApprove: false,

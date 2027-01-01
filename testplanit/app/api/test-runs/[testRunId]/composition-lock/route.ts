@@ -7,6 +7,7 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { updateAuditContext } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
@@ -132,7 +133,8 @@ const handlePATCH = withAuditContext(
     // Unlock: run creator, system ADMIN, or Project Admin. Short-circuits so the
     // creator / system ADMIN paths skip the project-admin lookup.
     const canUnlock =
-      run.createdById === userId ||
+      (run.createdById === userId &&
+        (await userHasProjectAccess({ id: userId }, run.projectId))) ||
       session.user.access === "ADMIN" ||
       (await authorizeProjectAdminForProject(session, run.projectId)).ok;
     if (!canUnlock) {

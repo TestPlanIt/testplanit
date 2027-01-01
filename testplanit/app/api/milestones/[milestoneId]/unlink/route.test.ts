@@ -191,6 +191,22 @@ describe("POST /api/milestones/[milestoneId]/unlink", () => {
     );
   });
 
+  it("looks for a mapping under a project link that is still switched on", async () => {
+    await POST(createRequest(), params("42"));
+
+    expect(baseDb.integrationProject.findFirst).toHaveBeenCalledWith({
+      where: {
+        isActive: true,
+        projectIntegration: {
+          projectId: SYNCED_MILESTONE.projectId,
+          integrationId: SYNCED_MILESTONE.integrationId,
+          isActive: true,
+        },
+      },
+      select: { id: true },
+    });
+  });
+
   it("WR-05: a NON-admin still gets 403 on the deactivated-mapping fallback path — the fallback relaxes the 404, not the admin gate", async () => {
     (baseDb.integrationProject.findFirst as any).mockResolvedValue(null);
     (authorizeProjectAdminForProject as any).mockResolvedValue({

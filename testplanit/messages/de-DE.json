@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "Probleme beim Anmelden?",
       "contactAdmin": "Wenden Sie sich an den Systemadministrator.",
+      "confirmEmailChange": "Melden Sie sich mit Ihrer aktuellen E-Mail-Adresse an, um die neue zu bestätigen.",
       "ldap": {
         "description": "Melden Sie sich mit Ihrem Benutzernamen und Passwort von {name} an.",
         "unavailable": "Das Verzeichnis ist momentan nicht erreichbar. Bitte kontaktieren Sie Ihren Administrator.",
@@ -1279,6 +1280,7 @@
       "error": "E-Mail-Verifizierung fehlgeschlagen",
       "expired": "Der Bestätigungslink ist abgelaufen.",
       "invalid": "Ungültiger Verifizierungslink",
+      "otherAccount": "Dieser Link gehört zu einem anderen Konto. Melden Sie sich ab und melden Sie sich dann bei dem Konto an, das die Änderung angefordert hat.",
       "toast": {
         "verifySuccess": {
           "description": "Sie können sich jetzt in Ihr Konto einloggen."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "Widerrufen",
-          "expired": "Abgelaufen"
+          "expired": "Abgelaufen",
+          "unavailable": "Nicht verfügbar"
         },
         "notifications": {
           "disabled": "Aus"
@@ -10419,6 +10422,14 @@
       "textBody": "Bei TestPlanIt anmelden\n\nKlicken Sie auf den folgenden Link, um sich anzumelden:\n{url}\n\nÖffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben: {code}\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie ignorieren.",
       "newAddressNotice": "Jemand hat versucht, sich bei TestPlanIt mit dieser E-Mail-Adresse anzumelden. Falls Sie das nicht waren, ignorieren Sie diese E-Mail: Es wurde kein Konto erstellt.",
       "newAddressTextBody": "Melden Sie sich bei TestPlanIt an\n\nKlicken Sie auf den folgenden Link, um sich anzumelden:\n{url}\n\nÖffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben: {code}\n\nJemand hat versucht, sich bei TestPlanIt mit dieser E-Mail-Adresse anzumelden. Falls Sie das nicht waren, ignorieren Sie diese E-Mail: Es wurde kein Konto erstellt."
+    },
+    "emailChange": {
+      "subject": "Bestätigen Sie Ihre neue TestPlanIt-E-Mail-Adresse",
+      "heading": "Bestätigen Sie Ihre neue E-Mail-Adresse",
+      "intro": "Ein TestPlanIt-Konto hat angefordert, seine E-Mail-Adresse in diese zu ändern. Melden Sie sich bei diesem Konto an und klicken Sie dann auf die Schaltfläche unten, um die Änderung zu bestätigen:",
+      "confirmButton": "E-Mail-Adresse bestätigen",
+      "expiryNotice": "Dieser Link läuft in {hours} Stunden ab.",
+      "textBody": "Bestätigen Sie Ihre neue E-Mail-Adresse\n\nEin TestPlanIt-Konto hat angefordert, seine E-Mail-Adresse in diese zu ändern. Melden Sie sich bei diesem Konto an und öffnen Sie dann den folgenden Link, um die Änderung zu bestätigen:\n{url}\n\nDieser Link läuft in {hours} Stunden ab.\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie ignorieren."
     }
   },
   "comments": {

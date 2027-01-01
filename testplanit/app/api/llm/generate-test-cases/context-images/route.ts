@@ -10,6 +10,8 @@ import { MAX_CONTEXT_IMAGES, MAX_IMAGE_BYTES } from "~/lib/llm/context-images";
 import { resolveAttachmentImageMime } from "../context-image-sources";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * List the image attachments of an external issue, for the Generate wizard's
@@ -61,6 +63,15 @@ async function handlePOST(request: NextRequest) {
         { error: "Project not found or access denied" },
         { status: 404 }
       );
+    }
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        projectId,
+        ApplicationArea.TestCaseRepository
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const allowedIntegrationIds = new Set(

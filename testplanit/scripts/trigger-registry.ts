@@ -242,7 +242,7 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   // ── COV-04: Group A — Top-level project/user entities ─────────────────────
   // lastActiveAt is write-frequent (keep-alive ping every 5 min) — mirrors the existing
   // app-hook isLastActiveOnly skip; denylisting avoids thousands of zero-value rows/day.
-  // password / twoFactorSecret / twoFactorBackupCodes / emailVerifToken are credential material —
+  // password / twoFactorSecret / twoFactorBackupCodes / emailVerifToken / pendingEmailToken are credential material —
   // denylisted so they never land in the append-only DataChangeLog (SAF-02/04),
   // mirroring the semantic audit's SENSITIVE_FIELDS. These columns are @omit in
   // schema, but the trigger reads raw row values, so it must exclude them itself.
@@ -258,6 +258,7 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
       "twoFactorSecret",
       "twoFactorBackupCodes",
       "emailVerifToken",
+      "pendingEmailToken",
     ],
     nameCol: "name",
   },
@@ -319,7 +320,7 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   }, // no updatedAt
   {
     table: "ShareLink",
-    denylist: ["createdAt", "updatedAt"],
+    denylist: ["createdAt", "updatedAt", "passwordHash"],
     nameCol: "title",
     projectCol: "projectId",
   },

@@ -528,6 +528,26 @@ describe("webhook-actions server actions", () => {
     });
   });
 
+  describe("a rule id that is not one id", () => {
+    it.each([[undefined], [null], [{ not: "" }], [["act-1", "act-2"]], [7]])(
+      "changes and deletes nothing for %j",
+      async (id) => {
+        expect(
+          await setWebhookActionEnabled({
+            projectId: 42,
+            id: id as never,
+            isEnabled: false,
+          })
+        ).toEqual({ success: false, error: "Webhook action not found" });
+        expect(
+          await deleteWebhookAction({ projectId: 42, id: id as never })
+        ).toEqual({ success: false, error: "Webhook action not found" });
+        expect(db.webhookAction.updateMany).not.toHaveBeenCalled();
+        expect(db.webhookAction.deleteMany).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe("deleteWebhookAction", () => {
     it("deletes a rule of the project", async () => {
       expect(await deleteWebhookAction({ projectId: 42, id: "act-1" })).toEqual(

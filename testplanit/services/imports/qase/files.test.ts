@@ -50,7 +50,7 @@ describe("QaseFileCopier", () => {
     expect(first?.size).toBe(5);
     expect(first?.mime).toBe("text/plain");
     expect(first?.url).toMatch(
-      /^\/api\/storage\/uploads\/attachments\/qase_job1_\d+_1_a_b\.txt$/
+      /^\/api\/storage\/uploads\/attachments\/qase_job1_\d+_[0-9a-f]{32}_1_a_b\.txt$/
     );
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(upload).toHaveBeenCalledTimes(1);

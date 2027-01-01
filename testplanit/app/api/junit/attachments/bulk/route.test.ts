@@ -228,7 +228,7 @@ describe("POST /api/junit/attachments/bulk", () => {
     );
     const input = (PutObjectCommand as any).mock.calls[0][0];
     expect(input.Key).toMatch(
-      /^uploads\/attachments\/junit_5_\d+_\.\._\.\._other_key_\.txt$/
+      /^uploads\/attachments\/junit_5_\d+_[0-9a-f]{32}_\.\._\.\._other_key_\.txt$/
     );
   });
 });

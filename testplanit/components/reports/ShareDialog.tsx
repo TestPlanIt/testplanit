@@ -613,11 +613,12 @@ export function ShareDialog({
             value="list"
             className="mt-4 min-h-0 flex-1 overflow-y-auto"
           >
-            {/* A user's own shares: everyone here is the same creator. */}
             <ShareLinkList
               projectId={projectId}
               entityType="REPORT"
               showCreatorColumn={false}
+              showProjectColumn={projectId === undefined}
+              onlyMine
             />
           </TabsContent>
         </Tabs>

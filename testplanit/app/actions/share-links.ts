@@ -3,9 +3,15 @@
 import { AuditAction } from "~/zenstack/models";
 import bcrypt from "bcrypt";
 import { getServerSession } from "next-auth";
+import { getEnhancedDb } from "~/lib/auth/utils";
 import { withActionAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { generateShareKey } from "~/lib/share-tokens";
+import { isCrossProjectReportType } from "~/lib/reports/sharedReportPayload";
+import {
+  liveShareIsUnavailable,
+  SHARE_CREATOR_STANDING_SELECT,
+} from "~/lib/shareCreatorAccess";
 import { authOptions } from "~/server/auth";
 
 /**
@@ -17,6 +23,11 @@ import { authOptions } from "~/server/auth";
  * mutations). Only audit-emitting actions need the ALS frame.
  */
 export async function prepareShareLinkData(data: { password?: string | null }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    throw new Error("Authentication required");
+  }
+
   const shareKey = generateShareKey();
 
   let passwordHash: string | null = null;
@@ -58,6 +69,30 @@ export const auditShareLinkCreation = withActionAuditContext(
     if (!session?.user) {
       return;
     }
+    if (typeof shareLink?.id !== "string") {
+      return;
+    }
+
+    // The audit row describes the link as it is stored, and only its creator
+    // reports it: what the caller says about the link is not taken.
+    const stored = await baseDb.shareLink.findUnique({
+      where: { id: shareLink.id },
+      select: {
+        id: true,
+        shareKey: true,
+        entityType: true,
+        mode: true,
+        title: true,
+        projectId: true,
+        expiresAt: true,
+        notifyOnView: true,
+        passwordHash: true,
+        createdById: true,
+      },
+    });
+    if (!stored || stored.createdById !== session.user.id) {
+      return;
+    }
 
     await baseDb.auditLog.create({
       data: {
@@ -66,24 +101,26 @@ export const auditShareLinkCreation = withActionAuditContext(
         userName: session.user.name,
         action: AuditAction.SHARE_LINK_CREATED,
         entityType: "ShareLink",
-        entityId: shareLink.id,
-        entityName: shareLink.title || `${shareLink.entityType} share`,
+        entityId: stored.id,
+        entityName: stored.title || `${stored.entityType} share`,
         metadata: {
-          shareKey: shareLink.shareKey,
-          entityType: shareLink.entityType,
-          mode: shareLink.mode,
-          hasPassword: shareLink.hasPassword,
-          expiresAt: shareLink.expiresAt?.toISOString() || null,
-          notifyOnView: shareLink.notifyOnView,
+          shareKey: stored.shareKey,
+          entityType: stored.entityType,
+          mode: stored.mode,
+          hasPassword: stored.passwordHash !== null,
+          expiresAt: stored.expiresAt?.toISOString() || null,
+          notifyOnView: stored.notifyOnView,
         },
-        projectId: shareLink.projectId ?? null,
+        projectId: stored.projectId ?? null,
       },
     });
   }
 );
 
 /**
- * Server action to revoke a share link and create audit log.
+ * Server action to revoke a share link and create audit log. The link is
+ * written through the caller's own access rules, which decide who revokes,
+ * and the audit row follows only a revoke that happened.
  *
  * Wrapped in withActionAuditContext — same rationale as
  * auditShareLinkCreation. The direct baseDb.auditLog.create for
@@ -96,29 +133,38 @@ export const revokeShareLink = withActionAuditContext(
     if (!session?.user) {
       throw new Error("Authentication required");
     }
-
-    // Fetch share link details for audit log
-    const shareLink = await baseDb.shareLink.findUnique({
-      where: { id: shareLinkId },
-    });
-
-    if (!shareLink) {
+    if (typeof shareLinkId !== "string") {
       throw new Error("Share link not found");
     }
 
-    // Check permissions
-    const project = shareLink.projectId
-      ? await baseDb.projects.findUnique({
-          where: { id: shareLink.projectId },
-        })
-      : null;
+    const db = await getEnhancedDb(session);
+    const shareLink = await db.shareLink.findUnique({
+      where: { id: shareLinkId },
+    });
 
-    const canRevoke =
-      session.user.access === "ADMIN" ||
-      shareLink.createdById === session.user.id ||
-      (project && project.createdBy === session.user.id);
+    if (!shareLink || shareLink.isDeleted) {
+      throw new Error("Share link not found");
+    }
+    if (shareLink.isRevoked) {
+      return { success: true };
+    }
 
-    if (!canRevoke) {
+    const { count } = await db.shareLink.updateMany({
+      where: { id: shareLinkId, isRevoked: false, isDeleted: false },
+      data: { isRevoked: true },
+    });
+    if (count === 0) {
+      // Either the rules refuse the caller, or the link changed meanwhile.
+      const current = await db.shareLink.findUnique({
+        where: { id: shareLinkId },
+        select: { isRevoked: true, isDeleted: true },
+      });
+      if (!current || current.isDeleted) {
+        throw new Error("Share link not found");
+      }
+      if (current.isRevoked) {
+        return { success: true };
+      }
       throw new Error("You do not have permission to revoke this share link");
     }
 
@@ -145,3 +191,74 @@ export const revokeShareLink = withActionAuditContext(
     return { success: true };
   }
 );
+
+const MAX_LINKS_PER_STATUS_CHECK = 1000;
+const STATUS_CHECKS_AT_ONCE = 10;
+
+/**
+ * Of the given share links, the ones the caller can read that no longer show
+ * their report: live report links whose creator could not run the report now.
+ * The share lists mark these.
+ */
+export async function unavailableShareLinkIds(
+  shareLinkIds: string[]
+): Promise<string[]> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    throw new Error("Authentication required");
+  }
+  const ids = Array.isArray(shareLinkIds)
+    ? shareLinkIds
+        .filter((id): id is string => typeof id === "string")
+        .slice(0, MAX_LINKS_PER_STATUS_CHECK)
+    : [];
+  if (ids.length === 0) return [];
+
+  const db = await getEnhancedDb(session);
+  const readable = await db.shareLink.findMany({
+    where: { id: { in: ids }, entityType: "REPORT", isDeleted: false },
+    select: { id: true },
+  });
+  if (readable.length === 0) return [];
+
+  // The creator's standing is read apart from the caller's own rules, which
+  // may hide that account from them.
+  const links = await baseDb.shareLink.findMany({
+    where: { id: { in: readable.map((link) => link.id) } },
+    select: {
+      id: true,
+      entityType: true,
+      entityConfig: true,
+      projectId: true,
+      createdById: true,
+      createdBy: { select: SHARE_CREATOR_STANDING_SELECT },
+      snapshot: { select: { id: true } },
+    },
+  });
+
+  // Links of one creator in one project share an answer, as do that
+  // creator's cross-project links.
+  const live = links.filter((link) => !link.snapshot);
+  const keyOf = (link: (typeof live)[number]) =>
+    JSON.stringify([
+      link.createdById,
+      link.projectId,
+      isCrossProjectReportType(
+        (link.entityConfig as { reportType?: unknown } | null)?.reportType
+      ),
+    ]);
+  const firstOfKey = new Map<string, (typeof live)[number]>();
+  for (const link of live) {
+    if (!firstOfKey.has(keyOf(link))) firstOfKey.set(keyOf(link), link);
+  }
+  const answers = new Map<string, boolean>();
+  const pending = [...firstOfKey];
+  for (let i = 0; i < pending.length; i += STATUS_CHECKS_AT_ONCE) {
+    await Promise.all(
+      pending.slice(i, i + STATUS_CHECKS_AT_ONCE).map(async ([key, link]) => {
+        answers.set(key, await liveShareIsUnavailable(link));
+      })
+    );
+  }
+  return live.filter((link) => answers.get(keyOf(link))).map((link) => link.id);
+}

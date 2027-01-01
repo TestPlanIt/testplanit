@@ -1,3 +1,5 @@
+import { withBullPrefix } from "~/lib/bullPrefix";
+
 /** BullMQ job id for an analysis (idempotent enqueue). */
 export const impactJobId = (analysisId: number) => `impact-${analysisId}`;
 
@@ -7,8 +9,9 @@ export const impactComposeJobId = (analysisId: number, deliveryId: string) =>
   `impact-compose-${analysisId}-${deliveryId}`;
 
 /** Redis flag the worker polls between phases and LLM batches. */
-export const impactCancelKey = (jobId: string) => `impact:cancel:${jobId}`;
+export const impactCancelKey = (jobId: string) =>
+  withBullPrefix(`impact:cancel:${jobId}`);
 
 /** Redis flag a running ticket scan polls between pages, rounds and commits. */
 export const issueScanCancelKey = (configId: number) =>
-  `impact:issue-scan:cancel:${configId}`;
+  withBullPrefix(`impact:issue-scan:cancel:${configId}`);

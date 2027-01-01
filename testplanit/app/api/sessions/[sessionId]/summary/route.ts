@@ -157,9 +157,9 @@ async function handleGET(
           issueId: number;
         }>
       >`
-        SELECT "A" as "sessionResultId", "B" as "issueId"
+        SELECT "B" as "sessionResultId", "A" as "issueId"
         FROM "_IssueToSessionResults"
-        WHERE "A" = ANY(${resultIds}::int[])
+        WHERE "B" = ANY(${resultIds}::int[])
       `;
 
       issueLinks.forEach((link) => {

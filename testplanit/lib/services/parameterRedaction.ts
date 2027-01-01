@@ -29,6 +29,23 @@ export const SENSITIVE_VALUE_FILTER_MESSAGE =
   "Filtering, sorting or grouping on stored values needs the Read Sensitive permission in every project the query can reach.";
 
 /**
+ * The refusal of a write that takes stored sensitive values out of the mask:
+ * the setting turned off, or the parameter renamed or deleted for good.
+ */
+export const SENSITIVE_FLAG_CODE = "SENSITIVE_FLAG";
+export const SENSITIVE_FLAG_MESSAGE =
+  "This change would show sensitive values in clear. It needs the Read Sensitive permission on Test Case Restricted Fields.";
+
+/** Whether `error` is that refusal, also when another error carries it. */
+export function isSensitiveFlagRefusal(error: unknown): boolean {
+  for (let at = error, depth = 0; at && depth < 5; depth += 1) {
+    if ((at as { code?: unknown }).code === SENSITIVE_FLAG_CODE) return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
  * Returns a copy of `values` with sensitive parameter values replaced by
  * "[REDACTED]" when the viewer lacks the read-sensitive permission.
  *

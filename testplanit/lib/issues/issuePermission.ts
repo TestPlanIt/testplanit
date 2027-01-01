@@ -2,6 +2,10 @@
 export const ISSUES_NOT_PERMITTED_MESSAGE =
   "You do not have permission to add or edit issues in this project.";
 
+/** What attaching an issue written in the app for another project is told. */
+export const ISSUE_OF_ANOTHER_PROJECT_MESSAGE =
+  "An issue of another project cannot be linked here.";
+
 /**
  * The issues a write attaches or detaches when it replaces `current` with
  * `next`. Nothing when the write leaves the links alone, which is what
@@ -18,6 +22,16 @@ export function changedIssueIds(
     ...[...after].filter((id) => !before.has(id)),
     ...[...before].filter((id) => !after.has(id)),
   ];
+}
+
+/** The issues a write attaches when it replaces `current` with `next`. */
+export function addedIssueIds(
+  current: readonly number[],
+  next: readonly number[] | undefined
+): number[] {
+  if (next === undefined) return [];
+  const before = new Set(current);
+  return [...new Set(next)].filter((id) => !before.has(id));
 }
 
 /**

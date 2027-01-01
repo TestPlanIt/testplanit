@@ -1,5 +1,16 @@
 import { createHash } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { dispatchWebhook, type DispatchJobData } from "./dispatch";
 
@@ -21,6 +32,8 @@ const mockedCaptureAudit = captureAuditEvent as unknown as ReturnType<
   typeof vi.fn
 >;
 const mockedDecrypt = decrypt as unknown as ReturnType<typeof vi.fn>;
+
+const nodeFetch = globalThis.fetch;
 
 /**
  * Build a Prisma-shaped mock for the dispatch service.
@@ -263,6 +276,9 @@ describe("dispatchWebhook", () => {
       .fn()
       .mockResolvedValue(new Response("", { status: 200 }));
     globalThis.fetch = fetchSpy as any;
+    mockedDecrypt.mockResolvedValueOnce(
+      "https://hooks.slack.com/services/T0/B0/opened"
+    );
     const dbMock = buildDbMock({
       outboxEvent: baseOutboxEvent,
       config: baseConfig({ url: "sealed:abc" }),
@@ -270,7 +286,10 @@ describe("dispatchWebhook", () => {
 
     await dispatchWebhook(baseJobData, dbMock);
 
-    expect(fetchSpy.mock.calls[0][0]).toBe("decrypted:sealed:abc");
+    expect(mockedDecrypt).toHaveBeenCalledWith("sealed:abc");
+    expect(fetchSpy.mock.calls[0][0]).toBe(
+      "https://hooks.slack.com/services/T0/B0/opened"
+    );
     expect(dbMock.webhookConfig.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ omit: { url: false } })
     );
@@ -871,5 +890,124 @@ describe("dispatchWebhook — replay + eventId threading ( / + )", () => {
     // cancelling — NOT enough to consume an unbounded stream.
     expect(pulls).toBeLessThan(5);
     expect(cancelled).toBe(true);
+  });
+});
+
+describe("dispatchWebhook address guard", () => {
+  let server: http.Server;
+  let port: number;
+  let requests = 0;
+
+  beforeAll(async () => {
+    server = http.createServer((req, res) => {
+      requests++;
+      // A kept-alive socket would carry the next case past the address check.
+      res.setHeader("connection", "close");
+      if (req.url === "/to-metadata") {
+        res.writeHead(307, {
+          location: "http://169.254.169.254/latest/meta-data/",
+        });
+        res.end();
+        return;
+      }
+      res.writeHead(200);
+      res.end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  beforeEach(() => {
+    globalThis.fetch = nodeFetch;
+    requests = 0;
+    vi.stubEnv("MULTI_TENANT_MODE", "");
+    vi.stubEnv("INSTANCE_TENANT_ID", "");
+    vi.stubEnv("ALLOWED_PRIVATE_HOSTS", "");
+    vi.stubEnv("NODE_USE_ENV_PROXY", "");
+    vi.stubEnv("NODE_OPTIONS", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const dbFor = (url: string) =>
+    buildDbMock({ outboxEvent: baseOutboxEvent, config: baseConfig({ url }) });
+  const recorded = (dbMock: ReturnType<typeof buildDbMock>) =>
+    dbMock.webhookDelivery.create.mock.calls[0][0].data;
+  const privateRefusal =
+    'Request blocked: "127.0.0.1" is a private or internal address. ' +
+    'To allow it, add "127.0.0.1" to the ALLOWED_PRIVATE_HOSTS environment variable.';
+  const metadataRefusal =
+    'Request blocked: "169.254.169.254" is a cloud metadata address';
+
+  it("reaches a receiver on a private address on an instance that names no tenant", async () => {
+    const dbMock = dbFor(`http://127.0.0.1:${port}/hook`);
+
+    const result = await dispatchWebhook(baseJobData, dbMock);
+
+    expect(result).toMatchObject({ outcome: "success", statusCode: 200 });
+    expect(requests).toBe(1);
+    expect(recorded(dbMock).error).toBeNull();
+  });
+
+  it.each([
+    ["the shared worker", "MULTI_TENANT_MODE", "true"],
+    ["an instance that names its tenant", "INSTANCE_TENANT_ID", "tenant-a"],
+  ])(
+    "refuses a private address on %s and records why",
+    async (_where, variable, value) => {
+      vi.stubEnv(variable, value);
+      const dbMock = dbFor(`http://127.0.0.1:${port}/hook`);
+
+      await expect(dispatchWebhook(baseJobData, dbMock)).rejects.toThrow();
+
+      expect(requests).toBe(0);
+      expect(recorded(dbMock)).toMatchObject({
+        error: privateRefusal,
+        statusCode: null,
+      });
+    }
+  );
+
+  it("reaches a private host the deployment lists as allowed", async () => {
+    vi.stubEnv("MULTI_TENANT_MODE", "true");
+    vi.stubEnv("ALLOWED_PRIVATE_HOSTS", "127.0.0.1");
+    const dbMock = dbFor(`http://127.0.0.1:${port}/hook`);
+
+    const result = await dispatchWebhook(baseJobData, dbMock);
+
+    expect(result).toMatchObject({ outcome: "success", statusCode: 200 });
+    expect(requests).toBe(1);
+  });
+
+  it("refuses a cloud metadata address on an instance that names no tenant", async () => {
+    const dbMock = dbFor("http://169.254.169.254/latest/meta-data/");
+
+    await expect(dispatchWebhook(baseJobData, dbMock)).rejects.toThrow();
+
+    expect(recorded(dbMock)).toMatchObject({
+      error: metadataRefusal,
+      statusCode: null,
+    });
+  });
+
+  it("refuses a redirect to a cloud metadata address", async () => {
+    const dbMock = dbFor(`http://127.0.0.1:${port}/to-metadata`);
+
+    await expect(dispatchWebhook(baseJobData, dbMock)).rejects.toThrow();
+
+    expect(requests).toBe(1);
+    expect(recorded(dbMock)).toMatchObject({
+      error: metadataRefusal,
+      statusCode: null,
+    });
   });
 });

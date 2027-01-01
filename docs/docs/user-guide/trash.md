@@ -66,13 +66,15 @@ Select a type to load its deleted records in the detail pane. That table is **vi
 
 Restoring clears the deleted flag and returns the record to normal use. Unlike a user's own Trash, this restores the single record only — children that were deleted along with it (a case's steps, a run's results) stay in the Trash under their own type until they are restored too.
 
+A test result of an iteration cannot be restored once its case in the run has taken other parameters, rows or values after the result was deleted: through [Update to latest](./projects/parameterized-test-cases.md#cases-changed-after-they-were-added-to-a-run), or because the case was removed from the run and added again. An iteration that the case no longer has a row for cannot be restored either, and neither can a result recorded on it.
+
 ### Purging a record
 
 1. Select the record's type in the sidebar, then find it in the detail table.
 2. Click **Purge** and confirm.
 
 :::danger
-**Purge is a permanent hard delete and cannot be undone.** Unlike normal deletion, a purged record is removed from the database entirely. Purging an attachment also deletes the underlying file from object storage.
+**Purge is a permanent hard delete and cannot be undone.** Unlike normal deletion, a purged record is removed from the database entirely. Purging an attachment also deletes the underlying file from object storage, unless another attachment still uses the file or its address is not a file in the attachments folder (see [Acting on attachments](../file-storage.md#acting-on-attachments)).
 :::
 
 If a record can't be purged because other data still references it, nothing is removed and an error names the table whose records still reference it — remove those records first.

@@ -13,7 +13,7 @@ Before using AI test generation, ensure:
 - At least one active LLM integration is configured
 - At least one active issue tracking integration (for issue-based generation)
 - Project has test case templates configured
-- User has appropriate permissions for test case creation
+- You have **Add/Edit** permission on the project's **Test Case Repository**
 
 ## Generation Wizard
 

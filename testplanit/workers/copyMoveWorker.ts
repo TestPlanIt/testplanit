@@ -26,7 +26,7 @@ import {
 } from "../lib/services/reviewCancellation";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 import { createTestCaseVersionsInTransaction } from "../lib/services/testCaseVersionService";
 import { syncRepositoryCasesInChunks } from "../services/repositoryCaseSync";
 
@@ -73,7 +73,7 @@ export interface FolderTreeNode {
 // ─── Redis cancellation key helper ──────────────────────────────────────────
 
 function cancelKey(jobId: string | undefined): string {
-  return `copy-move:cancel:${jobId}`;
+  return withBullPrefix(`copy-move:cancel:${jobId}`);
 }
 
 // ─── Shared step group resolution ───────────────────────────────────────────

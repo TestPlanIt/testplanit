@@ -167,11 +167,28 @@ export async function forgeUserMayGenerateCases(
 }
 
 /**
+ * Whether `user` may generate QuickScript in `projectId`: what the QuickScript
+ * button in the repository takes.
+ */
+export async function forgeUserMayGenerateScripts(
+  user: ForgeUser,
+  projectId: number
+): Promise<boolean> {
+  return userHasAreaPermission(
+    user.id,
+    projectId,
+    ApplicationArea.TestCaseRepository,
+    "canAddEdit"
+  );
+}
+
+/**
  * One-call gate for the Forge write endpoints: validate the API key, map the
  * forwarded Jira user, and (optionally) enforce project access. With
  * `generatesCasesFor`, the user must also be allowed to generate test cases
- * for that Jira issue into the project. Returns a discriminated result the
- * route maps to a JSON response.
+ * for that Jira issue into the project; with `generatesScripts`, to generate
+ * QuickScript there. Returns a discriminated result the route maps to a JSON
+ * response.
  */
 export type ForgeAuthResult =
   | { ok: true; integrationId: number; user: ForgeUser }
@@ -179,7 +196,11 @@ export type ForgeAuthResult =
 
 export async function authenticateForgeWrite(
   request: Request,
-  options?: { projectId?: number; generatesCasesFor?: ForgeSourceIssue }
+  options?: {
+    projectId?: number;
+    generatesCasesFor?: ForgeSourceIssue;
+    generatesScripts?: boolean;
+  }
 ): Promise<ForgeAuthResult> {
   const integration = await authenticateForgeIntegration(
     request.headers.get("X-Forge-Api-Key")
@@ -231,6 +252,17 @@ export async function authenticateForgeWrite(
           "You don't have permission to add test cases and link issues in the selected TestPlanIt project.",
       };
     }
+    if (
+      options.generatesScripts &&
+      !(await forgeUserMayGenerateScripts(user, options.projectId))
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "You don't have permission to generate QuickScript in the selected TestPlanIt project.",
+      };
+    }
   }
 
   return { ok: true, integrationId: integration.id, user };
@@ -250,7 +282,11 @@ export async function authenticateForgeWrite(
 
 const STREAM_TOKEN_TTL_MS = 120_000;
 
+/** The one stream a token opens. */
+export type ForgeStreamPurpose = "generate" | "quickscript";
+
 export interface ForgeStreamTokenPayload {
+  purpose: ForgeStreamPurpose;
   userId: string;
   integrationId: number;
   projectId: number;
@@ -274,7 +310,8 @@ export function mintForgeStreamToken(payload: ForgeStreamTokenPayload): string {
 }
 
 export function verifyForgeStreamToken(
-  token: string | null
+  token: string | null,
+  purpose: ForgeStreamPurpose
 ): (ForgeStreamTokenPayload & { exp: number }) | null {
   if (!token) return null;
   const dot = token.indexOf(".");
@@ -292,6 +329,7 @@ export function verifyForgeStreamToken(
   try {
     const body = JSON.parse(Buffer.from(data, "base64url").toString("utf8"));
     if (typeof body.exp !== "number" || body.exp < Date.now()) return null;
+    if (body.purpose !== purpose) return null;
     return body;
   } catch {
     return null;

@@ -12,7 +12,7 @@ import { StepSequenceScanService } from "../lib/services/stepSequenceScanService
 import { resolveSharedSteps } from "../lib/utils/resolveSharedSteps";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 
 // ─── Job data / result types ────────────────────────────────────────────────
 
@@ -33,7 +33,7 @@ export interface StepScanJobResult {
 // ─── Redis cancellation key helper ──────────────────────────────────────────
 
 function cancelKey(jobId: string | undefined): string {
-  return `step-scan:cancel:${jobId}`;
+  return withBullPrefix(`step-scan:cancel:${jobId}`);
 }
 
 // ─── Core processor (exported for testing) ──────────────────────────────────

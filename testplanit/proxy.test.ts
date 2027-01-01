@@ -21,7 +21,7 @@ vi.mock("next-intl/middleware", async () => {
 
 // Mock i18n/navigation
 vi.mock("./i18n/navigation", () => ({
-  locales: ["en-US"],
+  locales: ["en-US", "de-DE"],
   defaultLocale: "en-US",
 }));
 
@@ -723,6 +723,32 @@ describe("External API Access Control", () => {
       );
     });
 
+    it.each([
+      "/.//evil.example/login",
+      "/..//evil.example",
+      "/%2e//evil.example",
+      "/x/..//evil.example",
+      "http:evil.example",
+    ])(
+      "goes home for %s, which only looks like a path of the app",
+      async (value) => {
+        mockGetToken.mockResolvedValue({ sub: "user-123", access: "USER" });
+        mockGetCachedSessionUser.mockResolvedValue(liveUser);
+
+        const response = await middlewareWithPreferences(
+          createMockRequest(
+            `/en-US/signin?callbackUrl=${encodeURIComponent(value)}`,
+            pageHeaders
+          )
+        );
+
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.pathname).toBe("/en-US/");
+        expect(location.host).not.toContain("evil");
+      }
+    );
+
     it("ignores an off-site callbackUrl and goes home instead", async () => {
       mockGetToken.mockResolvedValue({ sub: "user-123", access: "USER" });
       mockGetCachedSessionUser.mockResolvedValue(liveUser);
@@ -761,6 +787,63 @@ describe("External API Access Control", () => {
       expect(location.searchParams.get("error")).toBe("SessionEnded");
       expect(response.headers.get("set-cookie")).toBeNull();
     });
+
+    it("keeps the way back when it sends an ended session back with the reason", async () => {
+      mockGetToken.mockResolvedValue({
+        sub: "user-123",
+        access: "USER",
+        passwordChangedAt: null,
+      });
+      mockGetCachedSessionUser.mockResolvedValue({
+        ...liveUser,
+        passwordChangedAt: "2026-06-01T00:00:00.000Z",
+      });
+      const link = "/verify-email?email=new%40b.example&token=abc123";
+
+      const response = await middlewareWithPreferences(
+        createMockRequest(
+          `/en-US/signin?callbackUrl=${encodeURIComponent(link)}&x=1`,
+          pageHeaders
+        )
+      );
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/en-US/signin");
+      expect(location.searchParams.get("error")).toBe("SessionEnded");
+      expect(location.searchParams.get("callbackUrl")).toBe(link);
+      expect([...location.searchParams.keys()].sort()).toEqual([
+        "callbackUrl",
+        "error",
+      ]);
+    });
+
+    it.each([
+      "https://evil.example/phish",
+      "//evil.example/x",
+      "/.//evil.example/login",
+      "javascript:alert(1)",
+    ])(
+      "sends an ended session back without the way back %s, which leaves the app",
+      async (value) => {
+        mockGetToken.mockResolvedValue({ sub: "user-gone", access: "USER" });
+        mockGetCachedSessionUser.mockResolvedValue(null);
+
+        const response = await middlewareWithPreferences(
+          createMockRequest(
+            `/en-US/signin?callbackUrl=${encodeURIComponent(value)}`,
+            pageHeaders
+          )
+        );
+
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.host).toBe("localhost:3000");
+        expect(location.pathname).toBe("/en-US/signin");
+        expect(location.searchParams.get("error")).toBe("SessionEnded");
+        expect(location.searchParams.has("callbackUrl")).toBe(false);
+      }
+    );
 
     it("renders the page for an ended session that already carries the reason", async () => {
       mockGetToken.mockResolvedValue({
@@ -1525,11 +1608,13 @@ describe("API rate limit", () => {
 });
 
 describe("proxy matcher", () => {
-  it("runs on server action calls to dotted page paths", () => {
-    expect(config.matcher).toContainEqual({
-      source: "/((?!_next|_vercel|favicon.ico|scim).*)",
-      has: [{ type: "header", key: "next-action" }],
-    });
+  // What these patterns match is tested in proxy.matcher.test.ts.
+  it("leaves out nothing but Next's static folder and image endpoint", () => {
+    expect(config.matcher).toEqual([
+      "/",
+      "/api/:path*",
+      "/((?!_next/static/|_next/image$).*)",
+    ]);
   });
 });
 
@@ -1637,5 +1722,452 @@ describe("server actions while a sign-in step is still owed", () => {
     const response = await request("POST", "/en-US/signup", null);
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("pages while a sign-in step is still owed", () => {
+  const pageHeaders = { "sec-fetch-site": "same-origin" };
+  const LINK = `email=new%40b.example&token=${"a".repeat(64)}`;
+  const steps: [string, Record<string, unknown>, string, string][] = [
+    [
+      "a second factor",
+      { twoFactorRequired: true, twoFactorVerified: false },
+      "/en-US/auth/two-factor-verify",
+      "",
+    ],
+    [
+      "two-factor setup",
+      { twoFactorSetupRequired: true },
+      "/en-US/auth/two-factor-setup",
+      "?sso=true",
+    ],
+    [
+      "a forced password change",
+      { mustChangePassword: true },
+      "/en-US/auth/force-change-password",
+      "",
+    ],
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXTAUTH_SECRET = "test-secret";
+    mockGetCachedSessionUser.mockResolvedValue(liveSessionUser);
+  });
+
+  afterEach(() => {
+    delete process.env.NEXTAUTH_SECRET;
+  });
+
+  async function open(path: string, claims: Record<string, unknown> | null) {
+    mockGetToken.mockResolvedValue(
+      claims === null ? null : { sub: "user-123", access: "USER", ...claims }
+    );
+    return middlewareWithPreferences(createMockRequest(path, pageHeaders));
+  }
+
+  describe("on the confirmation page", () => {
+    it.each(steps)(
+      "sends a session that owes %s to that step, without the link's values",
+      async (_label, claims, pathname, search) => {
+        const response = await open(`/en-US/verify-email?${LINK}`, claims);
+
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.pathname).toBe(pathname);
+        expect(location.search).toBe(search);
+      }
+    );
+
+    it.each(steps)(
+      "does the same for the link as it is mailed, without a locale (%s)",
+      async (_label, claims, pathname, search) => {
+        const response = await open(`/verify-email?${LINK}`, claims);
+
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.pathname).toBe(pathname);
+        expect(location.search).toBe(search);
+      }
+    );
+
+    it("leaves the page to a session that owes nothing", async () => {
+      const response = await open(`/en-US/verify-email?${LINK}`, {});
+
+      expect(response.status).toBe(200);
+      expect(mockGetCachedSessionUser).not.toHaveBeenCalled();
+    });
+
+    it("leaves the page to a visitor who is not signed in", async () => {
+      const response = await open(`/en-US/verify-email?${LINK}`, null);
+
+      expect(response.status).toBe(200);
+    });
+
+    it.each([
+      ["whose password changed since", { passwordChangedAt: "2026-06-01" }],
+      ["that was deactivated", { isActive: false }],
+      ["whose account row is gone", null],
+    ])(
+      "sends a session %s to sign in again, with the link as the way back",
+      async (_label, change) => {
+        mockGetCachedSessionUser.mockResolvedValue(
+          change === null
+            ? null
+            : { ...liveSessionUser, authMethod: "INTERNAL", ...change }
+        );
+
+        for (const path of ["/en-US/verify-email", "/verify-email"]) {
+          const response = await open(`${path}?${LINK}`, {
+            twoFactorRequired: true,
+            twoFactorVerified: false,
+            passwordChangedAt: null,
+          });
+
+          expect(response.status).toBe(307);
+          const location = new URL(response.headers.get("location")!);
+          expect(location.pathname).toBe("/en-US/signin");
+          expect(location.searchParams.get("error")).toBe("SessionEnded");
+          expect(location.searchParams.get("callbackUrl")).toBe(
+            `/verify-email?${LINK}`
+          );
+        }
+      }
+    );
+
+    it("keeps the mailed link as the way back for an ended session that owes nothing", async () => {
+      mockGetCachedSessionUser.mockResolvedValue({
+        ...liveSessionUser,
+        isActive: false,
+      });
+
+      const response = await open(`/verify-email?${LINK}`, {});
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/en-US/signin");
+      expect(location.searchParams.get("error")).toBe("SessionEnded");
+      expect(location.searchParams.get("callbackUrl")).toBe(
+        `/verify-email?${LINK}`
+      );
+    });
+
+    it("leaves the localized page to an ended session that owes nothing", async () => {
+      mockGetCachedSessionUser.mockResolvedValue({
+        ...liveSessionUser,
+        isActive: false,
+      });
+
+      const response = await open(`/en-US/verify-email?${LINK}`, {});
+
+      expect(response.status).toBe(200);
+    });
+
+    it("stays in the link's own locale", async () => {
+      const response = await open(`/de-DE/verify-email?${LINK}`, {
+        twoFactorRequired: true,
+        twoFactorVerified: false,
+      });
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/de-DE/auth/two-factor-verify");
+      expect(location.search).toBe("");
+    });
+
+    it("does not treat a page under it as the confirmation page", async () => {
+      const response = await open(`/en-US/verify-email/more?${LINK}`, {
+        twoFactorRequired: true,
+        twoFactorVerified: false,
+      });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe("on the sign-in page", () => {
+    it.each(steps)(
+      "sends a session that owes %s to that step, not to the way back",
+      async (_label, claims, pathname) => {
+        for (const callbackUrl of ["/share/abc123", "/en-US/projects", null]) {
+          const query = callbackUrl
+            ? `?callbackUrl=${encodeURIComponent(callbackUrl)}`
+            : "";
+          const response = await open(`/en-US/signin${query}`, claims);
+
+          expect(response.status).toBe(307);
+          expect(new URL(response.headers.get("location")!).pathname).toBe(
+            pathname
+          );
+        }
+      }
+    );
+
+    it("still sends a finished session to the way back", async () => {
+      const response = await open("/en-US/signin?callbackUrl=%2Fshare%2Fabc", {
+        twoFactorRequired: true,
+        twoFactorVerified: true,
+      });
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get("location")!).pathname).toBe(
+        "/share/abc"
+      );
+    });
+
+    it("renders for a session that owes a step once the server has ended it", async () => {
+      mockGetCachedSessionUser.mockResolvedValue({
+        ...liveSessionUser,
+        isActive: false,
+      });
+
+      const response = await open("/en-US/signin?error=SessionEnded", {
+        twoFactorRequired: true,
+        twoFactorVerified: false,
+      });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe("on a page of the app", () => {
+    it.each(steps)(
+      "sends a session that owes %s to that step and keeps the page's own query",
+      async (_label, claims, pathname, search) => {
+        const response = await open("/en-US/projects?tab=runs", claims);
+
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.pathname).toBe(pathname);
+        expect(location.searchParams.get("tab")).toBe("runs");
+        expect(location.searchParams.get("sso")).toBe(
+          search === "?sso=true" ? "true" : null
+        );
+      }
+    );
+
+    it.each(steps)(
+      "uses the default locale when the address has none (%s)",
+      async (_label, claims, pathname) => {
+        const response = await open("/projects/overview/3", claims);
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get("location")!).pathname).toBe(
+          pathname
+        );
+      }
+    );
+
+    it("stays in the page's own locale", async () => {
+      const response = await open("/de-DE/projects", {
+        twoFactorRequired: true,
+        twoFactorVerified: false,
+      });
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get("location")!).pathname).toBe(
+        "/de-DE/auth/two-factor-verify"
+      );
+    });
+
+    it.each([
+      ["the language cookie", { cookie: "NEXT_LOCALE=de-DE" }],
+      ["the browser's language", { "accept-language": "de-DE,de;q=0.9" }],
+      ["the browser's language without a region", { "accept-language": "de" }],
+    ])(
+      "takes the visitor's locale from %s when the address has none",
+      async (_label, headers) => {
+        mockGetToken.mockResolvedValue({
+          sub: "user-123",
+          access: "USER",
+          twoFactorRequired: true,
+          twoFactorVerified: false,
+        });
+
+        const response = await middlewareWithPreferences(
+          createMockRequest("/projects/overview/3", {
+            ...pageHeaders,
+            ...headers,
+          })
+        );
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get("location")!).pathname).toBe(
+          "/de-DE/auth/two-factor-verify"
+        );
+      }
+    );
+
+    it.each([
+      "/en-US/projects/repository/api/users/password-policy",
+      "/en-US/projects/sessions/api/users/force-change-password",
+      "/en-US/projects/repository/api/auth/x",
+    ])(
+      "sends a session that has to change its password away from %s, which only looks like an API path",
+      async (path) => {
+        const response = await open(path, { mustChangePassword: true });
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get("location")!).pathname).toBe(
+          "/en-US/auth/force-change-password"
+        );
+      }
+    );
+
+    it.each([
+      "/scim/projects/overview/5",
+      "/scimx/projects/overview/5",
+      "/_vercel/projects/overview/5",
+      "/_next/projects/overview/5",
+      "/a.b/projects/overview/5",
+      "/en-US/projects/overview/5.0",
+      "/en-US/projects/repository/5/123/x.png",
+    ])(
+      "sends a session that owes a second factor away from %s",
+      async (path) => {
+        const response = await open(path, {
+          twoFactorRequired: true,
+          twoFactorVerified: false,
+        });
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get("location")!).pathname).toBe(
+          "/en-US/auth/two-factor-verify"
+        );
+      }
+    );
+
+    it("lets a session that has to change its password load that page", async () => {
+      const response = await open("/en-US/auth/force-change-password", {
+        mustChangePassword: true,
+      });
+
+      expect(response.status).toBe(200);
+    });
+  });
+});
+
+describe("static files", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXTAUTH_SECRET = "test-secret";
+    mockGetCachedSessionUser.mockResolvedValue(liveSessionUser);
+  });
+
+  afterEach(() => {
+    delete process.env.NEXTAUTH_SECRET;
+  });
+
+  const owesSecondFactor = {
+    sub: "user-123",
+    access: "USER",
+    twoFactorRequired: true,
+    twoFactorVerified: false,
+  };
+
+  function request(method: string, path: string, headers = {}) {
+    return middlewareWithPreferences(
+      new NextRequest(new URL(path, "http://localhost:3000"), {
+        method,
+        headers: new Headers(headers),
+      })
+    );
+  }
+
+  it.each([
+    "/tpi_logo.svg",
+    "/tpi_loading_dark.webp",
+    "/version.json",
+    "/icon.png",
+    "/icons/gogs.svg",
+  ])("passes a read of %s through without a session check", async (path) => {
+    mockGetToken.mockResolvedValue(null);
+
+    for (const method of ["GET", "HEAD"]) {
+      const response = await request(method, path);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("content-security-policy")).toBeNull();
+    }
+    expect(mockGetToken).not.toHaveBeenCalled();
+  });
+
+  it.each(["/tpi_logo.svg", "/icons/gogs.svg", "/a.b"])(
+    "refuses a server action posted to %s by a session that owes a step",
+    async (path) => {
+      mockGetToken.mockResolvedValue(owesSecondFactor);
+
+      const withHeader = await request("POST", path, {
+        "next-action": "0123456789abcdef",
+      });
+      const asForm = await request("POST", path, {
+        "content-type": "multipart/form-data; boundary=x",
+      });
+
+      expect(withHeader.status).toBe(403);
+      expect(asForm.status).toBe(403);
+      expect(await withHeader.json()).toMatchObject({
+        code: "SIGN_IN_INCOMPLETE",
+      });
+    }
+  );
+
+  describe("the file Chrome DevTools asks a development server for", () => {
+    const path = "/.well-known/appspecific/com.chrome.devtools.json";
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("is passed through in development, where Next answers it after the proxy", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      mockGetToken.mockResolvedValue(null);
+
+      const response = await request("GET", path);
+
+      expect(response.status).toBe(200);
+      expect(mockGetToken).not.toHaveBeenCalled();
+    });
+
+    it("is a page path like any other outside development", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      mockGetToken.mockResolvedValue(null);
+
+      const response = await request("GET", path, {
+        "sec-fetch-site": "same-origin",
+      });
+
+      expect(response.status).toBe(307);
+    });
+
+    it("takes no server action in development either", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      mockGetToken.mockResolvedValue(owesSecondFactor);
+
+      const response = await request("POST", path, {
+        "next-action": "0123456789abcdef",
+      });
+
+      expect(response.status).toBe(403);
+    });
+  });
+
+  it.each([
+    "/a.b/c.d",
+    "/icons/more/gogs.svg",
+    "/en-US/tpi_logo.svg",
+    "/scim/v2/Users",
+  ])("does not take %s for a file", async (path) => {
+    mockGetToken.mockResolvedValue(null);
+
+    const response = await request("GET", path, {
+      "sec-fetch-site": "same-origin",
+    });
+
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toMatch(
+      /\/signin$/
+    );
   });
 });

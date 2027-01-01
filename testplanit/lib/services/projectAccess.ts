@@ -23,6 +23,11 @@ export async function userHasProjectAccess(
   user: { id: string },
   projectId: number
 ): Promise<boolean> {
+  // Callers pass ids from request bodies: anything but one project id, a
+  // filter object included, is no project.
+  if (typeof user?.id !== "string" || !Number.isInteger(projectId)) {
+    return false;
+  }
   const fullUser = await getUserWithRole(user.id);
   if (!fullUser || fullUser.access === "NONE") return false;
 

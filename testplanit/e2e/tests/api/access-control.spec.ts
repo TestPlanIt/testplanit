@@ -15,7 +15,7 @@ import {
  * - ACL-01: Admin user has full CRUD access to all models
  * - ACL-02: Regular project member can read but not delete projects
  * - ACL-03: User with NO_ACCESS permission sees empty data on reads
- * - ACL-04: Unauthenticated requests are rejected with 422
+ * - ACL-04: Unauthenticated reads get nothing, unauthenticated writes are rejected with 401
  * - ACL-05: Role-based area permissions deny writes when canAddEdit is false
  * - ACL-06: GLOBAL_ROLE member can create, update and soft-delete Steps
  * - ACL-07: Nobody but an admin can create users, raise access levels, or
@@ -176,7 +176,7 @@ test.describe("Access Control - Unauthenticated Rejection (ACL-04)", () => {
   // NOTE: ZenStack's @@deny('all', !auth()) behavior for read operations:
   // - findMany returns 200 with empty data array (policy silently filters all records)
   // - findFirst returns 200 with null data (same silent filter)
-  // - Mutation operations (create/update/delete) return 422 (403 remapped by route handler)
+  // - Mutation operations (create/update/delete) return 401 from the route, before any read or write
   // This was empirically verified — the research doc flagged this as an open question.
 
   test("unauthenticated findMany on projects returns empty data", async ({
@@ -222,7 +222,7 @@ test.describe("Access Control - Unauthenticated Rejection (ACL-04)", () => {
     }
   });
 
-  test("unauthenticated create on projects returns 422", async ({
+  test("unauthenticated create on projects returns 401", async ({
     browser,
     baseURL,
   }) => {
@@ -236,8 +236,12 @@ test.describe("Access Control - Unauthenticated Rejection (ACL-04)", () => {
           },
         }
       );
-      // Mutation without auth → ZenStack 403 → remapped to 422 by route handler
-      expect(response.status()).toBe(422);
+      // A write with no session and no token is refused by the route itself.
+      expect(response.status()).toBe(401);
+      expect(await response.json()).toEqual({
+        error: "No Bearer token provided",
+        code: "NO_TOKEN",
+      });
     } finally {
       await unauthCtx.close();
     }
@@ -924,13 +928,11 @@ test.describe("Access Control - Identity Escalation (ACL-07)", () => {
           },
         }
       );
-      expect(response.status()).toBe(422);
+      expect(response.status()).toBe(401);
     } finally {
       await unauthCtx.close();
     }
 
-    // A denied read-back also answers 422 after the row is written, so the
-    // status alone does not prove the create was refused.
     expect(await findUser(request, baseURL!, { email })).toBeNull();
   });
 

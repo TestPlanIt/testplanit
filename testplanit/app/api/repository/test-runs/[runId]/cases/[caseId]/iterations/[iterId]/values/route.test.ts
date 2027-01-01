@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   storedIteration: vi.fn(),
   viewer: vi.fn(),
   update: vi.fn(),
+  lock: vi.fn(async (..._query: unknown[]) => []),
+  audit: vi.fn(async (_event: unknown) => undefined),
   mayRecord: vi.fn(async () => true),
 }));
 
@@ -31,7 +33,6 @@ vi.mock("~/lib/db", () => ({
   baseDb: {
     $transaction: mocks.transaction,
     user: { findUnique: mocks.viewer },
-    testRunCaseIteration: { findUnique: mocks.storedIteration },
   },
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
@@ -45,7 +46,7 @@ vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (handler: unknown) => handler,
 }));
 vi.mock("~/lib/services/auditLog", () => ({
-  captureAuditEvent: vi.fn(async () => undefined),
+  captureAuditEvent: mocks.audit,
 }));
 
 import { PATCH } from "./route";
@@ -82,6 +83,36 @@ describe("PATCH iteration values", () => {
     expect(mocks.findSnapshot).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.auditedTransaction).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a path id that is not a record id", async () => {
+    const response = await (
+      PATCH as unknown as (...args: unknown[]) => Promise<Response>
+    )(
+      { json: async () => ({ values: {} }) },
+      { params: Promise.resolve({ runId: "7", caseId: "11", iterId: "13x" }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.findIteration).not.toHaveBeenCalled();
+  });
+
+  it("looks for the iteration only in a run, a run case and a project that are not removed", async () => {
+    mocks.findIteration.mockResolvedValue(null);
+
+    const response = await patch({ username: "bob" });
+
+    expect(response.status).toBe(404);
+    expect(mocks.findIteration.mock.calls[0][0].where).toEqual({
+      id: 13,
+      testRunCaseId: 11,
+      isDeleted: false,
+      testRunCase: {
+        testRunId: 7,
+        isDeleted: false,
+        testRun: { isDeleted: false, project: { isDeleted: false } },
+      },
+    });
   });
 
   it("goes on to the snapshot for an iteration on an open run", async () => {
@@ -121,6 +152,7 @@ describe("PATCH iteration values", () => {
 
   describe("for a viewer shown masked values", () => {
     const MASK = "[REDACTED]";
+    const takenAt = new Date("2026-12-31T10:00:00Z");
 
     beforeEach(() => {
       // What this viewer's own read returns: the sensitive value masked.
@@ -143,9 +175,13 @@ describe("PATCH iteration values", () => {
           },
         ],
         rowsJson: [{ username: "alice", password: MASK }],
+        snapshotAt: takenAt,
       });
       mocks.storedIteration.mockResolvedValue({
         valuesJson: { username: "alice", password: "s3cret" },
+        isDeleted: false,
+        statusId: null,
+        dataSetSnapshot: { snapshotAt: new Date(takenAt) },
       });
       mocks.viewer.mockResolvedValue({
         access: "USER",
@@ -153,8 +189,79 @@ describe("PATCH iteration values", () => {
       });
       mocks.auditedTransaction.mockImplementation(
         async (fn: (tx: unknown) => unknown) =>
-          fn({ testRunCaseIteration: { update: mocks.update } })
+          fn({
+            $queryRaw: mocks.lock,
+            testRunCaseIteration: {
+              findUnique: mocks.storedIteration,
+              update: mocks.update,
+            },
+          })
       );
+    });
+
+    it("locks the row before it reads the values it writes back", async () => {
+      await patch({ username: "alice-2", password: MASK });
+
+      expect((mocks.lock.mock.calls[0][0] as string[]).join("?")).toContain(
+        'FROM "TestRunCaseIteration" WHERE id = ? FOR UPDATE'
+      );
+      expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.storedIteration.mock.invocationCallOrder[0]
+      );
+    });
+
+    it.each([
+      ["was removed", { isDeleted: true }],
+      ["got a result", { statusId: 4 }],
+      [
+        "belongs to rows the run case took again",
+        { dataSetSnapshot: { snapshotAt: new Date("2026-12-31T10:05:00Z") } },
+      ],
+      ["was taken out of the run case's rows", { dataSetSnapshot: null }],
+    ])("writes nothing when the row %s in the meantime", async (_what, now) => {
+      mocks.storedIteration.mockResolvedValue({
+        valuesJson: { username: "alice", password: "s3cret" },
+        isDeleted: false,
+        statusId: null,
+        dataSetSnapshot: { snapshotAt: new Date(takenAt) },
+        ...now,
+      });
+
+      const response = await patch({ username: "alice-2", password: MASK });
+
+      expect(response.status).toBe(409);
+      expect((await response.json()).code).toBe("ITERATION_CHANGED");
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+    });
+
+    it("records the earlier values of the run's copy with the sensitive ones masked, whoever saves", async () => {
+      mocks.findSnapshot.mockResolvedValue({
+        parametersJson: [
+          { name: "username", type: "STRING", required: true },
+          { name: "password", type: "STRING", required: true, sensitive: true },
+        ],
+        // As a viewer who reads sensitive values gets the row.
+        rowsJson: [
+          {
+            sourceRowId: 1,
+            rowIndex: 0,
+            label: null,
+            valuesJson: { username: "alice", password: "s3cret" },
+          },
+        ],
+        snapshotAt: takenAt,
+      });
+
+      await patch({ username: "alice-2", password: "rotated" });
+
+      const { metadata } = mocks.audit.mock.calls[0][0] as {
+        metadata: { before: unknown; after: unknown };
+      };
+      expect(metadata.before).toEqual({ username: "alice", password: MASK });
+      expect(metadata.after).toEqual({ username: "alice-2", password: MASK });
+      expect(JSON.stringify(metadata)).not.toContain("s3cret");
+      expect(JSON.stringify(metadata)).not.toContain("rotated");
     });
 
     it("keeps the stored sensitive value and returns it masked", async () => {

@@ -30,3 +30,11 @@ if (rawPrefix !== undefined && !/^[a-zA-Z0-9_-]+$/.test(rawPrefix)) {
 }
 
 export const BULLMQ_PREFIX = rawPrefix || "bull";
+
+/**
+ * A Valkey key the app keeps beside the queues for one job. Job ids count
+ * from 1 under each prefix, so such a key needs the prefix as well.
+ */
+export function withBullPrefix(key: string): string {
+  return BULLMQ_PREFIX === "bull" ? key : `${BULLMQ_PREFIX}:${key}`;
+}

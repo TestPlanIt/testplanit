@@ -1,9 +1,15 @@
-import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { sql } from "kysely";
 import { z } from "zod";
 import { getS3Client } from "~/lib/s3Client";
 import { captureAuditEvent } from "~/lib/services/auditLog";
-import { isOnAnotherHost, storageKeyForSrc } from "~/lib/storageKeys";
+import {
+  addressMayNameKey,
+  isOnAnotherHost,
+  isStorageKeyInFolder,
+  storageKeyForSrc,
+} from "~/lib/storageKeys";
+import { UPLOAD_CONFIGS } from "~/lib/storageUploads";
 import { db } from "~/server/db";
 
 import {
@@ -104,15 +110,31 @@ function skipReason(
   }
 }
 
-interface FilePlan {
-  /** Storage key and size of each file the purge removes. */
-  remove: { url: string; key: string; bytes: number }[];
+export interface FilePlan {
+  /**
+   * Storage key and size of each file the purge removes, with every address
+   * the purged attachments give it.
+   */
+  remove: { key: string; urls: string[]; bytes: number }[];
+  /**
+   * Keys of purged attachments that a purge never deletes: outside the
+   * attachments folder, or not a regular file name.
+   */
+  refused: string[];
   shared: number;
   inVersions: number;
 }
 
 /** Rows per statement, well inside Postgres's bound-parameter limit. */
 const DB_BATCH = 5_000;
+/** File names per lookup statement, which binds each name three times. */
+const NAME_BATCH = 15_000;
+/** Above this many keys under one reduced name, any address outside the purge with that name keeps them all. */
+const KEYS_COMPARED_PER_NAME = 20;
+/** Above this many addresses for one statement's names, every key it asked about is kept. */
+const ADDRESS_ROW_CAP = 20_000;
+/** A longer address keeps every key under its names without being compared. */
+const COMPARED_ADDRESS_LENGTH = 4_096;
 /** The most keys storage deletes in one request. */
 const STORAGE_BATCH = 1_000;
 
@@ -156,47 +178,222 @@ async function urlsInVersions(urls: string[]): Promise<Set<string>> {
   return found;
 }
 
-/** What purging `rows` does to the files behind them. */
-async function planFiles(rows: ActionRow[]): Promise<FilePlan> {
-  // Each file once, with how many of the purged attachments point at it.
-  const files = new Map<string, { row: ActionRow; purged: number }>();
-  for (const row of rows) {
-    if (row.mimeType === LINK_MIME_TYPE) continue;
-    const file = files.get(row.url);
-    if (file) file.purged += 1;
-    else files.set(row.url, { row, purged: 1 });
-  }
-  const urls = [...files.keys()];
-  if (urls.length === 0) return { remove: [], shared: 0, inVersions: 0 };
+/** A key's file name reduced to its ASCII letters and digits, in lower case. */
+function nameFingerprint(key: string): string {
+  return key
+    .slice(key.lastIndexOf("/") + 1)
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toLowerCase();
+}
 
-  // Copying a case copies its attachment rows, not the files, so a file goes
-  // only when every attachment pointing at it is in this purge. A deleted
-  // attachment counts: it can still be restored.
-  const uses = new Map<string, number>();
-  for (const batch of batches(urls, DB_BATCH)) {
-    const { rows: counted } = await sql<{ url: string; uses: bigint }>`
+const ASCII_LETTERS_AND_DIGITS =
+  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/** SQL that turns the escapes of ASCII letters and digits in `text` into the characters. */
+function decodedLetterAndDigitEscapes(text: string): string {
+  let decoded = text;
+  for (const char of ASCII_LETTERS_AND_DIGITS) {
+    const hex = char.charCodeAt(0).toString(16);
+    for (const code of new Set([hex.toUpperCase(), hex.toLowerCase()])) {
+      decoded = `replace(${decoded}, '%${code}', '${char}')`;
+    }
+  }
+  return decoded;
+}
+
+// The same reduction of a stored address, in SQL and in three readings: with
+// the query string cut and escapes resolved or dropped; with escapes left as
+// text; and with the query string left as text. The last two are for an
+// address stored unencoded, where "%", "?" and "#" belong to the file name.
+// A backslash counts as a slash, as it does to a URL parser.
+const CUT_ADDRESS = `replace(split_part(split_part(a."url", '?', 1), '#', 1), chr(92), '/')`;
+const CUT_ADDRESS_PATH = `replace(replace(${CUT_ADDRESS}, '%2F', '/'), '%2f', '/')`;
+const ADDRESS_NAME = sql.raw(
+  `lower(regexp_replace(CASE WHEN strpos(${CUT_ADDRESS}, '%') > 0 THEN ${decodedLetterAndDigitEscapes(CUT_ADDRESS_PATH)} ELSE ${CUT_ADDRESS_PATH} END, '^.*/|%[0-9A-Fa-f]{2}|[^A-Za-z0-9]', '', 'g') COLLATE "C")`
+);
+const ESCAPED_ADDRESS_NAME = sql.raw(
+  `CASE WHEN strpos(${CUT_ADDRESS}, '%') > 0 THEN lower(regexp_replace(${CUT_ADDRESS}, '^.*/|[^A-Za-z0-9]', '', 'g') COLLATE "C") END`
+);
+const UNCUT_ADDRESS_NAME = sql.raw(
+  `CASE WHEN strpos(a."url", '?') + strpos(a."url", '#') > 0 THEN lower(regexp_replace(replace(a."url", chr(92), '/'), '^.*/|[^A-Za-z0-9]', '', 'g') COLLATE "C") END`
+);
+
+function hasControlCharacter(key: string): boolean {
+  for (let index = 0; index < key.length; index += 1) {
+    const code = key.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f || code === 0xfffe || code === 0xffff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether the purge may ask storage to delete `key`. */
+function isPurgeableKey(key: string): boolean {
+  return (
+    isStorageKeyInFolder(key, UPLOAD_CONFIGS.attachment.folder) &&
+    !hasControlCharacter(key) &&
+    nameFingerprint(key) !== ""
+  );
+}
+
+interface PlannedFile {
+  urls: Set<string>;
+  bytes: number;
+}
+
+/** The rows whose stored files a purge decides about. */
+export type PurgedFileRow = Pick<ActionRow, "url" | "mimeType" | "size">;
+
+/**
+ * The keys among `files` that an attachment outside the purge points at.
+ * `purgedPerUrl` counts the purged rows by address. One key has many
+ * addresses (a query string, an encoded character, another origin), so
+ * besides rows with a purged address, rows are found by file name, and a key
+ * is kept whenever such a row's address could name it.
+ */
+async function keysUsedOutsidePurge(
+  files: Map<string, PlannedFile>,
+  purgedPerUrl: Map<string, number>
+): Promise<Set<string>> {
+  const used = new Set<string>();
+  const isOutsidePurge = (url: string, uses: unknown) =>
+    Number(uses) > (purgedPerUrl.get(url) ?? 0);
+
+  const keyByUrl = new Map<string, string>();
+  for (const [key, file] of files) {
+    for (const url of file.urls) keyByUrl.set(url, key);
+  }
+  for (const batch of batches([...keyByUrl.keys()], DB_BATCH)) {
+    const { rows } = await sql<{ url: string; uses: bigint }>`
       SELECT a."url", COUNT(*) AS "uses"
       FROM "Attachments" a
       WHERE a."url" IN (${sql.join(batch)})
       GROUP BY a."url"
     `.execute(db.$qb);
-    for (const row of counted) uses.set(row.url, Number(row.uses));
+    for (const row of rows) {
+      const key = keyByUrl.get(row.url);
+      if (key && isOutsidePurge(row.url, row.uses)) used.add(key);
+    }
   }
 
-  const remove: FilePlan["remove"] = [];
-  let shared = 0;
-  for (const [url, { row, purged }] of files) {
-    if ((uses.get(url) ?? purged) > purged) {
-      shared += 1;
+  const keysByName = new Map<string, string[]>();
+  for (const key of files.keys()) {
+    if (used.has(key)) continue;
+    const name = nameFingerprint(key);
+    const sameName = keysByName.get(name);
+    if (sameName) sameName.push(key);
+    else keysByName.set(name, [key]);
+  }
+  const keepAll = (names: Iterable<string | null>) => {
+    for (const name of names) {
+      if (name === null) continue;
+      for (const key of keysByName.get(name) ?? []) used.add(key);
+      keysByName.delete(name);
+    }
+  };
+  for (const batch of batches([...keysByName.keys()], NAME_BATCH)) {
+    const { rows } = await sql<{
+      name: string;
+      escapedName: string | null;
+      uncutName: string | null;
+      url: string | null;
+      uses: bigint;
+    }>`
+      SELECT s."name", s."escapedName", s."uncutName", s."url",
+        COUNT(*) AS "uses"
+      FROM (
+        SELECT
+          ${ADDRESS_NAME} AS "name",
+          ${ESCAPED_ADDRESS_NAME} AS "escapedName",
+          ${UNCUT_ADDRESS_NAME} AS "uncutName",
+          CASE
+            WHEN length(a."url") <= ${COMPARED_ADDRESS_LENGTH} THEN a."url"
+          END AS "url"
+        FROM "Attachments" a
+      ) s
+      WHERE s."name" IN (${sql.join(batch)})
+        OR s."escapedName" IN (${sql.join(batch)})
+        OR s."uncutName" IN (${sql.join(batch)})
+      GROUP BY s."name", s."escapedName", s."uncutName", s."url"
+      LIMIT ${ADDRESS_ROW_CAP + 1}
+    `.execute(db.$qb);
+    if (rows.length > ADDRESS_ROW_CAP) {
+      keepAll(batch);
       continue;
     }
-    // A file another host serves is not this bucket's to delete, even when
-    // its address names a key here.
-    const key = isOnAnotherHost(url) ? null : storageKeyForSrc(url);
-    if (key) remove.push({ url, key, bytes: Number(row.size) });
+    for (const row of rows) {
+      const names = new Set([row.name, row.escapedName, row.uncutName]);
+      if (row.url === null) {
+        keepAll(names);
+        continue;
+      }
+      if (!isOutsidePurge(row.url, row.uses)) continue;
+      for (const name of names) {
+        const keys = name === null ? undefined : keysByName.get(name);
+        if (!keys) continue;
+        if (keys.length > KEYS_COMPARED_PER_NAME) {
+          keepAll([name]);
+          continue;
+        }
+        for (const key of keys) {
+          if (!used.has(key) && addressMayNameKey(row.url, key)) used.add(key);
+        }
+      }
+    }
   }
-  const versioned = await urlsInVersions(remove.map((file) => file.url));
-  return { remove, shared, inVersions: versioned.size };
+  return used;
+}
+
+/**
+ * What purging `rows` does to the files behind them. Call it while the rows
+ * still exist. `countVersions` adds how many of the files to remove a saved
+ * version still shows.
+ */
+export async function planAttachmentFiles(
+  rows: PurgedFileRow[],
+  { countVersions = true }: { countVersions?: boolean } = {}
+): Promise<FilePlan> {
+  // Each stored file once, with the addresses the purged attachments give it.
+  const files = new Map<string, PlannedFile>();
+  const refused = new Set<string>();
+  const purgedPerUrl = new Map<string, number>();
+  for (const row of rows) {
+    purgedPerUrl.set(row.url, (purgedPerUrl.get(row.url) ?? 0) + 1);
+    if (row.mimeType === LINK_MIME_TYPE) continue;
+    // A file another host serves is not this bucket's to delete, even when
+    // its address names a key here; nor is a key the purge may not name.
+    const key = isOnAnotherHost(row.url) ? null : storageKeyForSrc(row.url);
+    if (!key) continue;
+    if (!isPurgeableKey(key)) {
+      refused.add(key);
+      continue;
+    }
+    const file = files.get(key);
+    if (file) file.urls.add(row.url);
+    else files.set(key, { urls: new Set([row.url]), bytes: Number(row.size) });
+  }
+
+  // Copying a case copies its attachment rows, not the files, so a file goes
+  // only when every attachment pointing at it is in this purge. A deleted
+  // attachment counts: it can still be restored.
+  const usedElsewhere = await keysUsedOutsidePurge(files, purgedPerUrl);
+  const remove: FilePlan["remove"] = [];
+  for (const [key, file] of files) {
+    if (usedElsewhere.has(key)) continue;
+    remove.push({ key, urls: [...file.urls], bytes: file.bytes });
+  }
+  const versioned = countVersions
+    ? await urlsInVersions(remove.flatMap((file) => file.urls))
+    : new Set<string>();
+  return {
+    remove,
+    refused: [...refused],
+    shared: usedElsewhere.size,
+    inVersions: remove.filter((file) =>
+      file.urls.some((url) => versioned.has(url))
+    ).length,
+  };
 }
 
 /** Remove the planned files; returns how many storage would not give up. */
@@ -213,6 +410,13 @@ async function removeFiles(files: FilePlan["remove"]): Promise<number> {
   let failed = 0;
   for (const batch of batches(files, STORAGE_BATCH)) {
     try {
+      const [only] = batch;
+      if (batch.length === 1 && only) {
+        await s3.send(
+          new DeleteObjectCommand({ Bucket: bucket, Key: only.key })
+        );
+        continue;
+      }
       const response = await s3.send(
         new DeleteObjectsCommand({
           Bucket: bucket,
@@ -236,6 +440,22 @@ async function removeFiles(files: FilePlan["remove"]): Promise<number> {
         error
       );
     }
+  }
+  return failed;
+}
+
+/**
+ * Remove the files of a plan from storage, after its rows are gone; returns
+ * how many storage would not give up.
+ */
+export async function removePlannedAttachmentFiles(
+  plan: FilePlan
+): Promise<number> {
+  const failed = await removeFiles(plan.remove);
+  if (plan.refused.length > 0) {
+    console.warn(
+      `[admin attachments] Left ${plan.refused.length} stored file(s) the purge does not delete: ${JSON.stringify(plan.refused.slice(0, 5))}`
+    );
   }
   return failed;
 }
@@ -278,7 +498,7 @@ export async function applyAttachmentAction(
   const applied = eligible.map((row) => row.id);
   const result: AttachmentActionResult = { action, dryRun, applied, skipped };
 
-  const plan = action === "purge" ? await planFiles(eligible) : null;
+  const plan = action === "purge" ? await planAttachmentFiles(eligible) : null;
   if (plan) {
     result.files = {
       deleted: plan.remove.length,
@@ -323,12 +543,18 @@ export async function applyAttachmentAction(
     }
   }
   if (plan) {
-    const failed = await removeFiles(plan.remove);
+    const failed = await removePlannedAttachmentFiles(plan);
     result.files!.failed = failed;
     result.files!.deleted -= failed;
   }
 
   const operation = AUDIT_OPERATION[action];
+  const storage = plan
+    ? {
+        storageKeys: plan.remove.map((file) => file.key),
+        ...(plan.refused.length > 0 ? { keptStorageKeys: plan.refused } : {}),
+      }
+    : {};
   const auditAction = action === "purge" ? "DELETE" : "UPDATE";
   const [only] = eligible;
   if (eligible.length === 1 && only) {
@@ -343,7 +569,7 @@ export async function applyAttachmentAction(
         ...(action === "detach" && parent
           ? { detachedFrom: { [parent.column]: parent.id } }
           : {}),
-        ...(plan ? { storageKeys: plan.remove.map((file) => file.key) } : {}),
+        ...storage,
       },
     });
   } else {
@@ -357,7 +583,7 @@ export async function applyAttachmentAction(
         bulk: true,
         count: eligible.length,
         ids: applied,
-        ...(plan ? { storageKeys: plan.remove.map((file) => file.key) } : {}),
+        ...storage,
       },
     });
   }

@@ -1,4 +1,5 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { baseDb } from "@/lib/db";
 import { getElasticsearchReindexQueue } from "@/lib/queues";
 import { BULLMQ_PREFIX } from "@/lib/bullPrefix";
@@ -83,7 +84,7 @@ async function handleGET(
     }
 
     // Check tenant access in multi-tenant mode
-    if (isMultiTenantMode()) {
+    if (queuesAreShared()) {
       const currentTenantId = getCurrentTenantId();
 
       // In multi-tenant mode, tenant ID must be configured

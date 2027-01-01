@@ -15,7 +15,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { materializeIterations } from "./iterationFanOut";
+import { materializeIterations, refreshIterations } from "./iterationFanOut";
 
 interface MockTx {
   testRuns: { findUnique: ReturnType<typeof vi.fn> };
@@ -37,7 +37,15 @@ interface MockTx {
     update: ReturnType<typeof vi.fn>;
     createMany: ReturnType<typeof vi.fn>;
   };
+  $executeRaw: ReturnType<typeof vi.fn>;
+  $queryRaw: ReturnType<typeof vi.fn>;
 }
+
+/** The lock on the run case, and the answer to whether a copy gives other rows. */
+const rawReads = (changed: boolean) =>
+  vi.fn(async (strings: TemplateStringsArray) =>
+    strings[0].includes('"TestRunCases"') ? [{ id: 50 }] : [{ changed }]
+  );
 
 function buildTx(overrides: Partial<MockTx> = {}): MockTx {
   return {
@@ -70,6 +78,8 @@ function buildTx(overrides: Partial<MockTx> = {}): MockTx {
       update: vi.fn(),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    $queryRaw: rawReads(true),
     ...overrides,
   };
 }
@@ -112,6 +122,19 @@ describe("materializeIterations (mocked tx)", () => {
           },
         ]),
         update: vi.fn().mockResolvedValue(undefined),
+      },
+      testCaseParameter: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            name: "x",
+            type: "STRING",
+            sensitive: false,
+            required: false,
+            defaultValue: null,
+            order: 0,
+            lookupDataSetId: null,
+          },
+        ]),
       },
       dataSet: {
         findFirst: vi.fn().mockResolvedValue({
@@ -240,6 +263,19 @@ describe("materializeIterations (mocked tx)", () => {
         ]),
         update: vi.fn().mockResolvedValue(undefined),
       },
+      testCaseParameter: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            name: "x",
+            type: "STRING",
+            sensitive: false,
+            required: false,
+            defaultValue: null,
+            order: 0,
+            lookupDataSetId: null,
+          },
+        ]),
+      },
       dataSet: {
         findFirst: vi.fn().mockResolvedValue({
           id: 7,
@@ -362,5 +398,158 @@ describe("materializeIterations (mocked tx)", () => {
       data: { label: "new", isDeleted: false, statusId: null },
     });
     expect(tx.testRunCaseIteration.createMany).not.toHaveBeenCalled();
+  });
+
+  it("clears what an iteration outside the new copy held, after the rows of the copy are filled", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "new", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    tx.testRunCaseIteration.findMany.mockResolvedValue([
+      { id: 81, rowIndex: 0 },
+      { id: 82, rowIndex: 1 },
+    ]);
+    await materializeIterations(1, tx as any);
+    expect(tx.testRunCaseIteration.updateMany).toHaveBeenLastCalledWith({
+      where: { testRunCaseId: 50, isDeleted: true },
+      data: { valuesJson: {}, dataSetSnapshotId: null, ciExtended: false },
+    });
+    expect(
+      tx.testRunCaseIteration.updateMany.mock.invocationCallOrder.at(-1)
+    ).toBeGreaterThan(
+      tx.testRunCaseIteration.update.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("stamps a copy that replaces another with the database's time", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "new", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    tx.testRunCaseIteration.findMany.mockResolvedValue([
+      { id: 81, rowIndex: 0 },
+    ]);
+    await materializeIterations(1, tx as any);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, snapshotId] = tx.$executeRaw.mock.calls[0];
+    expect(strings.join("?")).toContain('"snapshotAt" = clock_timestamp()');
+    expect(snapshotId).toBe(999);
+    expect(
+      tx.testRunCaseDataSetSnapshot.upsert.mock.calls[0][0].update
+    ).toHaveProperty("snapshotAt");
+  });
+
+  it("leaves the copy's time alone when it takes the same rows again", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "same", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    tx.$queryRaw = rawReads(false);
+    tx.testRunCaseIteration.findMany.mockResolvedValue([
+      { id: 81, rowIndex: 0 },
+    ]);
+    await materializeIterations(1, tx as any);
+
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(
+      tx.testRunCaseDataSetSnapshot.upsert.mock.calls[0][0].update
+    ).not.toHaveProperty("snapshotAt");
+    const [strings, runCaseId, parameters, rows] = tx.$queryRaw.mock.calls[1];
+    expect(strings.join("?")).toContain('s."rowsJson" = ?::jsonb');
+    expect(runCaseId).toBe(50);
+    expect(JSON.parse(parameters)).toEqual([
+      expect.objectContaining({ name: "a" }),
+    ]);
+    expect(JSON.parse(rows)).toEqual([
+      expect.objectContaining({ rowIndex: 0, valuesJson: { a: "x" } }),
+    ]);
+  });
+
+  it("takes the run case before it reads or writes its rows", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "new", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    await materializeIterations(1, tx as any);
+
+    const [strings, runCaseId] = tx.$queryRaw.mock.calls[0];
+    expect(strings.join("?")).toBe(
+      'SELECT id FROM "TestRunCases" WHERE id = ? FOR UPDATE'
+    );
+    expect(runCaseId).toBe(50);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.testRunCaseDataSetSnapshot.upsert.mock.invocationCallOrder[0]
+    );
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.testCaseParameter.findMany.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("copies no rows for a case that has no parameters", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "left", valuesJson: { a: "x" } }],
+      },
+      []
+    );
+    const result = await materializeIterations(1, tx as any);
+    expect(result.iterationCount).toBe(0);
+    expect(tx.testRunCaseIteration.createMany).not.toHaveBeenCalled();
+    expect(
+      tx.testRunCaseDataSetSnapshot.upsert.mock.calls[0][0].create
+    ).toMatchObject({ parametersJson: [], rowsJson: [] });
+  });
+
+  it("clears nothing for a run case that has no iterations yet", async () => {
+    const tx = oneCase(
+      {
+        id: 7,
+        name: "ds",
+        rows: [{ id: 3, rowIndex: 0, label: "new", valuesJson: { a: "x" } }],
+      },
+      [{ name: "a" }]
+    );
+    await materializeIterations(1, tx as any);
+    expect(tx.testRunCaseIteration.updateMany).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshIterations (mocked tx)", () => {
+  it("holds the run cases, in id order, before it picks the ones without results", async () => {
+    const tx = buildTx();
+
+    await refreshIterations(1, [9, 4], tx as any);
+
+    const [strings, ids] = tx.$queryRaw.mock.calls[0];
+    expect(strings.join("?")).toBe(
+      'SELECT id FROM "TestRunCases" WHERE id = ANY(?::int[]) ORDER BY id FOR UPDATE'
+    );
+    expect(ids).toEqual([9, 4]);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.testRunCases.findMany.mock.invocationCallOrder[0]
+    );
+    expect(tx.testRunCases.findMany.mock.calls[0][0]).toMatchObject({
+      where: { results: { none: { isDeleted: false } } },
+      orderBy: { id: "asc" },
+    });
   });
 });

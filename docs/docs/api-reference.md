@@ -112,7 +112,10 @@ ZenStack generates RESTful endpoints for all data models:
 
 Model names are camelCase and match the schema (for example `projects`,
 `repositoryCases`, `testRuns`, `issue`). Read operations are `GET` requests
-with a URL-encoded `q` query parameter; write operations send a JSON body.
+with a URL-encoded `q` query parameter. Create and update operations send a
+JSON body. `delete` and `deleteMany` take their arguments in `q` like reads,
+and a request body sent with them is ignored. A write needs a signed-in
+session or an API token; without one it is answered with `401`.
 
 ```text
 GET     /api/model/{model}/findMany     - List records with filtering
@@ -229,15 +232,17 @@ const response = await fetch(`/api/model/repositoryCases/delete?q=${q}`, {
 
 Besides the access rules of each model, these checks apply to writes made through the model endpoints. They apply to every form a write can take: a single record, a bulk operation, a write nested under another model, and an operation inside `$transaction`. A write that fails one is not applied, and the response carries the code in `error.code`. Its status is `403` unless the table gives another.
 
-| Code                      | When                                                                                                                                                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `REVIEW_REQUIRED`         | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt.                                                             |
-| `COMPLETE_NOT_PERMITTED`  | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone.                                                            |
-| `EDIT_WINDOW_EXPIRED`     | A recorded test result is edited or deleted after the result editing window has closed. System administrators are exempt.                                                                                                                        |
-| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result.                                                                                                                                                                     |
-| `RUN_COMPLETED`           | An issue is unlinked from a completed test run, from the run or from the issue. Issues can still be linked to it. Status `409`, with the reason in `error.message`. Applies to system administrators too.                                        |
-| `SENSITIVE_VALUE_MASKED`  | Dataset values that contain the mask shown in place of a sensitive value (`[REDACTED]`) are written by a user without the Read Sensitive permission. Status `422`, with the reason in `error.message`.                                           |
-| `SENSITIVE_VALUE_FILTER`  | A query filters, sorts or groups on stored dataset values, iteration values or a parameter's default value, and the caller may not read sensitive values in every project the query can reach. Status `422`, with the reason in `error.message`. |
+| Code                      | When                                                                                                                                                                                                                                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `REVIEW_REQUIRED`         | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt.                                                                                                                                           |
+| `COMPLETE_NOT_PERMITTED`  | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone.                                                                                                                                          |
+| `EDIT_WINDOW_EXPIRED`     | A recorded test result is edited or deleted after the result editing window has closed. System administrators are exempt.                                                                                                                                                                                                      |
+| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result.                                                                                                                                                                                                                                                   |
+| `RUN_COMPLETED`           | An issue is unlinked from a completed test run, from the run or from the issue. Issues can still be linked to it. Status `409`, with the reason in `error.message`. Applies to system administrators too.                                                                                                                      |
+| `SENSITIVE_VALUE_MASKED`  | Dataset values that contain the mask shown in place of a sensitive value (`[REDACTED]`) are written by a user without the Read Sensitive permission. Status `422`, with the reason in `error.message`.                                                                                                                         |
+| `SENSITIVE_VALUE_FILTER`  | A query filters, sorts or groups on stored dataset values, iteration values, a parameter's default value, or the parameter list kept with a dataset version, a run or a test case version, and the caller cannot read sensitive values in every project the query can reach. Status `422`, with the reason in `error.message`. |
+| `SENSITIVE_FLAG`          | The Sensitive setting of a parameter is cleared, or a sensitive parameter is renamed or deleted permanently, by a user without the Read Sensitive permission on Test Case Restricted Fields. Status `403`, with the reason in `error.message`.                                                                                 |
+| `RESULT_OF_EARLIER_ROWS`  | A deleted test result of an iteration is restored, and its case in the run took other parameters, rows or values after the result was deleted. Status `409`, with the reason in `error.message`. Applies to system administrators too.                                                                                         |
 
 An approval is used up only when the state change it allows is saved.
 
@@ -316,7 +321,7 @@ All API endpoints return consistent error responses:
 
 ## Rate Limiting
 
-TestPlanIt enforces a **global hourly rate limit** on all authenticated API requests. The limit applies per instance (not per token or per user) and resets on the hour.
+TestPlanIt enforces a **global hourly rate limit** on all authenticated API requests. The limit applies per instance (not per token or per user) and resets on the hour. In a [multi-tenant deployment](./multi-tenant-workers.md), it applies per tenant: web instances that set the same `INSTANCE_TENANT_ID` share one count.
 
 ### Tier Limits
 

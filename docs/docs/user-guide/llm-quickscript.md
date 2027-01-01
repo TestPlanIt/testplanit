@@ -102,7 +102,7 @@ QuickScript generation isn't limited to the repository UI — the same engine is
 - **MCP** — the [MCP server](../sdk/mcp-overview.md) exposes the `testplanit_cases_generate_script` tool for AI agents.
 - **API client** — [`@testplanit/api`](../sdk/api-client.md#quickscript-generation)'s `generateQuickScript()` method for scripts and CI pipelines.
 
-The project must have QuickScript enabled and an active AI provider. As in the app, when a code repository is connected the generated script follows the repository's existing framework, fixtures, and page objects rather than the export template's framework; with no repository it uses standard patterns for the template's framework.
+The project must have QuickScript enabled and an active AI provider, and the user needs **Add/Edit** permission on its **Test Case Repository**. As in the app, when a code repository is connected the generated script follows the repository's existing framework, fixtures, and page objects rather than the export template's framework; with no repository it uses standard patterns for the template's framework.
 
 ## Troubleshooting
 

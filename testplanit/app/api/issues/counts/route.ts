@@ -1,6 +1,6 @@
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -23,63 +23,19 @@ async function handlePOST(request: Request) {
       return NextResponse.json({ counts: {} });
     }
 
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    // Build the where clause for project access
-    // This needs to account for all access paths: userPermissions, groupPermissions,
-    // assignedUsers, and project defaultAccessType (GLOBAL_ROLE)
-    const projectAccessWhere = isAdmin
-      ? {}
-      : {
-          project: {
-            OR: [
-              // Direct user permissions
-              {
-                userPermissions: {
-                  some: {
-                    userId: session.user.id,
-                    accessType: { not: ProjectAccessType.NO_ACCESS },
-                  },
-                },
-              },
-              // Group permissions
-              {
-                groupPermissions: {
-                  some: {
-                    group: {
-                      assignedUsers: {
-                        some: {
-                          userId: session.user.id,
-                        },
-                      },
-                    },
-                    accessType: { not: ProjectAccessType.NO_ACCESS },
-                  },
-                },
-              },
-              // Project default GLOBAL_ROLE (any authenticated user with a role)
-              {
-                defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-              },
-              // Direct assignment to project with PROJECTADMIN access
-              ...(isProjectAdmin
-                ? [
-                    {
-                      assignedUsers: {
-                        some: {
-                          userId: session.user.id,
-                        },
-                      },
-                    },
-                  ]
-                : []),
-            ],
-          },
-        };
-
-    // If projectId is provided, scope counts to that project only
-    const projectFilter = projectId !== undefined ? { projectId } : {};
+    // Links count only in projects the caller may open (a null scope opens
+    // every project), and only in `projectId` when it is given.
+    const scope = await resolveViewerProjectScope(session.user.id);
+    const countedProjectIds =
+      projectId === undefined
+        ? scope
+        : scope === null || scope.includes(projectId)
+          ? [projectId]
+          : [];
+    const projectFilter =
+      countedProjectIds === null
+        ? {}
+        : { projectId: { in: countedProjectIds } };
 
     // Fetch all requested issues with their linked entities in ONE
     // issue-driven query. Driving from the issue side (a small set of ids)
@@ -95,12 +51,12 @@ async function handlePOST(request: Request) {
         id: true,
         caseIssues: {
           where: {
-            case: { isDeleted: false, ...projectFilter, ...projectAccessWhere },
+            case: { isDeleted: false, ...projectFilter },
           },
           select: { caseId: true },
         },
         sessions: {
-          where: { isDeleted: false, ...projectFilter, ...projectAccessWhere },
+          where: { isDeleted: false, ...projectFilter },
           select: { id: true },
         },
         sessionResults: {
@@ -109,13 +65,12 @@ async function handlePOST(request: Request) {
             session: {
               isDeleted: false,
               ...projectFilter,
-              ...projectAccessWhere,
             },
           },
           select: { sessionId: true },
         },
         testRuns: {
-          where: { isDeleted: false, ...projectFilter, ...projectAccessWhere },
+          where: { isDeleted: false, ...projectFilter },
           select: { id: true },
         },
         testRunResults: {
@@ -124,7 +79,6 @@ async function handlePOST(request: Request) {
             testRun: {
               isDeleted: false,
               ...projectFilter,
-              ...projectAccessWhere,
             },
           },
           select: { testRunId: true },
@@ -137,7 +91,6 @@ async function handlePOST(request: Request) {
               testRun: {
                 isDeleted: false,
                 ...projectFilter,
-                ...projectAccessWhere,
               },
             },
           },
@@ -148,7 +101,6 @@ async function handlePOST(request: Request) {
             milestone: {
               isDeleted: false,
               ...projectFilter,
-              ...projectAccessWhere,
             },
           },
           select: { milestoneId: true },

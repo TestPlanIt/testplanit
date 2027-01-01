@@ -9,6 +9,16 @@ import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
+const idOf = (value: unknown): number | null => {
+  const id =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+$/.test(value)
+        ? Number(value)
+        : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+
 async function handlePOST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -17,36 +27,34 @@ async function handlePOST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { llmIntegrationId, message, projectId, feature, model } = body;
+    const { message } = body;
+    const integrationId = idOf(body.llmIntegrationId);
 
-    if (!llmIntegrationId || !message) {
+    if (!integrationId || typeof message !== "string" || !message) {
       return NextResponse.json(
         { error: "LLM integration ID and message are required" },
         { status: 400 }
       );
     }
 
-    const numericProjectId = Number(projectId);
-    const project = Number.isInteger(numericProjectId)
-      ? await baseDb.projects.findFirst({
-          where: { id: numericProjectId, isDeleted: false },
-          select: { id: true },
-        })
-      : null;
+    // One answer for a project that does not exist and one the caller cannot
+    // open.
+    const requestedProjectId = idOf(body.projectId);
+    const project =
+      requestedProjectId &&
+      (await userHasProjectAccess(session.user, requestedProjectId))
+        ? await baseDb.projects.findFirst({
+            where: { id: requestedProjectId, isDeleted: false },
+            select: { id: true },
+          })
+        : null;
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    if (!(await userHasProjectAccess(session.user, project.id))) {
-      return NextResponse.json(
-        { error: "Access denied to this project" },
-        { status: 403 }
-      );
-    }
-
     const manager = LlmManager.getInstance(baseDb);
-    const aiGate = await manager.getProjectAiGate(parseInt(projectId));
+    const aiGate = await manager.getProjectAiGate(project.id);
     if (!aiGate.enabled) {
       return NextResponse.json(
         { error: "AI features are turned off for this project" },
@@ -57,9 +65,10 @@ async function handlePOST(request: NextRequest) {
     // Then verify the LLM integration exists for this project and get config
     const projectLlmIntegration = await baseDb.projectLlmIntegration.findFirst({
       where: {
-        llmIntegrationId: parseInt(llmIntegrationId),
-        projectId: parseInt(projectId),
+        llmIntegrationId: integrationId,
+        projectId: project.id,
         isActive: true,
+        llmIntegration: { isDeleted: false, status: "ACTIVE" },
       },
       include: {
         llmIntegration: {
@@ -71,8 +80,7 @@ async function handlePOST(request: NextRequest) {
     });
 
     const usesSystemDefault =
-      !projectLlmIntegration &&
-      aiGate.systemDefaultModelId === parseInt(llmIntegrationId);
+      !projectLlmIntegration && aiGate.systemDefaultModelId === integrationId;
 
     if (!projectLlmIntegration && !usesSystemDefault) {
       return NextResponse.json(
@@ -85,14 +93,14 @@ async function handlePOST(request: NextRequest) {
     const resolver = new PromptResolver(baseDb);
     const resolvedPrompt = await resolver.resolve(
       LLM_FEATURES.EDITOR_ASSISTANT,
-      parseInt(projectId)
+      project.id
     );
 
     // Get the configured token limits from the LLM integration
     const llmProviderConfig = projectLlmIntegration
       ? projectLlmIntegration.llmIntegration.llmProviderConfig
       : await baseDb.llmProviderConfig.findFirst({
-          where: { llmIntegrationId: parseInt(llmIntegrationId) },
+          where: { llmIntegrationId: integrationId },
         });
     const maxTokens =
       llmProviderConfig?.defaultMaxTokens || resolvedPrompt.maxOutputTokens;
@@ -108,20 +116,19 @@ async function handlePOST(request: NextRequest) {
           content: message,
         },
       ],
-      model,
       temperature: resolvedPrompt.temperature,
       maxTokens,
       stream: false,
       userId: session.user.id,
-      projectId: parseInt(projectId),
-      feature: feature || "editor-assistant",
+      projectId: project.id,
+      feature: "editor-assistant",
       metadata: {
         source: "tiptap-editor",
         timestamp: new Date().toISOString(),
       },
     };
 
-    const response = await manager.chat(parseInt(llmIntegrationId), llmRequest);
+    const response = await manager.chat(integrationId, llmRequest);
 
     return NextResponse.json({
       success: true,

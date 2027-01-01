@@ -19,7 +19,7 @@ import {
 import { MAGIC_SELECT_QUEUE_NAME } from "../lib/queueNames";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 import {
   getElasticsearchClient,
   getRepositoryCaseIndexName,
@@ -518,16 +518,10 @@ function expandLinkedCases(
   return Array.from(expandedSet);
 }
 
-// ─── Cancellation key helper ─────────────────────────────────────────────────
-
-function _cancelKey(jobId: string | undefined): string {
-  return `magic-select:cancel:${jobId}`;
-}
-
 // ─── Redis cancellation key helper ──────────────────────────────────────────
 
 function cancelKey(jobId: string | undefined): string {
-  return `magic-select:cancel:${jobId}`;
+  return withBullPrefix(`magic-select:cancel:${jobId}`);
 }
 
 // ─── Processor ──────────────────────────────────────────────────────────────

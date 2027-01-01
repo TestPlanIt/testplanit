@@ -1,6 +1,33 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The caller's own client as the route's checks ask it: a signed-in caller
+// who can read the row a request names. A test about a row the caller cannot
+// read hands the route another one.
+const callerReads = vi.hoisted(() => {
+  const keyOf = (where: Record<string, unknown> | undefined) =>
+    Object.entries(where ?? {}).reduce<Record<string, unknown>>(
+      (key, [field, value]) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? { ...key, ...(value as Record<string, unknown>) }
+          : { ...key, [field]: value },
+      {}
+    );
+  const model = {
+    findFirst: async (args: { where?: Record<string, unknown> }) =>
+      keyOf(args?.where),
+    findUnique: async (args: { where?: Record<string, unknown> }) =>
+      keyOf(args?.where),
+  };
+  return {
+    everyRow: () =>
+      new Proxy(
+        {},
+        { get: (_target, name) => (name === "then" ? undefined : model) }
+      ),
+  };
+});
+
 // Add/Edit on Issues, which is asked for before an issue is created or a
 // link to one is written. `mayEdit` is what the user is taken to have.
 const issueAccess = vi.hoisted(() => ({
@@ -16,9 +43,11 @@ vi.mock("~/lib/services/issueAccess", () => ({
   ) => issueIds.length === 0 || issueAccess.mayEdit,
   resolveIssueProjects: async () => issueAccess.projects,
 }));
-beforeEach(() => {
+beforeEach(async () => {
   issueAccess.mayEdit = true;
   issueAccess.projects = new Set<number>();
+  const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+  (enhanceWithAudit as any).mockResolvedValue(callerReads.everyRow());
 });
 import {
   AUDITED_CONFIG_MODELS,
@@ -1332,6 +1361,29 @@ describe("ZenStack chokepoint SessionResults required-field gate", () => {
     expect(baseHandlerMock).not.toHaveBeenCalled();
   });
 
+  it("leaves a session the caller cannot read to the access rules", async () => {
+    await mockSessionLookup(5)();
+    await mockRequiredFieldAssignments([11, 12])();
+    const unreadable = { sessions: { findFirst: vi.fn(async () => null) } };
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(unreadable);
+    const { baseDb } = await import("~/lib/db");
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      makeCreateRequest({ data: { sessionId: 100, statusId: 2 } }),
+      { params: Promise.resolve({ path: ["sessionResults", "create"] }) }
+    );
+
+    expect(unreadable.sessions.findFirst).toHaveBeenCalledWith({
+      where: { id: 100 },
+      select: { id: true },
+    });
+    expect((baseDb as any).sessions.findUnique).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects when only some required fields are supplied", async () => {
     await mockSessionLookup(5)();
     await mockRequiredFieldAssignments([11, 12])();
@@ -1518,21 +1570,28 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
 
   it("records the changed fields for a real UPDATE", async () => {
     const { baseDb } = await import("~/lib/db");
+    const row = { userId: "user-2", projectId: 3 };
     (baseDb as any).userProjectPermission = {
-      findUnique: vi
+      findFirst: vi
         .fn()
-        .mockResolvedValueOnce({ id: 1, accessType: "READ" }) // pre-snapshot
-        .mockResolvedValueOnce({ id: 1, accessType: "WRITE" }), // after-read
+        .mockResolvedValueOnce({ ...row, accessType: "READ" }) // pre-snapshot
+        .mockResolvedValueOnce({ ...row, accessType: "WRITE" }), // after-read
     };
 
     const res = await run(
       "userProjectPermission",
       "update",
-      { where: { id: 1 }, data: { accessType: "WRITE" } },
-      { id: 1 }
+      {
+        where: { userId_projectId: row },
+        data: { accessType: "WRITE" },
+      },
+      row
     );
 
     expect(res.status).toBe(200);
+    expect(
+      (baseDb as any).userProjectPermission.findFirst
+    ).toHaveBeenNthCalledWith(2, { where: row });
     expect(captureAuditEvent).toHaveBeenCalledTimes(1);
     expect(captureAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1543,10 +1602,53 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
     );
   });
 
+  it("reads a row whose key of two fields the update changed by its new key", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).userProjectPermission = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({
+          userId: "user-2",
+          projectId: 3,
+          accessType: "READ",
+        })
+        .mockResolvedValueOnce({
+          userId: "user-3",
+          projectId: 3,
+          accessType: "READ",
+        }),
+    };
+
+    const res = await run(
+      "userProjectPermission",
+      "update",
+      {
+        where: { userId_projectId: { userId: "user-2", projectId: 3 } },
+        data: { userId: "user-3" },
+      },
+      { userId: "user-3", projectId: 3 }
+    );
+
+    expect(res.status).toBe(200);
+    const { findFirst } = (baseDb as any).userProjectPermission;
+    expect(findFirst).toHaveBeenNthCalledWith(1, {
+      where: { userId: "user-2", projectId: 3 },
+    });
+    expect(findFirst).toHaveBeenNthCalledWith(2, {
+      where: { userId: "user-3", projectId: 3 },
+    });
+    expect(captureAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "UPDATE",
+        changes: { userId: { old: "user-2", new: "user-3" } },
+      })
+    );
+  });
+
   it("suppresses a no-op UPDATE (empty diff) instead of logging an empty row", async () => {
     const { baseDb } = await import("~/lib/db");
     (baseDb as any).userProjectPermission = {
-      findUnique: vi
+      findFirst: vi
         .fn()
         .mockResolvedValueOnce({ id: 1, accessType: "READ" }) // pre-snapshot
         .mockResolvedValueOnce({ id: 1, accessType: "READ" }), // after-read (unchanged)
@@ -1555,7 +1657,10 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
     const res = await run(
       "userProjectPermission",
       "update",
-      { where: { id: 1 }, data: { accessType: "READ" } },
+      {
+        where: { userId_projectId: { userId: "user-2", projectId: 3 } },
+        data: { accessType: "READ" },
+      },
       { id: 1 }
     );
 
@@ -1566,7 +1671,7 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
   it("diffs a BigInt column on UPDATE without throwing it away", async () => {
     const { baseDb } = await import("~/lib/db");
     (baseDb as any).userProjectPermission = {
-      findUnique: vi
+      findFirst: vi
         .fn()
         .mockResolvedValueOnce({ id: 1, quota: 100n })
         .mockResolvedValueOnce({ id: 1, quota: 200n }),
@@ -1575,7 +1680,10 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
     const res = await run(
       "userProjectPermission",
       "update",
-      { where: { id: 1 }, data: { quota: "200" } },
+      {
+        where: { userId_projectId: { userId: "user-2", projectId: 3 } },
+        data: { quota: "200" },
+      },
       { id: 1 }
     );
 
@@ -1591,7 +1699,7 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
 
   it("records created field values for a CREATE", async () => {
     const { baseDb } = await import("~/lib/db");
-    (baseDb as any).userProjectPermission = { findUnique: vi.fn() };
+    (baseDb as any).userProjectPermission = { findFirst: vi.fn() };
 
     const res = await run(
       "userProjectPermission",
@@ -1611,7 +1719,7 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
 
   it("emits SSO_CONFIG_CHANGED named from the provider name on an ssoProvider write", async () => {
     const { baseDb } = await import("~/lib/db");
-    (baseDb as any).ssoProvider = { findUnique: vi.fn() };
+    (baseDb as any).ssoProvider = { findFirst: vi.fn() };
 
     const res = await run(
       "ssoProvider",
@@ -1635,7 +1743,7 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
     const { baseDb } = await import("~/lib/db");
     const removed = { id: "passkey-1", name: "MacBook", userId: "user-2" };
     (baseDb as any).passkey = {
-      findUnique: vi.fn().mockResolvedValue(removed),
+      findFirst: vi.fn().mockResolvedValue(removed),
     };
 
     const res = await run(
@@ -1660,7 +1768,7 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
 
   it("emits SYSTEM_CONFIG_CHANGED on an appConfig write", async () => {
     const { baseDb } = await import("~/lib/db");
-    (baseDb as any).appConfig = { findUnique: vi.fn() };
+    (baseDb as any).appConfig = { findFirst: vi.fn() };
 
     const res = await run(
       "appConfig",
@@ -1680,24 +1788,326 @@ describe("ZenStack chokepoint audit before/after diff capture", () => {
     );
   });
 
+  it("reads the row before an audited write by the key its where names, and by nothing else of it", async () => {
+    const { baseDb } = await import("~/lib/db");
+    const removed = { id: "passkey-1", name: "MacBook", userId: "user-1" };
+    (baseDb as any).passkey = {
+      findFirst: vi.fn().mockResolvedValue(removed),
+      findUnique: vi.fn().mockResolvedValue(removed),
+    };
+
+    const res = await run(
+      "passkey",
+      "delete",
+      {
+        where: {
+          id: "passkey-1",
+          user: { email: { startsWith: "someone" } },
+        },
+      },
+      removed
+    );
+
+    expect(res.status).toBe(200);
+    expect((baseDb as any).passkey.findUnique).not.toHaveBeenCalled();
+    expect((baseDb as any).passkey.findFirst).toHaveBeenCalledTimes(1);
+    expect((baseDb as any).passkey.findFirst).toHaveBeenCalledWith({
+      where: { id: "passkey-1" },
+    });
+  });
+
+  it("reads the row before an audited update by another unique key of the model, and after it by the row's id", async () => {
+    const { baseDb } = await import("~/lib/db");
+    const before = { id: "aed-1", domain: "example.com", enabled: true };
+    (baseDb as any).allowedEmailDomain = {
+      findFirst: vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce({
+        id: "aed-1",
+        domain: "example.org",
+        enabled: false,
+      }),
+      findUnique: vi.fn(),
+    };
+
+    const res = await run(
+      "allowedEmailDomain",
+      "update",
+      {
+        where: { domain: "example.com", creator: { email: { contains: "a" } } },
+        data: { domain: "example.org", enabled: false },
+      },
+      { id: "aed-1" }
+    );
+
+    expect(res.status).toBe(200);
+    const { findFirst, findUnique } = (baseDb as any).allowedEmailDomain;
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(findFirst).toHaveBeenCalledTimes(2);
+    expect(findFirst).toHaveBeenNthCalledWith(1, {
+      where: { domain: "example.com" },
+    });
+    expect(findFirst).toHaveBeenNthCalledWith(2, { where: { id: "aed-1" } });
+    expect(captureAuditEvent).toHaveBeenCalledTimes(1);
+    expect(captureAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "UPDATE",
+        entityType: "AllowedEmailDomain",
+        changes: {
+          domain: { old: "example.com", new: "example.org" },
+          enabled: { old: true, new: false },
+        },
+      })
+    );
+  });
+
+  it("reads the row after an update by the id the handler answered with, also where the update changed that id", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).appConfig = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({ key: "FEATURE_A", value: true })
+        .mockResolvedValueOnce({ key: "FEATURE_B", value: true }),
+    };
+
+    const res = await run(
+      "appConfig",
+      "update",
+      { where: { key: "FEATURE_A" }, data: { key: "FEATURE_B" } },
+      { key: "FEATURE_B", value: true }
+    );
+
+    expect(res.status).toBe(200);
+    const { findFirst } = (baseDb as any).appConfig;
+    expect(findFirst).toHaveBeenNthCalledWith(1, {
+      where: { key: "FEATURE_A" },
+    });
+    expect(findFirst).toHaveBeenNthCalledWith(2, {
+      where: { key: "FEATURE_B" },
+    });
+    expect(captureAuditEvent).toHaveBeenCalledTimes(1);
+    expect(captureAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        changes: { key: { old: "FEATURE_A", new: "FEATURE_B" } },
+      })
+    );
+  });
+
+  it("records an update whose row is not found again after the write, without values", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).allowedEmailDomain = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: "aed-1",
+          domain: "example.com",
+          enabled: true,
+        })
+        .mockResolvedValueOnce(null),
+    };
+
+    const res = await run(
+      "allowedEmailDomain",
+      "update",
+      { where: { id: "aed-1" }, data: { enabled: false } },
+      { id: "aed-1" }
+    );
+
+    expect(res.status).toBe(200);
+    expect((baseDb as any).allowedEmailDomain.findFirst).toHaveBeenCalledTimes(
+      2
+    );
+    expect(captureAuditEvent).toHaveBeenCalledTimes(1);
+    const event = (captureAuditEvent.mock.calls[0] as unknown[])[0] as any;
+    expect(event.action).toBe("UPDATE");
+    expect(event.entityType).toBe("AllowedEmailDomain");
+    expect(event.changes).toBeUndefined();
+  });
+
+  it("records an update that changes the id when the answer carries no id", async () => {
+    const { baseDb } = await import("~/lib/db");
+    let renamed = false;
+    (baseDb as any).appConfig = {
+      findFirst: vi.fn(async ({ where }: any) =>
+        where.key === "FEATURE_A" && !renamed
+          ? { key: "FEATURE_A", value: true }
+          : null
+      ),
+    };
+    baseHandlerMock.mockImplementationOnce(async () => {
+      renamed = true;
+      return new Response(JSON.stringify({ data: { value: true } }), {
+        status: 200,
+      });
+    });
+    const route = await import("./route");
+
+    const res = await route.PATCH(
+      makeRequest("appConfig", "update", {
+        where: { key: "FEATURE_A" },
+        data: { key: "FEATURE_B" },
+        select: { value: true },
+      }),
+      { params: Promise.resolve({ path: ["appConfig", "update"] }) }
+    );
+
+    expect(res.status).toBe(200);
+    expect(captureAuditEvent).toHaveBeenCalledTimes(1);
+    const event = (captureAuditEvent.mock.calls[0] as unknown[])[0] as any;
+    expect(event.entityType).toBe("AppConfig");
+    expect(event.changes).toBeUndefined();
+  });
+
+  it("reads the row after an update by the id of the row read before it when the answer carries no id", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).allowedEmailDomain = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: "aed-1",
+          domain: "example.com",
+          enabled: true,
+        })
+        .mockResolvedValueOnce({
+          id: "aed-1",
+          domain: "example.org",
+          enabled: true,
+        }),
+    };
+
+    const res = await run(
+      "allowedEmailDomain",
+      "update",
+      { where: { domain: "example.com" }, data: { domain: "example.org" } },
+      { enabled: true }
+    );
+
+    expect(res.status).toBe(200);
+    expect(
+      (baseDb as any).allowedEmailDomain.findFirst
+    ).toHaveBeenNthCalledWith(2, { where: { id: "aed-1" } });
+    expect(captureAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        changes: { domain: { old: "example.com", new: "example.org" } },
+      })
+    );
+  });
+
+  it.each([
+    ["no key", { user: { email: { startsWith: "someone" } } }],
+    ["a filter in place of the key", { id: { in: ["passkey-9"] } }],
+    [
+      "a filter in place of another unique key",
+      { credentialId: { startsWith: "cred" } },
+    ],
+    ["half of a key of two fields", { userId_projectId: { userId: "user-2" } }],
+  ])(
+    "reads no row before a write whose where names %s",
+    async (_case, where) => {
+      const { baseDb } = await import("~/lib/db");
+      const other = { id: "passkey-9", name: "Other" };
+      const model =
+        "userId_projectId" in where ? "userProjectPermission" : "passkey";
+      (baseDb as any)[model] = {
+        findFirst: vi.fn().mockResolvedValue(other),
+        findUnique: vi.fn().mockResolvedValue(other),
+      };
+
+      const res = await run(model, "delete", { where }, { id: "passkey-1" });
+
+      expect(res.status).toBe(200);
+      expect((baseDb as any)[model].findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any)[model].findUnique).not.toHaveBeenCalled();
+      for (const [event] of captureAuditEvent.mock.calls as any[]) {
+        expect(JSON.stringify(event)).not.toContain("Other");
+      }
+    }
+  );
+
+  const deleteRequest = (url: string, body = ""): NextRequest => {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    return {
+      method: "DELETE",
+      headers,
+      url,
+      clone() {
+        return this;
+      },
+      async text() {
+        return body;
+      },
+    } as unknown as NextRequest;
+  };
+  const q = (args: unknown) => encodeURIComponent(JSON.stringify(args));
+
+  it("goes by the query of a DELETE alone: a body sent along names no row", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).passkey = {
+      findFirst: vi.fn(async ({ where }: any) => ({
+        id: where.id,
+        name: where.id === "passkey-own" ? "Own" : "Other",
+      })),
+    };
+    const route = await import("./route");
+    baseHandlerMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: "passkey-own" } }), {
+        status: 200,
+      })
+    );
+
+    const res = await route.DELETE(
+      deleteRequest(
+        `http://localhost:3000/api/model/passkey/delete?q=${q({ where: { id: "passkey-own" } })}`,
+        JSON.stringify({ where: { id: "passkey-other" } })
+      ),
+      { params: Promise.resolve({ path: ["passkey", "delete"] }) }
+    );
+
+    expect(res.status).toBe(200);
+    expect((baseDb as any).passkey.findFirst).toHaveBeenCalledTimes(1);
+    expect((baseDb as any).passkey.findFirst).toHaveBeenCalledWith({
+      where: { id: "passkey-own" },
+    });
+    for (const [event] of captureAuditEvent.mock.calls as any[]) {
+      expect(JSON.stringify(event)).not.toContain("Other");
+    }
+  });
+
+  it("refuses a DELETE that carries its query twice, before the handler", async () => {
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).passkey = { findFirst: vi.fn() };
+    const route = await import("./route");
+    baseHandlerMock.mockClear();
+
+    const res = await route.DELETE(
+      deleteRequest(
+        `http://localhost:3000/api/model/passkey/delete?q=&q=${q({ where: { id: "passkey-own" } })}`
+      ),
+      { params: Promise.resolve({ path: ["passkey", "delete"] }) }
+    );
+
+    expect(res.status).toBe(400);
+    expect((baseDb as any).passkey.findFirst).not.toHaveBeenCalled();
+    expect(baseHandlerMock).not.toHaveBeenCalled();
+  });
+
   it("captures the removed row's values on a hard DELETE (where from ?q=)", async () => {
     const { baseDb } = await import("~/lib/db");
     (baseDb as any).userProjectPermission = {
-      findUnique: vi.fn().mockResolvedValueOnce({ id: 1, accessType: "WRITE" }),
+      findFirst: vi.fn().mockResolvedValueOnce({ id: 1, accessType: "WRITE" }),
     };
 
     const res = await run(
       "userProjectPermission",
       "delete",
-      { where: { id: 1 } },
+      { where: { userId_projectId: { userId: "user-2", projectId: 3 } } },
       { id: 1, accessType: "WRITE" }
     );
 
     expect(res.status).toBe(200);
     expect(
-      (baseDb as any).userProjectPermission.findUnique
+      (baseDb as any).userProjectPermission.findFirst
     ).toHaveBeenCalledWith({
-      where: { id: 1 },
+      where: { userId: "user-2", projectId: 3 },
     });
     expect(captureAuditEvent).toHaveBeenCalledTimes(1);
     expect(captureAuditEvent).toHaveBeenCalledWith(
@@ -1922,6 +2332,66 @@ describe("ZenStack chokepoint configuration-group guard", () => {
     baseHandlerMock.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: 1 } }), { status: 200 })
     );
+    // The caller can read the records each test installs.
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(baseDb);
+  });
+
+  it("leaves a record the caller cannot read out of the check", async () => {
+    const { baseDb } = await import("~/lib/db");
+    installTable(baseDb as any, "testRuns", [
+      { id: 1, projectId: 7, configurationGroupId: null, isDeleted: false },
+      { id: 2, projectId: 8, configurationGroupId: GROUP_A, isDeleted: false },
+    ]);
+    const unreadable = { testRuns: { findMany: vi.fn(async () => []) } };
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(unreadable);
+
+    const { PATCH } = await import("./route");
+    const req = makeRequest("PATCH", ["testRuns", "update"], {
+      where: { id: 1 },
+      data: { configurationGroupId: GROUP_A },
+    });
+    const res = await PATCH(req, {
+      params: Promise.resolve({ path: ["testRuns", "update"] }),
+    });
+
+    expect(unreadable.testRuns.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [1] } } })
+    );
+    expect(res.status).not.toBe(400);
+    expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still counts a named record the caller cannot read as a member of its group", async () => {
+    const { baseDb } = await import("~/lib/db");
+    installTable(baseDb as any, "testRuns", [
+      { id: 1, projectId: 7, configurationGroupId: null, isDeleted: false },
+      { id: 2, projectId: 8, configurationGroupId: GROUP_A, isDeleted: false },
+      { id: 3, projectId: 8, configurationGroupId: GROUP_A, isDeleted: false },
+    ]);
+    const own = {
+      testRuns: {
+        findMany: vi.fn(async () => [
+          { id: 1, projectId: 7, configurationGroupId: null },
+        ]),
+      },
+    };
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(own);
+
+    const { PATCH } = await import("./route");
+    const req = makeRequest("PATCH", ["testRuns", "updateMany"], {
+      where: { id: { in: [1, 2, 3] } },
+      data: { configurationGroupId: GROUP_A },
+    });
+    const res = await PATCH(req, {
+      params: Promise.resolve({ path: ["testRuns", "updateMany"] }),
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("CONFIGURATION_GROUP_INVALID");
+    expect(baseHandlerMock).not.toHaveBeenCalled();
   });
 
   it("rejects a cross-project join on update and skips baseHandler", async () => {
@@ -2121,6 +2591,36 @@ describe("ZenStack chokepoint configuration-group guard", () => {
       data: { configurationGroupId: null },
     });
     expect(rows[1].configurationGroupId).toBeNull();
+  });
+
+  it("dissolves no group for a named record the caller cannot read", async () => {
+    const { baseDb } = await import("~/lib/db");
+    // A lone member, in a project the caller cannot open.
+    const rows: GroupRow[] = [
+      { id: 2, projectId: 8, configurationGroupId: GROUP_A, isDeleted: false },
+    ];
+    const delegate = installTable(baseDb as any, "testRuns", rows);
+    const unreadable = { testRuns: { findMany: vi.fn(async () => []) } };
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(unreadable);
+    // What the access rules answer a write that matched no row.
+    baseHandlerMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { count: 0 } }), { status: 200 })
+    );
+
+    const { PATCH } = await import("./route");
+    const req = makeRequest("PATCH", ["testRuns", "updateMany"], {
+      where: { id: { in: [2] } },
+      data: { configurationGroupId: null },
+    });
+    const res = await PATCH(req, {
+      params: Promise.resolve({ path: ["testRuns", "updateMany"] }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(unreadable.testRuns.findMany).toHaveBeenCalled();
+    expect(delegate.update).not.toHaveBeenCalled();
+    expect(rows[0].configurationGroupId).toBe(GROUP_A);
   });
 
   it("leaves a 3-member group intact when one member clears its group", async () => {
@@ -2705,7 +3205,7 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
       expect(baseHandlerMock).toHaveBeenCalledTimes(1);
     });
 
-    it("reads nothing about the run case and builds no client for a caller with no session and no token, leaving the write to the handler", async () => {
+    it("refuses a write by a caller with no session and no token, having read nothing and built no client", async () => {
       const { getServerAuthSession } = await import("~/server/auth");
       (getServerAuthSession as any).mockResolvedValue(null);
       const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
@@ -2715,13 +3215,16 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
 
       const res = await createResult();
 
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ data: { id: 1 } });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({
+        error: "No Bearer token provided",
+        code: "NO_TOKEN",
+      });
       expect(enhanceWithAudit).not.toHaveBeenCalled();
       expect(callerDb.testRunCases.findFirst).not.toHaveBeenCalled();
       expect((baseDb as any).testRunCases.findUnique).not.toHaveBeenCalled();
       expect(findBlockingPrerequisites).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+      expect(baseHandlerMock).not.toHaveBeenCalled();
     });
 
     it("asks about every run case of a batch on one client and reads only the ones the caller can read", async () => {
@@ -3171,7 +3674,27 @@ describe("model API write gate frame", () => {
     expect(framesSeen[0]).toBeUndefined();
   });
 
-  it("opens no frame for a write by a caller with no session and no token, and leaves the write to the handler", async () => {
+  it.each([
+    ["POST", ["repositoryCases", "create"]],
+    ["PUT", ["repositoryCases", "update"]],
+    ["DELETE", ["repositoryCases", "delete"]],
+    ["POST", ["$transaction", "sequential"]],
+  ] as const)(
+    "refuses a %s to %j by a caller with no session and no token",
+    async (method, path) => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+
+      const res = await send(method as Method, [...path], {
+        body: stateChange,
+      });
+
+      expect(res.status).toBe(401);
+      expect(framesSeen).toHaveLength(0);
+    }
+  );
+
+  it("refuses a write by a caller with no session and no token before the handler, opening no frame", async () => {
     const { getServerAuthSession } = await import("~/server/auth");
     (getServerAuthSession as any).mockResolvedValue(null);
     const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
@@ -3180,10 +3703,12 @@ describe("model API write gate frame", () => {
       body: stateChange,
     });
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { id: 7 } });
-    expect(framesSeen).toHaveLength(1);
-    expect(framesSeen[0]).toBeUndefined();
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: "No Bearer token provided",
+      code: "NO_TOKEN",
+    });
+    expect(framesSeen).toHaveLength(0);
     expect(enhanceWithAudit).not.toHaveBeenCalled();
   });
 
@@ -3306,9 +3831,8 @@ describe("model API write gate frame", () => {
     expect(framesSeen[2]?.issueProjects).toBeUndefined();
   });
 
-  // These two are refused by plugins that act on every write of a signed-in
-  // user. They throw their own error, which the handler alone would answer
-  // with a 500.
+  // Refused by plugins that act on every write of a signed-in user. They
+  // throw their own error, which the handler alone would answer with a 500.
   it.each([
     {
       rejection: {
@@ -3327,6 +3851,24 @@ describe("model API write gate frame", () => {
       status: 422,
       pathSegments: ["dataSetRow", "update"],
       body: { where: { id: 5 }, data: { valuesJson: { pw: "[REDACTED]" } } },
+    },
+    {
+      rejection: {
+        code: "SENSITIVE_FLAG",
+        message: "This change would show sensitive values in clear.",
+      } as ModelApiWriteRejection,
+      status: 403,
+      pathSegments: ["testCaseParameter", "update"],
+      body: { where: { id: 5 }, data: { sensitive: false } },
+    },
+    {
+      rejection: {
+        code: "RESULT_OF_EARLIER_ROWS",
+        message: "This result cannot be restored.",
+      } as ModelApiWriteRejection,
+      status: 409,
+      pathSegments: ["testRunResults", "update"],
+      body: { where: { id: 5 }, data: { isDeleted: false } },
     },
   ])(
     "answers $status $rejection.code with the reason when a plugin refused the write",
@@ -3551,6 +4093,85 @@ describe("model API write gate frame", () => {
     expect(res.status).toBe(200);
     expect(assertResultEditWindowOpen).toHaveBeenCalledWith(baseDb, 55, "USER");
     expect(framesSeen).toEqual([signedInFrame]);
+  });
+});
+
+describe("ZenStack chokepoint webhook event after an upsert", () => {
+  const FOREIGN = { id: 5, title: "Another project's issue", projectId: 8 };
+  const WRITTEN = { id: 9, title: "New", projectId: 7 };
+
+  async function upsertIssue(writtenId: number) {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const body = JSON.stringify({
+      where: { id: FOREIGN.id },
+      create: { title: "New", projectId: 7, name: "N-1" },
+      update: { title: "New" },
+    });
+    baseHandlerMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: writtenId } }), { status: 200 })
+    );
+    const { POST } = await import("./route");
+    return POST(
+      {
+        method: "POST",
+        headers,
+        url: "http://localhost:3000/api/model/issue/upsert",
+        clone() {
+          return this;
+        },
+        async text() {
+          return body;
+        },
+      } as unknown as NextRequest,
+      { params: Promise.resolve({ path: ["issue", "upsert"] }) }
+    );
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U", access: "ADMIN" },
+    });
+    const { extractBearerToken } = await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue(null);
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).issue = {
+      findUnique: vi.fn(async ({ where }: any) =>
+        where.id === FOREIGN.id ? { ...FOREIGN } : { ...WRITTEN }
+      ),
+    };
+  });
+
+  it("gives the event no earlier state when the upsert created another row than its where named", async () => {
+    const events = await import("~/lib/webhooks/event-emitters/issueEvents");
+    const updated = vi
+      .spyOn(events, "emitIssueUpdated")
+      .mockResolvedValue(undefined as never);
+
+    const res = await upsertIssue(WRITTEN.id);
+
+    expect(res.status).toBe(200);
+    expect(updated).toHaveBeenCalledTimes(1);
+    expect(updated.mock.calls[0][0]).toBeNull();
+    expect(updated.mock.calls[0][1]).toEqual(WRITTEN);
+    updated.mockRestore();
+  });
+
+  it("gives the event the earlier state of the row the upsert updated", async () => {
+    const events = await import("~/lib/webhooks/event-emitters/issueEvents");
+    const updated = vi
+      .spyOn(events, "emitIssueUpdated")
+      .mockResolvedValue(undefined as never);
+
+    const res = await upsertIssue(FOREIGN.id);
+
+    expect(res.status).toBe(200);
+    expect(updated).toHaveBeenCalledTimes(1);
+    expect(updated.mock.calls[0][0]).toEqual(FOREIGN);
+    expect(updated.mock.calls[0][1]).toEqual(FOREIGN);
+    updated.mockRestore();
   });
 });
 

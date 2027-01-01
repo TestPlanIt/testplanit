@@ -26,7 +26,6 @@ interface FakeTxOptions {
 
 function makeTx(opts: FakeTxOptions = {}) {
   const stepUpdates: Array<{ id: number; data: Record<string, unknown> }> = [];
-  const rowUpdates: Array<{ id: number; data: Record<string, unknown> }> = [];
 
   const txMock = {
     steps: {
@@ -63,27 +62,14 @@ function makeTx(opts: FakeTxOptions = {}) {
         return mock as unknown as TxClient & typeof mock;
       }),
     },
-    // The rename reads the rows it rewrites with raw SQL, so a masked read
-    // through the caller's client can never be written back.
-    $queryRaw: vi.fn(async () =>
-      (opts.rows ?? [])
-        .filter((r) => !r.isDeleted)
-        .map((r) => ({ id: r.id, valuesJson: r.valuesJson }))
-    ),
-    // The rewrite is raw SQL as well: a rename keeps every value, so it does
-    // not ask for the right to edit datasets.
     $executeRaw: vi.fn(
-      async (strings: TemplateStringsArray, json: string, id: number) => {
-        if (!strings[0].includes('"DataSetRow"')) return 0;
-        rowUpdates.push({ id, data: { valuesJson: JSON.parse(json) } });
-        return 1;
-      }
+      async (_strings: TemplateStringsArray, ..._values: unknown[]) => 0
     ),
     dataSetRow: { update: vi.fn() },
   };
   const tx = txMock as unknown as TxClient & typeof txMock;
 
-  return { tx, stepUpdates, rowUpdates };
+  return { tx, stepUpdates, executeRaw: txMock.$executeRaw };
 }
 
 const mentionNode = (label: string) => ({
@@ -240,22 +226,29 @@ describe("rewriteParameterReferences", () => {
     expect(flat).toContain('"label":"new"');
   });
 
-  it("renames a key in DataSetRow.valuesJson", async () => {
-    const { tx, rowUpdates } = makeTx({
-      rows: [{ id: 30, valuesJson: { old: "value", other: 5 } }],
-    });
-    await rewriteParameterReferences(tx, 1, "old", "new");
-    expect(rowUpdates.length).toBe(1);
-    const data = rowUpdates[0].data.valuesJson as Record<string, unknown>;
-    expect(data).toHaveProperty("new", "value");
-    expect(data).toHaveProperty("other", 5);
-    expect(data).not.toHaveProperty("old");
+  it("renames the key in the rows of the case's own datasets with one statement, removed rows included", async () => {
+    const { tx, executeRaw } = makeTx();
+    await rewriteParameterReferences(tx, 7, "old", "new");
+
+    const statements = executeRaw.mock.calls.filter(([strings]) =>
+      strings[0].includes('UPDATE "DataSetRow"')
+    );
+    expect(statements).toHaveLength(1);
+    const [strings, ...values] = statements[0];
+    expect(values).toEqual(["old", "new", "old", 7, "old"]);
+    const sql = strings.join("?").replace(/\s+/g, " ");
+    expect(sql).toContain(
+      'SET "valuesJson" = (r."valuesJson" - ?::text) || jsonb_build_object(?::text, r."valuesJson" -> ?::text)'
+    );
+    expect(sql).toContain('d."ownerCaseId" = ?');
+    expect(sql).toContain('AND jsonb_exists(r."valuesJson", ?::text)');
+    expect(sql).not.toContain("isDeleted");
     // Not through the model: its access rule asks for Add/Edit on Datasets.
     expect(tx.dataSetRow.update).not.toHaveBeenCalled();
   });
 
-  it("does not write when oldName is not present", async () => {
-    const { tx, stepUpdates, rowUpdates } = makeTx({
+  it("writes no step when oldName is not in one", async () => {
+    const { tx, stepUpdates } = makeTx({
       steps: [
         {
           id: 40,
@@ -263,11 +256,9 @@ describe("rewriteParameterReferences", () => {
           expectedResult: null,
         },
       ],
-      rows: [{ id: 41, valuesJson: { foo: "bar" } }],
     });
     await rewriteParameterReferences(tx, 1, "old", "new");
     expect(stepUpdates).toEqual([]);
-    expect(rowUpdates).toEqual([]);
   });
 
   it("propagates errors from tx.steps.update so caller transaction rolls back", async () => {

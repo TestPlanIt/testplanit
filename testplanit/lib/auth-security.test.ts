@@ -7,7 +7,6 @@ import {
   getSecureCookieOptions,
   getSecurityHeaders,
   hashData,
-  isValidRedirectUrl,
   sanitizeCallbackUrl,
   validateSAMLTimestamp,
   verifyState,
@@ -122,33 +121,6 @@ describe("hashData", () => {
   });
 });
 
-describe("isValidRedirectUrl", () => {
-  it("should return true for relative URLs starting with /", () => {
-    expect(isValidRedirectUrl("/dashboard")).toBe(true);
-    expect(isValidRedirectUrl("/settings/profile")).toBe(true);
-  });
-
-  it("should return false for protocol-relative URLs (//)", () => {
-    expect(isValidRedirectUrl("//evil.com")).toBe(false);
-  });
-
-  it("should return true for same-origin absolute URLs", () => {
-    expect(isValidRedirectUrl("https://app.example.com/dashboard")).toBe(true);
-  });
-
-  it("should return false for different-origin URLs", () => {
-    expect(isValidRedirectUrl("https://evil.com/phishing")).toBe(false);
-  });
-
-  it("should return false for invalid URLs", () => {
-    expect(isValidRedirectUrl("javascript:alert(1)")).toBe(false);
-  });
-
-  it("should return false for data URLs", () => {
-    expect(isValidRedirectUrl("data:text/html,<script>")).toBe(false);
-  });
-});
-
 describe("sanitizeCallbackUrl", () => {
   it("should return / for null input", () => {
     expect(sanitizeCallbackUrl(null)).toBe("/");
@@ -168,6 +140,35 @@ describe("sanitizeCallbackUrl", () => {
 
   it("should return / for invalid redirect URLs", () => {
     expect(sanitizeCallbackUrl("https://evil.com")).toBe("/");
+  });
+
+  it("returns a path, never the caller's absolute address", () => {
+    expect(sanitizeCallbackUrl("https://app.example.com/dashboard?x=1")).toBe(
+      "/dashboard?x=1"
+    );
+    expect(sanitizeCallbackUrl("/settings/profile")).toBe("/settings/profile");
+  });
+
+  it("returns / for everything that is not a path of the app", () => {
+    for (const url of [
+      "//evil.com",
+      "https://evil.com/phishing",
+      "javascript:alert(1)",
+      "data:text/html,<script>",
+      "https:evil.com",
+      "https:/evil.com",
+      "https:\\evil.com",
+      "HTTPS:evil.com",
+      "https:@evil.com",
+      "/\\evil.com",
+      "https://app.example.com//evil.com/x",
+      "/.//evil.com/login",
+      "/..//evil.com",
+      "/%2e//evil.com",
+      "/x/..//evil.com",
+    ]) {
+      expect(sanitizeCallbackUrl(url), url).toBe("/");
+    }
   });
 });
 

@@ -31,6 +31,7 @@ function makeDb(
     drafted?: boolean;
     project?: { createdBy: string; assignedUsers: { userId: string }[] } | null;
     liveUsers?: string[] | null;
+    noneUsers?: string[];
     systemAdmins?: string[];
   } = {}
 ) {
@@ -68,6 +69,11 @@ function makeDb(
           ? (opts.systemAdmins ?? []).map((id) => ({ id }))
           : (opts.liveUsers ?? (args.where.id.in as string[]))
               .filter((id: string) => args.where.id.in.includes(id))
+              .filter(
+                (id: string) =>
+                  args.where.access?.not !== "NONE" ||
+                  !(opts.noneUsers ?? []).includes(id)
+              )
               .map((id: string) => ({ id }))
       ),
     },
@@ -253,7 +259,7 @@ describe("upkeepRecipients", () => {
     ]);
   });
 
-  it("leaves out the System user and anyone inactive or deleted", async () => {
+  it("leaves out the System user, anyone inactive or deleted, and an account with no access level", async () => {
     const db = makeDb({ liveUsers: ["u1"] });
     expect(
       await upkeepRecipients(db, {
@@ -270,9 +276,31 @@ describe("upkeepRecipients", () => {
         },
         isActive: true,
         isDeleted: false,
+        access: { not: "NONE" },
       },
       select: { id: true },
     });
+  });
+
+  it("tells the system administrators when the project's creator has no access level and nobody else is left", async () => {
+    const db = makeDb({
+      project: { createdBy: "creator-none", assignedUsers: [] },
+      noneUsers: ["creator-none"],
+      systemAdmins: ["admin-1"],
+    });
+    expect(await upkeepRecipients(db, { ...base, options: {} })).toEqual([
+      "admin-1",
+    ]);
+  });
+
+  it("tells the project administrators, and not a creator with no access level", async () => {
+    const db = makeDb({
+      noneUsers: ["creator"],
+      systemAdmins: ["admin-1"],
+    });
+    expect(await upkeepRecipients(db, { ...base, options: {} })).toEqual([
+      "pa-1",
+    ]);
   });
 
   it("returns nobody when every list is empty and there is no system administrator", async () => {

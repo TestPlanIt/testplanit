@@ -14,6 +14,7 @@ import { SsoProviderType } from "~/zenstack/models";
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -46,6 +47,7 @@ import {
 import {
   Asterisk,
   Fingerprint,
+  InfoIcon,
   LinkIcon,
   Loader2,
   Mail,
@@ -55,6 +57,7 @@ import { siApple, siGoogle } from "simple-icons";
 import { Link } from "~/lib/navigation";
 import { TestPlanItLogo } from "@/components/TestPlanItLogo";
 import { apiFetch, stripBasePath, withBasePath } from "~/lib/basePath";
+import { callbackPathInBrowser } from "~/lib/redirectPath";
 import { clientCookie } from "~/lib/auth/cookieScope";
 import { clearSessionCookies } from "~/lib/auth/clearSessionCookies";
 import { PasswordlessEmailFlow } from "@/components/auth/PasswordlessEmailFlow";
@@ -84,9 +87,28 @@ const MicrosoftIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+// The confirmation page sends a visitor who has to sign in first here, with
+// its own link as the way back. Only a rooted path counts, so the server
+// render and the browser agree.
+function returnsToEmailConfirmation(callbackUrl: string | null): boolean {
+  if (!callbackUrl?.startsWith("/")) return false;
+  const link = new URL(
+    callbackPathInBrowser(callbackUrl),
+    "http://path.invalid"
+  );
+  return (
+    link.pathname === "/verify-email" &&
+    Boolean(link.searchParams.get("email")) &&
+    Boolean(link.searchParams.get("token"))
+  );
+}
+
 const Signin: NextPage = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const confirmsEmailChange = returnsToEmailConfirmation(
+    searchParams.get("callbackUrl")
+  );
   const [submissionError, setSubmissionError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSsoLoading, setIsSsoLoading] = useState<string | null>(null);
@@ -353,7 +375,9 @@ const Signin: NextPage = () => {
         return;
       }
 
-      const callbackUrl = searchParams.get("callbackUrl") || "/";
+      const callbackUrl = callbackPathInBrowser(
+        searchParams.get("callbackUrl")
+      );
       router.push(stripBasePath(callbackUrl));
     } else if (result?.error === "EMAIL_NOT_VERIFIED") {
       router.push("/verify-email?email=" + encodeURIComponent(data.email));
@@ -399,7 +423,9 @@ const Signin: NextPage = () => {
       }
 
       // Redirect to callback URL if present, otherwise home
-      const callbackUrl = searchParams.get("callbackUrl") || "/";
+      const callbackUrl = callbackPathInBrowser(
+        searchParams.get("callbackUrl")
+      );
       router.push(stripBasePath(callbackUrl));
     } else {
       setSubmissionError(
@@ -436,7 +462,9 @@ const Signin: NextPage = () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       // Get callback URL from search params, default to "/"
-      const callbackUrl = searchParams.get("callbackUrl") || "/";
+      const callbackUrl = callbackPathInBrowser(
+        searchParams.get("callbackUrl")
+      );
 
       if (provider.type === SsoProviderType.GOOGLE) {
         await signIn("google", { callbackUrl: withBasePath(callbackUrl) });
@@ -467,7 +495,7 @@ const Signin: NextPage = () => {
         "max-age=31536000",
       ]);
     }
-    const callbackUrl = searchParams.get("callbackUrl") || "/";
+    const callbackUrl = callbackPathInBrowser(searchParams.get("callbackUrl"));
     router.push(stripBasePath(callbackUrl));
   }
 
@@ -546,6 +574,18 @@ const Signin: NextPage = () => {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center">
+          {confirmsEmailChange && (
+            <Alert
+              role="status"
+              className="mb-4 w-full sm:w-1/2"
+              data-testid="signin-confirm-email-notice"
+            >
+              <InfoIcon className="h-4 w-4" />
+              <AlertDescription>
+                {t("auth.signin.confirmEmailChange")}
+              </AlertDescription>
+            </Alert>
+          )}
           {/* Show error message prominently at the top */}
           {submissionError && (
             <div className="mb-4 w-1/2 rounded-md border border-destructive bg-destructive/10 p-3">
@@ -796,7 +836,9 @@ const Signin: NextPage = () => {
                   <PasswordlessEmailFlow
                     layout="inline"
                     selfRegistration
-                    callbackUrl={searchParams.get("callbackUrl") || "/"}
+                    callbackUrl={callbackPathInBrowser(
+                      searchParams.get("callbackUrl")
+                    )}
                     onSignedIn={completeSignedInRedirect}
                   />
                 </>
@@ -844,7 +886,7 @@ const Signin: NextPage = () => {
           <PasswordlessEmailFlow
             layout="dialog"
             selfRegistration={selfRegistration}
-            callbackUrl={searchParams.get("callbackUrl") || "/"}
+            callbackUrl={callbackPathInBrowser(searchParams.get("callbackUrl"))}
             onSignedIn={completeSignedInRedirect}
             onClose={() => setShowMagicLinkInput(false)}
           />

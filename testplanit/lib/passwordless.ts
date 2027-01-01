@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { DbClient } from "~/lib/zenstack";
+import { providerLinkUpdate } from "~/lib/auth/emailVerification";
 import { withBasePath } from "~/lib/basePath";
 import { isEmailServerConfigured } from "~/lib/email/emailConfig";
 
@@ -659,6 +660,7 @@ export function authorizePasswordlessComplete(
           isActive: true,
           isDeleted: true,
           emailVerified: true,
+          authMethod: true,
         },
       })) ??
       (await prisma.user.findFirst({
@@ -670,6 +672,7 @@ export function authorizePasswordlessComplete(
           isActive: true,
           isDeleted: true,
           emailVerified: true,
+          authMethod: true,
         },
       }));
     let refusedRegistration: string | null = null;
@@ -700,7 +703,7 @@ export function authorizePasswordlessComplete(
     if (!user.emailVerified) {
       await prisma.user.update({
         where: { id: user.id },
-        data: { emailVerified: new Date() },
+        data: providerLinkUpdate(user) ?? { emailVerified: new Date() },
       });
     }
 

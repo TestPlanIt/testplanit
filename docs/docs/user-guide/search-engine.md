@@ -24,7 +24,7 @@ The status card shows the live connection and health of the cluster:
 - **Connection** — Connected or Disconnected.
 - **Cluster health** — a **Healthy**, **Warning**, or **Unhealthy** badge.
 - **Nodes** — the number of nodes in the cluster.
-- **Indices** — a per-index list of the `testplanit-*` indices with each index's document count, store size, and health.
+- **Indices** — the instance's own search indices, one per kind of record and named as in [Index Structure](../search-configuration.md#index-structure), each with its document count, store size, and health. Other indices on the cluster are not listed.
 
 Use **Refresh** to re-check the status. If Elasticsearch is not configured or not responding, the card shows a disconnected state and the reindex controls are unavailable.
 
@@ -35,10 +35,10 @@ The **Number of Replicas** setting controls index redundancy:
 - **0** — for single-node clusters. This is also the fix when health shows **Warning** on a single node (replicas can't be allocated with only one node).
 - **1 or more** — for multi-node clusters that need redundancy.
 
-The value is validated to the range **0–10**. Saving persists the setting and applies it live to all existing `testplanit-*` indices.
+The value is validated to the range **0–10**. Saving persists the setting and applies it live to the instance's existing indices.
 
 :::info
-The Configuration card is hidden in multi-tenant deployments, where Elasticsearch settings are shared across tenants and managed at the deployment level.
+On an instance that sets `INSTANCE_TENANT_ID` or `MULTI_TENANT_MODE=true`, the Configuration card is hidden and the settings API accepts no change: `POST` and `PUT` requests to `/api/admin/elasticsearch/settings` answer `403`, and `GET` returns the count from that instance's `ELASTICSEARCH_REPLICAS`. A reindex creates the indices it rebuilds with the workers' `ELASTICSEARCH_REPLICAS` value, `0` when it is unset there; see [Index Settings](../search-configuration.md#index-settings). An existing index keeps its replica count until a reindex recreates it. The **Cluster health** badge covers the whole cluster, other tenants' indices included; for a Warning there see [Cluster Health Shows Warning](../search-configuration.md#cluster-health-shows-warning).
 :::
 
 ## Reindexing

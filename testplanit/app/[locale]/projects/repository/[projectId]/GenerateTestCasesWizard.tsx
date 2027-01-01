@@ -2855,6 +2855,19 @@ export function GenerateTestCasesWizard({
             `URL generation stream failed for page ${pageIdx + 1}: HTTP ${response.status}`,
             errText.substring(0, 500)
           );
+          let refused = false;
+          try {
+            refused = JSON.parse(errText)?.errorCode === "project_not_found";
+          } catch {
+            // not a JSON answer
+          }
+          if (refused) {
+            // No later page would fare better.
+            toast.error(
+              t(`${llmErrorTranslationKey}.projectNotFound.message` as any)
+            );
+            break;
+          }
           continue; // Skip failed pages, try the next
         }
 
@@ -3150,7 +3163,11 @@ export function GenerateTestCasesWizard({
         });
         const submitData = await submitRes.json();
         if (!submitRes.ok) {
-          throw new Error(submitData.error || "Failed to submit URL job");
+          throw new Error(
+            submitData.errorCode === "project_not_found"
+              ? t(`${llmErrorTranslationKey}.projectNotFound.message` as any)
+              : submitData.error || "Failed to submit URL job"
+          );
         }
         setUrlJobId(submitData.jobId);
         setUrlRobotsSkipped(0);
@@ -3498,15 +3515,15 @@ export function GenerateTestCasesWizard({
       }
 
       const suggestionKeyMap: Record<LlmErrorType, string[]> = {
-        overloaded: ["retryLater", "reduceRequest", "checkStatus"],
-        quota: ["retryLater", "reviewConfiguration", "contactAdmin"],
+        overloaded: ["retryLater", "checkStatus"],
+        quota: ["retryLater", "contactAdmin"],
         timeout: ["retryLater", "checkStatus", "contactAdmin"],
-        unauthorized: ["reviewConfiguration", "contactAdmin", "checkStatus"],
-        forbidden: ["reviewConfiguration", "contactAdmin", "checkStatus"],
+        unauthorized: ["contactAdmin", "checkStatus"],
+        forbidden: ["contactAdmin", "checkStatus"],
         network: ["checkNetwork", "retryLater", "contactAdmin"],
         generic: ["retryLater", "contactAdmin", "checkStatus"],
         project_not_found: ["contactAdmin"],
-        no_integration: ["reviewConfiguration", "contactAdmin"],
+        no_integration: ["contactAdmin"],
         invalid_request: ["retryLater", "contactAdmin"],
       };
 
@@ -3551,7 +3568,8 @@ export function GenerateTestCasesWizard({
           message = t(`${baseKey}.network.message` as any);
           break;
         case "project_not_found":
-          title = t(`${baseKey}.projectNotFound.title` as any);
+          // Also a missing permission in a project the user has open, so the
+          // title stays the generic one.
           message = t(`${baseKey}.projectNotFound.message` as any);
           break;
         case "no_integration":
@@ -3568,7 +3586,8 @@ export function GenerateTestCasesWizard({
 
       const detailParts: string[] = [];
 
-      if (providerDetail) {
+      // That code's own text says it all; the server's is a bare refusal.
+      if (providerDetail && errorType !== "project_not_found") {
         detailParts.push(providerDetail);
       }
 
@@ -3716,7 +3735,9 @@ export function GenerateTestCasesWizard({
             ...next[i],
             status: "error",
             errorMessage:
-              errData.error || t("generateTestCases.errors.generateFailed"),
+              errData.errorCode === "project_not_found"
+                ? t(`${llmErrorTranslationKey}.projectNotFound.message` as any)
+                : errData.error || t("generateTestCases.errors.generateFailed"),
           };
           return next;
         });

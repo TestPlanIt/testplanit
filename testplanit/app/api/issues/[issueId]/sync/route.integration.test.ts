@@ -62,6 +62,7 @@ vi.mock("~/lib/multiTenantDb", () => ({
 
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mockUserHasProjectAccess,
+  readableIssueIds: async (_user: unknown, ids: number[]) => ids,
 }));
 
 // Also stub performIssueRefresh at the module level so the route's

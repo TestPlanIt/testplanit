@@ -206,6 +206,7 @@ describe("signIn callback treats passwordless-complete like the email provider",
     findUniqueMock.mockResolvedValue({
       id: "user-1",
       authMethod: "INTERNAL",
+      emailVerified: new Date("2026-01-01T00:00:00.000Z"),
       isActive: true,
       email: "user@example.com",
       name: "User",
@@ -220,6 +221,76 @@ describe("signIn callback treats passwordless-complete like the email provider",
     expect(userUpdateMock).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { authMethod: "BOTH" },
+    });
+  });
+
+  it("takes over a password account whose address was never confirmed, exactly as the email provider does", async () => {
+    findUniqueMock.mockResolvedValue({
+      id: "user-1",
+      authMethod: "INTERNAL",
+      emailVerified: null,
+      isActive: true,
+      email: "user@example.com",
+      name: "User",
+    });
+    userUpdateMock.mockResolvedValue({});
+
+    const allowed = await signInCallback({
+      user: signedInUser as any,
+      account: { provider: "passwordless-complete" } as any,
+    } as any);
+    expect(allowed).toBe(true);
+    expect(userUpdateMock).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        authMethod: "SSO",
+        password: null,
+        emailVerified: expect.any(Date),
+      },
+    });
+  });
+});
+
+describe("signIn callback and accounts matched by address", () => {
+  it.each(["azure-ad", "apple", "google", "passwordless-complete"])(
+    "refuses a %s sign-in whose profile carries no address, without looking anybody up",
+    async (provider) => {
+      for (const email of [undefined, null, ""]) {
+        const allowed = await signInCallback({
+          user: { ...signedInUser, email } as any,
+          account: { provider } as any,
+        } as any);
+        expect(allowed).toBe(false);
+      }
+      expect(findUniqueMock).not.toHaveBeenCalled();
+      expect(userUpdateMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("takes over an account linked earlier whose address was never confirmed", async () => {
+    findUniqueMock.mockResolvedValue({
+      id: "user-1",
+      authMethod: "BOTH",
+      emailVerified: null,
+      isActive: true,
+      email: "user@example.com",
+      name: "User",
+    });
+    userUpdateMock.mockResolvedValue({});
+
+    const allowed = await signInCallback({
+      user: signedInUser as any,
+      account: { provider: "google" } as any,
+    } as any);
+
+    expect(allowed).toBe(true);
+    expect(userUpdateMock).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        authMethod: "SSO",
+        password: null,
+        emailVerified: expect.any(Date),
+      },
     });
   });
 });

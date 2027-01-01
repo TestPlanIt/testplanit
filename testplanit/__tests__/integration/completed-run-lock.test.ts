@@ -626,6 +626,158 @@ describeIntegration("a completed run's results are frozen (live DB)", () => {
     });
   });
 
+  describe("a write that would unlink an issue from a completed run", () => {
+    let memberDb: PolicyDb;
+    let outsiderDb: PolicyDb;
+    const accountIds: string[] = [];
+
+    const answer = async (write: () => Promise<unknown>) => {
+      const error = (await refused(write)) as {
+        name?: string;
+        code?: string;
+        reason?: string;
+        message?: string;
+      } | null;
+      return error
+        ? {
+            name: error.name,
+            code: error.code,
+            reason: error.reason,
+            message: error.message,
+          }
+        : null;
+    };
+
+    beforeAll(async () => {
+      const role = await raw.roles.findFirstOrThrow({
+        where: { isDefault: true, isDeleted: false },
+      });
+      const account = async (label: string, accessType: string) => {
+        const user = await raw.user.create({
+          data: {
+            email: `${TAG}-${label}@example.com`,
+            name: `Completed Run Lock ${label} ${TAG}`,
+            authMethod: "INTERNAL",
+            access: "USER",
+            accessSource: "MANUAL",
+            roleId: role.id,
+          },
+        });
+        accountIds.push(user.id);
+        await raw.userProjectPermission.create({
+          data: {
+            userId: user.id,
+            projectId,
+            accessType: accessType as never,
+            roleId: null,
+          },
+        });
+        return getAuthDb(
+          await raw.user.findUniqueOrThrow({
+            where: { id: user.id },
+            include: { role: { include: { rolePermissions: true } } },
+          })
+        );
+      };
+      memberDb = await account("member", "GLOBAL_ROLE");
+      outsiderDb = await account("outsider", "NO_ACCESS");
+    }, 60_000);
+
+    afterAll(async () => {
+      await raw.userProjectPermission.deleteMany({
+        where: { userId: { in: accountIds } },
+      });
+      await raw.user.deleteMany({ where: { id: { in: accountIds } } });
+    });
+
+    it("is refused with the lock's reason for a member who can read the run", async () => {
+      const fromRun = await answer(() =>
+        memberDb.testRuns.update({
+          where: { id: completed.runId },
+          data: { issues: { disconnect: { id: linkedIssueId } } },
+        })
+      );
+      const fromIssue = await answer(() =>
+        memberDb.issue.update({
+          where: { id: linkedIssueId },
+          data: { testRuns: { disconnect: { id: completed.runId } } },
+        })
+      );
+
+      expect(fromRun?.code).toBe("RUN_COMPLETED");
+      expect(fromIssue?.code).toBe("RUN_COMPLETED");
+      expect(await issueIds(completed.runId)).toContain(linkedIssueId);
+    });
+
+    // The write's `where` is the caller's own: an answer that depended on it
+    // would tell an account what rows it cannot read hold.
+    it("answers an account that cannot open the project the same way whatever its filter matches", async () => {
+      const run = await raw.testRuns.findUniqueOrThrow({
+        where: { id: completed.runId },
+        select: { name: true, project: { select: { name: true } } },
+      });
+      const issue = await raw.issue.findUniqueOrThrow({
+        where: { id: linkedIssueId },
+        select: { title: true },
+      });
+      const fromRun = (where: Record<string, unknown>) =>
+        answer(() =>
+          outsiderDb.testRuns.update({
+            where: { id: completed.runId, ...where } as never,
+            data: { issues: { set: [] } },
+          })
+        );
+      const fromIssue = (where: Record<string, unknown>) =>
+        answer(() =>
+          outsiderDb.issue.update({
+            where: { id: linkedIssueId, ...where } as never,
+            data: { testRuns: { set: [] } },
+          })
+        );
+      const everyRun = (where: Record<string, unknown>) =>
+        answer(() =>
+          outsiderDb.testRuns.updateMany({
+            where: where as never,
+            data: { issues: { set: [] } } as never,
+          })
+        );
+      const startsWith = (text: string) => ({ startsWith: text.slice(0, 6) });
+      const other = { startsWith: "no such text" };
+
+      const pairs = [
+        [
+          await fromRun({ name: startsWith(run.name) }),
+          await fromRun({ name: other }),
+        ],
+        [
+          await fromRun({ createdBy: { password: { startsWith: "$2a$" } } }),
+          await fromRun({ createdBy: { password: other } }),
+        ],
+        [
+          await fromRun({
+            issues: { some: { title: startsWith(issue.title) } },
+          }),
+          await fromRun({ issues: { some: { title: other } } }),
+        ],
+        [
+          await everyRun({ project: { name: startsWith(run.project.name) } }),
+          await everyRun({ project: { name: other } }),
+        ],
+        [
+          await fromIssue({ title: startsWith(issue.title) }),
+          await fromIssue({ title: other }),
+        ],
+      ];
+
+      for (const [matching, notMatching] of pairs) {
+        expect(matching).not.toBeNull();
+        expect(matching).toEqual(notMatching);
+        expect(matching?.code).not.toBe("RUN_COMPLETED");
+      }
+      expect(await issueIds(completed.runId)).toContain(linkedIssueId);
+    });
+  });
+
   describe("a usage record of a request to the AI model", () => {
     it("cannot be changed or deleted, by an administrator either", async () => {
       const updateError = await refused(() =>

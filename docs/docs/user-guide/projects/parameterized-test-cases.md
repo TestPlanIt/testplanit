@@ -163,7 +163,7 @@ When a test run is created from a parameterized case, TestPlanIt generates one `
 
 The same happens for a case that is added to a run later, wherever it is added: in the run, from the case's menu or result history, by a CSV import, by a webhook action, for an automated execution, or through the API. A case that is removed from a run and added again gets the rows its dataset has at that moment.
 
-If a case had no rows when it was added to the run, add the rows to its dataset, open the case in the run, and click **Generate iterations**. The button shows until the case has a result.
+If a case had no rows when it was added to the run, add the rows to its dataset, open the case in the run, and click **Generate iterations**. The button shows until the case has a result. Generating is refused on a completed run and while the run's [composition is locked](./run-details.md#composition-lock).
 
 Results are recorded on the iterations. A result for the case as a whole is refused when the case has iterations.
 
@@ -174,6 +174,10 @@ A run keeps the parameters and dataset rows a case had when it was added to the 
 **Update to latest** in the notice replaces the case's iterations in this run with the test case's current parameters and rows. Values that were [overridden](#overriding-values) in the run are discarded. It takes **Add/Edit** on **Test Runs**.
 
 The update is offered while nothing is recorded on the case in this run: no result, no iteration marked with a status, and no result reported by a [CI import](#ci-imports). Reset the recorded results to update a case that has any. It is not offered while the run's [composition is locked](./run-details.md#composition-lock); unlock the cases first.
+
+A test case that no longer has parameters is left without iterations in the run. The update is refused when the test case has more rows than the [iteration cap](#iteration-cap).
+
+Once an update has given the case other parameters, rows or values, a result that was reset before it cannot be restored from the Trash. The same goes for a case that was removed from the run and added again with other parameters, rows or values than the run held, values overridden in the run included. A result recorded on a row that a [CI import](#ci-imports) added cannot be restored once the case has been updated or added again.
 
 ### The iteration drill-down
 
@@ -196,6 +200,8 @@ The count at the top of the iteration list (for example **2/3**) is the number o
 **Override values** in an iteration's menu changes the values of that one iteration in this run. It takes the same permission as recording a result. The dataset and other runs are not affected.
 
 An iteration that has a result cannot be overridden, as the result was recorded with its values. Reset the result first.
+
+The override is not saved when the iteration changes while it is being saved: it gets a result, it is removed, or its case is [updated to latest](#cases-changed-after-they-were-added-to-a-run). Reload the run and enter the values again.
 
 ### Marking with a status
 
@@ -311,12 +317,15 @@ Without the relevant grant, sensitive values render as `••••••` in t
 
 The same gates cover these places:
 
-- **Default values.** The default value of a sensitive parameter is masked like a dataset value, for a viewer without `Test Case Restricted Fields` → `canReadSensitive`. Saving the parameter with the mask in place keeps the stored default.
+- **Default values.** The default value of a sensitive parameter is masked like a dataset value, for a viewer without `Test Case Restricted Fields` → `canReadSensitive`. Saving the parameter with the mask in place keeps the stored default. The defaults kept in the test case's [earlier versions](./repository-case-versions.md) are masked the same way.
+- **Turning Sensitive off, renaming.** Clearing **Sensitive** on a parameter, renaming a sensitive parameter, renaming a parameter to the name of a deleted sensitive one, and adding a parameter that is not sensitive under such a name take `Test Case Restricted Fields` → `canReadSensitive`. Without it the checkbox in the parameter dialog is disabled, and the change is refused with the reason, in the app and through the API (`SENSITIVE_FLAG`). The API refuses deleting a sensitive parameter permanently the same way. Saving a shared dataset with the setting of one of its columns cleared takes the same permission.
+- **Imported cells.** When a `SELECT` parameter takes its options from a sensitive column of a lookup dataset, the cells a user imports are checked against those options only if the user has `Test Case Restricted Fields` → `canReadSensitive`.
 - **Flags set after a run was created.** A value is masked in a run when its parameter is flagged sensitive now, even if it was not when the run was created.
 - **Shared datasets.** A column flagged sensitive in a shared dataset is masked in every run that uses it, under the parameter the column is mapped to, whether or not that parameter is flagged on the test case. Flagging a column also masks it in the dataset's earlier versions.
+- **Cases changed after they were added to a run.** The [warning icon and the notice](#cases-changed-after-they-were-added-to-a-run) count a changed sensitive value, and a changed default value of a sensitive parameter, only for a viewer with `canReadSensitive` on both areas. An iteration that is removed because its row is gone, by **Update to latest** or when a case is put back into a run, keeps none of the row's values.
 - **Reserving rows.** Leasing a row through the [test data reservation API](../../test-data-reservation.md) returns the row's real values, so a dataset with sensitive columns can only be leased by a caller with `Test Case Restricted Fields` → `canReadSensitive` in the project.
 - **Audit log.** Audit entries never hold the values an iteration ran with or a parameter's default value as row changes. The entries written when a result is recorded on an iteration, iterations are skipped, or an iteration's values are changed hold the values with the sensitive ones masked, whoever made the change.
-- **API queries.** A query through the API that filters, sorts or groups on stored dataset values, iteration values or parameter default values is refused (`SENSITIVE_VALUE_FILTER`) unless the caller may read sensitive values in every project the query can reach.
+- **API queries.** A query through the API that filters, sorts or groups on stored dataset values, iteration values, parameter default values, or the parameter list kept with a dataset version, a run or a test case version is refused (`SENSITIVE_VALUE_FILTER`) unless the caller may read sensitive values in every project the query can reach.
 
 ### What "sensitive" actually means
 

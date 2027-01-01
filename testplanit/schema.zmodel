@@ -92,7 +92,8 @@ model Account {
     @@deny('post-update', userId != before().userId)
     // Sign-in links accounts through the raw client
     @@allow('create', auth().access == 'ADMIN')
-    @@allow('read, update, delete', auth().id == userId || auth().access == 'ADMIN')
+    @@allow('read, delete', auth().id == userId)
+    @@allow('read, update, delete', auth().access == 'ADMIN')
 }
 
 // VerificationToken table is required by NextAuth for Magic Link (email) authentication
@@ -144,7 +145,14 @@ model User {
     email                                    String                            @unique @email @deny('update', scimGivenName != null)
     emailVerified                            DateTime?
     emailVerifToken                          String?                           @omit @deny('read', true)
-    emailTokenExpires                        DateTime?
+    // The state of an account's sign-in (lockout, two-factor, password age,
+    // the pending confirmation) is for the account itself and administrators.
+    emailTokenExpires                        DateTime?                         @deny('read', auth().access != 'ADMIN' && auth().id != id)
+    // An address the person asked to change to. It replaces `email` once they
+    // confirm it.
+    pendingEmail                             String?                           @email @deny('read', auth().access != 'ADMIN' && auth().id != id)
+    pendingEmailToken                        String?                           @omit @deny('read', true)
+    pendingEmailExpires                      DateTime?                         @deny('read', auth().access != 'ADMIN' && auth().id != id)
     password                                 String?                           @omit @length(4) @deny('read', true)
     image                                    String?
     accounts                                 Account[]
@@ -251,15 +259,15 @@ model User {
     reviewsReverted                          ReviewRequest[]                   @relation("ReviewRevertedBy")
 
     // Two-factor authentication
-    twoFactorEnabled                         Boolean                           @default(false)
+    twoFactorEnabled                         Boolean                           @default(false) @deny('read', auth().access != 'ADMIN' && auth().id != id)
     twoFactorSecret                          String?                           @omit @deny('read', true) // Encrypted TOTP secret
     twoFactorBackupCodes                     String?                           @omit @deny('read', true) // JSON array of hashed backup codes
 
     // Account lockout and password management
-    failedLoginAttempts                      Int                               @default(0)
-    lockedUntil                              DateTime?                         @db.Timestamptz(6)
-    passwordChangedAt                        DateTime?                         @db.Timestamptz(6)
-    mustChangePassword                       Boolean                           @default(false)
+    failedLoginAttempts                      Int                               @default(0) @deny('read', auth().access != 'ADMIN' && auth().id != id)
+    lockedUntil                              DateTime?                         @db.Timestamptz(6) @deny('read', auth().access != 'ADMIN' && auth().id != id)
+    passwordChangedAt                        DateTime?                         @db.Timestamptz(6) @deny('read', auth().access != 'ADMIN' && auth().id != id)
+    mustChangePassword                       Boolean                           @default(false) @deny('read', auth().access != 'ADMIN' && auth().id != id)
     passwordHistory                          PasswordHistory[]
     caseDrafts                               CaseDraft[]
 
@@ -293,7 +301,7 @@ model PasswordHistory {
     id        String   @id @default(cuid())
     userId    String
     user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-    hash      String   @omit
+    hash      String   @omit @deny('read', true)
     createdAt DateTime @default(now()) @db.Timestamptz(6)
 
     @@index([userId, createdAt])
@@ -322,6 +330,10 @@ model UserPreferences {
     hasDismissedSetupChecklist          Boolean            @default(false)
 
     @@deny('all', auth() == null)
+
+    // An account with no access level reads its own only.
+
+    @@deny('all', auth().access == 'NONE' && userId != auth().id)
     @@allow('create,update,delete', auth().id == userId || auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -394,7 +406,7 @@ model ScimToken {
     idpName                IdpName
     token                  String    @unique               // SHA-256/HMAC hash for bearer lookup
     tokenPrefix            String                          // "tps_" + first 8 chars of plaintext
-    secret                 String    @omit                 // Encrypted raw token at rest
+    secret                 String    @omit @deny('read', true) // Encrypted raw token at rest
     systemUserId           String
     systemUser             User      @relation("ScimSystemUser", fields: [systemUserId], references: [id])
     createdById            String
@@ -415,7 +427,7 @@ model ScimToken {
     // while the old one keeps working until previousTokenExpiresAt. Only one
     // overlap can be open at a time -- rotating again supersedes it.
     previousToken          String?   @unique  // hash of the superseded bearer
-    previousSecret         String?   @omit    // encrypted superseded bearer
+    previousSecret         String?   @omit @deny('read', true) // encrypted superseded bearer
     previousTokenPrefix    String?
     previousTokenExpiresAt DateTime?
     rotatedAt              DateTime?
@@ -450,6 +462,7 @@ model ScimRoleMapping {
 
     @@index([roleValue])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -636,6 +649,9 @@ model Groups {
 
     @@index([scimTokenId])
     @@deny('all', auth() == null)
+    // An account with no access level reads its own only.
+    @@deny('read,update,delete', auth().access == 'NONE' && !(assignedUsers?[user.id == auth().id]))
+    @@deny('create', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
     // SCIM contract: the IdP owns the lifecycle of SCIM-provisioned groups.
@@ -670,6 +686,7 @@ model GroupProjectAccessMapping {
     @@id([groupId, projectId])
     @@index([projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -682,6 +699,8 @@ model GroupAssignment {
 
     @@id([userId, groupId])
     @@deny('all', auth() == null)
+    // An account with no access level reads its own only.
+    @@deny('all', auth().access == 'NONE' && userId != auth().id)
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
     // SCIM contract: membership of a SCIM-provisioned group is owned by the
@@ -705,6 +724,10 @@ model Roles {
     reviewRequestAssignments ReviewRequest[]
 
     @@deny('all', auth() == null)
+
+    // An account with no access level reads its own only.
+
+    @@deny('all', auth().access == 'NONE' && id != auth().roleId)
     @@allow('update, create', auth().access == 'ADMIN')
     @@allow('delete', auth().access == 'ADMIN' && this.isDefault != true)
     @@allow('read', auth().access != null)
@@ -870,7 +893,7 @@ model Projects {
 
     // Group permissions (only if no explicit user denial)
         groupPermissions?[
-            group.assignedUsers?[user.id == auth().id] &&
+            !group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
             ((accessType == 'SPECIFIC_ROLE' && role != null) ||
              (accessType == 'GLOBAL_ROLE' && auth().role != null))
         ] ||
@@ -902,7 +925,7 @@ model Projects {
         (defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
          defaultRole.rolePermissions?[area == 'Documentation' && canAddEdit]) ||
         groupPermissions?[
-            group.assignedUsers?[user.id == auth().id] &&
+            !group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
             ((accessType == 'SPECIFIC_ROLE' &&
               role.rolePermissions?[area == 'Documentation' && canAddEdit]) ||
              (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -925,6 +948,7 @@ model ProjectAssignment {
     @@index([projectId])
     @@index([userId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     // Holders of the ProjectAccessControl permission add and remove members.
@@ -945,6 +969,7 @@ model ProjectStatusAssignment {
 
     @@id([statusId, projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -957,6 +982,7 @@ model ProjectConfigurationAssignment {
 
     @@id([configurationId, projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -969,6 +995,7 @@ model ProjectWorkflowAssignment {
 
     @@id([workflowId, projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1067,7 +1094,7 @@ model Milestones {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1091,7 +1118,7 @@ model Milestones {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && (canAddEdit || canDelete)]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1115,7 +1142,7 @@ model Milestones {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && canDelete]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1140,7 +1167,7 @@ model Milestones {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && canDelete]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1165,7 +1192,7 @@ model Milestones {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1201,6 +1228,8 @@ model MilestoneTypes {
     milestones  Milestones[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1213,6 +1242,7 @@ model MilestoneTypesAssignment {
 
     @@id([projectId, milestoneTypeId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1250,7 +1280,7 @@ model MilestoneIssue {
         milestone.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
         milestone.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        milestone.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        milestone.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Milestones' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -1283,8 +1313,9 @@ model FieldIcon {
     milestoneTypes MilestoneTypes[]
 
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read', auth().access != null)
+    @@allow('read', auth().access != null)
 }
 
 model ColorFamily {
@@ -1296,8 +1327,9 @@ model ColorFamily {
     @@unique([name])
     @@unique([order])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read', auth().access != null)
+    @@allow('read', auth().access != null)
 }
 
 model Color {
@@ -1313,8 +1345,9 @@ model Color {
 
     @@unique([colorFamilyId, order], name: "colorFamilyId_order")
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read', auth().access != null)
+    @@allow('read', auth().access != null)
 }
 
 model CaseFields {
@@ -1343,6 +1376,8 @@ model CaseFields {
     riskCriticalityProjects Projects[]               @relation("ProjectRiskCriticalityField")
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1370,6 +1405,8 @@ model ResultFields {
     resultFieldValues ResultFieldValues[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1391,6 +1428,8 @@ model FieldOptions {
     order        Int                     @default(0)
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1403,6 +1442,8 @@ model CaseFieldTypes {
     options      Json?
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1428,6 +1469,8 @@ model Templates {
     importMappings     ImportMapping[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1440,6 +1483,7 @@ model TemplateProjectAssignment {
 
     @@id([templateId, projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     // Project admins with explicit SPECIFIC_ROLE can manage assignments for their projects
@@ -1460,6 +1504,7 @@ model TemplateCaseAssignment {
 
     @@id([caseFieldId, templateId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1473,6 +1518,7 @@ model TemplateResultAssignment {
 
     @@id([resultFieldId, templateId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1499,6 +1545,8 @@ model CaseExportTemplate {
     defaultForProjects Projects[]                            @relation("ProjectDefaultExportTemplate")
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1511,6 +1559,7 @@ model CaseExportTemplateProjectAssignment {
 
     @@id([templateId, projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     // Project admins with explicit SPECIFIC_ROLE can manage assignments for their projects
@@ -1528,6 +1577,7 @@ model CaseFieldAssignment {
 
     @@id([fieldOptionId, caseFieldId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1541,6 +1591,7 @@ model ResultFieldAssignment {
 
     @@id([fieldOptionId, resultFieldId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1573,6 +1624,7 @@ model Status {
     @@index([isDeleted, isEnabled])
     @@index([order])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     // Seven queries identify the run default by systemName = 'untested', so the
     // row must keep existing. Denies a clean 403 before the write reaches the
     // database; the authoritative guarantee is the tpl_seeded_status_guard
@@ -1593,6 +1645,8 @@ model StatusScope {
     statuses StatusScopeAssignment[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('update', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1605,6 +1659,7 @@ model StatusScopeAssignment {
 
     @@id([statusId, scopeId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1649,6 +1704,8 @@ model Workflows {
     )
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1682,6 +1739,8 @@ model ConfigCategories {
     variants    ConfigVariants[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1698,6 +1757,8 @@ model ConfigVariants {
     configurations ConfigurationConfigVariant[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1715,6 +1776,8 @@ model Configurations {
     projects    ProjectConfigurationAssignment[]
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1727,6 +1790,7 @@ model ConfigurationConfigVariant {
 
     @@id([configurationId, variantId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -1802,11 +1866,11 @@ model Repositories {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -1889,11 +1953,11 @@ model RepositoryFolders {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -1919,11 +1983,11 @@ model RepositoryFolders {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && (canAddEdit || canDelete)]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -1949,11 +2013,11 @@ model RepositoryFolders {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -1980,11 +2044,11 @@ model RepositoryFolders {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2011,11 +2075,11 @@ model RepositoryFolders {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2094,7 +2158,7 @@ model RepositoryCaseLink {
     // System PROJECTADMIN assigned to project
         caseA.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE or GLOBAL_ROLE access type
-        caseA.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        caseA.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                         ((accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                          (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2148,7 +2212,7 @@ model RepositoryCaseTag {
         case.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                       auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         case.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        case.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        case.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                        ((accessType == 'SPECIFIC_ROLE' &&
                                          role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                         (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2204,7 +2268,7 @@ model RepositoryCaseIssue {
         case.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                       auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         case.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        case.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        case.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                        ((accessType == 'SPECIFIC_ROLE' &&
                                          role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                         (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2266,7 +2330,7 @@ model RequirementIssueReference {
         requirement.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                       auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         requirement.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        requirement.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        requirement.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                        ((accessType == 'SPECIFIC_ROLE' &&
                                          role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                         (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2305,7 +2369,8 @@ model IssueVersions {
     @@deny('all', auth().access == 'NONE')
     // History is trigger-written and immutable — no app writer, ADMIN included.
     @@deny('create, update, delete', true)
-    @@allow('read', auth().access != null)
+    // Whoever may read the issue reads its history.
+    @@allow('read', auth().access == 'ADMIN' || issue.integrationId != null || issue.projectId == null || issue.projectId in auth().accessibleProjectIds)
 }
 
 enum DuplicateScanResultStatus {
@@ -2362,7 +2427,7 @@ model DuplicateScanResult {
     // System PROJECTADMIN assigned to project
         caseA.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE or GLOBAL_ROLE access type
-        caseA.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        caseA.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                         ((accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                          (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2428,7 +2493,7 @@ model StepSequenceMatch {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2489,7 +2554,7 @@ model StepSequenceMatchCase {
     // System PROJECTADMIN assigned to project
         match.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE or GLOBAL_ROLE access type
-        match.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        match.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                         ((accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                          (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -2640,11 +2705,11 @@ model RepositoryCases {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2670,11 +2735,11 @@ model RepositoryCases {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && (canAddEdit || canDelete)]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2700,11 +2765,11 @@ model RepositoryCases {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2731,11 +2796,11 @@ model RepositoryCases {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2762,11 +2827,11 @@ model RepositoryCases {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2858,10 +2923,10 @@ model CaseDraft {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                 auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -2939,11 +3004,11 @@ model RepositoryCaseVersions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -2998,7 +3063,7 @@ model CaseFieldValues {
     // System PROJECTADMIN assigned to project
         testCase.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE or GLOBAL_ROLE access type
-        testCase.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testCase.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                            ((accessType == 'SPECIFIC_ROLE' &&
                                              role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                             (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -3051,7 +3116,7 @@ model CaseFieldVersionValues {
     // System PROJECTADMIN assigned to project
         version.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE or GLOBAL_ROLE access type
-        version.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        version.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           ((accessType == 'SPECIFIC_ROLE' &&
                                             role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                            (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -3087,6 +3152,7 @@ model ResultFieldValues {
     @@index([sessionResultsId])
     @@index([fieldId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     // Completion lock: a result's field values are part of the result, so on
     // a completed run they are frozen for every user.
@@ -3109,9 +3175,9 @@ model ResultFieldValues {
                               role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
         sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                               auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
-        sessionResults.session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
+        sessionResults.session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
                                role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
-        sessionResults.session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        sessionResults.session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                auth().role != null && auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
         (sessionResults.session.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
          auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]) ||
@@ -3125,7 +3191,7 @@ model Attachments {
     id                  Int                 @id @default(autoincrement())
     testCaseId          Int?
     testCase            RepositoryCases?    @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
-    url                 String
+    url                 String              @deny('update', auth().access != 'ADMIN')
     name                String              @length(1)
     note                String?
     isDeleted           Boolean             @default(false)
@@ -3263,7 +3329,7 @@ model Steps {
     // System PROJECTADMIN assigned to project
         testCase.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testCase.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testCase.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                            ((accessType == 'SPECIFIC_ROLE' &&
                                              role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                             (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -3343,7 +3409,7 @@ model TestCaseParameter {
     // System PROJECTADMIN assigned to project
         testCase.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testCase.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testCase.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                            ((accessType == 'SPECIFIC_ROLE' &&
                                              role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                             (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -3444,10 +3510,10 @@ model Sessions {
                                  role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3481,11 +3547,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && (canAddEdit || canDelete)]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3510,11 +3576,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3542,11 +3608,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3572,11 +3638,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3605,11 +3671,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3635,11 +3701,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedSessions' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3669,11 +3735,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3698,11 +3764,11 @@ model Sessions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canClose]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && canClose]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3784,11 +3850,11 @@ model SessionResults {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3822,11 +3888,11 @@ model SessionResults {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SessionResults' && (canAddEdit || canDelete)]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'SessionResults' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3852,11 +3918,11 @@ model SessionResults {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SessionResults' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'SessionResults' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3883,11 +3949,11 @@ model SessionResults {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SessionResults' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'SessionResults' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -3915,11 +3981,11 @@ model SessionResults {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4003,11 +4069,11 @@ model SessionVersions {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4062,11 +4128,11 @@ model SessionFieldValues {
     // System PROJECTADMIN assigned to project
         session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        session.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4180,10 +4246,10 @@ model TestRuns {
                                  role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4217,11 +4283,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && (canAddEdit || canDelete)]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4246,11 +4312,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4278,11 +4344,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4308,11 +4374,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4341,11 +4407,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4371,11 +4437,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'ClosedTestRuns' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4405,11 +4471,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4434,11 +4500,11 @@ model TestRuns {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canClose]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && canClose]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4570,11 +4636,11 @@ model TestRunCases {
     // System PROJECTADMIN assigned to project
         testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4603,11 +4669,11 @@ model TestRunCases {
     // System PROJECTADMIN assigned to project
         testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4628,9 +4694,9 @@ model TestRunCases {
                               role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
         testRun.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                               auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
                                role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                auth().role != null && auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
         (testRun.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
          auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]) ||
@@ -4717,11 +4783,11 @@ model TestRunResults {
     // System PROJECTADMIN assigned to project
         testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4750,11 +4816,11 @@ model TestRunResults {
     // System PROJECTADMIN assigned to project
         testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'GLOBAL_ROLE' &&
                                           auth().role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4832,11 +4898,11 @@ model TestRunStepResults {
     // System PROJECTADMIN assigned to project
         testRunResult.testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRunResult.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunResult.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                         accessType == 'SPECIFIC_ROLE' &&
                                                         role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        testRunResult.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunResult.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                         accessType == 'GLOBAL_ROLE' &&
                                                         auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -4895,6 +4961,8 @@ model TestRunCaseIteration {
     // testRunCase.testRun.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
     @@deny('post-update', auth().access != 'ADMIN' && (testRunCaseId != before().testRunCaseId))
+    // An iteration that its run case's copy of the dataset left out stays as it is.
+    @@deny('update', isDeleted && dataSetSnapshotId == null && !ciExtended && testRunCase.dataSetSnapshot != null)
     @@allow('read',
         testRunCase.testRun.projectId in auth().accessibleProjectIds
     )
@@ -4908,10 +4976,10 @@ model TestRunCaseIteration {
         testRunCase.testRun.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                                      auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
         testRunCase.testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        testRunCase.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunCase.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                       accessType == 'SPECIFIC_ROLE' &&
                                                       role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
-        testRunCase.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunCase.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                       accessType == 'GLOBAL_ROLE' &&
                                                       auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
         (testRunCase.testRun.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -4938,11 +5006,11 @@ model TestRunCaseIteration {
     // System PROJECTADMIN assigned to project
         testRunCase.testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        testRunCase.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunCase.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                       accessType == 'SPECIFIC_ROLE' &&
                                                       role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        testRunCase.testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        testRunCase.testRun.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                       accessType == 'GLOBAL_ROLE' &&
                                                       auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -5317,6 +5385,7 @@ model Integration {
     @@unique([name])
     @@index([provider, status])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -5349,6 +5418,7 @@ model CodeRepository {
 
     @@index([provider, status])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -5398,6 +5468,8 @@ model ProjectCodeRepositoryConfig {
     @@index([repositoryId])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('all', auth().access == 'PROJECTADMIN' && projectId in auth().accessibleProjectIds)
     @@allow('all', projectId in auth().adminProjectIds)
@@ -5419,6 +5491,7 @@ model CodeRepositoryGrant {
     @@id([repositoryId, projectId])
     @@index([projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', projectId in auth().accessibleProjectIds)
 }
@@ -5509,6 +5582,7 @@ model ExecutionTarget {
     @@index([projectId, isDeleted])
     @@index([codeRepositoryId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     // Carries an encrypted credential: admins only through the RPC; members see
     // a sanitized list via app/actions/execution-targets.ts, which also owns writes.
     @@allow('read', auth().access == 'ADMIN')
@@ -5604,7 +5678,7 @@ model RepositoryCaseCodePin {
         case.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                       auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         case.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        case.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        case.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                        ((accessType == 'SPECIFIC_ROLE' &&
                                          role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                         (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -5701,10 +5775,10 @@ model ImpactAnalysis {
                                  role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -5725,10 +5799,10 @@ model ImpactAnalysis {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                 auth().role.rolePermissions?[area == 'TestRuns' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestRuns' && (canAddEdit || canDelete)]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'TestRuns' && (canAddEdit || canDelete)]] ||
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -5780,10 +5854,10 @@ model ImpactAnalysisCase {
                                           role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         analysis.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
-        analysis.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        analysis.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         analysis.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        analysis.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        analysis.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                            accessType == 'SPECIFIC_ROLE' &&
                                            role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         (analysis.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -5826,6 +5900,7 @@ model LlmIntegration {
     @@unique([name])
     @@index([provider, status])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -5844,6 +5919,7 @@ model ProjectLlmIntegration {
     @@unique([projectId, llmIntegrationId])
     @@index([projectId, isActive])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
     @@allow('all', auth().access == 'PROJECTADMIN' && projectId in auth().accessibleProjectIds)
@@ -5869,8 +5945,11 @@ model UserIntegrationAuth {
     @@unique([userId, integrationId])
     @@index([integrationId, isActive])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().id == userId || auth().access == 'ADMIN')
-    @@allow('create,update,delete', auth().id == userId)
+    // The server writes these rows when a user authorizes; a user may only
+    // remove their own.
+    @@allow('delete', auth().id == userId)
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -5930,6 +6009,7 @@ model RolePermission {
 
     @@id([roleId, area])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -5948,6 +6028,7 @@ model UserProjectPermission {
     // Access policies - only admins and holders of the ProjectAccessControl
     // permission can manage explicit permissions
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
@@ -5975,7 +6056,7 @@ model UserProjectPermission {
     @@allow('read', user.id == auth().id)
 
     // Project members can see other members' permissions
-    @@allow('read', project.assignedUsers?[user.id == auth().id])
+    @@allow('read', project.assignedUsers?[user.id == auth().id] && projectId in auth().accessibleProjectIds)
 
     // Validate that SPECIFIC_ROLE requires a roleId
     @@deny('create,update', accessType == 'SPECIFIC_ROLE' && roleId == null)
@@ -6001,6 +6082,7 @@ model GroupProjectPermission {
 
     // Access policies
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
@@ -6028,10 +6110,10 @@ model GroupProjectPermission {
     @@deny('post-update', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && group.assignedUsers?[user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')]])
 
     // Group members can read their group's permissions
-    @@allow('read', group.assignedUsers?[user.id == auth().id])
+    @@allow('read', !group.isDeleted && group.assignedUsers?[user.id == auth().id])
 
     // Project members can see group permissions
-    @@allow('read', project.assignedUsers?[user.id == auth().id])
+    @@allow('read', project.assignedUsers?[user.id == auth().id] && projectId in auth().accessibleProjectIds)
 
     // Validate that SPECIFIC_ROLE requires a roleId
     @@deny('create,update', accessType == 'SPECIFIC_ROLE' && roleId == null)
@@ -6181,7 +6263,7 @@ model JUnitProperty {
             testSuite.testRun.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE'] ||
             testSuite.testRun.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE'] ||
             testSuite.testRun.project.groupPermissions?[
-                group.assignedUsers?[user.id == auth().id] &&
+                !group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                 ((accessType == 'SPECIFIC_ROLE' && role != null) ||
              (accessType == 'GLOBAL_ROLE' && auth().role != null))
             ] ||
@@ -6198,7 +6280,7 @@ model JUnitProperty {
             repositoryCase.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE'] ||
             repositoryCase.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE'] ||
             repositoryCase.project.groupPermissions?[
-                group.assignedUsers?[user.id == auth().id] &&
+                !group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                 ((accessType == 'SPECIFIC_ROLE' && role != null) ||
              (accessType == 'GLOBAL_ROLE' && auth().role != null))
             ] ||
@@ -6342,10 +6424,10 @@ model SharedStepGroup {
                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6366,10 +6448,10 @@ model SharedStepGroup {
                                  role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6390,10 +6472,10 @@ model SharedStepGroup {
                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6415,10 +6497,10 @@ model SharedStepGroup {
                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6440,10 +6522,10 @@ model SharedStepGroup {
                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6499,10 +6581,10 @@ model SharedStepItem {
                                                   role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         sharedStepGroup.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
-        sharedStepGroup.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        sharedStepGroup.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
         sharedStepGroup.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        sharedStepGroup.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        sharedStepGroup.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                                   accessType == 'SPECIFIC_ROLE' &&
                                                   role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6581,10 +6663,10 @@ model DataSet {
                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6605,10 +6687,10 @@ model DataSet {
                                  role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6629,10 +6711,10 @@ model DataSet {
                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6654,10 +6736,10 @@ model DataSet {
                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6679,10 +6761,10 @@ model DataSet {
                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6753,10 +6835,10 @@ model DataSetRow {
                                           role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
-        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        dataSet.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        dataSet.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6818,10 +6900,10 @@ model DataSetVersion {
                                           role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
-        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+        dataSet.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
                                   auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        dataSet.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -6898,7 +6980,7 @@ model CaseSharedDataSetAssignment {
     // System PROJECTADMIN assigned to project
         case.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        case.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        case.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                        ((accessType == 'SPECIFIC_ROLE' &&
                                          role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]) ||
                                         (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -7073,6 +7155,10 @@ model ReviewRequest {
 
     // Access policies (SCHEMA-08, T-1-06/07/08).
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
+    // A review request belongs to its project: nobody outside it reads or
+    // writes one, whatever part they had in it.
+    @@deny('all', auth().access != 'ADMIN' && !(projectId in auth().accessibleProjectIds))
 
     @@deny('create', auth().access != 'ADMIN' && (status != 'PENDING' || requestedByUserId != auth().id || decidedByUserId != null || decidedAt != null || consumedAt != null || revertedAt != null || revertedByUserId != null || revertCount != 0))
     @@allow('read',
@@ -7081,7 +7167,7 @@ model ReviewRequest {
         requestedBy.id == auth().id ||
         decidedBy.id == auth().id ||
         project.userPermissions?[user.id == auth().id && accessType != 'NO_ACCESS'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType != 'NO_ACCESS'] ||
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType != 'NO_ACCESS'] ||
         auth().access == 'ADMIN'
     )
 
@@ -7110,8 +7196,8 @@ model ReviewRequest {
             (assigneeRoleId != null && (
                 project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' && role.id == this.assigneeRoleId] ||
                 project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' && this.assigneeRoleId != null && auth().roleId == this.assigneeRoleId] ||
-                project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' && role.id == this.assigneeRoleId] ||
-                project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' && this.assigneeRoleId != null && auth().roleId == this.assigneeRoleId]
+                project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' && role.id == this.assigneeRoleId] ||
+                project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' && this.assigneeRoleId != null && auth().roleId == this.assigneeRoleId]
             ))
         )
     )
@@ -7149,7 +7235,7 @@ enum ShareLinkEntityType {
 
 model ShareLink {
     id           String               @id @default(cuid())
-    shareKey     String               @unique @length(32, 64)
+    shareKey     String               @unique @length(32, 64) @deny('update', true)
 
     // Polymorphic entity reference. A link's target is fixed at creation:
     // `create` requires the project be accessible, `update` is keyed on the
@@ -7199,7 +7285,14 @@ model ShareLink {
 
     // Access control
     @@deny('all', auth() == null)
-    @@deny('create,update,delete', projectId != null && auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('all', auth().access == 'NONE')
+    @@deny('all', projectId != null && auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    // A revoked link stays revoked, and a deleted one comes back through the
+    // Trash only.
+    @@deny('post-update', before().isRevoked && !isRevoked)
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
+    @@deny('create', auth().access != 'ADMIN' && createdById != auth().id)
+    @@deny('delete', auth().access != 'ADMIN')
     @@allow('all', auth().access == 'ADMIN')
 
     // PROJECTADMIN users can manage shares in projects they're assigned to
@@ -7208,7 +7301,8 @@ model ShareLink {
     // Project-scoped shares
     @@allow('all', projectId != null && project.creator.id == auth().id)
     @@allow('all', projectId != null && projectId in auth().adminProjectIds)
-    @@allow('read,update,delete', createdBy.id == auth().id)
+    // A link's creator manages it for as long as they can open its project.
+    @@allow('read,update,delete', createdBy.id == auth().id && (projectId == null || projectId in auth().accessibleProjectIds))
     @@allow('create', createdById == auth().id && projectId != null && projectId in auth().accessibleProjectIds)
     @@allow('read',
         projectId != null && projectId in auth().accessibleProjectIds && (
@@ -7259,6 +7353,8 @@ model ImportMapping {
     @@index([wizard, isShared, isDeleted])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
 
     @@allow('read,update,delete', createdById == auth().id)
@@ -7293,7 +7389,11 @@ model ReportSnapshot {
     @@index([capturedById])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('read', shareLink.isDeleted)
+    // A project's frozen reports are for those who can open the project.
+    @@deny('read', auth().access != 'ADMIN' && shareLink.projectId != null && !(shareLink.projectId in auth().accessibleProjectIds))
     @@allow('read', auth().access == 'ADMIN')
     @@allow('read', shareLink.createdBy.id == auth().id)
     // Same audience as the link row itself (ShareLink read rules).
@@ -7324,8 +7424,9 @@ model ShareLinkAccessLog {
 
     // Access control
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('read', shareLink.createdBy.id == auth().id)
+    @@allow('read', shareLink.createdBy.id == auth().id && (shareLink.projectId == null || shareLink.projectId in auth().accessibleProjectIds))
 }
 
 // Report Builder selection persisted server-side; the page URL carries only its id.
@@ -7346,7 +7447,12 @@ model ReportBuilderState {
 
     // Access control
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', projectId != null && auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    // A project's saved states are for those who can open the project, and a
+    // state is saved under the account that saves it.
+    @@deny('all', projectId != null && auth().access != 'ADMIN' && !(projectId in auth().accessibleProjectIds))
+    @@deny('create', auth().access != 'ADMIN' && createdById != auth().id)
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', projectId != null && project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
     @@allow('read', projectId != null && project.creator.id == auth().id)
@@ -7391,6 +7497,7 @@ model ProjectIntegration {
     @@index([integrationId])
     @@index([isActive])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
@@ -7418,11 +7525,11 @@ model ProjectIntegration {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Settings' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Settings' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -7449,11 +7556,11 @@ model ProjectIntegration {
     // System PROJECTADMIN assigned to project
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Settings' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Settings' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -7494,6 +7601,7 @@ model IntegrationProject {
 
     // Access control — mirrors ProjectIntegration pattern
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && projectIntegration.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
@@ -7517,11 +7625,11 @@ model IntegrationProject {
     // System PROJECTADMIN assigned to project
         projectIntegration.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        projectIntegration.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        projectIntegration.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Settings' && canAddEdit]] ||
     // Group with GLOBAL_ROLE access type
-        projectIntegration.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        projectIntegration.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Settings' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -7548,11 +7656,11 @@ model IntegrationProject {
     // System PROJECTADMIN assigned to project
         projectIntegration.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
     // Group with SPECIFIC_ROLE access type
-        projectIntegration.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        projectIntegration.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'Settings' && canDelete]] ||
     // Group with GLOBAL_ROLE access type
-        projectIntegration.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        projectIntegration.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'Settings' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
@@ -7585,6 +7693,7 @@ model IntegrationGrant {
     @@id([integrationId, projectId])
     @@index([projectId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', projectId in auth().accessibleProjectIds)
 }
@@ -7636,6 +7745,8 @@ model WebhookConfig {
 
     @@deny('all', auth() == null)
 
+    @@deny('all', auth().access == 'NONE')
+
     @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
@@ -7675,13 +7786,11 @@ model WebhookDelivery {
     @@index([replayedFromDeliveryId])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('create, update, delete', true)
     @@allow('read', auth().access == 'ADMIN')
-    @@allow('read',
-        webhookConfig.project.creator.id == auth().id ||
-        webhookConfig.projectId in auth().adminProjectIds ||
-        webhookConfig.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN']
-    )
+    @@allow('read', webhookConfig.projectId in auth().adminProjectIds)
 }
 
 model WebhookEventDedup {
@@ -7695,13 +7804,11 @@ model WebhookEventDedup {
     @@index([webhookConfigId, processedAt])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('create, update, delete', true)
     @@allow('read', auth().access == 'ADMIN')
-    @@allow('read',
-        webhookConfig.project.creator.id == auth().id ||
-        webhookConfig.projectId in auth().adminProjectIds ||
-        webhookConfig.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN']
-    )
+    @@allow('read', webhookConfig.projectId in auth().adminProjectIds)
 }
 
 model WebhookConfigSecret {
@@ -7718,13 +7825,11 @@ model WebhookConfigSecret {
     @@index([retiredAt, autoRetireAt])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('create, update, delete', true)
     @@allow('read', auth().access == 'ADMIN')
-    @@allow('read',
-        webhookConfig.project.creator.id == auth().id ||
-        webhookConfig.projectId in auth().adminProjectIds ||
-        webhookConfig.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN']
-    )
+    @@allow('read', webhookConfig.projectId in auth().adminProjectIds)
 }
 
 enum WebhookActionTrigger {
@@ -7772,6 +7877,8 @@ model WebhookAction {
     @@index([projectId])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
@@ -7862,13 +7969,11 @@ model WebhookActionLog {
     @@index([deliveryId])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('create, update, delete', true)
     @@allow('read', auth().access == 'ADMIN')
-    @@allow('read',
-        webhookConfig.project.creator.id == auth().id ||
-        webhookConfig.projectId in auth().adminProjectIds ||
-        webhookConfig.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN']
-    )
+    @@allow('read', webhookConfig.projectId in auth().adminProjectIds)
 }
 
 model WebhookOutboxEvent {
@@ -7887,13 +7992,11 @@ model WebhookOutboxEvent {
     @@index([projectId, eventName])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('create, update, delete', true)
     @@allow('read', auth().access == 'ADMIN')
-    @@allow('read',
-        project.creator.id == auth().id ||
-        projectId in auth().adminProjectIds ||
-        project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN']
-    )
+    @@allow('read', projectId in auth().adminProjectIds)
 }
 
 // LLM Integration Models
@@ -7945,6 +8048,8 @@ model LlmProviderConfig {
     updatedAt             DateTime        @updatedAt
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -7972,6 +8077,7 @@ model PromptConfig {
 
     @@index([isDefault, isActive, isDeleted])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('create,update', auth().access == 'ADMIN')
     @@allow('delete', auth().access == 'ADMIN' && isDefault != true)
@@ -7997,6 +8103,7 @@ model PromptConfigPrompt {
     @@index([feature])
     @@index([llmIntegrationId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -8029,6 +8136,7 @@ model OllamaModelRegistry {
     @@unique([llmIntegrationId, modelName, modelTag])
     @@index([llmIntegrationId, isInstalled])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -8067,6 +8175,7 @@ model LlmUsage {
     @@index([feature])
     @@index([createdAt])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     // A user reads their own records; everyone else's are for administrators.
     @@allow('read', auth().id == userId)
     @@allow('all', auth().access == 'ADMIN')
@@ -8106,8 +8215,9 @@ model LlmFeatureConfig {
     @@unique([projectId, feature])
     @@index([llmIntegrationId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
-    @@allow('read', project.assignedUsers?[user.id == auth().id])
+    @@allow('read', project.assignedUsers?[user.id == auth().id] && projectId in auth().accessibleProjectIds)
     @@allow('create,update,delete', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
     @@allow('create,update,delete', projectId in auth().adminProjectIds)
     @@allow('all', auth().access == 'ADMIN')
@@ -8145,6 +8255,7 @@ model LlmResponseCache {
     @@index([lastAccessedAt])
     @@index([projectId, feature])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -8197,7 +8308,7 @@ model LlmReportSnapshot {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Reporting' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -8223,7 +8334,7 @@ model LlmReportSnapshot {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Reporting' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Reporting' && canDelete]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -8298,7 +8409,7 @@ model RequirementTraceabilitySnapshot {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Reporting' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -8320,7 +8431,7 @@ model RequirementTraceabilitySnapshot {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                  auth().role.rolePermissions?[area == 'Reporting' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Reporting' && canDelete]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -8642,7 +8753,7 @@ model QaseImportJob {
     phase                  QaseImportPhase?
     apiHost                String
     // Encrypted Qase API token; cleared when the job finishes or is canceled
-    apiToken               String?             @omit
+    apiToken               String?             @omit @deny('read', true)
     projects               Json
     fetchProgress          Json?
     startedAt              DateTime?
@@ -8797,6 +8908,7 @@ model CommentMention {
     @@index([userId, createdAt])
     @@index([commentId])
     @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
     @@allow('read', auth().id == userId || comment.projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
 }
@@ -8912,10 +9024,11 @@ model AuditLog {
     @@index([operationId])
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@deny('update, delete', true)
 
-    @@deny('read', (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && auth().access == 'NONE')
-    @@deny('read', auth().access != 'ADMIN' && (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && projectId != null && !(projectId in auth().accessibleProjectIds))
     @@allow('read', auth().access == 'ADMIN')
     @@allow('read', auth().id == userId)
     @@allow('read', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
@@ -8926,7 +9039,7 @@ model AuditLog {
             project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE'] ||
             project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE'] ||
             project.groupPermissions?[
-                group.assignedUsers?[user.id == auth().id] &&
+                !group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                 ((accessType == 'SPECIFIC_ROLE' && role != null) ||
                  (accessType == 'GLOBAL_ROLE' && auth().role != null))
             ] ||
@@ -9136,7 +9249,7 @@ model AlertRule {
                                  role.rolePermissions?[area == 'Alerts' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' && auth().role != null &&
                                  auth().role.rolePermissions?[area == 'Alerts' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
                                     role.rolePermissions?[area == 'Alerts' && canAddEdit]) ||
                                    (accessType == 'GLOBAL_ROLE' && auth().role != null &&
@@ -9293,6 +9406,8 @@ model FailureClassification {
     aiSignatures FailureSignature[] @relation("FailureSignatureAiClassification")
 
     @@deny('all', auth() == null)
+
+    @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', auth().access != null)
 }
@@ -9395,10 +9510,10 @@ model FailureSignature {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                 auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -9439,10 +9554,10 @@ model FailureSignatureIssue {
         signature.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                 auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         signature.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        signature.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        signature.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
-        signature.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        signature.project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         (signature.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
@@ -9498,10 +9613,10 @@ model CaseQuarantine {
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
                                 auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
-        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+        project.groupPermissions?[!group.isDeleted && group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'GLOBAL_ROLE' &&
                                   auth().role.rolePermissions?[area == 'FailurePatterns' && canAddEdit]] ||
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&

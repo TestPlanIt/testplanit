@@ -6,7 +6,12 @@ import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
-import { userMayEditIssues } from "~/lib/services/issueAccess";
+import {
+  type IssueLinkEntityType,
+  projectOfIssueLinkEntity,
+  userMayEditIssues,
+} from "~/lib/services/issueAccess";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
@@ -526,6 +531,28 @@ async function handleGET(request: NextRequest) {
       sessionId: searchParams.get("sessionId") || undefined,
       sessionResultId: searchParams.get("sessionResultId") || undefined,
     });
+
+    // The record decides who may read its links: a record in a project the
+    // caller cannot open answers like a missing one.
+    const named: Array<[IssueLinkEntityType, number | undefined]> = [
+      ["testCase", params.testCaseId],
+      ["testRun", params.testRunId],
+      ["testRunResult", params.testRunResultId],
+      ["testRunStepResult", params.testRunStepResultId],
+      ["session", params.sessionId],
+      ["sessionResult", params.sessionResultId],
+    ];
+    const [entityType, entityId] = named.find(([, id]) => id) ?? [];
+    const projectId =
+      entityType && entityId
+        ? await projectOfIssueLinkEntity(entityType, entityId)
+        : null;
+    if (
+      projectId === null ||
+      !(await userHasProjectAccess(session.user, projectId))
+    ) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
 
     let linkedIssues = [];
     if (params.testCaseId) {

@@ -7,12 +7,14 @@ const {
   mockUserFindUnique,
   mockQueryRaw,
   mockResolveAccessibleProjectIds,
+  mockResolveViewerProjectScope,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockStatusFindFirst: vi.fn(),
   mockUserFindUnique: vi.fn(),
   mockQueryRaw: vi.fn(),
   mockResolveAccessibleProjectIds: vi.fn(),
+  mockResolveViewerProjectScope: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({
@@ -36,6 +38,8 @@ vi.mock("~/lib/db", () => ({
 vi.mock("~/lib/authContext", () => ({
   resolveAccessibleProjectIds: (...args: any[]) =>
     mockResolveAccessibleProjectIds(...args),
+  resolveViewerProjectScope: (...args: any[]) =>
+    mockResolveViewerProjectScope(...args),
 }));
 
 import { GET } from "./route";
@@ -79,6 +83,8 @@ describe("GET /api/users/[userId]/dashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockStatusFindFirst.mockResolvedValue({ id: 10 });
+    // null: the viewer can open every project.
+    mockResolveViewerProjectScope.mockResolvedValue(null);
     mockQueryRaw
       .mockResolvedValueOnce([runCaseRow(1, 1), runCaseRow(2, 2)])
       .mockResolvedValueOnce([sessionRow(1, 7), sessionRow(2, 8)]);
@@ -112,6 +118,29 @@ describe("GET /api/users/[userId]/dashboard", () => {
     expect(mockUserFindUnique).not.toHaveBeenCalled();
     expect(body.testRunCasesAssigned).toHaveLength(2);
     expect(body.assignedSessions).toHaveLength(2);
+  });
+
+  it("leaves work in projects the user can no longer open out of their own dashboard", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: TARGET_USER_ID } });
+    mockResolveViewerProjectScope.mockResolvedValue([1]);
+
+    const res = await callRoute();
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockResolveViewerProjectScope).toHaveBeenCalledWith(TARGET_USER_ID);
+    expect(body.testRunCasesAssigned.map((c: any) => c.projectId)).toEqual([1]);
+    expect(body.assignedSessions.map((s: any) => s.projectId)).toEqual([1]);
+  });
+
+  it("gives an account that can open no project an empty dashboard", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: TARGET_USER_ID } });
+    mockResolveViewerProjectScope.mockResolvedValue([]);
+
+    const body = await (await callRoute()).json();
+
+    expect(body.testRunCasesAssigned).toEqual([]);
+    expect(body.assignedSessions).toEqual([]);
   });
 
   it("keeps a case with nothing recorded, or recorded as Untested, even when its run case is marked completed", async () => {

@@ -21,7 +21,13 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The projects the caller can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 
 describe("Fetch Many Cases API Route", () => {
@@ -90,6 +96,7 @@ describe("Fetch Many Cases API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (resolveViewerProjectScope as any).mockResolvedValue([1]);
     (baseDb.projects.findFirst as any).mockResolvedValue(mockProject);
     (baseDb.repositoryCases.findMany as any).mockResolvedValue(mockCases);
   });
@@ -172,6 +179,7 @@ describe("Fetch Many Cases API Route", () => {
       (getServerSession as any).mockResolvedValue({
         user: { ...mockSession.user, access: "ADMIN" },
       });
+      (resolveViewerProjectScope as any).mockResolvedValue(null);
 
       const [request, context] = createRequest({ caseIds: [1] });
       await POST(request, context);
@@ -181,12 +189,28 @@ describe("Fetch Many Cases API Route", () => {
       });
     });
 
-    it("uses access-restricted query for non-admin users", async () => {
+    it("looks the project up for a caller whose scope holds it", async () => {
       const [request, context] = createRequest({ caseIds: [1] });
-      await POST(request, context);
+      const response = await POST(request, context);
 
-      const callArgs = (baseDb.projects.findFirst as any).mock.calls[0][0];
-      expect(callArgs.where).toHaveProperty("OR");
+      expect(response.status).toBe(200);
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-123");
+      expect(baseDb.projects.findFirst).toHaveBeenCalledWith({
+        where: { id: 1, isDeleted: false },
+      });
+    });
+
+    it("returns 404 for a project the caller cannot open", async () => {
+      (resolveViewerProjectScope as any).mockResolvedValue([2]);
+
+      const [request, context] = createRequest({ caseIds: [1] });
+      const response = await POST(request, context);
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data.error).toBe("Project not found or access denied");
+      expect(baseDb.projects.findFirst).not.toHaveBeenCalled();
+      expect(baseDb.repositoryCases.findMany).not.toHaveBeenCalled();
     });
   });
 

@@ -38,6 +38,10 @@ vi.mock("~/lib/queues", () => ({
 // from inside the wrapped request scope — the real session callback
 // does exactly this. Using an import() inside the mock factory avoids
 // hoisting ordering issues.
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(async () => true),
+}));
+
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: vi.fn(async () => {
     const { updateAuditContext: upd } = await import("~/lib/auditContext");
@@ -47,7 +51,12 @@ vi.mock("~/server/auth", () => ({
       userName: "Alice",
     });
     return {
-      user: { id: "user-abc", email: "alice@example.com", name: "Alice" },
+      user: {
+        id: "user-abc",
+        email: "alice@example.com",
+        name: "Alice",
+        access: "USER",
+      },
     };
   }),
 }));
@@ -128,4 +137,48 @@ describe("POST /api/audit/export — CTX-01", () => {
     // The D-17 enforcement — all 6 actor fields non-null.
     expectAuditRowComplete(captured.row!);
   });
+
+  it("writes nothing for a project the caller cannot open", async () => {
+    const { userHasProjectAccess } =
+      await import("~/lib/services/projectAccess");
+    vi.mocked(userHasProjectAccess).mockResolvedValueOnce(false);
+    captured.row = null;
+
+    const response = await POST(
+      new NextRequest("http://localhost/api/audit/export", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          exportType: "csv",
+          entityType: "TestCase",
+          projectId: 2,
+        }),
+      })
+    );
+
+    expect(response.status).toBe(403);
+    expect(captured.row).toBeNull();
+  });
+
+  it.each(["NONE", undefined])(
+    "writes nothing for an account whose access level is %s",
+    async (access) => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      vi.mocked(getServerAuthSession).mockResolvedValueOnce({
+        user: { id: "user-none", email: "none@example.com", access },
+      } as never);
+      captured.row = null;
+
+      const response = await POST(
+        new NextRequest("http://localhost/api/audit/export", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ exportType: "csv", entityType: "User" }),
+        })
+      );
+
+      expect(response.status).toBe(403);
+      expect(captured.row).toBeNull();
+    }
+  );
 });

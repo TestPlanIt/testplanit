@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TYPE_TOKENS,
   formatRecordKey,
+  isRecordId,
   isValidProjectKey,
   isValidTypeToken,
   normalizeProjectKey,
@@ -247,6 +248,25 @@ describe("parseRecordId (symmetric lookup primitive)", () => {
     expect(parseRecordId(null)).toBeNull();
     expect(parseRecordId(undefined)).toBeNull();
     expect(parseRecordId("0")).toBeNull();
+  });
+});
+
+describe("isRecordId", () => {
+  it.each([1, 42, 2147483647])("accepts %s", (value) => {
+    expect(isRecordId(value)).toBe(true);
+  });
+
+  it.each([0, -1, 12.5, 2147483648, 3000000000, Infinity, -Infinity, NaN])(
+    "refuses %s",
+    (value) => {
+      expect(isRecordId(value)).toBe(false);
+    }
+  );
+
+  it("refuses what a malformed link parameter becomes as a number", () => {
+    for (const raw of ["", "abc", "12.5", "1e99", undefined]) {
+      expect(isRecordId(Number(raw))).toBe(false);
+    }
   });
 });
 

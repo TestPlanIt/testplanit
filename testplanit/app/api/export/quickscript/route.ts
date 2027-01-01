@@ -26,7 +26,9 @@ import {
   resolveQuickScriptTemplate,
   type QuickScriptResult,
 } from "~/lib/services/quickscript-generation";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -87,6 +89,22 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json(
       { error: "Project not found or access denied" },
       { status: 404 }
+    );
+  }
+  if (
+    !(await userHasAreaPermission(
+      userId,
+      projectId,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Add/Edit permission on the Test Case Repository is required to generate QuickScript",
+      },
+      { status: 403 }
     );
   }
 

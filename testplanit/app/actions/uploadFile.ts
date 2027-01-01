@@ -2,6 +2,7 @@
 
 import {
   isUploadType,
+  mayStoreUploads,
   putUpload,
   StorageNotConfiguredError,
   validateUpload,
@@ -42,6 +43,9 @@ export async function uploadFile(
 
     if (!isUploadType(uploadType)) {
       return { error: `Invalid upload type: ${uploadType}` };
+    }
+    if (!mayStoreUploads(session.user.access)) {
+      return { error: "Forbidden" };
     }
 
     const validationError = validateUpload(file, uploadType);

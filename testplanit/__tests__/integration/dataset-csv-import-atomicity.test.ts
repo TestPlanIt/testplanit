@@ -82,6 +82,12 @@ vi.mock("~/lib/auth/utils", () => ({
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedEnhancedTransaction: auditedTxSpy,
 }));
+vi.mock("~/lib/services/projectPermissions", () => ({
+  userCanAddEditArea: vi.fn(async () => true),
+}));
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: vi.fn(async () => true),
+}));
 
 import { POST as importCsvPost } from "~/app/api/repository/cases/[caseId]/dataset/import-csv/route";
 

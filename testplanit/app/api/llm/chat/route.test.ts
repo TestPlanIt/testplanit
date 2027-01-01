@@ -38,7 +38,11 @@ import { getServerSession } from "next-auth";
 
 import { POST } from "./route";
 
-const post = (llmIntegrationId: number, projectId: unknown = 3) =>
+const post = (
+  llmIntegrationId: unknown,
+  projectId: unknown = 3,
+  extra: Record<string, unknown> = {}
+) =>
   POST(
     new NextRequest("http://localhost/api/llm/chat", {
       method: "POST",
@@ -46,6 +50,7 @@ const post = (llmIntegrationId: number, projectId: unknown = 3) =>
         llmIntegrationId,
         message: "Shorten this",
         projectId,
+        ...extra,
       }),
       headers: { "Content-Type": "application/json" },
     })
@@ -141,16 +146,18 @@ describe("POST /api/llm/chat", () => {
     expect(chat).not.toHaveBeenCalled();
   });
 
-  it("refuses a project the caller cannot open, before reading its model", async () => {
+  it("answers a project the caller cannot open like one that does not exist, before reading its model", async () => {
     mockCanOpen.mockResolvedValue(false);
 
     const res = await post(5);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Project not found" });
     expect(mockCanOpen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "u1" }),
       3
     );
+    expect(mockDb.projects.findFirst).not.toHaveBeenCalled();
     expect(getProjectAiGate).not.toHaveBeenCalled();
     expect(mockDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
   });
@@ -163,8 +170,64 @@ describe("POST /api/llm/chat", () => {
     );
 
     mockDb.projects.findFirst.mockClear();
+    mockCanOpen.mockClear();
     expect((await post(5, "abc")).status).toBe(404);
     expect(mockDb.projects.findFirst).not.toHaveBeenCalled();
     expect(mockCanOpen).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project id that two readings turn into two projects", async () => {
+    for (const projectId of ["1.5e1", "150e-1", ["15"], " 15", 1.5]) {
+      expect((await post(5, projectId)).status, String(projectId)).toBe(404);
+    }
+    expect(mockDb.projects.findFirst).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
+  });
+
+  it("runs every step on the project that was checked", async () => {
+    mockDb.projects.findFirst.mockResolvedValue({ id: 15 });
+    mockDb.projectLlmIntegration.findFirst.mockResolvedValue({
+      llmIntegration: { llmProviderConfig: { defaultMaxTokens: 900 } },
+    });
+
+    expect((await post("5", "15")).status).toBe(200);
+
+    expect(mockCanOpen).toHaveBeenCalledWith(expect.anything(), 15);
+    expect(getProjectAiGate).toHaveBeenCalledWith(15);
+    expect(mockDb.projectLlmIntegration.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          llmIntegrationId: 5,
+          projectId: 15,
+          isActive: true,
+          llmIntegration: { isDeleted: false, status: "ACTIVE" },
+        },
+      })
+    );
+    expect(chat).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ projectId: 15 })
+    );
+  });
+
+  it("does not take the model or the feature name from the request", async () => {
+    mockDb.projectLlmIntegration.findFirst.mockResolvedValue({
+      llmIntegration: { llmProviderConfig: { defaultMaxTokens: 900 } },
+    });
+
+    expect(
+      (await post(5, 3, { model: "another-model", feature: "other" })).status
+    ).toBe(200);
+
+    const sent = chat.mock.calls[0][1];
+    expect(sent.model).toBeUndefined();
+    expect(sent.feature).toBe("editor-assistant");
+  });
+
+  it("answers 400 for a connection id that is not a whole number, or a message that is not text", async () => {
+    expect((await post("5abc")).status).toBe(400);
+    expect((await post({ gt: 0 })).status).toBe(400);
+    expect((await post(5, 3, { message: { text: "x" } })).status).toBe(400);
+    expect(mockDb.projects.findFirst).not.toHaveBeenCalled();
   });
 });

@@ -86,6 +86,36 @@ describe("GET /api/auth/saml/complete — post-Okta session handoff", () => {
     expect(decoded?.access).toBe("USER");
   });
 
+  it("redirects inside the app only, whatever address the link names", async () => {
+    for (const callbackUrl of [
+      "https://evil.example/",
+      "//evil.example/x",
+      "javascript:alert(1)",
+      "https:evil.example",
+      "https:/evil.example",
+      "https:\\evil.example",
+      "HTTPS:evil.example",
+      "https:@evil.example",
+      "/.//evil.example/login",
+      "/..//evil.example",
+      "/%2e//evil.example",
+    ]) {
+      const res = await GET(makeReq(tempToken(), callbackUrl));
+
+      expect(res.status, callbackUrl).toBe(307);
+      expect(res.headers.get("location"), callbackUrl).toBe(
+        "https://app.example.com/"
+      );
+    }
+
+    const own = await GET(
+      makeReq(tempToken(), "https://app.example.com/projects/3")
+    );
+    expect(own.headers.get("location")).toBe(
+      "https://app.example.com/projects/3"
+    );
+  });
+
   it("sets the __Secure- cookie name in production (matches NextAuth on https)", async () => {
     vi.stubEnv("NODE_ENV", "production");
 

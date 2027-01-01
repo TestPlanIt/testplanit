@@ -9,6 +9,9 @@ SET email = 'user' || SUBSTRING(id, 1, 8) || '@test.local',
     name = 'Test User ' || SUBSTRING(id, 1, 8),
     "emailVerifToken" = NULL,
     "emailTokenExpires" = NULL,
+    "pendingEmail" = NULL,
+    "pendingEmailToken" = NULL,
+    "pendingEmailExpires" = NULL,
     "externalId" = NULL
 WHERE email NOT LIKE '%admin%';
 

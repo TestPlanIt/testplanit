@@ -297,6 +297,7 @@ const SENSITIVE_FIELDS = new Set([
   "private_key",
   "token",
   "emailVerifToken",
+  "pendingEmailToken",
   "id_token",
   "apiToken",
   "personalAccessToken",

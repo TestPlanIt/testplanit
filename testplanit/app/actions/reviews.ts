@@ -31,6 +31,7 @@ import {
 } from "~/lib/utils/errors";
 import { areaForEntityType } from "~/lib/utils/reviewAreas";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import {
   emitReviewCompletedEvent,
   emitReviewReminderEvent,
@@ -1105,6 +1106,10 @@ export const cancelReviewRequest = withActionAuditContext(
     if (!session?.user?.id) {
       return { success: false, error: "UNAUTHORIZED" };
     }
+    // An action takes whatever the caller sends: only one request id will do.
+    if (typeof reviewRequestId !== "string") {
+      return { success: false, error: "NOT_FOUND" };
+    }
     const userId = session.user.id;
 
     const systemEnabled = await isReviewFeatureSystemEnabled(baseDb);
@@ -1128,7 +1133,7 @@ export const cancelReviewRequest = withActionAuditContext(
         },
       },
     });
-    if (!req) {
+    if (!req || !(await userHasProjectAccess(session.user, req.project.id))) {
       return { success: false, error: "NOT_FOUND" };
     }
     if (req.project.reviewWorkflowEnabled !== true) {
@@ -1300,6 +1305,21 @@ export const revertReviewDecisionAction = withActionAuditContext(
     if (!session?.user?.id) {
       return { success: false, error: "UNAUTHORIZED" };
     }
+    // An action takes whatever the caller sends: only one request id will do.
+    if (typeof reviewRequestId !== "string") {
+      return { success: false, error: "NOT_FOUND" };
+    }
+
+    const reverted = await baseDb.reviewRequest.findUnique({
+      where: { id: reviewRequestId },
+      select: { projectId: true },
+    });
+    if (
+      !reverted ||
+      !(await userHasProjectAccess(session.user, reverted.projectId))
+    ) {
+      return { success: false, error: "NOT_FOUND" };
+    }
 
     try {
       await revertReviewDecision(session, reviewRequestId);
@@ -1387,6 +1407,10 @@ export const nudgeReviewRequest = withActionAuditContext(
     if (!session?.user?.id) {
       return { success: false, error: "UNAUTHORIZED" };
     }
+    // An action takes whatever the caller sends: only one request id will do.
+    if (typeof reviewRequestId !== "string") {
+      return { success: false, error: "NOT_FOUND" };
+    }
     const userId = session.user.id;
 
     const systemEnabled = await isReviewFeatureSystemEnabled(baseDb);
@@ -1417,7 +1441,7 @@ export const nudgeReviewRequest = withActionAuditContext(
         assigneeRole: { select: { id: true, name: true } },
       },
     });
-    if (!req) {
+    if (!req || !(await userHasProjectAccess(session.user, req.project.id))) {
       return { success: false, error: "NOT_FOUND" };
     }
     if (req.project.reviewWorkflowEnabled !== true) {

@@ -28,6 +28,7 @@ vi.mock("@/lib/multiTenantDb", () => ({
 }));
 
 import { baseDb } from "@/lib/db";
+import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
 import { getAllQueues } from "@/lib/queues";
 import { authenticateApiToken } from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
@@ -97,6 +98,21 @@ describe("Admin Queue Routes - API Token Authentication", () => {
       const response = await GET(request);
 
       expect(response.status).toBe(200);
+      expect((await response.json()).queueActionsAvailable).toBe(true);
+    });
+
+    it("says that queue-wide actions are not available on an instance that shares its queues", async () => {
+      (getServerAuthSession as any).mockResolvedValue({
+        user: { id: "user-123" },
+      });
+      (baseDb.user.findUnique as any).mockResolvedValue({ access: "ADMIN" });
+      (isMultiTenantMode as any).mockReturnValue(true);
+      (getCurrentTenantId as any).mockReturnValue("tenant-a");
+
+      const response = await GET(createMockRequest());
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).queueActionsAvailable).toBe(false);
     });
 
     it("allows access when session user is admin after DB lookup", async () => {

@@ -3,7 +3,8 @@
  * than through the `"use server"` wrapper.
  *
  * The exclusions that matter here are pushed into the query, not applied in
- * JS: inactive and soft-deleted users are filtered by the `where` clauses this
+ * JS: inactive and soft-deleted users, accounts with no access level and
+ * groups in the Trash are filtered by the `where` clauses this
  * function builds. A regression that drops one of those clauses would still
  * produce a plausible-looking member list from a mocked db, so the predicates
  * themselves are asserted.
@@ -119,19 +120,21 @@ describe("getProjectEffectiveMemberIds", () => {
     expect(result.sort()).toEqual(["user-1", "user-2", "user-3"]);
   });
 
-  describe("soft-deleted and inactive users", () => {
+  describe("soft-deleted and inactive users, accounts with no access level, groups in the Trash", () => {
+    const member = {
+      isActive: true,
+      isDeleted: false,
+      access: { not: "NONE" },
+    };
+
     it("filters direct assignments and per-user permissions in the query", async () => {
       mockProjects.findUnique.mockResolvedValue(projectRow());
 
       await getProjectEffectiveMemberIds(1);
 
       const select = mockProjects.findUnique.mock.calls[0][0].select;
-      expect(select.assignedUsers.where).toEqual({
-        user: { isActive: true, isDeleted: false },
-      });
-      expect(select.userPermissions.where).toEqual({
-        user: { isActive: true, isDeleted: false },
-      });
+      expect(select.assignedUsers.where).toEqual({ user: member });
+      expect(select.userPermissions.where).toEqual({ user: member });
     });
 
     it("filters group members in the query", async () => {
@@ -142,7 +145,18 @@ describe("getProjectEffectiveMemberIds", () => {
       const select = mockProjects.findUnique.mock.calls[0][0].select;
       expect(
         select.groupPermissions.select.group.select.assignedUsers.where
-      ).toEqual({ user: { isActive: true, isDeleted: false } });
+      ).toEqual({ user: member });
+    });
+
+    it("reads the grants of groups that are not in the Trash only", async () => {
+      mockProjects.findUnique.mockResolvedValue(projectRow());
+
+      await getProjectEffectiveMemberIds(1);
+
+      const select = mockProjects.findUnique.mock.calls[0][0].select;
+      expect(select.groupPermissions.where).toEqual({
+        group: { isDeleted: false },
+      });
     });
 
     it("filters the role-default all-users sweep on active, not deleted, and access != NONE", async () => {

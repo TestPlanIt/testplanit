@@ -24,6 +24,7 @@ const TIER_LIMITS: Record<string, number> = {
 const DEFAULT_TIER = "professional";
 
 const RATE_LIMIT_KEY_PREFIX = "ratelimit:api:global:";
+const TENANT_RATE_LIMIT_KEY_PREFIX = "ratelimit:api:tenant:";
 
 /** TTL for each window key — 2 hours for safety margin */
 const WINDOW_TTL_SECONDS = 7200;
@@ -78,11 +79,18 @@ export function getTierLimit(): number {
   return TIER_LIMITS[tier] ?? TIER_LIMITS[DEFAULT_TIER];
 }
 
+function keyPrefix(): string {
+  const tenantId = process.env.INSTANCE_TENANT_ID;
+  return tenantId
+    ? `${TENANT_RATE_LIMIT_KEY_PREFIX}${tenantId}:`
+    : RATE_LIMIT_KEY_PREFIX;
+}
+
 function getWindowInfo(): { key: string; window: number; resetAt: number } {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const window = Math.floor(nowSeconds / 3600);
   const resetAt = (window + 1) * 3600;
-  const key = `${RATE_LIMIT_KEY_PREFIX}${window}`;
+  const key = `${keyPrefix()}${window}`;
   return { key, window, resetAt };
 }
 
@@ -110,7 +118,8 @@ function checkFallback(): RateLimitResult {
 }
 
 /**
- * Checks the global API rate limit and increments the counter.
+ * Checks the instance's API rate limit and increments the counter. An
+ * instance that names its tenant counts under that tenant's own key.
  *
  * Uses Valkey for distributed counting. Falls back to in-memory
  * if Valkey is unavailable.

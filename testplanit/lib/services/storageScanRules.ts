@@ -7,6 +7,9 @@
 /** The only part of the bucket the app writes to and the scan looks at. */
 export const STORAGE_ROOT = "uploads/";
 
+export const STORAGE_SCAN_UNAVAILABLE =
+  "The storage scan is not available on an instance that shares its storage";
+
 export const STORAGE_OBJECT_STATUSES = ["ORPHAN", "REFERENCED"] as const;
 export type StorageObjectStatus = (typeof STORAGE_OBJECT_STATUSES)[number];
 

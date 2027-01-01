@@ -24,6 +24,8 @@ export async function canManageWebhookConfig(
   session: Session,
   projectId: number
 ): Promise<boolean> {
+  // The actions go on to query with this value: only one project id will do.
+  if (!Number.isInteger(projectId)) return false;
   if (session.user.access === "ADMIN") {
     return true;
   }

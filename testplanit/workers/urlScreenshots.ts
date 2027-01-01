@@ -38,6 +38,7 @@ import {
   getAllowedPrivateHosts,
   isPrivateOrInternalIp,
 } from "~/lib/utils/ssrf";
+import { withBullPrefix } from "~/lib/bullPrefix";
 
 const WELL_KNOWN_CHROMIUM_PATHS = [
   "/usr/bin/chromium-browser", // alpine (official workers image)
@@ -219,7 +220,7 @@ export class CrawlScreenshotter {
 
 /** Redis key for one page's screenshot (24h TTL at the write site). */
 export function screenshotKey(jobId: string, pageIndex: number): string {
-  return `generate-from-url:screenshot:${jobId}:${pageIndex}`;
+  return withBullPrefix(`generate-from-url:screenshot:${jobId}:${pageIndex}`);
 }
 
 export const SCREENSHOT_TTL_SECONDS = 24 * 60 * 60;

@@ -19,9 +19,13 @@ import {
   TooManyDatasetRowsError,
 } from "~/lib/services/datasetRows";
 import { updateHasParameters } from "~/lib/services/parameterMaintenance";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { sensitiveColumnsByDataSet } from "~/lib/services/sensitiveColumns";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { isAccessPolicyError } from "~/lib/utils/errors";
-import { lookupOptions } from "~/lib/utils/lookupOptions";
+import { lookupColumn, lookupOptions } from "~/lib/utils/lookupOptions";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
@@ -92,6 +96,28 @@ async function handlePOST(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
+    // The answer names the cells that do not fit: only for a dataset editor.
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        testCase.projectId,
+        ApplicationArea.Datasets
+      ))
+    ) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this dataset.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
+    const maySeeSensitive = await userCanReadSensitiveInProject({
+      userId: session.user.id,
+      projectId: testCase.projectId,
+      area: "TestCaseRestrictedFields",
+    });
+
     const parameters = await db.testCaseParameter.findMany({
       where: { testCaseId: caseId, isDeleted: false },
       select: {
@@ -145,22 +171,31 @@ async function handlePOST(
             // The option values, read without the mask a viewer's own read
             // of the rows may carry: they are compared with the imported
             // cells, not shown.
-            const lookupAllowedValues = lookupOptions(
-              p.name,
-              lookup && {
-                rows: await baseDb.dataSetRow.findMany({
-                  where: { dataSetId: lookup.id, isDeleted: false },
-                  orderBy: { rowIndex: "asc" },
-                  select: { valuesJson: true },
-                }),
-                versions: await baseDb.dataSetVersion.findMany({
-                  where: { dataSetId: lookup.id },
-                  orderBy: { version: "desc" },
-                  take: 1,
-                  select: { parametersJson: true },
-                }),
-              }
-            );
+            const source = lookup && {
+              rows: await baseDb.dataSetRow.findMany({
+                where: { dataSetId: lookup.id, isDeleted: false },
+                orderBy: { rowIndex: "asc" },
+                select: { valuesJson: true },
+              }),
+              versions: await baseDb.dataSetVersion.findMany({
+                where: { dataSetId: lookup.id },
+                orderBy: { version: "desc" },
+                take: 1,
+                select: { parametersJson: true },
+              }),
+            };
+            // Not compared with a sensitive column the caller is not shown.
+            const column = lookupColumn(p.name, source);
+            const hidden =
+              !maySeeSensitive &&
+              lookup !== null &&
+              column !== undefined &&
+              (await sensitiveColumnsByDataSet(baseDb as never, [lookup.id]))
+                .get(lookup.id)
+                ?.has(column) === true;
+            const lookupAllowedValues = hidden
+              ? []
+              : lookupOptions(p.name, source);
             return {
               name: p.name,
               type: p.type,

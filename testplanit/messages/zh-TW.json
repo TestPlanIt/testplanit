@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "登入遇到問題？",
       "contactAdmin": "請聯絡系統管理員",
+      "confirmEmailChange": "使用您目前的電子郵件地址登入以確認新地址。",
       "ldap": {
         "description": "使用您的 {name} 使用者名稱和密碼登入。",
         "unavailable": "目前無法連線到目錄。請聯絡您的管理員。",
@@ -1279,6 +1280,7 @@
       "error": "電子郵件驗證失敗",
       "expired": "驗證連結已過期",
       "invalid": "無效的驗證鏈接",
+      "otherAccount": "此連結屬於另一個帳戶。請登出，然後登入要求進行變更的帳戶。",
       "toast": {
         "verifySuccess": {
           "description": "您現在可以登入您的帳戶了。"
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "撤銷",
-          "expired": "已到期"
+          "expired": "已到期",
+          "unavailable": "不可用"
         },
         "notifications": {
           "disabled": "離開"
@@ -10419,6 +10422,14 @@
       "textBody": "登入 TestPlanIt\n\n點擊下方連結以登入：\n{url}\n\n在不同裝置上開啟此內容？請在您請求連結的登入畫面上輸入此代碼：{code}\n\n如果您並未請求此電子郵件，可以安全地忽略它。",
       "newAddressNotice": "有人要求使用此電子郵件地址登入 TestPlanIt。如果不是您,請忽略此電子郵件:尚未建立任何帳戶。",
       "newAddressTextBody": "登入 TestPlanIt\n\n按一下下面的連結以登入:\n{url}\n\n在不同裝置上打開?請在您要求連結的登入螢幕上輸入此代碼:{code}\n\n有人要求使用此電子郵件地址登入 TestPlanIt。如果不是您,請忽略此電子郵件:尚未建立任何帳戶。"
+    },
+    "emailChange": {
+      "subject": "確認您的新 TestPlanIt 電子郵件地址",
+      "heading": "確認您的新電子郵件地址",
+      "intro": "一個 TestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後按一下下方按鈕以確認變更：",
+      "confirmButton": "確認電子郵件地址",
+      "expiryNotice": "此連結將在 {hours} 小時後過期。",
+      "textBody": "確認您的新電子郵件地址\n\n一個 TestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後開啟下方連結以確認變更：\n{url}\n\n此連結將在 {hours} 小時後過期。\n\n如果您未要求此電子郵件，可以放心忽略它。"
     }
   },
   "comments": {

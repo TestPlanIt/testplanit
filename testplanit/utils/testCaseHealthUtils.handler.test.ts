@@ -132,10 +132,17 @@ describe("handleTestCaseHealthPOST", () => {
     vi.clearAllMocks();
     sqlCalls.length = 0;
     mockedRows.mockReturnValue(fixtureRows());
-    (authorizeReportRequest as any).mockResolvedValue({
-      ok: true,
-      bypass: false,
-    });
+    // The gate answers with the project it checked, as the real one does.
+    (authorizeReportRequest as any).mockImplementation(
+      async (_req: unknown, opts: { projectId?: unknown }) => ({
+        ok: true,
+        bypass: false,
+        projectId:
+          typeof opts?.projectId === "number" && opts.projectId > 0
+            ? opts.projectId
+            : undefined,
+      })
+    );
   });
 
   it("computes the all-time last execution with set-based aggregates, not a per-case LATERAL", async () => {

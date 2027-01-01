@@ -1,10 +1,15 @@
 import { isEqual } from "lodash";
 
+import { readCardinalityThresholds } from "~/lib/services/iterationCardinality";
 import {
   materializeForOneCase,
   resolveRunCaseData,
   type RunCaseData,
 } from "~/lib/services/iterationFanOut";
+import {
+  sensitiveNames,
+  sensitiveNamesByRunCase,
+} from "~/lib/services/sensitiveColumns";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
 /**
@@ -93,13 +98,17 @@ const allowedValues = (parameter: Record<string, unknown>) =>
 
 function parameterChanged(
   stored: StoredParameter,
-  current: Record<string, unknown>
+  current: Record<string, unknown>,
+  withDefault: boolean
 ): boolean {
   // A property an early copy did not record cannot be told apart.
   const differs = (key: string, now: unknown) =>
     key in stored && !sameValue(stored[key], now);
   return (
-    COMPARED_PROPERTIES.some((key) => differs(key, current[key])) ||
+    COMPARED_PROPERTIES.some(
+      (key) =>
+        (withDefault || key !== "defaultValue") && differs(key, current[key])
+    ) ||
     ("allowedValuesJson" in stored || "allowedValues" in stored
       ? !sameValue(allowedValues(stored), allowedValues(current))
       : false)
@@ -109,11 +118,13 @@ function parameterChanged(
 /**
  * Where a run's copy differs from what the run would copy now, or null when
  * an update would change nothing a tester works with. Values are compared
- * here and never returned: some are sensitive.
+ * here and never returned: some are sensitive. The values and the default of
+ * a name in `hidden` are not compared.
  */
 export function compareRunCaseData(
   stored: { parametersJson: unknown; rowsJson: unknown },
-  current: Pick<RunCaseData, "parameters" | "rows">
+  current: Pick<RunCaseData, "parameters" | "rows">,
+  hidden: ReadonlySet<string> = new Set()
 ): RunCaseDataDifference | null {
   // As the copy would be read back: without the keys JSON drops.
   const now = JSON.parse(JSON.stringify(current)) as typeof current;
@@ -129,9 +140,12 @@ export function compareRunCaseData(
     .map((p) => p.name);
   const shared = now.parameters.filter((p) => beforeByName.has(p.name));
   const parametersChanged = shared
-    .filter((p) => parameterChanged(beforeByName.get(p.name)!, p))
+    .filter((p) =>
+      parameterChanged(beforeByName.get(p.name)!, p, !hidden.has(p.name))
+    )
     .map((p) => p.name);
 
+  const compared = shared.filter((p) => !hidden.has(p.name));
   const beforeRows = storedRows(stored.rowsJson);
   const rowValuesChanged = now.rows
     .slice(0, beforeRows.length)
@@ -139,7 +153,7 @@ export function compareRunCaseData(
       const old = beforeRows[index];
       return (
         ("label" in old && !sameValue(old.label, row.label)) ||
-        shared.some(
+        compared.some(
           ({ name }) => !sameValue(old.values[name], row.valuesJson[name])
         )
       );
@@ -162,6 +176,16 @@ export function compareRunCaseData(
   return unchanged ? null : difference;
 }
 
+/**
+ * The names whose values someone without Read Sensitive is not shown: the run
+ * case's own, and those flagged now, on the test case or by the dataset it
+ * uses.
+ */
+const hiddenNames = (
+  ofRunCase: Iterable<string> = [],
+  current: Pick<RunCaseData, "parameters">
+) => new Set([...ofRunCase, ...sensitiveNames(current.parameters)]);
+
 /** Cases compared at a time; each one takes a handful of reads. */
 const CONCURRENCY = 8;
 
@@ -172,16 +196,22 @@ export type RunForDataChanges = {
 };
 
 /**
- * The run's parameterized cases whose copy is out of date, or only the given
- * one. A completed run is a record of what was executed, so none of its cases
- * are reported.
+ * The run's cases whose copy of their parameters and rows is out of date, or
+ * only the given one. A completed run is a record of what was executed, so
+ * none of its cases are reported.
+ *
+ * A change in a sensitive value or default counts only with
+ * `withSensitiveValues`, for a user who can read them.
  *
  * The caller has checked that the user can read the run.
  */
 export async function findRunCaseDataChanges(
   run: RunForDataChanges,
   db: DbClient,
-  { testRunCaseId }: { testRunCaseId?: number } = {}
+  {
+    testRunCaseId,
+    withSensitiveValues = false,
+  }: { testRunCaseId?: number; withSensitiveValues?: boolean } = {}
 ): Promise<RunCaseDataChanges[]> {
   if (run.isCompleted) return [];
 
@@ -190,12 +220,18 @@ export async function findRunCaseDataChanges(
       id: testRunCaseId,
       testRunId: run.id,
       isDeleted: false,
-      repositoryCase: { hasParameters: true, isDeleted: false },
+      repositoryCase: { isDeleted: false },
       iterations: { some: { isDeleted: false } },
     },
     select: { id: true, repositoryCaseId: true },
     orderBy: { id: "asc" },
   });
+  const flagged = withSensitiveValues
+    ? null
+    : await sensitiveNamesByRunCase(
+        db as never,
+        runCases.map((runCase) => runCase.id)
+      );
 
   const changes: RunCaseDataChanges[] = [];
   let next = 0;
@@ -207,13 +243,15 @@ export async function findRunCaseDataChanges(
         select: { parametersJson: true, rowsJson: true },
       });
       if (!stored) continue;
+      const current = await resolveRunCaseData(
+        run.projectId,
+        runCase.repositoryCaseId,
+        db as unknown as TxClient
+      );
       const difference = compareRunCaseData(
         stored,
-        await resolveRunCaseData(
-          run.projectId,
-          runCase.repositoryCaseId,
-          db as unknown as TxClient
-        )
+        current,
+        flagged ? hiddenNames(flagged.get(runCase.id), current) : undefined
       );
       if (!difference) continue;
       changes.push({
@@ -231,14 +269,18 @@ export type UpdateRunCaseDataResult =
   | {
       outcome: "updated";
       iterationCount: number;
+      /** Sensitive values and defaults are left out of this comparison. */
       difference: RunCaseDataDifference | null;
     }
-  | { outcome: "notFound" | "completed" | "locked" | "hasResults" };
+  | { outcome: "notFound" | "completed" | "locked" | "hasResults" }
+  | { outcome: "tooManyRows"; iterationCount: number; cap: number };
 
 /**
  * Gives one case of a run the parameters and data rows its test case has now.
  * Values overridden in the run go with the old rows. Refused once anything was
- * recorded on the case, and while the run's cases are locked.
+ * recorded on the case, while the run's cases are locked, and for more rows
+ * than a run takes. A test case that has lost its parameters leaves the run
+ * case without iterations.
  *
  * The caller has checked that the user may change the run, and owns the
  * transaction.
@@ -248,17 +290,22 @@ export async function updateRunCaseData(
   testRunCaseId: number,
   tx: TxClient
 ): Promise<UpdateRunCaseDataResult> {
+  // A result holds its run case from the moment it is written, so one that is
+  // being recorded right now is waited for here and found below.
+  await tx.$queryRaw`SELECT id FROM "TestRunCases" WHERE id = ${testRunCaseId} FOR UPDATE`;
   const where = {
     id: testRunCaseId,
     testRunId,
     isDeleted: false,
-    testRun: { isDeleted: false },
-    repositoryCase: { hasParameters: true, isDeleted: false },
+    testRun: { isDeleted: false, project: { isDeleted: false } },
+    repositoryCase: { isDeleted: false },
   };
   const runCase = await tx.testRunCases.findFirst({
     where,
     select: {
       repositoryCaseId: true,
+      repositoryCase: { select: { hasParameters: true } },
+      dataSetSnapshot: { select: { id: true } },
       testRun: {
         select: {
           projectId: true,
@@ -268,7 +315,13 @@ export async function updateRunCaseData(
       },
     },
   });
-  if (!runCase) return { outcome: "notFound" };
+  // A case that never had parameters has no copy to bring up to date.
+  if (
+    !runCase ||
+    (!runCase.repositoryCase.hasParameters && !runCase.dataSetSnapshot)
+  ) {
+    return { outcome: "notFound" };
+  }
   if (runCase.testRun.isCompleted) return { outcome: "completed" };
   if (runCase.testRun.compositionLockedAt) return { outcome: "locked" };
   const recorded = await tx.testRunCases.findFirst({
@@ -287,6 +340,21 @@ export async function updateRunCaseData(
     runCase.repositoryCaseId,
     tx
   );
+  const { hardCap } = readCardinalityThresholds();
+  if (current.rows.length > hardCap) {
+    return {
+      outcome: "tooManyRows",
+      iterationCount: current.rows.length,
+      cap: hardCap,
+    };
+  }
+  // Read before the copy is replaced: it names what the copy masks until now.
+  const hidden = hiddenNames(
+    (await sensitiveNamesByRunCase(tx as never, [testRunCaseId])).get(
+      testRunCaseId
+    ),
+    current
+  );
   const { iterationCount } = await materializeForOneCase(
     projectId,
     testRunCaseId,
@@ -297,6 +365,6 @@ export async function updateRunCaseData(
   return {
     outcome: "updated",
     iterationCount,
-    difference: stored ? compareRunCaseData(stored, current) : null,
+    difference: stored ? compareRunCaseData(stored, current, hidden) : null,
   };
 }

@@ -34,7 +34,11 @@ export async function authorizeProjectImport(
   }
 
   const mapping = await baseDb.integrationProject.findFirst({
-    where: { id: integrationProjectId, isActive: true },
+    where: {
+      id: integrationProjectId,
+      isActive: true,
+      projectIntegration: { isActive: true },
+    },
     include: {
       projectIntegration: {
         select: { integrationId: true, projectId: true },
@@ -115,6 +119,10 @@ export async function authorizeProjectAdminForProject(
   if (!userId) {
     return { ok: false, status: 401, error: "Unauthorized" };
   }
+  // Callers go on to query with this value: only one project id will do.
+  if (!Number.isInteger(projectId)) {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
 
   // System admins are always project admins.
   if (session.user!.access === "ADMIN") {
@@ -147,6 +155,9 @@ export async function authorizeProjectAccessViewerForProject(
   const userId = session.user?.id;
   if (!userId) {
     return { ok: false, status: 401, error: "Unauthorized" };
+  }
+  if (!Number.isInteger(projectId)) {
+    return { ok: false, status: 403, error: "Forbidden" };
   }
 
   if (session.user!.access === "ADMIN") {

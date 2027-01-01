@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "Trouble signing in?",
       "contactAdmin": "Contact the System Administrator",
+      "confirmEmailChange": "Sign in with your current email address to confirm the new one.",
       "ldap": {
         "description": "Sign in with your {name} username and password.",
         "unavailable": "The directory cannot be reached right now. Please contact your administrator.",
@@ -1279,6 +1280,7 @@
       "error": "Failed to verify email",
       "expired": "Verification link has expired",
       "invalid": "Invalid verification link",
+      "otherAccount": "This link belongs to another account. Sign out, then sign in to the account that requested the change.",
       "toast": {
         "verifySuccess": {
           "description": "You can now sign in to your account."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "Revoked",
-          "expired": "Expired"
+          "expired": "Expired",
+          "unavailable": "Unavailable"
         },
         "notifications": {
           "disabled": "Off"
@@ -10419,6 +10422,14 @@
       "textBody": "Sign in to TestPlanIt\n\nClick the link below to sign in:\n{url}\n\nOpening this on a different device? Enter this code on the sign-in screen where you requested the link: {code}\n\nIf you did not request this email, you can safely ignore it.",
       "newAddressNotice": "Someone asked to sign in to TestPlanIt with this email address. If it wasn't you, ignore this email: no account has been created.",
       "newAddressTextBody": "Sign in to TestPlanIt\n\nClick the link below to sign in:\n{url}\n\nOpening this on a different device? Enter this code on the sign-in screen where you requested the link: {code}\n\nSomeone asked to sign in to TestPlanIt with this email address. If it wasn't you, ignore this email: no account has been created."
+    },
+    "emailChange": {
+      "subject": "Confirm your new TestPlanIt email address",
+      "heading": "Confirm your new email address",
+      "intro": "A TestPlanIt account asked to change its email address to this one. Sign in to that account, then click the button below to confirm the change:",
+      "confirmButton": "Confirm Email Address",
+      "expiryNotice": "This link expires in {hours} hours.",
+      "textBody": "Confirm your new email address\n\nA TestPlanIt account asked to change its email address to this one. Sign in to that account, then open the link below to confirm the change:\n{url}\n\nThis link expires in {hours} hours.\n\nIf you did not request this email, you can safely ignore it."
     }
   },
   "comments": {

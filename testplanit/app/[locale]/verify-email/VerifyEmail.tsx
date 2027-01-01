@@ -2,9 +2,9 @@
 /* eslint-disable react-hooks/incompatible-library -- This file consumes a library API (TanStack Table / TanStack Virtual / react-hook-form watch) that returns unstable function references by design; React Compiler auto-skips memoization here and the lint rule reports it. */
 
 import { signOut, useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "~/lib/navigation";
 
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
@@ -35,7 +35,10 @@ const VerifyEmail = () => {
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
   const router = useRouter();
-  const { data: session } = useSession();
+  const locale = useLocale();
+  const { data: session, status } = useSession();
+  // The link the server refused because another account asked for the change.
+  const [otherAccountLink, setOtherAccountLink] = useState<string | null>(null);
 
   const searchParams = useSearchParams();
   const tokenParam = searchParams.get("token");
@@ -60,17 +63,26 @@ const VerifyEmail = () => {
 
   const email = watch("email");
 
+  // The link is single-use: a second submit of the same link would fail.
+  const submittedLinkRef = useRef<string | null>(null);
   useEffect(() => {
     if (tokenParam && emailParam) {
+      const link = `${emailParam} ${tokenParam}`;
+      if (submittedLinkRef.current === link) return;
+      submittedLinkRef.current = link;
       void onSubmit({ token: tokenParam, email: emailParam });
     }
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [tokenParam, emailParam]);
 
-  if (session?.user.emailVerified) {
-    router.push("/signin");
-    return null;
-  }
+  // A verified session with a link in the address is confirming a change of
+  // address: the link has to be submitted first.
+  const leaves =
+    Boolean(session?.user.emailVerified) && !(tokenParam && emailParam);
+  useEffect(() => {
+    if (leaves) router.replace("/signin");
+  }, [leaves, router]);
+  if (leaves) return null;
 
   async function onResend(email: string) {
     if (email) {
@@ -97,12 +109,21 @@ const VerifyEmail = () => {
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     try {
       const result = await verifyEmail(data.email, data.token);
+      const link = `/verify-email?email=${encodeURIComponent(data.email)}&token=${encodeURIComponent(data.token)}`;
+      const otherAccount =
+        typeof result === "object" && "otherAccount" in result;
+      setOtherAccountLink(otherAccount ? link : null);
+      if (otherAccount) return;
+      if (typeof result === "object" && "signInRequired" in result) {
+        router.replace(`/signin?callbackUrl=${encodeURIComponent(link)}`);
+        return;
+      }
       if (typeof result === "object" && "id" in result) {
         await toast.success(tGlobal("auth.verifyEmail.success"), {
           description: t("toast.verifySuccess.description"),
           position: "top-center",
         });
-        router.push("/signin");
+        router.replace("/signin");
       } else {
         await toast.error(tGlobal("auth.verifyEmail.error"), {
           description: t("toast.verifyError.description"),
@@ -110,6 +131,7 @@ const VerifyEmail = () => {
         });
       }
     } catch {
+      setOtherAccountLink(null);
       await toast.error(tGlobal("auth.verifyEmail.error"), {
         description: t("toast.verifyError.description"),
         position: "top-center",
@@ -118,9 +140,17 @@ const VerifyEmail = () => {
   }
 
   async function onSignout() {
-    await signOut({ redirect: true, callbackUrl: withBasePath("/signin") });
-    router.push("/signin");
+    // After another account signs out, signing in leads back to the link.
+    const target = otherAccountLink
+      ? `/signin?callbackUrl=${encodeURIComponent(otherAccountLink)}`
+      : "/signin";
+    await signOut({ redirect: false });
+    // One full load in place of this page: Back does not submit the link again.
+    window.location.replace(withBasePath(`/${locale}${target}`));
   }
+
+  // Resend serves the first link of a new account only.
+  const offersResend = status !== "loading" && !session?.user.emailVerified;
 
   return (
     <div className="flex items-center justify-center">
@@ -139,6 +169,17 @@ const VerifyEmail = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center">
+            {otherAccountLink && (
+              <div
+                role="alert"
+                data-testid="verify-email-other-account"
+                className="mb-4 w-full rounded-md border border-destructive bg-destructive/10 p-3 sm:w-1/2"
+              >
+                <p className="text-center text-sm text-destructive">
+                  {t("otherAccount")}
+                </p>
+              </div>
+            )}
             <Form {...form}>
               <form
                 className="w-1/2 space-y-6"
@@ -189,19 +230,26 @@ const VerifyEmail = () => {
                 />
                 <Button type="submit">{tCommon("actions.verify")}</Button>
                 <div className="flex items-baseline gap-2">
-                  <Button type="button" onClick={onSignout}>
+                  <Button
+                    type="button"
+                    data-testid="verify-email-signout-button"
+                    onClick={onSignout}
+                  >
                     {tCommon("actions.signOut")}
                   </Button>
-                  <div>
-                    {tCommon("or")}
-                    <Button
-                      type="button"
-                      variant="link"
-                      onClick={() => onResend(email)}
-                    >
-                      {tCommon("actions.resend")}
-                    </Button>
-                  </div>
+                  {offersResend && (
+                    <div>
+                      {tCommon("or")}
+                      <Button
+                        type="button"
+                        variant="link"
+                        data-testid="verify-email-resend-button"
+                        onClick={() => onResend(email)}
+                      >
+                        {tCommon("actions.resend")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <Link

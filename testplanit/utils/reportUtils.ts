@@ -1,6 +1,7 @@
 import { bucketDateIso, type DateGrouping } from "~/lib/reports/dateGrouping";
 import type { DbClient } from "~/lib/zenstack";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
+import { issueReadableWhere } from "~/lib/issues/projectMembershipWhere";
 import { queryEngagementUserIds } from "~/lib/engagementUserIdsQuery";
 import { queryProjectRelevantIssueIds } from "~/lib/projectIssueIdsQuery";
 import {
@@ -45,10 +46,15 @@ export { buildDateFilter } from "~/utils/resultUnion";
  * the correlated-EXISTS path (see lib/projectIssueIds.ts). Runs the union
  * on the passed db — this module is bundled into client components, so it
  * must never import the server-only prisma stack.
+ *
+ * `viewerScope` is the projects the viewer can open (`null`: no limit). An
+ * issue written in the app for a project outside it is left out, as the
+ * Issue read rule does.
  */
 async function findProjectIssues(
   db: DbClient,
   projectId: number,
+  viewerScope: number[] | null,
   args: { where?: Record<string, any> } & Record<string, any> = {}
 ) {
   const relevantIssueIds = await queryProjectRelevantIssueIds(
@@ -63,6 +69,9 @@ async function findProjectIssues(
       isDeleted: false,
       ...DEFECT_SCOPE_WHERE,
       ...(where ?? {}),
+      ...(viewerScope === null
+        ? {}
+        : { AND: [issueReadableWhere(viewerScope)] }),
     },
     ...rest,
   });
@@ -3417,7 +3426,8 @@ export function createUserEngagementMetricRegistry(
 
 // Shared issue tracking dimension registry factory
 export function createIssueTrackingDimensionRegistry(
-  isProjectSpecific: boolean = true
+  isProjectSpecific: boolean = true,
+  viewerScope: number[] | null = null
 ) {
   return {
     project: !isProjectSpecific
@@ -3487,14 +3497,19 @@ export function createIssueTrackingDimensionRegistry(
       getValues: async (db: DbClient, projectId?: number) => {
         if (isProjectSpecific && projectId) {
           // Project-specific: creators across the project-relevant issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            include: {
-              createdBy: {
-                select: { id: true, name: true, email: true },
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              include: {
+                createdBy: {
+                  select: { id: true, name: true, email: true },
+                },
               },
-            },
-            distinct: ["createdById"],
-          });
+              distinct: ["createdById"],
+            }
+          );
 
           return issues
             .map((issue: any) => issue.createdBy)
@@ -3536,14 +3551,19 @@ export function createIssueTrackingDimensionRegistry(
 
         if (isProjectSpecific && projectId) {
           // Project-specific: distinct types across the project-relevant issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            select: {
-              issueTypeName: true,
-              issueTypeId: true,
-              issueTypeIconUrl: true,
-            },
-            distinct: ["issueTypeName"],
-          });
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              select: {
+                issueTypeName: true,
+                issueTypeId: true,
+                issueTypeIconUrl: true,
+              },
+              distinct: ["issueTypeName"],
+            }
+          );
 
           // Check if there are issues without an issue type
           const hasUnknownType = issues.some(
@@ -3623,14 +3643,19 @@ export function createIssueTrackingDimensionRegistry(
 
         if (isProjectSpecific && projectId) {
           // Project-specific: trackers across the project-relevant issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            include: {
-              integration: {
-                select: { id: true, name: true, provider: true },
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              include: {
+                integration: {
+                  select: { id: true, name: true, provider: true },
+                },
               },
-            },
-            distinct: ["integrationId"],
-          });
+              distinct: ["integrationId"],
+            }
+          );
 
           // Check if there are issues without an integration (internal)
           const hasInternalIssues = issues.some(
@@ -3692,11 +3717,16 @@ export function createIssueTrackingDimensionRegistry(
         if (isProjectSpecific && projectId) {
           // Project-specific: distinct statuses across the project-relevant
           // issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            where: { status: { not: null } },
-            select: { status: true },
-            distinct: ["status"],
-          });
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              where: { status: { not: null } },
+              select: { status: true },
+              distinct: ["status"],
+            }
+          );
 
           return issues.map((issue: any) => ({
             id: issue.status,
@@ -3742,11 +3772,16 @@ export function createIssueTrackingDimensionRegistry(
         if (isProjectSpecific && projectId) {
           // Project-specific: distinct priorities across the
           // project-relevant issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            where: { priority: { not: null } },
-            select: { priority: true },
-            distinct: ["priority"],
-          });
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              where: { priority: { not: null } },
+              select: { priority: true },
+              distinct: ["priority"],
+            }
+          );
 
           // Normalize priorities for case-insensitive grouping
           const uniquePriorities = new Map<string, string>();
@@ -3805,11 +3840,16 @@ export function createIssueTrackingDimensionRegistry(
         if (isProjectSpecific && projectId) {
           // Project-specific: creation days across the project-relevant
           // issues
-          const issues = await findProjectIssues(db, Number(projectId), {
-            select: { createdAt: true },
-            distinct: ["createdAt"],
-            orderBy: { createdAt: "asc" },
-          });
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              select: { createdAt: true },
+              distinct: ["createdAt"],
+              orderBy: { createdAt: "asc" },
+            }
+          );
 
           // Group dates by day
           const datesByDay = issues.reduce((acc: any, curr: any) => {
@@ -3867,7 +3907,8 @@ function normalizePriority(priority: string | null | undefined): string {
 
 // Shared issue tracking metric registry factory
 export function createIssueTrackingMetricRegistry(
-  isProjectSpecific: boolean = true
+  isProjectSpecific: boolean = true,
+  viewerScope: number[] | null = null
 ) {
   return {
     issueCount: {
@@ -3883,15 +3924,20 @@ export function createIssueTrackingMetricRegistry(
         if (isProjectSpecific && projectId) {
           // Project-specific implementation: direct-FK issues plus issues
           // linked through the project's cases, runs, and sessions.
-          const issues = await findProjectIssues(db, Number(projectId), {
-            where: buildDateFilter(filters, "createdAt"),
-            include: {
-              ...(groupBy.includes("createdById") ? { createdBy: true } : {}),
-              ...(groupBy.includes("integrationId")
-                ? { integration: true }
-                : {}),
-            },
-          });
+          const issues = await findProjectIssues(
+            db,
+            Number(projectId),
+            viewerScope,
+            {
+              where: buildDateFilter(filters, "createdAt"),
+              include: {
+                ...(groupBy.includes("createdById") ? { createdBy: true } : {}),
+                ...(groupBy.includes("integrationId")
+                  ? { integration: true }
+                  : {}),
+              },
+            }
+          );
 
           // Handle no grouping (total count)
           if (groupBy.length === 0) {
@@ -4131,9 +4177,10 @@ export function createIssueTrackingMetricRegistry(
     linkedCaseCount: {
       id: "linkedCaseCount",
       label: "Linked Cases",
-      // Distinct live cases linked to the group's issues. A case linked to
-      // two issues in the same group counts once; the same report row can
-      // therefore show 3 issues and 2 linked cases.
+      // Distinct live cases linked to the group's issues, in the projects
+      // the viewer can open. A case linked to two issues in the same group
+      // counts once; the same report row can therefore show 3 issues and 2
+      // linked cases.
       aggregate: async (
         db: DbClient,
         projectId: number | undefined,
@@ -4143,7 +4190,14 @@ export function createIssueTrackingMetricRegistry(
       ) => {
         const caseIssuesSelect = {
           caseIssues: {
-            where: { case: { isDeleted: false } },
+            where: {
+              case: {
+                isDeleted: false,
+                ...(isProjectSpecific && viewerScope !== null
+                  ? { projectId: { in: viewerScope } }
+                  : {}),
+              },
+            },
             select: {
               caseId: true,
               ...(groupBy.includes("projectId")
@@ -4155,7 +4209,7 @@ export function createIssueTrackingMetricRegistry(
 
         let issues: any[];
         if (isProjectSpecific && projectId) {
-          issues = await findProjectIssues(db, Number(projectId), {
+          issues = await findProjectIssues(db, Number(projectId), viewerScope, {
             where: buildDateFilter(filters, "createdAt"),
             select: {
               id: true,

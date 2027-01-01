@@ -7,6 +7,7 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { isRecordId } from "~/lib/recordKey";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { updateRunCaseData } from "~/lib/services/runCaseDataChanges";
@@ -23,7 +24,8 @@ import { ApplicationArea } from "~/zenstack/models";
  *
  * Refused with 409 once anything was recorded on the case in this run
  * (`CASE_HAS_RESULTS`), while the run's cases are locked (`RUN_LOCKED`), and
- * on a completed run (`RUN_COMPLETED`).
+ * on a completed run (`RUN_COMPLETED`). Refused with 422
+ * (`TOO_MANY_ITERATIONS`) when the test case has more rows than a run takes.
  */
 
 const REFUSALS = {
@@ -60,12 +62,7 @@ const handlePOST = withAuditContext(
       const ids = await params;
       const testRunId = Number(ids.testRunId);
       const testRunCaseId = Number(ids.testRunCaseId);
-      if (
-        !Number.isInteger(testRunId) ||
-        testRunId <= 0 ||
-        !Number.isInteger(testRunCaseId) ||
-        testRunCaseId <= 0
-      ) {
+      if (!isRecordId(testRunId) || !isRecordId(testRunCaseId)) {
         return NextResponse.json(
           { error: "Invalid path parameter" },
           { status: 400 }
@@ -75,7 +72,11 @@ const handlePOST = withAuditContext(
       // 404 for a run the caller cannot read, as for one that does not exist.
       const db = await getEnhancedDb({ user: { id: userId } } as Session);
       const run = await db.testRuns.findFirst({
-        where: { id: testRunId, isDeleted: false },
+        where: {
+          id: testRunId,
+          isDeleted: false,
+          project: { isDeleted: false },
+        },
         select: { id: true, projectId: true },
       });
       if (!run) {
@@ -102,6 +103,17 @@ const handlePOST = withAuditContext(
         return NextResponse.json(
           { error: "Test run case not found" },
           { status: 404 }
+        );
+      }
+      if (result.outcome === "tooManyRows") {
+        return NextResponse.json(
+          {
+            error: "This test case has more dataset rows than a test run takes",
+            code: "TOO_MANY_ITERATIONS",
+            iterationCount: result.iterationCount,
+            cap: result.cap,
+          },
+          { status: 422 }
         );
       }
       if (result.outcome !== "updated") {

@@ -29,6 +29,16 @@ interface LookupResponse {
   created?: boolean;
 }
 
+const LOOKUP_TYPES: ReadonlyArray<LookupRequest["type"]> = [
+  "project",
+  "state",
+  "config",
+  "milestone",
+  "tag",
+  "folder",
+  "testRun",
+];
+
 async function handlePOST(request: NextRequest) {
   // Authenticate
   const session = await getServerAuthSession();
@@ -66,6 +76,26 @@ async function handlePOST(request: NextRequest) {
       { error: "Missing required fields: type, name" },
       { status: 400 }
     );
+  }
+
+  // The body is whatever the client sent: a name is text and a project is
+  // one id, never a filter.
+  if (
+    typeof name !== "string" ||
+    !LOOKUP_TYPES.includes(type) ||
+    (projectId != null && !Number.isInteger(projectId))
+  ) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  // Configurations and tags are looked up without a project; an account with
+  // no access level gets neither.
+  const caller = await baseDb.user.findUnique({
+    where: { id: userId },
+    select: { access: true },
+  });
+  if (!caller || caller.access === "NONE") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   // projectId is required for all types except project, config, and tag

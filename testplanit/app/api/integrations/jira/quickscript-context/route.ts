@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
+  forgeUserMayGenerateScripts,
   FORGE_CORS_HEADERS,
   type ForgeUser,
 } from "@/lib/services/forge-jira-auth";
@@ -23,20 +24,24 @@ function projectKeyFromIssueKey(issueKey: string | null): string | null {
   return dash > 0 ? issueKey.slice(0, dash) : issueKey;
 }
 
-async function accessibleProjects(
+async function projectsToGenerateIn(
   user: ForgeUser,
   projects: GenerationProject[]
 ): Promise<GenerationProject[]> {
   const checks = await Promise.all(
-    projects.map((p) => forgeUserHasProjectAccess(user, p.id))
+    projects.map(
+      async (p) =>
+        (await forgeUserHasProjectAccess(user, p.id)) &&
+        (await forgeUserMayGenerateScripts(user, p.id))
+    )
   );
   return projects.filter((_, i) => checks[i]);
 }
 
 /**
  * Bootstrap context for the Jira panel's "Generate QuickScript" flow: the
- * projects this integration connects to (that the mapped user can access, each
- * with its count of cases linked to this issue), the selected project's export
+ * projects this integration connects to (where the mapped user may generate
+ * QuickScript, each with its count of cases linked to this issue), the selected project's export
  * templates + QuickScript readiness, and the test cases already linked to the
  * issue (the source set the panel generates from).
  *
@@ -65,7 +70,7 @@ async function handleGET(request: NextRequest) {
       auth.integrationId,
       projectKeyFromIssueKey(issueKey)
     );
-    const projects = await accessibleProjects(auth.user, all);
+    const projects = await projectsToGenerateIn(auth.user, all);
 
     if (projects.length === 0) {
       return NextResponse.json(
@@ -81,7 +86,7 @@ async function handleGET(request: NextRequest) {
       );
     }
 
-    // One lookup across every accessible project — the issue's cases can live
+    // One lookup across every offered project — the issue's cases can live
     // in any of them, and the Jira-key mapping doesn't say which.
     const allLinkedCases = await listIssueLinkedCases(
       projects.map((p) => p.id),
@@ -100,9 +105,9 @@ async function handleGET(request: NextRequest) {
       linkedCaseCount: countByProject.get(p.id) ?? 0,
     }));
 
-    // Selected project: explicit param (if accessible) → the project holding
+    // Selected project: explicit param (if offered) → the project holding
     // the most cases linked to this issue, preferring the Jira-key-mapped one
-    // on a tie → the issue's mapped project → first accessible project.
+    // on a tie → the issue's mapped project → first offered project.
     // `projects` is already sorted mapped-first then by name, so a stable
     // max-by-count keeps that as the tiebreak.
     const requestedId = projectIdParam ? Number(projectIdParam) : NaN;

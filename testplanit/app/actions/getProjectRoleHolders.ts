@@ -62,7 +62,7 @@ export async function getProjectRoleHolders(
         projectId,
         accessType: "SPECIFIC_ROLE",
         roleId,
-        user: { isActive: true, isDeleted: false },
+        user: { isActive: true, isDeleted: false, access: { not: "NONE" } },
       },
       select: { userId: true },
     });
@@ -74,7 +74,12 @@ export async function getProjectRoleHolders(
       where: {
         projectId,
         accessType: "GLOBAL_ROLE",
-        user: { isActive: true, isDeleted: false, roleId },
+        user: {
+          isActive: true,
+          isDeleted: false,
+          access: { not: "NONE" },
+          roleId,
+        },
       },
       select: { userId: true },
     });
@@ -82,12 +87,23 @@ export async function getProjectRoleHolders(
 
     // Group-based assignments — SPECIFIC_ROLE.
     const groupSpecific = await baseDb.groupProjectPermission.findMany({
-      where: { projectId, accessType: "SPECIFIC_ROLE", roleId },
+      where: {
+        projectId,
+        accessType: "SPECIFIC_ROLE",
+        roleId,
+        group: { isDeleted: false },
+      },
       select: {
         group: {
           select: {
             assignedUsers: {
-              where: { user: { isActive: true, isDeleted: false } },
+              where: {
+                user: {
+                  isActive: true,
+                  isDeleted: false,
+                  access: { not: "NONE" },
+                },
+              },
               select: { userId: true },
             },
           },
@@ -100,13 +116,22 @@ export async function getProjectRoleHolders(
 
     // Group-based assignments — GLOBAL_ROLE.
     const groupGlobal = await baseDb.groupProjectPermission.findMany({
-      where: { projectId, accessType: "GLOBAL_ROLE" },
+      where: {
+        projectId,
+        accessType: "GLOBAL_ROLE",
+        group: { isDeleted: false },
+      },
       select: {
         group: {
           select: {
             assignedUsers: {
               where: {
-                user: { isActive: true, isDeleted: false, roleId },
+                user: {
+                  isActive: true,
+                  isDeleted: false,
+                  access: { not: "NONE" },
+                  roleId,
+                },
               },
               select: { userId: true },
             },

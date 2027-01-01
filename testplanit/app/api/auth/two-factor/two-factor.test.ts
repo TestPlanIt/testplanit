@@ -14,8 +14,10 @@ const {
   mockEncryptSecret,
   mockGenerateBackupCodes,
   mockReissueSessionCookie,
+  mockHasCompletedSignIn,
 } = vi.hoisted(() => ({
   mockReissueSessionCookie: vi.fn(),
+  mockHasCompletedSignIn: vi.fn(),
   mockGetServerSession: vi.fn(),
   mockDb: {
     registrationSettings: {
@@ -66,6 +68,11 @@ vi.mock("~/lib/auth/sessionCookie", () => ({
   reissueSessionCookie: mockReissueSessionCookie,
 }));
 
+vi.mock("~/lib/auth/completedSignIn", () => ({
+  hasCompletedSignIn: mockHasCompletedSignIn,
+  secondFactorAttemptKey: (userId: string) => `2fa-verify-sso:${userId}`,
+}));
+
 // Import routes after mocking
 import { POST as disableTwoFactor } from "./disable/route";
 import { POST as enable } from "./enable/route";
@@ -86,6 +93,7 @@ describe("Two-Factor Authentication API Routes", () => {
     vi.clearAllMocks();
     mockCheckRateLimit.mockReturnValue(true);
     mockReissueSessionCookie.mockResolvedValue(true);
+    mockHasCompletedSignIn.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -177,6 +185,42 @@ describe("Two-Factor Authentication API Routes", () => {
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("Unauthorized");
+    });
+
+    it("answers 403 to a session that has not finished signing in", async () => {
+      mockGetServerSession.mockResolvedValue(mockSession);
+      mockHasCompletedSignIn.mockResolvedValue(false);
+
+      const response = await disableTwoFactor(
+        createRequest({ token: "123456" })
+      );
+
+      expect(response.status).toBe(403);
+      expect(mockDb.user.findUnique).not.toHaveBeenCalled();
+      expect(mockVerifyTOTP).not.toHaveBeenCalled();
+      expect(mockDb.user.update).not.toHaveBeenCalled();
+    });
+
+    it("answers 429 after too many attempts, before checking the code", async () => {
+      mockGetServerSession.mockResolvedValue(mockSession);
+      mockDb.registrationSettings.findFirst.mockResolvedValue(null);
+      mockCheckRateLimit.mockReturnValue(false);
+
+      const response = await disableTwoFactor(
+        createRequest({ token: "123456" })
+      );
+
+      expect(response.status).toBe(429);
+      expect(mockCheckRateLimit).toHaveBeenCalledWith(
+        "2fa-verify-sso:user-123",
+        {
+          windowMs: 60000,
+          maxAttempts: 5,
+        }
+      );
+      expect(mockDb.user.findUnique).not.toHaveBeenCalled();
+      expect(mockVerifyTOTP).not.toHaveBeenCalled();
+      expect(mockVerifyBackupCode).not.toHaveBeenCalled();
     });
 
     it("should return 403 when force2FAAllLogins is enabled", async () => {

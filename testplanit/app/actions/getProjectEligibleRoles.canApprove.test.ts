@@ -19,6 +19,14 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The caller is signed in and can open the project.
+vi.mock("~/server/auth", () => ({
+  getServerAuthSession: async () => ({ user: { id: "requester" } }),
+}));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: async () => true,
+}));
+
 import { getProjectEligibleRoles } from "./getProjectEligibleRoles";
 
 describe("getProjectEligibleRoles canApprove option", () => {

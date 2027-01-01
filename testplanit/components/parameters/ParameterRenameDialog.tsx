@@ -62,9 +62,15 @@ export function ParameterRenameDialog({
       }
     ).catch(() => null);
     if (res?.ok) return res;
-    toast.error(
-      res?.status === 409 ? t("nameInUse", { name: newName }) : t("editError")
-    );
+    if (res?.status === 409) {
+      toast.error(t("nameInUse", { name: newName }));
+      return null;
+    }
+    const refusal = await res?.json().catch(() => null);
+    toast.error(t("editError"), {
+      description:
+        typeof refusal?.error === "string" ? refusal.error : undefined,
+    });
     return null;
   };
 

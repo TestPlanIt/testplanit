@@ -1,7 +1,14 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { authenticateRequest } from "~/lib/api-token-auth";
+import { baseDb } from "~/lib/db";
 import { getS3Client } from "~/lib/s3Client";
-import { isInlineContentType } from "~/lib/storageUploads";
+import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
+import {
+  hasNoAccessLevel,
+  isAvatarKeyOf,
+  isInlineContentType,
+  UPLOAD_CONFIGS,
+} from "~/lib/storageUploads";
 import { getServerAuthSession } from "~/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { Readable } from "stream";
@@ -19,6 +26,22 @@ function isValidObjectPath(path: string[]): boolean {
         !/[\\\0]/.test(segment)
     )
   );
+}
+
+/** Whether `objectKey` is the avatar of `userId`: stored by or set on it. */
+async function isOwnAvatar(
+  userId: string,
+  objectKey: string
+): Promise<boolean> {
+  if (isAvatarKeyOf(userId, objectKey)) return true;
+  if (!isStorageKeyInFolder(objectKey, UPLOAD_CONFIGS.avatar.folder)) {
+    return false;
+  }
+  const user = await baseDb.user.findUnique({
+    where: { id: userId },
+    select: { image: true },
+  });
+  return !!user?.image && storageKeyForSrc(user.image) === objectKey;
 }
 
 /**
@@ -45,6 +68,12 @@ async function handleGET(
   const { path } = await params;
   if (!isValidObjectPath(path)) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
+  }
+  if (
+    hasNoAccessLevel(auth.user.access) &&
+    !(await isOwnAvatar(auth.user.userId, path.join("/")))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {

@@ -25,6 +25,7 @@ import { z } from "zod/v4";
 
 import { runWithAuditContext } from "~/lib/auditContext";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { getScimAccessRecomputeQueue } from "~/lib/queues";
 import { baseDb } from "~/lib/db";
 import { ACCESS_RANK, resolveEffectiveAccess } from "~/lib/scim/access/resolve";
@@ -219,6 +220,7 @@ export async function saveRoleMappingChange(
         const jobData: ScimAccessRecomputeJobData = {
           adminUserId: session.user.id,
           roleValue: validatedRole,
+          tenantId: getCurrentTenantId(),
         };
         await queue.add("scim-access-recompute", jobData);
       }

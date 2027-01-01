@@ -25,6 +25,7 @@ import {
   auditShareLinkCreation,
   prepareShareLinkData,
   revokeShareLink,
+  unavailableShareLinkIds,
 } from "./share-links";
 
 // Mock dependencies
@@ -55,6 +56,7 @@ vi.mock("~/lib/db", () => ({
     },
     shareLink: {
       findUnique: vi.fn(),
+      findMany: vi.fn(),
     },
     projects: {
       findUnique: vi.fn(),
@@ -62,9 +64,27 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The client bound to the caller's own access rules.
+const policyDb = vi.hoisted(() => ({
+  shareLink: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
+  },
+}));
+vi.mock("~/lib/auth/utils", () => ({
+  getEnhancedDb: vi.fn(async () => policyDb),
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import bcrypt from "bcrypt";
 import { getServerSession } from "next-auth";
+import { getEnhancedDb } from "~/lib/auth/utils";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { generateShareKey } from "~/lib/share-tokens";
 
 describe("share-links server actions", () => {
@@ -73,6 +93,21 @@ describe("share-links server actions", () => {
   });
 
   describe("prepareShareLinkData", () => {
+    beforeEach(() => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "user-123" },
+      } as any);
+    });
+
+    it("refuses a caller who is not signed in", async () => {
+      vi.mocked(getServerSession).mockResolvedValue(null);
+
+      await expect(
+        prepareShareLinkData({ password: "secret" })
+      ).rejects.toThrow("Authentication required");
+      expect(bcrypt.hash).not.toHaveBeenCalled();
+    });
+
     it("should generate a share key", async () => {
       const result = await prepareShareLinkData({});
 
@@ -157,6 +192,70 @@ describe("share-links server actions", () => {
       hasPassword: false,
     };
 
+    /** The link as the database holds it; the audit row is built from this. */
+    const storedLink = (over: Record<string, unknown> = {}) => ({
+      id: "share-123",
+      shareKey: "abc123def456",
+      entityType: "REPORT",
+      mode: "PUBLIC",
+      title: "Test Report Share",
+      projectId: 1,
+      expiresAt: new Date("2024-12-31"),
+      notifyOnView: true,
+      passwordHash: null,
+      createdById: "user-123",
+      ...over,
+    });
+
+    beforeEach(() => {
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
+        storedLink() as any
+      );
+    });
+
+    it("writes nothing for a link the caller did not create", async () => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "someone-else", email: "x@example.com", name: "X" },
+      } as any);
+
+      await auditShareLinkCreation(mockShareLink);
+
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing for a link that does not exist, or an id that is not one id", async () => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "user-123", email: "user@example.com", name: "Test User" },
+      } as any);
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(null);
+
+      await auditShareLinkCreation(mockShareLink);
+      await auditShareLinkCreation({
+        ...mockShareLink,
+        id: { in: ["share-123"] } as any,
+      });
+
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it("describes the stored link, not what the caller says about it", async () => {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "user-123", email: "user@example.com", name: "Test User" },
+      } as any);
+
+      await auditShareLinkCreation({
+        ...mockShareLink,
+        title: "Something else",
+        projectId: 999,
+        mode: "AUTHENTICATED",
+      });
+
+      const call = vi.mocked(baseDb.auditLog.create).mock.calls[0][0];
+      expect(call.data.entityName).toBe("Test Report Share");
+      expect(call.data.projectId).toBe(1);
+      expect((call.data.metadata as any).mode).toBe("PUBLIC");
+    });
+
     it("should return early if no session", async () => {
       vi.mocked(getServerSession).mockResolvedValue(null);
 
@@ -229,10 +328,10 @@ describe("share-links server actions", () => {
         },
       } as any);
 
-      await auditShareLinkCreation({
-        ...mockShareLink,
-        title: null,
-      });
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
+        storedLink({ title: null }) as any
+      );
+      await auditShareLinkCreation(mockShareLink);
 
       const call = vi.mocked(baseDb.auditLog.create).mock.calls[0][0];
       expect(call.data.entityName).toBe("REPORT share");
@@ -247,10 +346,10 @@ describe("share-links server actions", () => {
         },
       } as any);
 
-      await auditShareLinkCreation({
-        ...mockShareLink,
-        hasPassword: true,
-      });
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
+        storedLink({ passwordHash: "$2b$10$hash" }) as any
+      );
+      await auditShareLinkCreation(mockShareLink);
 
       const call = vi.mocked(baseDb.auditLog.create).mock.calls[0][0];
       expect(call.data.metadata).toBeDefined();
@@ -266,10 +365,10 @@ describe("share-links server actions", () => {
         },
       } as any);
 
-      await auditShareLinkCreation({
-        ...mockShareLink,
-        expiresAt: null,
-      });
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
+        storedLink({ expiresAt: null }) as any
+      );
+      await auditShareLinkCreation(mockShareLink);
 
       const call = vi.mocked(baseDb.auditLog.create).mock.calls[0][0];
       expect(call.data.metadata).toBeDefined();
@@ -285,6 +384,9 @@ describe("share-links server actions", () => {
         },
       } as any);
 
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
+        storedLink({ projectId: null }) as any
+      );
       await auditShareLinkCreation({
         ...mockShareLink,
         projectId: undefined,
@@ -305,122 +407,128 @@ describe("share-links server actions", () => {
       projectId: 1,
       createdById: "owner-123",
       viewCount: 42,
+      isRevoked: false,
+      isDeleted: false,
+    };
+    const admin = {
+      id: "admin-123",
+      email: "admin@example.com",
+      name: "Admin User",
+      access: "ADMIN",
     };
 
     beforeEach(() => {
-      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(
-        mockShareLink as any
-      );
+      vi.mocked(getServerSession).mockResolvedValue({ user: admin } as any);
+      policyDb.shareLink.findUnique.mockResolvedValue(mockShareLink);
+      policyDb.shareLink.updateMany.mockResolvedValue({ count: 1 });
     });
 
-    it("should throw error if no session", async () => {
-      vi.mocked(getServerSession).mockResolvedValue(null);
+    it.each([
+      ["no session", null],
+      ["a session without a user", {}],
+    ])("refuses %s", async (_label, session) => {
+      vi.mocked(getServerSession).mockResolvedValue(session as any);
 
       await expect(revokeShareLink("share-123")).rejects.toThrow(
         "Authentication required"
       );
+      expect(policyDb.shareLink.updateMany).not.toHaveBeenCalled();
     });
 
-    it("should throw error if session has no user", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({} as any);
+    it("takes one link id and nothing else", async () => {
+      await expect(
+        revokeShareLink({ in: ["share-123", "share-456"] } as never)
+      ).rejects.toThrow("Share link not found");
 
-      await expect(revokeShareLink("share-123")).rejects.toThrow(
-        "Authentication required"
-      );
+      expect(getEnhancedDb).not.toHaveBeenCalled();
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
     });
 
-    it("should throw error if share link not found", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: { id: "user-123", access: "USER" },
-      } as any);
-      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue(null);
+    it.each([
+      ["the caller cannot read", null],
+      ["is in the trash", { ...mockShareLink, isDeleted: true }],
+    ])("says not found for a link that %s", async (_label, link) => {
+      policyDb.shareLink.findUnique.mockResolvedValue(link);
 
       await expect(revokeShareLink("share-123")).rejects.toThrow(
         "Share link not found"
       );
+      expect(policyDb.shareLink.updateMany).not.toHaveBeenCalled();
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
     });
 
-    it("should allow admin to revoke any share", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "admin-123",
-          email: "admin@example.com",
-          name: "Admin User",
-          access: "ADMIN",
-        },
-      } as any);
+    it("revokes through the caller's own access rules, then records it", async () => {
+      const order: string[] = [];
+      policyDb.shareLink.updateMany.mockImplementation(async () => {
+        order.push("revoke");
+        return { count: 1 };
+      });
+      vi.mocked(baseDb.auditLog.create).mockImplementation((async () => {
+        order.push("audit");
+        return {};
+      }) as never);
 
       const result = await revokeShareLink("share-123");
 
       expect(result).toEqual({ success: true });
-      expect(baseDb.auditLog.create).toHaveBeenCalled();
+      expect(getEnhancedDb).toHaveBeenCalledWith({ user: admin });
+      expect(policyDb.shareLink.updateMany).toHaveBeenCalledWith({
+        where: { id: "share-123", isRevoked: false, isDeleted: false },
+        data: { isRevoked: true },
+      });
+      expect(order).toEqual(["revoke", "audit"]);
+      // The link itself is never written around the rules.
+      expect(baseDb.shareLink.findUnique).not.toHaveBeenCalled();
     });
 
-    it("should allow share creator to revoke their own share", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "owner-123",
-          email: "owner@example.com",
-          name: "Share Owner",
-          access: "USER",
-        },
-      } as any);
-
-      const result = await revokeShareLink("share-123");
-
-      expect(result).toEqual({ success: true });
-      expect(baseDb.auditLog.create).toHaveBeenCalled();
-    });
-
-    it("should allow project owner to revoke project shares", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "project-owner-123",
-          email: "owner@example.com",
-          name: "Project Owner",
-          access: "USER",
-        },
-      } as any);
-      vi.mocked(baseDb.projects.findUnique).mockResolvedValue({
-        id: 1,
-        createdBy: "project-owner-123",
-      } as any);
-
-      const result = await revokeShareLink("share-123");
-
-      expect(result).toEqual({ success: true });
-      expect(baseDb.auditLog.create).toHaveBeenCalled();
-    });
-
-    it("should deny access to users without permission", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "other-user-123",
-          email: "other@example.com",
-          name: "Other User",
-          access: "USER",
-        },
-      } as any);
-      vi.mocked(baseDb.projects.findUnique).mockResolvedValue({
-        id: 1,
-        createdBy: "project-owner-123",
-      } as any);
+    it("refuses, and records nothing, when the rules let the caller read the link but not change it", async () => {
+      policyDb.shareLink.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(revokeShareLink("share-123")).rejects.toThrow(
         "You do not have permission to revoke this share link"
       );
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "revoked it meanwhile: done, with no second record",
+        { isRevoked: true, isDeleted: false },
+        null,
+      ],
+      [
+        "deleted it meanwhile: not found",
+        { isRevoked: false, isDeleted: true },
+        "Share link not found",
+      ],
+      ["made it unreadable meanwhile: not found", null, "Share link not found"],
+    ])("when someone else %s", async (_label, now, error) => {
+      policyDb.shareLink.updateMany.mockResolvedValue({ count: 0 });
+      policyDb.shareLink.findUnique
+        .mockResolvedValueOnce(mockShareLink)
+        .mockResolvedValueOnce(now);
+
+      if (error) {
+        await expect(revokeShareLink("share-123")).rejects.toThrow(error);
+      } else {
+        expect(await revokeShareLink("share-123")).toEqual({ success: true });
+      }
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves a link that is already revoked as it is, without a second record", async () => {
+      policyDb.shareLink.findUnique.mockResolvedValue({
+        ...mockShareLink,
+        isRevoked: true,
+      });
+
+      expect(await revokeShareLink("share-123")).toEqual({ success: true });
+
+      expect(policyDb.shareLink.updateMany).not.toHaveBeenCalled();
+      expect(baseDb.auditLog.create).not.toHaveBeenCalled();
     });
 
     it("should create audit log with correct data", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "admin-123",
-          email: "admin@example.com",
-          name: "Admin User",
-          access: "ADMIN",
-        },
-      } as any);
-
       await revokeShareLink("share-123");
 
       expect(baseDb.auditLog.create).toHaveBeenCalledWith({
@@ -444,43 +552,201 @@ describe("share-links server actions", () => {
     });
 
     it("should use entityType as fallback name when title is null", async () => {
-      vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "admin-123",
-          email: "admin@example.com",
-          name: "Admin User",
-          access: "ADMIN",
-        },
-      } as any);
-      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue({
+      policyDb.shareLink.findUnique.mockResolvedValue({
         ...mockShareLink,
         title: null,
-      } as any);
+      });
 
       await revokeShareLink("share-123");
 
       const call = vi.mocked(baseDb.auditLog.create).mock.calls[0][0];
       expect(call.data.entityName).toBe("REPORT share");
     });
+  });
 
-    it("should handle share without project", async () => {
+  describe("unavailableShareLinkIds", () => {
+    const creator = { access: "USER", isActive: true, isDeleted: false };
+    const link = (id: string, overrides: Record<string, unknown> = {}) => ({
+      id,
+      entityType: "REPORT",
+      entityConfig: { reportType: "test-execution" },
+      projectId: 1,
+      createdById: "creator-1",
+      createdBy: creator,
+      snapshot: null,
+      ...overrides,
+    });
+
+    beforeEach(() => {
       vi.mocked(getServerSession).mockResolvedValue({
-        user: {
-          id: "owner-123",
-          email: "owner@example.com",
-          name: "Share Owner",
-          access: "USER",
+        user: { id: "reader-1", access: "USER" },
+      } as any);
+      vi.mocked(userHasProjectAccess).mockResolvedValue(true);
+    });
+
+    it("refuses a caller who is not signed in", async () => {
+      vi.mocked(getServerSession).mockResolvedValue(null);
+
+      await expect(unavailableShareLinkIds(["a"])).rejects.toThrow(
+        "Authentication required"
+      );
+    });
+
+    it.each([
+      ["no ids", []],
+      ["something that is not a list", { in: ["a"] }],
+      ["ids that are not strings", [{ in: ["a"] }, 7, null]],
+    ])("asks the database nothing for %s", async (_label, ids) => {
+      expect(await unavailableShareLinkIds(ids as never)).toEqual([]);
+
+      expect(policyDb.shareLink.findMany).not.toHaveBeenCalled();
+      expect(baseDb.shareLink.findMany).not.toHaveBeenCalled();
+    });
+
+    it("answers only for links the caller can read", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([{ id: "a" }]);
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue([
+        link("a"),
+      ] as never);
+      vi.mocked(userHasProjectAccess).mockResolvedValue(false);
+
+      expect(await unavailableShareLinkIds(["a", "b"])).toEqual(["a"]);
+
+      expect(policyDb.shareLink.findMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ["a", "b"] },
+          entityType: "REPORT",
+          isDeleted: false,
         },
-      } as any);
-      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue({
-        ...mockShareLink,
-        projectId: null,
-      } as any);
+        select: { id: true },
+      });
+      expect(
+        vi.mocked(baseDb.shareLink.findMany).mock.calls[0][0]!.where
+      ).toEqual({ id: { in: ["a"] } });
+    });
 
-      const result = await revokeShareLink("share-123");
+    it("reads nothing more when the caller can read none of them", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([]);
 
-      expect(result).toEqual({ success: true });
-      expect(baseDb.projects.findUnique).not.toHaveBeenCalled();
+      expect(await unavailableShareLinkIds(["a"])).toEqual([]);
+
+      expect(baseDb.shareLink.findMany).not.toHaveBeenCalled();
+    });
+
+    it("names the live links whose creator could not run the report now", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([
+        { id: "works" },
+        { id: "lost-project" },
+        { id: "deactivated" },
+        { id: "frozen" },
+      ]);
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue([
+        link("works"),
+        link("lost-project", { createdById: "creator-2" }),
+        link("deactivated", {
+          createdById: "creator-3",
+          createdBy: { ...creator, isActive: false },
+        }),
+        link("frozen", {
+          createdById: "creator-3",
+          createdBy: { ...creator, isActive: false },
+          snapshot: { id: "snapshot-1" },
+        }),
+      ] as never);
+      vi.mocked(userHasProjectAccess).mockImplementation(
+        async (user) => user.id === "creator-1"
+      );
+
+      expect(
+        await unavailableShareLinkIds([
+          "works",
+          "lost-project",
+          "deactivated",
+          "frozen",
+        ])
+      ).toEqual(["lost-project", "deactivated"]);
+    });
+
+    it("gives one answer per creator and project, whatever the reports", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([{ id: "a" }, { id: "b" }]);
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue([
+        link("a", { entityConfig: { reportType: "test-execution" } }),
+        link("b", { entityConfig: { reportType: "repository-stats" } }),
+      ] as never);
+      vi.mocked(userHasProjectAccess).mockResolvedValue(false);
+
+      expect(await unavailableShareLinkIds(["a", "b"])).toEqual(["a", "b"]);
+
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a creator's cross-project links apart from their project links", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([
+        { id: "project" },
+        { id: "cross" },
+      ]);
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue([
+        link("project", { projectId: null }),
+        link("cross", {
+          projectId: null,
+          entityConfig: { reportType: "cross-project-test-execution" },
+          createdBy: { ...creator, access: "ADMIN" },
+        }),
+      ] as never);
+
+      expect(await unavailableShareLinkIds(["project", "cross"])).toEqual([
+        "project",
+      ]);
+    });
+
+    it("reads no more than a thousand ids in one call", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([]);
+      const ids = Array.from({ length: 1200 }, (_, i) => `id-${i}`);
+
+      await unavailableShareLinkIds(ids);
+
+      expect(
+        policyDb.shareLink.findMany.mock.calls[0][0].where.id.in
+      ).toHaveLength(1000);
+    });
+
+    it("checks no more than ten creators at the same time", async () => {
+      const ids = Array.from({ length: 25 }, (_, i) => `link-${i}`);
+      policyDb.shareLink.findMany.mockResolvedValue(ids.map((id) => ({ id })));
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue(
+        ids.map((id, i) => link(id, { createdById: `creator-${i}` })) as never
+      );
+      let inFlight = 0;
+      let most = 0;
+      vi.mocked(userHasProjectAccess).mockImplementation(async () => {
+        inFlight += 1;
+        most = Math.max(most, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        return false;
+      });
+
+      expect(await unavailableShareLinkIds(ids)).toEqual(ids);
+
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(25);
+      expect(most).toBe(10);
+    });
+
+    it("works out one creator's access to one project once", async () => {
+      policyDb.shareLink.findMany.mockResolvedValue([
+        { id: "a" },
+        { id: "b" },
+        { id: "c" },
+      ]);
+      vi.mocked(baseDb.shareLink.findMany).mockResolvedValue([
+        link("a"),
+        link("b"),
+        link("c", { projectId: 2 }),
+      ] as never);
+
+      await unavailableShareLinkIds(["a", "b", "c"]);
+
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -498,6 +764,12 @@ describe("share-links server actions", () => {
     };
 
     beforeEach(async () => {
+      // The link as stored, created by the signed-in user below.
+      vi.mocked(baseDb.shareLink.findUnique).mockResolvedValue({
+        ...mockShareLink,
+        passwordHash: null,
+        createdById: "user-ctx02",
+      } as any);
       const { updateAuditContext } = await import("~/lib/auditContext");
       vi.mocked(getServerSession).mockImplementation(async () => {
         // Mirror the real NextAuth session callback (Plan 01 Task 3):

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  LEFT_OUT_OF_COPY,
   prepareRunCaseRestore,
   RUN_CASE_RESTORE_RESET,
   type RunCaseRestoreClient,
@@ -51,15 +52,38 @@ const client = () => {
   };
 };
 
+/** The table after a write that brought the rows `restored` back. */
+const writerAfter = (restored: number[]) => {
+  const iterations = vi.fn(async () => ({ count: 0 }));
+  const after = ROWS.map((row) =>
+    restored.includes(row.id) ? { ...row, isDeleted: false } : row
+  );
+  return {
+    writer: {
+      testRunCases: {
+        findMany: vi.fn(async ({ where }: any) =>
+          after
+            .filter((r) => matches(r, where))
+            .map(({ id, repositoryCaseId }) => ({ id, repositoryCaseId }))
+        ),
+      },
+      testRunCaseIteration: { updateMany: iterations },
+    } as unknown as RunCaseRestoreClient,
+    iterations,
+  };
+};
+
 describe("prepareRunCaseRestore", () => {
   it("resets a removed row that a single update restores, then restores its iterations", async () => {
-    const { client: c, iterations } = client();
+    const { client: c } = client();
+    const { writer, iterations } = writerAfter([2]);
     const args = { where: { id: 2 }, data: { isDeleted: false, order: 9 } };
     const after = await prepareRunCaseRestore(
       "TestRunCases",
       "update",
       args,
-      c
+      c,
+      writer
     );
     expect(args.data).toEqual({
       isDeleted: false,
@@ -68,7 +92,51 @@ describe("prepareRunCaseRestore", () => {
     });
     await after!();
     expect(iterations).toHaveBeenCalledWith({
-      where: { testRunCaseId: { in: [2] }, isDeleted: true },
+      where: {
+        testRunCaseId: { in: [2] },
+        isDeleted: true,
+        NOT: LEFT_OUT_OF_COPY,
+      },
+      data: expect.objectContaining({ isDeleted: false, statusId: null }),
+    });
+  });
+
+  it("restores no iterations of a row the write did not bring back", async () => {
+    const { client: c } = client();
+    const { writer, iterations } = writerAfter([]);
+    const after = await prepareRunCaseRestore(
+      "TestRunCases",
+      "updateMany",
+      { where: {}, data: { isDeleted: false } },
+      c,
+      writer
+    );
+
+    await after?.();
+
+    expect(iterations).not.toHaveBeenCalled();
+  });
+
+  it("restores the iterations of the rows the write brought back, and of no other", async () => {
+    const { client: c } = client();
+    const { writer, iterations } = writerAfter([3]);
+    const after = await prepareRunCaseRestore(
+      "TestRunCases",
+      "updateMany",
+      { where: { isDeleted: true }, data: { isDeleted: false } },
+      c,
+      writer
+    );
+
+    await after!();
+
+    expect(iterations).toHaveBeenCalledTimes(1);
+    expect(iterations).toHaveBeenCalledWith({
+      where: {
+        testRunCaseId: { in: [3] },
+        isDeleted: true,
+        NOT: LEFT_OUT_OF_COPY,
+      },
       data: expect.objectContaining({ isDeleted: false, statusId: null }),
     });
   });
@@ -100,7 +168,8 @@ describe("prepareRunCaseRestore", () => {
   });
 
   it("resets the restoring entries of a run's nested upsert (the run page's save)", async () => {
-    const { client: c, iterations } = client();
+    const { client: c } = client();
+    const { writer, iterations } = writerAfter([2]);
     const entry = (repositoryCaseId: number) => ({
       where: { testRunId_repositoryCaseId: { testRunId: 7, repositoryCaseId } },
       create: {
@@ -113,7 +182,13 @@ describe("prepareRunCaseRestore", () => {
       where: { id: 7 },
       data: { testCases: { upsert: [entry(100), entry(101), entry(103)] } },
     };
-    const after = await prepareRunCaseRestore("TestRuns", "update", args, c);
+    const after = await prepareRunCaseRestore(
+      "TestRuns",
+      "update",
+      args,
+      c,
+      writer
+    );
     const [live, removed, fresh] = args.data.testCases.upsert;
     expect(live.update).toEqual({ isDeleted: false, order: 1 });
     expect(removed.update).toEqual({
@@ -125,7 +200,11 @@ describe("prepareRunCaseRestore", () => {
     await after!();
     expect(iterations).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { testRunCaseId: { in: [2] }, isDeleted: true },
+        where: {
+          testRunCaseId: { in: [2] },
+          isDeleted: true,
+          NOT: LEFT_OUT_OF_COPY,
+        },
       })
     );
   });

@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "Problemen met inloggen?",
       "contactAdmin": "Neem contact op met de systeembeheerder.",
+      "confirmEmailChange": "Meld u aan met uw huidige e-mailadres om het nieuwe adres te bevestigen.",
       "ldap": {
         "description": "Meld u aan met uw {name} gebruikersnaam en wachtwoord.",
         "unavailable": "De directory kan op dit moment niet bereikt worden. Neem contact op met uw beheerder.",
@@ -1279,6 +1280,7 @@
       "error": "E-mailadres kan niet worden geverifieerd",
       "expired": "Verificatielink is verlopen",
       "invalid": "Ongeldige verificatielink",
+      "otherAccount": "Deze koppeling behoort tot een ander account. Meld u af en meld u vervolgens aan bij het account dat de wijziging heeft aangevraagd.",
       "toast": {
         "verifySuccess": {
           "description": "U kunt nu inloggen op uw account."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "ingetrokken",
-          "expired": "Verlopen"
+          "expired": "Verlopen",
+          "unavailable": "Niet beschikbaar"
         },
         "notifications": {
           "disabled": "Uit"
@@ -10419,6 +10422,14 @@
       "textBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link heeft aangevraagd: {code}\n\nAls u deze e-mail niet heeft aangevraagd, kunt u deze veilig negeren.",
       "newAddressNotice": "Iemand heeft gevraagd om zich bij TestPlanIt aan te melden met dit e-mailadres. Als u dat niet bent, negeer deze e-mail: er is geen account aangemaakt.",
       "newAddressTextBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om u aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link hebt aangevraagd: {code}\n\nIemand heeft gevraagd om zich bij TestPlanIt aan te melden met dit e-mailadres. Als u dat niet bent, negeer deze e-mail: er is geen account aangemaakt."
+    },
+    "emailChange": {
+      "subject": "Bevestig uw nieuwe TestPlanIt e-mailadres",
+      "heading": "Bevestig uw nieuwe e-mailadres",
+      "intro": "Een TestPlanIt-account heeft gevraagd om zijn e-mailadres naar dit adres te wijzigen. Meld u aan bij dat account en klik op de knop hieronder om de wijziging te bevestigen:",
+      "confirmButton": "E-mailadres bevestigen",
+      "expiryNotice": "Deze koppeling verloopt over {hours} uur.",
+      "textBody": "Bevestig uw nieuwe e-mailadres\n\nEen TestPlanIt-account heeft gevraagd om zijn e-mailadres naar dit adres te wijzigen. Meld u aan bij dat account en open de onderstaande koppeling om de wijziging te bevestigen:\n{url}\n\nDeze koppeling verloopt over {hours} uur.\n\nAls u deze e-mail niet hebt aangevraagd, kunt u deze veilig negeren."
     }
   },
   "comments": {

@@ -569,6 +569,9 @@ export class NotificationService {
    *   - GLOBAL_ROLE via GroupProjectPermission where the user's global
    *     `roleId` matches `assigneeRoleId` and the user is in the group
    *
+   * An account with access level NONE holds no role, and a group in the
+   * Trash gives none.
+   *
    * The requester is excluded — assigning a review to a role you hold
    * yourself shouldn't ping you about your own request. ADMIN users are
    * NOT pre-fanned here: the schema admin-override applies at decide time,
@@ -602,7 +605,7 @@ export class NotificationService {
         projectId,
         accessType: "SPECIFIC_ROLE",
         roleId,
-        user: { isActive: true, isDeleted: false },
+        user: { isActive: true, isDeleted: false, access: { not: "NONE" } },
       },
       select: { userId: true },
     });
@@ -611,7 +614,12 @@ export class NotificationService {
       where: {
         projectId,
         accessType: "GLOBAL_ROLE",
-        user: { isActive: true, isDeleted: false, roleId },
+        user: {
+          isActive: true,
+          isDeleted: false,
+          access: { not: "NONE" },
+          roleId,
+        },
       },
       select: { userId: true },
     });
@@ -620,12 +628,23 @@ export class NotificationService {
     // role on the project. The per-relation `assignedUsers.where` keeps the
     // returned member list filtered to active users only.
     const groupSpecificRoleRows = await baseDb.groupProjectPermission.findMany({
-      where: { projectId, accessType: "SPECIFIC_ROLE", roleId },
+      where: {
+        projectId,
+        accessType: "SPECIFIC_ROLE",
+        roleId,
+        group: { isDeleted: false },
+      },
       select: {
         group: {
           select: {
             assignedUsers: {
-              where: { user: { isActive: true, isDeleted: false } },
+              where: {
+                user: {
+                  isActive: true,
+                  isDeleted: false,
+                  access: { not: "NONE" },
+                },
+              },
               select: { userId: true },
             },
           },
@@ -636,12 +655,23 @@ export class NotificationService {
     // Group-based GLOBAL_ROLE: every active user in a group with GLOBAL_ROLE
     // access on the project whose `User.roleId` matches the assigned role.
     const groupGlobalRoleRows = await baseDb.groupProjectPermission.findMany({
-      where: { projectId, accessType: "GLOBAL_ROLE" },
+      where: {
+        projectId,
+        accessType: "GLOBAL_ROLE",
+        group: { isDeleted: false },
+      },
       select: {
         group: {
           select: {
             assignedUsers: {
-              where: { user: { isActive: true, isDeleted: false, roleId } },
+              where: {
+                user: {
+                  isActive: true,
+                  isDeleted: false,
+                  access: { not: "NONE" },
+                  roleId,
+                },
+              },
               select: { userId: true },
             },
           },

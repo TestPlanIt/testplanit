@@ -67,7 +67,7 @@ async function createRun(data: Record<string, unknown>, runId = 77) {
     operation: "create",
     args: { data },
     proceed,
-    client: { $unuseAll: reader, $auth: { id: "user-1" } },
+    client: { $unuseAll: reader, $unuse: reader, $auth: { id: "user-1" } },
   });
 
   return { result, createMany, proceeded };
@@ -146,7 +146,7 @@ describe("sideEffectsPlugin — run created with a nested createMany", () => {
           },
         },
         proceed,
-        client: { $unuseAll: reader, $auth: { id: "user-1" } },
+        client: { $unuseAll: reader, $unuse: reader, $auth: { id: "user-1" } },
       })
     ).rejects.toThrow("duplicate key");
   });

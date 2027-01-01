@@ -9,6 +9,11 @@ import {
   softDeleteParameterInTransaction,
   updateParameterInTransaction,
 } from "~/lib/services/parameterMutations";
+import {
+  SENSITIVE_FLAG_CODE,
+  SENSITIVE_FLAG_MESSAGE,
+  isSensitiveFlagRefusal,
+} from "~/lib/services/parameterRedaction";
 import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -61,6 +66,12 @@ async function handlePATCH(
       return NextResponse.json(
         { error: err.message, code: "NAME_IN_USE" },
         { status: 409 }
+      );
+    }
+    if (isSensitiveFlagRefusal(err)) {
+      return NextResponse.json(
+        { error: SENSITIVE_FLAG_MESSAGE, code: SENSITIVE_FLAG_CODE },
+        { status: 403 }
       );
     }
     if (isAccessPolicyError(err) || isNotFoundError(err)) {

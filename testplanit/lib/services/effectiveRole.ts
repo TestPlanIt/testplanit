@@ -14,6 +14,7 @@ type EffectiveRoleDbClient = Pick<
 /**
  * Resolve a single user's effective project role id using the same
  * precedence ladder enforced by app/api/get-user-permissions/route.ts:
+ *   0. system access NONE → null, whatever rows the account still has.
  *   1. user-specific permission row (NO_ACCESS → null; GLOBAL_ROLE → user's
  *      global roleId; SPECIFIC_ROLE → row.roleId).
  *   2. group permission rows for any group the user belongs to
@@ -32,10 +33,17 @@ export async function resolveEffectiveProjectRoleId(
   projectId: number,
   dbClient: EffectiveRoleDbClient
 ): Promise<number | null> {
+  if (typeof userId !== "string" || !Number.isInteger(projectId)) return null;
+
   const [user, userPerm, project] = await Promise.all([
     dbClient.user.findUnique({
       where: { id: userId },
-      select: { id: true, roleId: true, groups: { select: { groupId: true } } },
+      select: {
+        id: true,
+        access: true,
+        roleId: true,
+        groups: { select: { groupId: true } },
+      },
     }),
     dbClient.userProjectPermission.findUnique({
       where: { userId_projectId: { userId, projectId } },
@@ -48,6 +56,10 @@ export async function resolveEffectiveProjectRoleId(
   ]);
 
   if (!user || !project) return null;
+
+  // 0. System access NONE holds no role on any project, whatever rows or
+  // groups the account still has.
+  if (user.access === "NONE") return null;
 
   // 1. User-specific permission row.
   if (userPerm) {
@@ -70,6 +82,7 @@ export async function resolveEffectiveProjectRoleId(
       where: {
         projectId,
         groupId: { in: groupIds },
+        group: { isDeleted: false },
         accessType: { not: ProjectAccessType.DEFAULT },
       },
       select: { accessType: true, roleId: true },
@@ -148,12 +161,17 @@ export async function resolveEffectiveProjectAccessForUsers(
   dbClient: EffectiveRoleDbClient
 ): Promise<Map<string, EffectiveProjectRoleResolution>> {
   const result = new Map<string, EffectiveProjectRoleResolution>();
-  if (userIds.length === 0) return result;
+  if (userIds.length === 0 || !Number.isInteger(projectId)) return result;
 
   const [users, userPerms, project] = await Promise.all([
     dbClient.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, roleId: true, groups: { select: { groupId: true } } },
+      select: {
+        id: true,
+        access: true,
+        roleId: true,
+        groups: { select: { groupId: true } },
+      },
     }),
     dbClient.userProjectPermission.findMany({
       where: { userId: { in: userIds }, projectId },
@@ -177,6 +195,7 @@ export async function resolveEffectiveProjectAccessForUsers(
           where: {
             projectId,
             groupId: { in: allGroupIds },
+            group: { isDeleted: false },
             accessType: { not: ProjectAccessType.DEFAULT },
           },
           select: { groupId: true, accessType: true, roleId: true },
@@ -203,7 +222,7 @@ export async function resolveEffectiveProjectAccessForUsers(
 
   for (const userId of userIds) {
     const user = userMap.get(userId);
-    if (!user || !project) {
+    if (!user || !project || user.access === "NONE") {
       result.set(userId, { roleId: null, source: null });
       continue;
     }

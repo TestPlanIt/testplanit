@@ -1233,6 +1233,7 @@
       },
       "troubleSigningIn": "¿Problemas para iniciar sesión?",
       "contactAdmin": "Contacte al administrador del sistema",
+      "confirmEmailChange": "Inicia sesión con tu dirección de correo electrónico actual para confirmar la nueva.",
       "ldap": {
         "description": "Inicia sesión con tu nombre de usuario y contraseña de {name}.",
         "unavailable": "El directorio no se puede alcanzar en este momento. Contacta con tu administrador.",
@@ -1279,6 +1280,7 @@
       "error": "Error al verificar el email",
       "expired": "El enlace de verificación ha caducado",
       "invalid": "Enlace de verificación no válido",
+      "otherAccount": "Este enlace pertenece a otra cuenta. Cierra sesión e inicia sesión en la cuenta que solicitó el cambio.",
       "toast": {
         "verifySuccess": {
           "description": "Ahora puedes iniciar sesión en tu cuenta."
@@ -9956,7 +9958,8 @@
         },
         "status": {
           "revoked": "Revocado",
-          "expired": "Venció"
+          "expired": "Venció",
+          "unavailable": "No disponible"
         },
         "notifications": {
           "disabled": "Apagado"
@@ -10419,6 +10422,14 @@
       "textBody": "Inicia sesión en TestPlanIt\n\nHaz clic en el enlace a continuación para iniciar sesión:\n{url}\n\n¿Abriendo esto en un dispositivo diferente? Introduce este código en la pantalla de inicio de sesión donde solicitaste el enlace: {code}\n\nSi no solicitaste este correo electrónico, puedes ignorarlo sin problema.",
       "newAddressNotice": "Alguien solicitó iniciar sesión en TestPlanIt con esta dirección de correo electrónico. Si no fuiste tú, ignora este correo: no se ha creado ninguna cuenta.",
       "newAddressTextBody": "Inicia sesión en TestPlanIt\n\nHaz clic en el enlace a continuación para iniciar sesión:\n{url}\n\n¿Abriendo esto en otro dispositivo? Ingresa este código en la pantalla de inicio de sesión donde solicitaste el enlace: {code}\n\nAlguien solicitó iniciar sesión en TestPlanIt con esta dirección de correo electrónico. Si no fuiste tú, ignora este correo: no se ha creado ninguna cuenta."
+    },
+    "emailChange": {
+      "subject": "Confirma tu nueva dirección de correo electrónico de TestPlanIt",
+      "heading": "Confirma tu nueva dirección de correo electrónico",
+      "intro": "Una cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y luego haz clic en el botón siguiente para confirmar el cambio:",
+      "confirmButton": "Confirmar dirección de correo electrónico",
+      "expiryNotice": "Este enlace expira en {hours} horas.",
+      "textBody": "Confirma tu nueva dirección de correo electrónico\n\nUna cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y luego abre el enlace siguiente para confirmar el cambio:\n{url}\n\nEste enlace expira en {hours} horas.\n\nSi no solicitaste este correo electrónico, puedes ignorarlo sin problema."
     }
   },
   "comments": {

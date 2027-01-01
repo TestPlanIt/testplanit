@@ -49,6 +49,7 @@ import {
   editTestRunResult,
   type EditTestRunResultInput,
   isEditWindowExpiredResultError,
+  isIssueLinkRefusedSubmitResultError,
   isIssueRequiredOnFailureSubmitResultError,
   isJustificationRequiredSubmitResultError,
   isPermissionDeniedSubmitResultError,
@@ -1129,6 +1130,10 @@ export function EditResultModal({
       } else if (isIssueRequiredOnFailureSubmitResultError(error)) {
         // Surface inline by the Issues section so the tester links one.
         setShowIssueRequiredError(true);
+      } else if (isIssueLinkRefusedSubmitResultError(error)) {
+        toast.error(tCommon("errors.accessDenied"), {
+          description: error.message,
+        });
       } else if (isPermissionDeniedSubmitResultError(error)) {
         toast.error(tCommon("errors.accessDenied"), {
           description: tCommon("errors.resultSubmitPermissionDenied"),

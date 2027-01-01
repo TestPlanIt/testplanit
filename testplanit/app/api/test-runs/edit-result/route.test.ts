@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Add/Edit on Issues, which is asked for before an issue is created or a
 // link to one is written. `mayEdit` is what the user is taken to have.
-const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+// `otherProjects` are the ids of issues written in the app for another project.
+const issueAccess = vi.hoisted(() => ({
+  mayEdit: true,
+  otherProjects: [] as number[],
+}));
 vi.mock("~/lib/services/issueAccess", () => ({
   userMayEditIssues: async () => issueAccess.mayEdit,
   userMayLinkIssues: async (
@@ -11,10 +15,15 @@ vi.mock("~/lib/services/issueAccess", () => ({
     _projectId: number,
     issueIds: readonly number[]
   ) => issueIds.length === 0 || issueAccess.mayEdit,
+  issuesOfOtherProjects: async (
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.filter((id) => issueAccess.otherProjects.includes(id)),
   resolveIssueProjects: async () => new Set<number>(),
 }));
 beforeEach(() => {
   issueAccess.mayEdit = true;
+  issueAccess.otherProjects = [];
 });
 
 import { POST } from "./route";
@@ -566,6 +575,71 @@ describe("Edit Result API Route — run-case status sync", () => {
               { id: 72, stepId: 502, issueIds: [9, 8] },
             ],
           })
+        );
+
+        expect(res.status).toBe(200);
+      });
+    });
+
+    describe("an issue written in the app for another project", () => {
+      it.each([
+        ["to the result", { issueIds: [10] }],
+        [
+          "to a step result",
+          { stepResults: [{ id: 71, stepId: 501, issueIds: [9, 10] }] },
+        ],
+        [
+          "to a new step result",
+          { stepResults: [{ stepId: 503, statusId: 2, issueIds: [10] }] },
+        ],
+      ])("is not attached %s", async (_label, change) => {
+        issueAccess.otherProjects = [10];
+
+        const res = await POST(
+          createRequest({ resultId: 468927, statusId: 3, ...change })
+        );
+
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({
+          error: "An issue of another project cannot be linked here.",
+          code: "ISSUE_OF_ANOTHER_PROJECT",
+        });
+        expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.create).not.toHaveBeenCalled();
+      });
+
+      it("stays where it is stored, and can be taken off", async () => {
+        issueAccess.otherProjects = [8, 9];
+
+        const kept = await POST(
+          createRequest({
+            resultId: 468927,
+            statusId: 3,
+            stepResults: [{ id: 72, stepId: 502, issueIds: [9, 8] }],
+          })
+        );
+        expect(kept.status).toBe(200);
+
+        const removed = await POST(
+          createRequest({
+            resultId: 468927,
+            statusId: 3,
+            stepResults: [{ id: 72, stepId: 502, issueIds: [] }],
+          })
+        );
+        expect(removed.status).toBe(200);
+      });
+
+      it("is left to a system administrator", async () => {
+        issueAccess.otherProjects = [10];
+        vi.mocked(baseDb.user.findUnique).mockResolvedValue({
+          id: "user-1",
+          access: "ADMIN",
+        } as never);
+
+        const res = await POST(
+          createRequest({ resultId: 468927, statusId: 3, issueIds: [10] })
         );
 
         expect(res.status).toBe(200);

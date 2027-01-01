@@ -34,6 +34,8 @@ import {
 import { readContextImages } from "~/lib/llm/context-image-stash";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 /** Token budget for the style exemplars folded into each expand prompt. */
 const EXPAND_EXEMPLAR_TOKEN_BUDGET = 1500;
@@ -100,6 +102,20 @@ async function handlePOST(req: NextRequest) {
       { status: 400 }
     );
   }
+  if (
+    !(await userCanAddEditArea(
+      session.user.id,
+      projectId,
+      ApplicationArea.TestCaseRepository
+    ))
+  ) {
+    // The wizard's text for this code covers a missing permission.
+    return NextResponse.json(
+      { error: "Forbidden", errorCode: "project_not_found" },
+      { status: 403 }
+    );
+  }
+
   const template = await withFieldGuidance(requestedTemplate);
   const batch = sanitizeExpandBatch(requestedBatch, batchIndex);
 

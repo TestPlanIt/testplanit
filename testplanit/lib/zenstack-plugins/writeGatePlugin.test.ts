@@ -40,6 +40,12 @@ const data = {
   approvals: [] as Array<{ id: string; entityId: number; toStateId: number }>,
   resultWindows: [] as Array<{ id: number; seconds: number | null }>,
   results: [] as Array<{ id: number; executedAt: Date; isDeleted: boolean }>,
+  /** When the run case of a result of an iteration last took its rows. */
+  resultCopies: [] as Array<{
+    id: number;
+    removedAt: Date | null;
+    takenAt: Date;
+  }>,
   /** Ids the approval update returns as spent; null spends all it is given. */
   spendable: null as string[] | null,
   /** The rows the locking read finds, by table. */
@@ -130,6 +136,13 @@ const queryRaw = vi.fn(
       )
     ) {
       return data.results.filter((row) =>
+        (values[0] as number[]).includes(row.id)
+      );
+    }
+    if (
+      sql.startsWith('SELECT r.id, COALESCE(r."deletedAt", r."executedAt")')
+    ) {
+      return data.resultCopies.filter((row) =>
         (values[0] as number[]).includes(row.id)
       );
     }
@@ -276,6 +289,7 @@ describe("writeGatePlugin", () => {
     data.approvals = [];
     data.resultWindows = [];
     data.results = [];
+    data.resultCopies = [];
     data.spendable = null;
     data.lockedRows = {};
     data.keyColumns = {
@@ -639,6 +653,54 @@ describe("writeGatePlugin", () => {
         [fresh]
       );
       expect(gate.rejection).toBeUndefined();
+    });
+
+    describe("that brings it back", () => {
+      const removedAt = new Date(Date.now() - 30 * 60_000);
+      const removed = {
+        ...old,
+        executedAt: new Date(Date.now() - 45 * 60_000),
+        isDeleted: true,
+        deletedAt: removedAt,
+        deletedById: "u1",
+      };
+      const restored = {
+        ...removed,
+        isDeleted: false,
+        deletedAt: null,
+        deletedById: null,
+      };
+      const rowsTaken = (afterRemovalMs: number) => [
+        {
+          id: 3,
+          removedAt: null,
+          takenAt: new Date(removedAt.getTime() + afterRemovalMs),
+        },
+      ];
+
+      it.each([["USER"], ["ADMIN"]])(
+        "is refused for a %s once the run case took its rows again after the result was removed",
+        async (access) => {
+          data.resultCopies = rowsTaken(1000);
+          const gate = gateFor(access);
+
+          await expect(
+            check(gate, "TestRunResults", "update", [restored], [removed])
+          ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+          expect(gate.rejection).toMatchObject({
+            code: "RESULT_OF_EARLIER_ROWS",
+          });
+        }
+      );
+
+      it("goes through while the run case has the rows the result was recorded on", async () => {
+        data.resultCopies = rowsTaken(-1000);
+        const gate = gateFor();
+
+        await check(gate, "TestRunResults", "update", [restored], [removed]);
+
+        expect(gate.rejection).toBeUndefined();
+      });
     });
 
     it("leaves alone a result that a delete statement did not change", async () => {
@@ -1339,6 +1401,35 @@ describe("writeGatePlugin", () => {
         ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
         expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
       }
+    });
+
+    it("read an administrator's update that brings a removed result back", async () => {
+      const removedAt = new Date("2026-12-31T10:00:00Z");
+      const removed = {
+        id: 3,
+        testRunId: 5,
+        executedAt: new Date("2026-12-31T09:00:00Z"),
+        isDeleted: true,
+        deletedAt: removedAt,
+      };
+      const restored = { ...removed, isDeleted: false, deletedAt: null };
+      data.lockedRows.TestRunResults = [removed];
+      data.resultCopies = [
+        { id: 3, removedAt: null, takenAt: new Date("2026-12-31T10:05:00Z") },
+      ];
+      const admin = gateFor("ADMIN");
+
+      await expect(
+        runWithModelApiWriteGate(admin, () =>
+          runUpdate({
+            model: "TestRunResults",
+            queryNode: updateTo({ isDeleted: false }),
+            matched: [removed],
+            after: [restored],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(admin.rejection?.code).toBe("RESULT_OF_EARLIER_ROWS");
     });
 
     it("read an administrator's update only where a completed run could be reopened", async () => {

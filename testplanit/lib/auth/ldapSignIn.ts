@@ -11,6 +11,7 @@ import {
   LDAP_PROVIDER_TYPE,
   type LdapDefaultAccess,
 } from "./ldapConstants";
+import { providerLinkUpdate } from "./emailVerification";
 import { resolveSsoConfig } from "./ssoConfig";
 
 export {
@@ -131,6 +132,7 @@ interface LdapSignInUser {
   isActive: boolean;
   isDeleted: boolean;
   emailVerified: Date | string | null;
+  authMethod: string | null;
 }
 
 const USER_SELECT = {
@@ -140,6 +142,7 @@ const USER_SELECT = {
   isActive: true,
   isDeleted: true,
   emailVerified: true,
+  authMethod: true,
 } as const;
 
 /** The reads and the one write a directory sign-in makes. */
@@ -158,7 +161,12 @@ export interface LdapSignInDb {
     }): Promise<LdapSignInUser | null>;
     update(args: {
       where: { id: string };
-      data: { name?: string; emailVerified?: Date };
+      data: {
+        name?: string;
+        emailVerified?: Date;
+        authMethod?: "BOTH" | "SSO";
+        password?: null;
+      };
     }): Promise<unknown>;
   };
 }
@@ -313,11 +321,21 @@ export function authorizeLdap(
 
     // The display name is the user's own once set. The directory vouches for
     // the address, so an unverified one counts as verified.
-    const updates: { name?: string; emailVerified?: Date } = {};
+    const updates: {
+      name?: string;
+      emailVerified?: Date;
+      authMethod?: "BOTH" | "SSO";
+      password?: null;
+    } = {};
     if (checked.person.name && !user.name?.trim()) {
       updates.name = checked.person.name;
     }
-    if (!user.emailVerified) updates.emailVerified = new Date();
+    if (!user.emailVerified) {
+      Object.assign(
+        updates,
+        providerLinkUpdate(user) ?? { emailVerified: new Date() }
+      );
+    }
     if (Object.keys(updates).length > 0) {
       await db.user.update({ where: { id: user.id }, data: updates });
     }

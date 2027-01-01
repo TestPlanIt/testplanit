@@ -1,4 +1,4 @@
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { S3Client } from "@aws-sdk/client-s3";
 import {
   Access,
   ApplicationArea,
@@ -55,7 +55,9 @@ import {
   normalizeMappingConfiguration,
   serializeMappingConfiguration,
 } from "../services/imports/testmo/configuration";
+import { openTestmoUpload } from "../services/imports/testmo/openUpload";
 import { analyzeTestmoExport } from "../services/imports/testmo/TestmoExportAnalyzer";
+import { isTestmoUploadKey } from "../services/imports/testmo/uploadFolder";
 import type {
   TestmoDatasetSummary,
   TestmoMappingConfiguration,
@@ -7796,6 +7798,20 @@ async function processorInner(job: Job<TestmoImportJobData>) {
     throw new Error("Storage key missing on import job");
   }
 
+  // The row can be rewritten after the route checked the key.
+  if (!isTestmoUploadKey(importJob.storageKey, job.data.tenantId)) {
+    await db.testmoImportJob.update({
+      where: { id: jobId },
+      data: {
+        status: "FAILED",
+        statusMessage: "Import failed",
+        error: "Storage key is not a Testmo import upload of this instance",
+        phase: null,
+      },
+    });
+    return { status: "FAILED" };
+  }
+
   if (importJob.cancelRequested) {
     await db.testmoImportJob.update({
       where: { id: jobId },
@@ -7845,12 +7861,11 @@ async function processorInner(job: Job<TestmoImportJobData>) {
   });
 
   // Download file from S3
-  const getObjectResponse = await s3Client.send(
-    new GetObjectCommand({
-      Bucket: resolvedBucket,
-      Key: importJob.storageKey,
-    })
-  );
+  const getObjectResponse = await openTestmoUpload(s3Client, {
+    bucket: resolvedBucket,
+    key: importJob.storageKey,
+    tenantId: job.data.tenantId,
+  });
 
   const s3Stream = getObjectResponse.Body as Readable | null;
   if (!s3Stream) {

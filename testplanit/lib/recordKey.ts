@@ -209,6 +209,15 @@ export function parseRecordId(input: string | null | undefined): number | null {
 }
 
 /**
+ * Whether `value` can be the id of a record: a positive integer that fits the
+ * 32-bit id columns. A query for any other value fails instead of finding
+ * nothing.
+ */
+export function isRecordId(value: number): boolean {
+  return Number.isInteger(value) && value > 0 && value <= 2147483647;
+}
+
+/**
  * Split a search query into the record references it names, in order. One
  * search box can name several records at once: `12 OR 34`, `12, 34` or
  * `12 34`. `OR` separates terms only when it sits between two of them.

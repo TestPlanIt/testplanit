@@ -651,7 +651,8 @@ export async function assertConfigurationGroupCreateAllowed(
 export async function assertConfigurationGroupWriteAllowed(
   db: ConfigurationGroupDb,
   model: ConfigurationGroupModel,
-  args: { recordIds: number[] | null; groupId: string | null | undefined }
+  args: { recordIds: number[] | null; groupId: string | null | undefined },
+  targets: ConfigurationGroupDb = db
 ): Promise<void> {
   const { groupId, recordIds } = args;
   if (groupId === null || groupId === undefined) return;
@@ -666,16 +667,20 @@ export async function assertConfigurationGroupWriteAllowed(
     );
   }
 
-  const records = (await delegate(db, model).findMany({
+  // `targets` reads the records the write names: the caller's own client for
+  // a user's write, so a record the caller cannot read counts for nothing.
+  const records = (await delegate(targets, model).findMany({
     where: { id: { in: recordIds } },
     select: MEMBER_SELECT,
   })) as ConfigurationGroupMember[];
 
+  // Only the records that were read step out of the member count: a named
+  // record the caller cannot read stays a member of the group it is in.
   await assertOneProjectPerGroup(
     db,
     model,
     groupId,
     (records ?? []).map((r) => r.projectId),
-    recordIds
+    (records ?? []).map((r) => r.id)
   );
 }

@@ -89,6 +89,8 @@ Every report share link is either live or frozen. You choose when you create the
 - **Live** (default): the link stores the report's settings and runs the report again each time it is opened, so viewers always see current data.
 - **Frozen**: the report runs once when you create the link, and the link shows those exact results every time it is opened. The numbers never change. To share newer data, create a new link.
 
+A live link shows its report only while the person who created it can still open the project and their account is active. A live link to a cross-project report shows it only while its creator is an active Admin. Frozen links keep showing their stored results. A live link that can no longer show its report tells viewers it is no longer available; opening it counts no view and sends no notification. It works again once its creator meets these conditions again. Live links of a project in the Trash stop the same way until the project is restored.
+
 A date range chosen from the picker's presets, such as **Last week** or **Last 14 days**, can stay relative on a live link: the range moves with the date the link is opened, using the timezone of the person who created the link. When you create the link, a **Date range** choice offers **Relative** (the default) or **Fixed dates**, which keeps the dates the range covers today. A custom start and end date are always fixed. The viewer names a relative range and the dates it covers right now, for example "Last week · Currently reporting: Sep 14, 2026 – Sep 20, 2026". A frozen link keeps the dates the report ran on when it was frozen and shows them as "Reported:".
 
 A frozen report shows when it was frozen and who froze it, in the viewer's date and time format.
@@ -103,7 +105,7 @@ Frozen links:
 - Stop working when the link is revoked, expires, or is deleted, like any other share link.
 - Show **Frozen** in the **Data** column of the share lists.
 
-Freezing a report requires the **Reporting** add/edit permission on the project. The report runs with your permissions, so it holds what you can see.
+Freezing a report requires the **Reporting** add/edit permission on the project. The report runs with your permissions, so it holds what you can see. When an issue in the report is also linked to test cases in other projects you can open, the stored copy holds those test cases too, and everyone who opens the link sees them. A live link to a project report shows the test cases of the shared project only; a link opened on a requirement traceability snapshot shows the snapshot as it was captured.
 
 ### Row Limit
 
@@ -179,13 +181,13 @@ https://app.testplanit.com/share/A8j2KmPqR5vWxYz7BnC3DfG9HkL4MtN6pQ1sT0uVwXy
 
 **Administration**: **Administration → Manage Shares** lists shares across all projects, including cross-project shares.
 
-**Share dialog**: the **My Shares** tab of the Share Report dialog lists the report shares you created.
+**Share dialog**: the **My Shares** tab of the Share Report dialog lists the report shares you created: in that project for a project report, in every project for a cross-project report.
 
 ### Share List Columns
 
 ![The project Manage Shares page listing a password-protected share marked Frozen and a public share marked Live in the Data column](/img/screenshots/user-guide/share-links/share-list-data-column.png)
 
-- **Project** (Administration only): the project the share belongs to
+- **Project** (Administration, and My Shares for a cross-project report): the project the share belongs to
 - **Title**: opens the share in a new tab; the description shows below it
 - **Created By** (Manage Shares pages): who created the share
 - **Mode**: Authenticated, Password Protected, or Public
@@ -194,19 +196,21 @@ https://app.testplanit.com/share/A8j2KmPqR5vWxYz7BnC3DfG9HkL4MtN6pQ1sT0uVwXy
 - **Notifications**: whether view notifications are on
 - **Created**: when the share was created
 - **Expires**: the expiration date, or none
-- **Status**: Active, Expired, or Revoked
+- **Status**: Active, Expired, Revoked, or Unavailable. **Unavailable** marks a live link that can no longer show its report because of the account that created it, or because its project is in the Trash (see [Live and Frozen Data](#live-and-frozen-data)); it becomes Active again on its own
 
 ### Available Actions
 
 **Copy Link**: copies the share URL to the clipboard.
 
-**Edit** (active shares only): change the title, description, share mode, password, expiration date, and view notifications.
+**Edit** (not for expired or revoked shares): change the title, description, share mode, password, expiration date, and view notifications.
 
-**Toggle notifications** (active shares only): turn view notifications on or off.
+**Toggle notifications** (not for expired or revoked shares): turn view notifications on or off.
 
-**Revoke** (active shares only): disables the link immediately. Viewers see a "Share Link Revoked" message. Revoking cannot be undone; create a new share if access is needed again.
+**Revoke** (not for expired or revoked shares): disables the link immediately. Viewers see a "Share Link Revoked" message. Revoking cannot be undone; create a new share if access is needed again.
 
 **Delete**: removes the share from the lists and stops the link from working.
+
+Project administrators and Admins manage every share in the project. The person who created a share also manages it for as long as they can open its project.
 
 ## Accessing Shared Content
 
@@ -246,7 +250,7 @@ Every access to a share link is recorded in the [audit log](/docs/user-guide/aud
 
 ## Notifications
 
-When **Notify me when someone views this link** is on, the share's creator receives a notification each time a view is counted. It includes the share title and the viewer's name, or "Anonymous" for viewers who are not signed in. Notifications are delivered in the app and by email according to your notification preferences.
+When **Notify me when someone views this link** is on, the share's creator receives a notification each time a view is counted. A creator who can no longer open the share's project (for a cross-project report: who is no longer an Admin), or whose account is deactivated or deleted, receives none. It includes the share title and the viewer's name, or "Anonymous" for viewers who are not signed in. Notifications are delivered in the app and by email according to your notification preferences.
 
 Reloading the page in the same browser tab does not send another notification.
 
@@ -268,6 +272,7 @@ Reloading the page in the same browser tab does not send another notification.
 
 - Expiration and revocation are checked on every access, including for frozen links
 - Deleted links stop working
+- A live link is checked on every access against the account that created it: it shows its report only while that account could still run it
 
 ### Audit Logging
 
@@ -348,6 +353,10 @@ The share has passed its expiration date. Ask the share's creator for a new link
 ### "Share Link Revoked" message
 
 The share was revoked, and revoking cannot be undone. Ask the share's creator for a new link.
+
+### "This shared link is no longer available." message
+
+The person who created the live link can no longer open the project, or their account was deactivated or deleted. For a cross-project report, the person who created the link is no longer an Admin. The message also shows while the link's project is in the Trash. Ask someone who has access to the project, or an Admin for a cross-project report, for a new link.
 
 ### Access denied on an authenticated share
 

@@ -154,6 +154,7 @@ import {
   canEditConfigurationGroup,
   configurationGroupUpdateData,
 } from "~/lib/configurationGroupLink";
+import { isRecordId } from "~/lib/recordKey";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { CommentsSection } from "~/components/comments/CommentsSection";
 import TestRunCasesSummary from "~/components/TestRunCasesSummary";
@@ -349,7 +350,6 @@ type _MilestoneOption = {
 const AUTOMATED_WAKE_UP_COALESCE_MS = 3000;
 
 export default function TestRunPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   // The cases table writes `page`, `pageSize`, `columns` and `node` to the
   // URL through this same writer. A write composed here from `searchParams`
@@ -360,6 +360,7 @@ export default function TestRunPage() {
   const safeProjectId = projectId?.toString() || "";
   const numericProjectId = parseInt(safeProjectId, 10);
   const isValidProjectId = !isNaN(numericProjectId);
+  const isValidRunId = isRecordId(Number(runId));
   const { data: session } = useSession();
   const [isEditMode, setIsEditMode] = useState(
     searchParams.get("edit") === "true"
@@ -543,9 +544,14 @@ export default function TestRunPage() {
   });
 
   // Fetch test run data
-  const { data: testRunData, refetch: refetchTestRun } = useClientQueries(
-    schema
-  ).testRuns.useFindUnique(
+  const {
+    data: testRunData,
+    refetch: refetchTestRun,
+    isSuccess: isTestRunLoaded,
+    isError: isTestRunError,
+    isFetching: isTestRunFetching,
+    isFetchedAfterMount: isTestRunFetchedAfterMount,
+  } = useClientQueries(schema).testRuns.useFindUnique(
     {
       where: {
         id: Number(runId),
@@ -623,18 +629,35 @@ export default function TestRunPage() {
       },
     },
     {
-      enabled: !isNaN(Number(runId)),
+      enabled: isValidRunId,
     }
   ) as {
     data: (TestRunWithRelations & { testRunType?: string }) | null;
     refetch: () => void;
+    isSuccess: boolean;
+    isError: boolean;
+    isFetching: boolean;
+    isFetchedAfterMount: boolean;
   };
+
+  // What a viewer may do on this page is decided for the project in the
+  // address, so a run is shown under its own project's address only.
+  const router = useRouter();
+  const runProjectId = testRunData?.project?.id;
+  const isUnderAnotherProject =
+    runProjectId != null && runProjectId !== numericProjectId;
+  useEffect(() => {
+    if (!isUnderAnotherProject) return;
+    router.replace(
+      `/projects/runs/${runProjectId}/${runId}${window.location.search}${window.location.hash}`
+    );
+  }, [isUnderAnotherProject, runProjectId, runId, router]);
 
   // Dependency gating (opt-in per project): the side sheet shows a blocked
   // notice and disables result entry for a case whose prerequisites in this
   // run have not passed. Same resolver as the server gate and the list.
   const runDependencyState = useRunDependencyState(
-    !isNaN(Number(runId)) ? Number(runId) : null,
+    isValidRunId ? Number(runId) : null,
     testRunData?.project?.enforceCaseDependencies === true
   );
 
@@ -803,7 +826,7 @@ export default function TestRunPage() {
     showAutomatedResults ? AUTOMATED_WAKE_UP_COALESCE_MS : undefined
   );
   useTestRunLiveStream({
-    runId: !isNaN(Number(runId)) ? Number(runId) : null,
+    runId: isValidRunId ? Number(runId) : null,
     enabled: !testRunData?.isCompleted,
     onWakeUp: onLiveWakeUp,
   });
@@ -821,7 +844,7 @@ export default function TestRunPage() {
     executions: runExecutions,
     active: activeExecution,
     refetch: refetchExecutions,
-  } = useTestRunExecutions(!isNaN(Number(runId)) ? Number(runId) : null, {
+  } = useTestRunExecutions(isValidRunId ? Number(runId) : null, {
     enabled: !!testRunData && !isJUnitRun,
   });
   const { data: automatedRunCases } = useClientQueries(
@@ -2071,6 +2094,34 @@ export default function TestRunPage() {
   );
 
   // Now, after all hooks, you can have your early returns:
+  if (isUnderAnotherProject) return <Loading />;
+  // The delete flow navigates by itself.
+  if (!isDeletingTestRun) {
+    // An answer cached by an earlier visit counts only once this visit has
+    // nothing newer on the way.
+    const isAnswerCurrent = isTestRunFetchedAfterMount || !isTestRunFetching;
+    if (testRunData?.isDeleted && !isAnswerCurrent) return <Loading />;
+    if (
+      !isValidProjectId ||
+      !isValidRunId ||
+      (isTestRunLoaded && !testRunData && isAnswerCurrent) ||
+      testRunData?.isDeleted
+    ) {
+      return (
+        <div className="p-4 text-center text-muted-foreground">
+          {t("runs.notFound")}
+        </div>
+      );
+    }
+    if (isTestRunError && !testRunData && isAnswerCurrent) {
+      return (
+        <div className="p-4 text-center text-muted-foreground">
+          {tCommon("errors.fetchFailed")}
+        </div>
+      );
+    }
+  }
+
   if (
     isLoading ||
     isLoadingPermissions ||
@@ -2080,36 +2131,7 @@ export default function TestRunPage() {
   )
     return <Loading />;
 
-  // Skip redirect checks if we're in the process of deleting this test run
-  // The delete flow will handle navigation
-  if (!isDeletingTestRun) {
-    if (!isValidProjectId || testRunData?.isDeleted) {
-      router.push(`/projects/runs/${projectId}`);
-      return (
-        <div className="p-4 text-center text-muted-foreground">
-          {t("runs.notFound")}
-        </div>
-      );
-    }
-
-    // Re-add the check for testRunData before proceeding to render JUNIT or regular run view
-    if (!testRunData) {
-      router.push(`/projects/runs/${projectId}`);
-      return (
-        <div className="p-4 text-center text-muted-foreground">
-          {t("runs.notFound")}
-        </div>
-      );
-    }
-  }
-
-  // If we're deleting and testRunData is gone, just show loading while navigation happens
-  if (isDeletingTestRun && !testRunData) {
-    return <Loading />;
-  }
-
-  // At this point, testRunData must exist (either we're not deleting, or we're deleting but data still exists)
-  // This check satisfies TypeScript's null analysis
+  // While the run is being deleted its data can be gone before the delete flow navigates.
   if (!testRunData) {
     return <Loading />;
   }
@@ -3235,7 +3257,10 @@ export default function TestRunPage() {
                     key={`${sheetRun.id}-${selectedTestCaseId}`}
                     {...innerProps}
                     onGenerateIterations={
-                      canAddEditRun && !sheetRun.isCompleted && !trc.status
+                      canAddEditRun &&
+                      !sheetRun.isCompleted &&
+                      !(compositionLocked && sheetRun.id === Number(runId)) &&
+                      !trc.status
                         ? () =>
                             generateRunIterations({
                               id: sheetRun.id,

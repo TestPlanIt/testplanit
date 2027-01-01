@@ -17,7 +17,7 @@ The layout is identical to the Test Case Details page (resizable two-panel view)
   - **Version Selector**: Dropdown to jump directly to any available version. Each version lists its creation date/time.
   - **Previous/Next Buttons**: Arrows to navigate sequentially through versions.
   - **Back to Latest**: A link (usually on the version number) to return to the main Test Case Details page (which always shows the latest version).
-- **Content Panels**: Display all fields (dynamic fields in the left panel, standard fields like Estimate, Automated, Tags, Attachments in the right panel) exactly as they were saved for the selected version.
+- **Content Panels**: Display all fields (dynamic fields in the left panel, standard fields like Estimate, Automated, Tags, Attachments in the right panel) exactly as they were saved for the selected version. The default value of a [sensitive parameter](./parameterized-test-cases.md#permissions--sensitive-values) is masked for a viewer who cannot read sensitive values.
 
 ## Viewing Differences
 

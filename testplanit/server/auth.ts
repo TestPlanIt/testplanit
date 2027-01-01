@@ -34,7 +34,10 @@ import { getCachedSessionUser, touchLastActive } from "~/lib/session-cache";
 import { auditAuthEvent } from "~/lib/services/auditLog";
 import { isEmailDomainAllowed } from "~/lib/utils/email-domain-validation";
 import { isForceSsoEnabled } from "~/lib/utils/force-sso";
-import { needsEmailVerification } from "~/lib/auth/emailVerification";
+import {
+  needsEmailVerification,
+  providerLinkUpdate,
+} from "~/lib/auth/emailVerification";
 import { withPrimary } from "~/lib/db/routingContext";
 import {
   isLocalCredentialProvider,
@@ -478,12 +481,21 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
       async signIn({ user, account }) {
         // For OAuth/SSO sign-ins
         if (!isLocalCredentialProvider(account?.provider)) {
+          // Accounts are matched by address: a profile without one matches none.
+          if (!user.email) {
+            auditAuthEvent("LOGIN_FAILED", null, "", {
+              reason: "no_email",
+              provider: account?.provider,
+            }).catch(console.error);
+            return false;
+          }
           // First check if user exists by email (not by ID, since ID might not
           // exist yet). Emails match case-insensitively; an exact-cased row
           // wins when case-variant duplicates exist.
           const signInUserSelect = {
             id: true,
             authMethod: true,
+            emailVerified: true,
             isActive: true,
             isDeleted: true,
             email: true,
@@ -552,13 +564,13 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
           }
 
           if (dbUser) {
-            // If user was INTERNAL, change to BOTH
-            // If user was SSO, keep as SSO
-            // If user was BOTH, keep as BOTH
-            if (dbUser.authMethod === "INTERNAL") {
+            // INTERNAL becomes BOTH, or SSO without its password when the
+            // address was never confirmed; SSO and BOTH stay.
+            const linkUpdate = providerLinkUpdate(dbUser);
+            if (linkUpdate) {
               await db.user.update({
                 where: { id: dbUser.id },
-                data: { authMethod: "BOTH" },
+                data: linkUpdate,
               });
             }
             // Audit successful OAuth/SSO login
@@ -920,12 +932,21 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       // For OAuth/SSO sign-ins
       if (!isLocalCredentialProvider(account?.provider)) {
+        // Accounts are matched by address: a profile without one matches none.
+        if (!user.email) {
+          auditAuthEvent("LOGIN_FAILED", null, "", {
+            reason: "no_email",
+            provider: account?.provider,
+          }).catch(console.error);
+          return false;
+        }
         // First check if user exists by email (not by ID, since ID might not
         // exist yet). Emails match case-insensitively; an exact-cased row
         // wins when case-variant duplicates exist.
         const signInUserSelect = {
           id: true,
           authMethod: true,
+          emailVerified: true,
           isActive: true,
           isDeleted: true,
           email: true,
@@ -978,13 +999,13 @@ export const authOptions: NextAuthOptions = {
         }
 
         if (dbUser) {
-          // If user was INTERNAL, change to BOTH
-          // If user was SSO, keep as SSO
-          // If user was BOTH, keep as BOTH
-          if (dbUser.authMethod === "INTERNAL") {
+          // INTERNAL becomes BOTH, or SSO without its password when the
+          // address was never confirmed; SSO and BOTH stay.
+          const linkUpdate = providerLinkUpdate(dbUser);
+          if (linkUpdate) {
             await db.user.update({
               where: { id: dbUser.id },
-              data: { authMethod: "BOTH" },
+              data: linkUpdate,
             });
           }
         }
@@ -1302,9 +1323,9 @@ function authorize(db: DbClient) {
       }
     }
 
-    if (!credentials.email)
+    if (!credentials.email || typeof credentials.email !== "string")
       throw new Error('"email" is required in credentials');
-    if (!credentials.password)
+    if (!credentials.password || typeof credentials.password !== "string")
       throw new Error('"password" is required in credentials');
     // Emails match case-insensitively; an exact-cased row wins when
     // case-variant duplicates exist (so each keeps its own password).

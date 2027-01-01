@@ -1,6 +1,8 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { withBullPrefix } from "~/lib/bullPrefix";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -32,7 +34,7 @@ async function handlePOST(
     }
 
     // Multi-tenant isolation
-    if (isMultiTenantMode()) {
+    if (queuesAreShared()) {
       const currentTenantId = getCurrentTenantId();
       if (!currentTenantId) {
         return NextResponse.json(
@@ -66,9 +68,13 @@ async function handlePOST(
     // Active -- set Redis cancellation flag for worker to pick up between pages,
     // AND try to force-fail the job so it stops immediately even during a long LLM call
     const connection = await queue.getBackend().client;
-    await connection.set(`generate-from-url:cancel:${jobId}`, "1", {
-      EX: 3600,
-    });
+    await connection.set(
+      withBullPrefix(`generate-from-url:cancel:${jobId}`),
+      "1",
+      {
+        EX: 3600,
+      }
+    );
 
     try {
       await job.moveToFailed(new Error("Job cancelled by user"), "0", true);

@@ -26,6 +26,7 @@ import type {
 import { createGitRepoAdapter } from "~/lib/integrations/adapters/GitRepoAdapter";
 import { resolveStoredCredentials } from "~/lib/integrations/credentials";
 import { baseDb } from "~/lib/db";
+import { codeRepositoryGranted } from "~/lib/services/connectionGrants";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
@@ -253,10 +254,20 @@ export async function getRepositoryDispatchOptions(
 ): Promise<ActionResult<RepositoryDispatchOptions>> {
   const gate = await requireManager(projectId);
   if (gate.error) return { success: false, error: gate.error };
-  const repo = await baseDb.codeRepository.findFirst({
-    where: { id: codeRepositoryId, isDeleted: false },
-    select: { id: true, provider: true, credentials: true, settings: true },
-  });
+  const repo =
+    Number.isInteger(codeRepositoryId) &&
+    (gate.session.user.access === "ADMIN" ||
+      (await codeRepositoryGranted(baseDb, codeRepositoryId, projectId)))
+      ? await baseDb.codeRepository.findFirst({
+          where: { id: codeRepositoryId, isDeleted: false },
+          select: {
+            id: true,
+            provider: true,
+            credentials: true,
+            settings: true,
+          },
+        })
+      : null;
   if (!repo) return { success: false, error: "Code repository not found" };
 
   const result: RepositoryDispatchOptions = {

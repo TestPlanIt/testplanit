@@ -69,3 +69,4 @@ The table displays the following information for each issue:
 
 - **Standard Users:** Will only see issues that were imported into, or are linked to entities (Test Cases, Sessions, Test Runs, Results, Milestones) within, the projects they have been assigned to.
 - **Administrators:** Have visibility over all issues across all projects in the system.
+- **API:** The limit for standard users applies to this page. Issues that come from an external tracker are shared across projects: through the API, every user with access level `USER` or higher can read them and change their stored fields, and the next sync from the tracker replaces such changes.

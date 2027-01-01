@@ -74,6 +74,7 @@ beforeEach(() => {
     email: "user@example.com",
     name: "User",
     authMethod: "INTERNAL",
+    emailVerified: new Date("2026-01-01T00:00:00.000Z"),
     isActive: true,
     access: "USER",
     isApi: false,
@@ -131,6 +132,27 @@ describe.each(optionSets)("sign-in callbacks in %s", (_label, loadOptions) => {
     expect(userUpdateMock).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { authMethod: "BOTH" },
+    });
+  });
+
+  it("hands a password account whose address was never confirmed to the identity provider, without its password", async () => {
+    findUniqueMock.mockResolvedValue({
+      id: "user-1",
+      email: "user@example.com",
+      name: "User",
+      authMethod: "INTERNAL",
+      emailVerified: null,
+      isActive: true,
+    });
+
+    await expect(runSignIn("google")).resolves.toBe(true);
+    expect(userUpdateMock).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        authMethod: "SSO",
+        password: null,
+        emailVerified: expect.any(Date),
+      },
     });
   });
 

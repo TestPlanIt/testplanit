@@ -173,11 +173,10 @@ export async function handleTestCaseHealthPOST(
 
     const authz = await authorizeReportRequest(req, {
       requiresAdmin: isCrossProject,
-      projectId: body?.projectId ? Number(body.projectId) : undefined,
+      projectId: body?.projectId,
     });
     if (!authz.ok) return authz.response;
     const {
-      projectId,
       staleDaysThreshold = 30,
       minExecutionsForRate = 5,
       lookbackDays = 90,
@@ -219,15 +218,13 @@ export async function handleTestCaseHealthPOST(
         : Math.min(Math.max(Number(lookbackDays), 30), 365);
 
     // For project-specific, require projectId
-    if (!isCrossProject && !projectId) {
+    const projectIdNum = isCrossProject ? null : (authz.projectId ?? null);
+    if (!isCrossProject && projectIdNum === null) {
       return Response.json(
         { error: "Project ID is required" },
         { status: 400 }
       );
     }
-
-    // Parse dates
-    const projectIdNum = projectId ? Number(projectId) : null;
 
     // Calculate lookback date (null for all time)
     const lookbackDate = lookback === 0 ? null : new Date();

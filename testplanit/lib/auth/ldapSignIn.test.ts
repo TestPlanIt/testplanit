@@ -45,6 +45,7 @@ const user = {
   isActive: true,
   isDeleted: false,
   emailVerified: new Date("2026-01-01"),
+  authMethod: "SSO",
 };
 const person = {
   dn: "uid=alice,dc=example,dc=com",
@@ -190,6 +191,27 @@ describe("authorizeLdap", () => {
       where: { id: "user-1" },
       data: { name: "Alice Example", emailVerified: expect.any(Date) },
     });
+  });
+
+  it("takes over a password account whose address was never confirmed", async () => {
+    const db = makeDb([
+      { ...user, emailVerified: null as any, authMethod: "INTERNAL" },
+    ]);
+    expect(await signIn(db)).toMatchObject({ id: "user-1" });
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        authMethod: "SSO",
+        password: null,
+        emailVerified: expect.any(Date),
+      },
+    });
+  });
+
+  it("leaves a confirmed password account for the sign-in callback", async () => {
+    const db = makeDb([{ ...user, authMethod: "INTERNAL" }]);
+    await signIn(db);
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 
   it("refuses incomplete credentials before anything else", async () => {

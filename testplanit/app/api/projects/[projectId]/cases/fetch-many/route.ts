@@ -1,8 +1,9 @@
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
+import { issueOfAnotherProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -33,64 +34,14 @@ async function handlePOST(
     }
 
     // Verify user has access to the project
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    // Build the where clause for project access
-    // This needs to account for all access paths: userPermissions, groupPermissions,
-    // assignedUsers, and project defaultAccessType (GLOBAL_ROLE)
-    const projectAccessWhere = isAdmin
-      ? { id: projectId, isDeleted: false }
-      : {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            // Direct user permissions
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Group permissions
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Project default GLOBAL_ROLE (any authenticated user with a role)
-            {
-              defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-            },
-            // Direct assignment to project with PROJECTADMIN access
-            ...(isProjectAdmin
-              ? [
-                  {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        };
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-    });
+    // A null scope opens every project.
+    const scope = await resolveViewerProjectScope(session.user.id);
+    const project =
+      scope === null || scope.includes(projectId)
+        ? await baseDb.projects.findFirst({
+            where: { id: projectId, isDeleted: false },
+          })
+        : null;
 
     if (!project) {
       return NextResponse.json(
@@ -139,7 +90,7 @@ async function handlePOST(
         },
         project: true,
         folder: true,
-        creator: true,
+        creator: { select: { id: true, name: true, email: true, image: true } },
         template: {
           include: {
             caseFields: {
@@ -168,7 +119,16 @@ async function handlePOST(
           },
         },
         caseTags: { include: { tag: true } },
-        caseIssues: { include: { issue: true } },
+        caseIssues: {
+          ...(scope === null
+            ? {}
+            : {
+                where: {
+                  NOT: { issue: issueOfAnotherProjectWhere(projectId) },
+                },
+              }),
+          include: { issue: true },
+        },
         steps: {
           where: { isDeleted: false },
           orderBy: { order: "asc" },

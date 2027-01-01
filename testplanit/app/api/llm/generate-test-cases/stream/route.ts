@@ -12,7 +12,8 @@ import {
 } from "~/lib/llm/context-images";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { screenshotKey } from "~/workers/urlScreenshots";
-import { getCurrentTenantId, isMultiTenantMode } from "~/lib/multiTenantDb";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import { queuesAreShared } from "~/lib/queueTenancy";
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
 import type {
   IssueAdapter,
@@ -39,6 +40,8 @@ import {
 } from "../error-codes";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 function formatError(err: unknown): string {
   if (!(err instanceof Error)) return "AI generation failed";
@@ -103,6 +106,20 @@ async function handlePOST(req: NextRequest) {
       { status: 400 }
     );
   }
+  if (
+    !(await userCanAddEditArea(
+      session.user.id,
+      projectId,
+      ApplicationArea.TestCaseRepository
+    ))
+  ) {
+    // The wizard's text for this code covers a missing permission.
+    return NextResponse.json(
+      { error: "Forbidden", errorCode: "project_not_found" },
+      { status: 403 }
+    );
+  }
+
   const template = await withFieldGuidance(requestedTemplate);
 
   // CR-03 (T-06-04-01): server-side admin gate on the
@@ -258,7 +275,7 @@ async function handlePOST(req: NextRequest) {
             const queue = getGenerateFromUrlQueue();
             const job = queue ? await queue.getJob(urlJobId) : null;
             const tenantOk =
-              !isMultiTenantMode() ||
+              !queuesAreShared() ||
               job?.data?.tenantId === getCurrentTenantId();
             if (
               job &&

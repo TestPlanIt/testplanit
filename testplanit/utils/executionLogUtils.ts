@@ -72,11 +72,10 @@ export async function handleExecutionLogPOST(
 
     const authz = await authorizeReportRequest(req, {
       requiresAdmin: isCrossProject,
-      projectId: body?.projectId ? Number(body.projectId) : undefined,
+      projectId: body?.projectId,
     });
     if (!authz.ok) return authz.response;
     const {
-      projectId,
       page = 1,
       pageSize = 25,
       sortColumn = "executedAt",
@@ -84,14 +83,13 @@ export async function handleExecutionLogPOST(
     } = body;
     const { startDate, endDate } = resolveRequestDateRange(body);
 
-    if (!isCrossProject && !projectId) {
+    const projectIdNum = isCrossProject ? null : (authz.projectId ?? null);
+    if (!isCrossProject && projectIdNum === null) {
       return Response.json(
         { error: "Project ID is required" },
         { status: 400 }
       );
     }
-
-    const projectIdNum = projectId ? Number(projectId) : null;
     const pageNum = Math.max(1, Number(page));
     // "All" (share-link replay, API clients) serves the log from the top
     // up to the frozen-report row cap — the same bound a frozen copy of

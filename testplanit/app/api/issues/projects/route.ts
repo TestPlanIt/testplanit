@@ -2,9 +2,9 @@ import {
   collectIssueProjectIds,
   ISSUE_PROJECT_IDS_SELECT,
 } from "~/lib/issues/projectMembershipWhere";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -24,58 +24,8 @@ async function handlePOST(request: Request) {
       return NextResponse.json({ projects: {} });
     }
 
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    // Build the where clause for project access
-    // This needs to account for all access paths: userPermissions, groupPermissions,
-    // assignedUsers, and project defaultAccessType (GLOBAL_ROLE)
-    const projectAccessWhere = isAdmin
-      ? {}
-      : {
-          OR: [
-            // Direct user permissions
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Group permissions
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Project default GLOBAL_ROLE (any authenticated user with a role)
-            {
-              defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-            },
-            // Direct assignment to project with PROJECTADMIN access
-            ...(isProjectAdmin
-              ? [
-                  {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        };
+    // The projects the caller may open; null opens every project.
+    const scope = await resolveViewerProjectScope(session.user.id);
 
     // Pull every issue's associated project IDs in ONE issue-driven query.
     // Driving from the issue side (a small set of ids) makes each relation load
@@ -100,17 +50,17 @@ async function handlePOST(request: Request) {
       projectIdsByIssue.set(issue.id, ids);
     }
 
-    // One access-controlled fetch for every referenced project. A project that
-    // the caller can't access simply won't appear here, so it's dropped from
+    // One fetch for every referenced project the caller may open. A project
+    // the caller can't open simply won't appear here, so it's dropped from
     // each issue's list below — matching the previous per-issue behavior.
+    const openable = scope === null ? null : new Set(scope);
+    const visibleProjectIds = Array.from(allProjectIds).filter(
+      (id) => openable === null || openable.has(id)
+    );
     const projects =
-      allProjectIds.size > 0
+      visibleProjectIds.length > 0
         ? await baseDb.projects.findMany({
-            where: {
-              id: { in: Array.from(allProjectIds) },
-              isDeleted: false,
-              ...projectAccessWhere,
-            },
+            where: { id: { in: visibleProjectIds }, isDeleted: false },
             select: { id: true, name: true, iconUrl: true },
           })
         : [];

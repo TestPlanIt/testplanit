@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
 import { baseDb as defaultDb } from "~/lib/db";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { getWebhookDispatchQueue } from "~/lib/queues";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 
@@ -111,6 +112,7 @@ export async function replayDelivery(
       eventId: delivery.eventId,
       attempt: 1,
       replayedFromDeliveryId: delivery.id,
+      tenantId: getCurrentTenantId(),
     },
     { jobId }
   );

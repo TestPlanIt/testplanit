@@ -1613,6 +1613,29 @@ const OP_CASES: OpCase[] = [
     },
   },
   {
+    label: "Attachments address change",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canAddEdit"],
+    expected: async (actor) => isAdmin(actor),
+    run: async (db, p) => {
+      const target = await raw.attachments.create({
+        data: {
+          url: `uploads/attachments/${marker("att-u")}`,
+          name: marker("att-u"),
+          mimeType: "text/plain",
+          size: BigInt(1),
+          testCaseId: p.caseId,
+          createdById: ownerId(),
+        },
+      });
+      const url = `uploads/attachments/${marker("att-readdressed")}`;
+      await attempt(() =>
+        any(db).attachments.update({ where: { id: target.id }, data: { url } })
+      );
+      return (await raw.attachments.count({ where: { url } })) > 0;
+    },
+  },
+  {
     label: "Attachments moved to another project's case",
     area: ApplicationArea.TestCaseRepository,
     permission: ["canAddEdit"],

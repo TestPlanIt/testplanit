@@ -67,7 +67,7 @@ test.describe("Path-prefixed install", () => {
     browser,
   }) => {
     // Mirrors ACL-04 in e2e/tests/api/access-control.spec.ts: reads are
-    // silently filtered to nothing, writes are rejected with 422.
+    // silently filtered to nothing, writes are rejected with 401.
     const context = await browser.newContext({ storageState: undefined });
     const read = await context.request.get(
       url("/api/model/projects/findMany"),
@@ -86,7 +86,7 @@ test.describe("Path-prefixed install", () => {
         data: { data: { name: `Unauth Project ${Date.now()}` } },
       }
     );
-    expect(write.status()).toBe(422);
+    expect(write.status()).toBe(401);
     await context.close();
   });
 

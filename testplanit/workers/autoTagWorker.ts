@@ -13,7 +13,7 @@ import {
 import { AUTO_TAG_QUEUE_NAME } from "../lib/queueNames";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 
 // ─── Job data / result types ────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ const META_FETCH_CHUNK = 500;
 // ─── Redis cancellation key helper ──────────────────────────────────────────
 
 function cancelKey(jobId: string | undefined): string {
-  return `auto-tag:cancel:${jobId}`;
+  return withBullPrefix(`auto-tag:cancel:${jobId}`);
 }
 
 // ─── Processor ──────────────────────────────────────────────────────────────

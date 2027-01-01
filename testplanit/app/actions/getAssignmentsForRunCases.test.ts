@@ -2,13 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock dependencies
 const mockFindMany = vi.fn();
+const mockRunFindUnique = vi.fn();
+const mockUserHasProjectAccess = vi.fn();
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
     testRunCases: {
       findMany: (...args: any[]) => mockFindMany(...args),
     },
+    testRuns: {
+      findUnique: (...args: any[]) => mockRunFindUnique(...args),
+    },
   },
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: (...args: any[]) => mockUserHasProjectAccess(...args),
 }));
 
 const mockGetServerAuthSession = vi.fn();
@@ -24,10 +33,66 @@ describe("getAssignmentsForRunCases", () => {
     mockGetServerAuthSession.mockResolvedValue({
       user: { id: "user-123" },
     });
+    // Default: the run exists in a project the caller can open.
+    mockRunFindUnique.mockResolvedValue({ projectId: 7 });
+    mockUserHasProjectAccess.mockResolvedValue(true);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("access", () => {
+    it("asks whether the caller can open the run's project", async () => {
+      mockFindMany.mockResolvedValue([]);
+
+      await getAssignmentsForRunCases({
+        originalRunId: 5,
+        repositoryCaseIds: [1],
+      });
+
+      expect(mockRunFindUnique).toHaveBeenCalledWith({
+        where: { id: 5 },
+        select: { projectId: true },
+      });
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        { id: "user-123" },
+        7
+      );
+    });
+
+    it("answers like a missing run, and reads no assignment, when the caller cannot open the project", async () => {
+      mockUserHasProjectAccess.mockResolvedValue(false);
+
+      const result = await getAssignmentsForRunCases({
+        originalRunId: 5,
+        repositoryCaseIds: [1],
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error: "Test run not found",
+        data: [],
+      });
+      expect(mockFindMany).not.toHaveBeenCalled();
+    });
+
+    it("answers the same for a run that does not exist", async () => {
+      mockRunFindUnique.mockResolvedValue(null);
+
+      const result = await getAssignmentsForRunCases({
+        originalRunId: 5,
+        repositoryCaseIds: [1],
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error: "Test run not found",
+        data: [],
+      });
+      expect(mockUserHasProjectAccess).not.toHaveBeenCalled();
+      expect(mockFindMany).not.toHaveBeenCalled();
+    });
   });
 
   describe("authentication", () => {

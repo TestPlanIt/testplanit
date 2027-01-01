@@ -87,6 +87,7 @@ async function handlePOST(
         projectIntegration: {
           projectId: milestone.projectId,
           integrationId: milestone.integrationId,
+          isActive: true,
         },
       },
       select: { id: true },

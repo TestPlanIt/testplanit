@@ -228,6 +228,10 @@ export async function updateComment(input: UpdateCommentInput) {
   if (!isValidTipTapContent(input.content)) {
     return { success: false, error: "Invalid comment content format" };
   }
+  // An action takes whatever the caller sends: only one comment id will do.
+  if (typeof input.commentId !== "string") {
+    return { success: false, error: "Comment not found" };
+  }
 
   try {
     // Get existing comment to verify ownership
@@ -292,6 +296,13 @@ export async function updateComment(input: UpdateCommentInput) {
       return { success: false, error: "Unauthorized to edit this comment" };
     }
 
+    // The author has to be able to open the project still.
+    if (
+      !(await userHasProjectAccess(session.user, existingComment.projectId))
+    ) {
+      return { success: false, error: "Comment not found" };
+    }
+
     // Check if comment is deleted
     if (existingComment.isDeleted) {
       return { success: false, error: "Cannot edit deleted comment" };
@@ -299,7 +310,7 @@ export async function updateComment(input: UpdateCommentInput) {
 
     // Update the comment
     const updatedComment = await db.comment.update({
-      where: { id: input.commentId },
+      where: { id: existingComment.id },
       data: {
         content: input.content as any,
         isEdited: true,
@@ -312,14 +323,14 @@ export async function updateComment(input: UpdateCommentInput) {
     // Update CommentMention records
     // Remove old mentions that are no longer in the content
     await CommentService.removeOldMentions(
-      input.commentId,
+      existingComment.id,
       newMentionedUserIds
     );
 
     // Add new mentions
     if (newMentionedUserIds.length > 0) {
       await CommentService.createCommentMentions(
-        input.commentId,
+        existingComment.id,
         newMentionedUserIds
       );
     }
@@ -355,7 +366,7 @@ export async function updateComment(input: UpdateCommentInput) {
     // Process new mentions and send notifications
     if (newMentionedUserIds.length > 0) {
       await CommentService.processMentions(
-        input.commentId,
+        existingComment.id,
         input.content,
         session.user.id,
         existingComment.creator.name ?? "Unknown User",
@@ -382,12 +393,18 @@ export async function deleteComment(commentId: string) {
     throw new Error("Unauthorized");
   }
 
+  // An action takes whatever the caller sends: only one comment id will do.
+  if (typeof commentId !== "string") {
+    return { success: false, error: "Comment not found" };
+  }
+
   try {
     // Get existing comment to verify ownership
     const existingComment = await db.comment.findUnique({
       where: { id: commentId },
       select: {
         id: true,
+        projectId: true,
         creatorId: true,
         isDeleted: true,
       },
@@ -405,6 +422,14 @@ export async function deleteComment(commentId: string) {
       return { success: false, error: "Unauthorized to delete this comment" };
     }
 
+    // The author has to be able to open the project still.
+    if (
+      !isAdmin &&
+      !(await userHasProjectAccess(session.user, existingComment.projectId))
+    ) {
+      return { success: false, error: "Comment not found" };
+    }
+
     // Check if already deleted
     if (existingComment.isDeleted) {
       return { success: false, error: "Comment already deleted" };
@@ -412,7 +437,7 @@ export async function deleteComment(commentId: string) {
 
     // Soft delete the comment
     const deletedComment = await db.comment.update({
-      where: { id: commentId },
+      where: { id: existingComment.id },
       data: {
         isDeleted: true,
       },
@@ -435,6 +460,11 @@ export async function getCommentsForEntity(
     return { success: false, error: "Unauthorized" };
   }
 
+  if (
+    !["repositoryCase", "testRun", "session", "milestone"].includes(entityType)
+  ) {
+    return { success: false, error: "Not found" };
+  }
   const projectId = await projectOfCommentEntity(entityType, entityId);
   if (
     projectId === null ||

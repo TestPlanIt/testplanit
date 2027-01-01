@@ -15,6 +15,10 @@ vi.mock("bcrypt", () => ({
   },
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 vi.mock("~/lib/rate-limit", () => ({
   checkSharePasswordAttempts: vi.fn(),
   clearSharePasswordFailures: vi.fn(),
@@ -28,6 +32,7 @@ import {
   clearSharePasswordFailures,
   recordSharePasswordFailure,
 } from "~/lib/rate-limit";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
 import { POST } from "./route";
 
@@ -52,7 +57,14 @@ const mockShareLink = {
   passwordHash: "$2b$10$hashedpassword",
   mode: "PASSWORD_PROTECTED",
   isRevoked: false,
+  isDeleted: false,
   expiresAt: null,
+  entityType: "REPORT",
+  entityConfig: { reportType: "test-execution" },
+  projectId: 10,
+  createdById: "creator-1",
+  createdBy: { access: "USER", isActive: true, isDeleted: false },
+  snapshot: null,
 };
 
 const mockAllowed = {
@@ -68,6 +80,7 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
     (checkSharePasswordAttempts as any).mockResolvedValue(mockAllowed);
     (clearSharePasswordFailures as any).mockResolvedValue(undefined);
     (recordSharePasswordFailure as any).mockResolvedValue(undefined);
+    (userHasProjectAccess as any).mockResolvedValue(true);
   });
 
   describe("Input validation", () => {
@@ -137,6 +150,94 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
 
       expect(response.status).toBe(403);
       expect(data.error).toContain("expired");
+    });
+
+    it.each([
+      ["a deleted link", { isDeleted: true }],
+      ["a saved report", { entityType: "SAVED_REPORT" }],
+    ])(
+      "answers not found for %s and checks no password",
+      async (_l, change) => {
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          ...change,
+        });
+
+        const [req, ctx] = createRequest("abc123", { password: "pass" });
+        const response = await POST(req, ctx);
+
+        expect(response.status).toBe(404);
+        expect((await response.json()).error).toBe("Share link not found");
+        expect(bcrypt.compare).not.toHaveBeenCalled();
+        expect(recordSharePasswordFailure).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ["revoked", { isRevoked: true }, 403, "This share link has been revoked"],
+      ["deleted", { isDeleted: true }, 404, "Share link not found"],
+      [
+        "expired",
+        { expiresAt: new Date("2020-01-01") },
+        403,
+        "This share link has expired",
+      ],
+    ])(
+      "says first that a link is %s, whatever became of its creator",
+      async (_label, change, status, error) => {
+        (userHasProjectAccess as any).mockResolvedValue(false);
+        (baseDb.shareLink.findUnique as any).mockResolvedValue({
+          ...mockShareLink,
+          ...change,
+        });
+
+        const [req, ctx] = createRequest("abc123", { password: "pass" });
+        const response = await POST(req, ctx);
+
+        expect(response.status).toBe(status);
+        expect((await response.json()).error).toBe(error);
+      }
+    );
+
+    it("checks no password for a link whose creator can no longer open the project", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+
+      const [req, ctx] = createRequest("abc123", { password: "pass" });
+      const response = await POST(req, ctx);
+      const data = await response.json();
+
+      expect(response.status).toBe(403);
+      expect(data).toEqual({
+        error: "This share link can no longer show its report",
+      });
+      expect(userHasProjectAccess).toHaveBeenCalledWith(
+        { id: "creator-1" },
+        10
+      );
+      expect(bcrypt.compare).not.toHaveBeenCalled();
+      expect(recordSharePasswordFailure).not.toHaveBeenCalled();
+    });
+
+    it("asks for what the rule reads of the link and its creator", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+
+      const [req, ctx] = createRequest("abc123", { password: "pass" });
+      await POST(req, ctx);
+
+      expect(
+        (baseDb.shareLink.findUnique as any).mock.calls[0][0].select
+      ).toMatchObject({
+        isDeleted: true,
+        entityType: true,
+        entityConfig: true,
+        projectId: true,
+        createdById: true,
+        createdBy: {
+          select: { access: true, isActive: true, isDeleted: true },
+        },
+        snapshot: { select: { id: true } },
+      });
     });
 
     it("returns 400 when share link is not PASSWORD_PROTECTED", async () => {

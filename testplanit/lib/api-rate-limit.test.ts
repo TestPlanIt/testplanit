@@ -52,6 +52,7 @@ describe("api-rate-limit", () => {
   beforeEach(() => {
     _resetForTesting();
     vi.unstubAllEnvs();
+    vi.stubEnv("INSTANCE_TENANT_ID", "");
     mockEval.mockReset();
   });
 
@@ -452,6 +453,77 @@ describe("api-rate-limit", () => {
         });
         expect(mockEval).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("checkApiRateLimit (per tenant)", () => {
+    const now = new Date("2024-01-01T10:30:00Z").getTime();
+    const window = Math.floor(now / 1000 / 3600);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
+
+    it("keeps the key of an instance that names no tenant", async () => {
+      const valkey = scriptedValkey();
+
+      await withValkeyMock(async () => {
+        await checkApiRateLimit();
+      }, valkey.impl);
+
+      expect([...valkey.counts.keys()]).toEqual([
+        `ratelimit:api:global:${window}`,
+      ]);
+    });
+
+    it("counts under the tenant's own key when the instance names one", async () => {
+      vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+      const valkey = scriptedValkey();
+
+      await withValkeyMock(async () => {
+        await checkApiRateLimit();
+      }, valkey.impl);
+
+      const key = `ratelimit:api:tenant:tenant-a:${window}`;
+      expect([...valkey.counts.keys()]).toEqual([key]);
+      expect(valkey.ttls.get(key)).toBe(7200);
+    });
+
+    it("gives each tenant on a shared Valkey its own count", async () => {
+      vi.stubEnv("TIER", "essentials");
+      const valkey = scriptedValkey();
+
+      await withValkeyMock(async () => {
+        vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+        await checkApiRateLimit();
+        await checkApiRateLimit();
+        await checkApiRateLimit();
+
+        vi.stubEnv("INSTANCE_TENANT_ID", "tenant-b");
+        expect((await checkApiRateLimit()).remaining).toBe(999);
+
+        vi.stubEnv("INSTANCE_TENANT_ID", "tenant-a");
+        expect((await checkApiRateLimit()).remaining).toBe(996);
+      }, valkey.impl);
+
+      expect(Object.fromEntries(valkey.counts)).toEqual({
+        [`ratelimit:api:tenant:tenant-a:${window}`]: 4,
+        [`ratelimit:api:tenant:tenant-b:${window}`]: 1,
+      });
+    });
+
+    it("keeps a tenant named global apart from an instance without a tenant", async () => {
+      vi.stubEnv("INSTANCE_TENANT_ID", "global");
+      const valkey = scriptedValkey();
+
+      await withValkeyMock(async () => {
+        await checkApiRateLimit();
+      }, valkey.impl);
+
+      expect([...valkey.counts.keys()]).toEqual([
+        `ratelimit:api:tenant:global:${window}`,
+      ]);
     });
   });
 });

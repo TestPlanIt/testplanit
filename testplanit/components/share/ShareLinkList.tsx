@@ -1,8 +1,12 @@
 "use client";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { revokeShareLink } from "@/actions/share-links";
+import {
+  revokeShareLink,
+  unavailableShareLinkIds,
+} from "@/actions/share-links";
 import { DateFormatter } from "@/components/DateFormatter";
 import { EditShareLinkDialog } from "@/components/share/EditShareLinkDialog";
 import { DataTable } from "@/components/tables/DataTable";
@@ -58,6 +62,8 @@ interface ShareLinkListProps {
    * links (the Manage Shares pages); off for a user's own shares.
    */
   showCreatorColumn?: boolean;
+  /** List only the links the signed-in user created. */
+  onlyMine?: boolean;
 }
 
 type ShareRow = {
@@ -65,6 +71,9 @@ type ShareRow = {
   name: string;
   [key: string]: any;
 };
+
+/** Ids per call of the status check; the server reads no more than 1000. */
+const STATUS_CHECK_BATCH = 500;
 
 // Sortable columns → the ShareLink DB field the server should order by.
 const COLUMN_TO_FIELD: Record<string, string> = {
@@ -79,6 +88,7 @@ export function ShareLinkList({
   entityType,
   showProjectColumn = false,
   showCreatorColumn = true,
+  onlyMine = false,
 }: ShareLinkListProps) {
   const t = useTranslations("reports.shareDialog.shareList");
   const tCommon = useTranslations("common");
@@ -86,8 +96,11 @@ export function ShareLinkList({
   const { data: session } = useSession();
   const dateFormat = session?.user?.preferences?.dateFormat;
   const timezone = session?.user?.preferences?.timezone;
+  const myId = session?.user?.id;
+  const awaitingSession = onlyMine && !myId;
 
   const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
+  const [isRevoking, setIsRevoking] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -113,24 +126,60 @@ export function ShareLinkList({
     data: shares,
     isLoading,
     refetch,
-  } = useClientQueries(schema).shareLink.useFindMany({
-    where: {
-      ...(projectId !== undefined && { projectId }),
-      ...(entityType && { entityType }),
-      isDeleted: false, // Exclude soft-deleted shares
-    },
-    include: {
-      project: {
-        select: {
-          name: true,
-        },
+  } = useClientQueries(schema).shareLink.useFindMany(
+    {
+      where: {
+        ...(projectId !== undefined && { projectId }),
+        ...(entityType && { entityType }),
+        ...(onlyMine && { createdById: myId ?? "" }),
+        isDeleted: false, // Exclude soft-deleted shares
       },
-      snapshot: { select: { capturedAt: true } },
+      include: {
+        project: {
+          select: {
+            name: true,
+          },
+        },
+        snapshot: { select: { capturedAt: true } },
+      },
+      orderBy,
     },
-    orderBy,
+    { enabled: !awaitingSession }
+  );
+
+  // Only a live report link that is neither revoked nor expired can be
+  // unavailable on its creator's account.
+  const liveLinkIds = useMemo(
+    () =>
+      (shares ?? [])
+        .filter(
+          (share: any) =>
+            share.entityType === "REPORT" &&
+            !share.snapshot &&
+            !share.isRevoked &&
+            !(share.expiresAt && isPast(new Date(share.expiresAt)))
+        )
+        .map((share: any) => share.id as string)
+        .sort(),
+    [shares]
+  );
+  const { data: linkStatus } = useQuery({
+    queryKey: ["shareLinksUnavailable", liveLinkIds],
+    queryFn: async () => {
+      const batches: string[][] = [];
+      for (let i = 0; i < liveLinkIds.length; i += STATUS_CHECK_BATCH) {
+        batches.push(liveLinkIds.slice(i, i + STATUS_CHECK_BATCH));
+      }
+      const answers = await Promise.all(
+        batches.map((batch) => unavailableShareLinkIds(batch))
+      );
+      return { asked: liveLinkIds, unavailable: answers.flat() };
+    },
+    enabled: liveLinkIds.length > 0,
+    placeholderData: keepPreviousData,
   });
 
-  const { mutateAsync: updateShareLink, isPending: isRevoking } =
+  const { mutateAsync: updateShareLink, isPending: isUpdating } =
     useClientQueries(schema).shareLink.useUpdate();
 
   // Stabilize mutation + refetch so the memoized column cells never go stale
@@ -168,14 +217,8 @@ export function ShareLinkList({
   const handleRevoke = async () => {
     if (!selectedShareId) return;
 
+    setIsRevoking(true);
     try {
-      // Update share link using ZenStack hook
-      await updateShareLinkRef.current({
-        where: { id: selectedShareId },
-        data: { isRevoked: true },
-      });
-
-      // Create audit log via server action
       await revokeShareLink(selectedShareId);
 
       toast.success(t("toast.linkRevoked"), {
@@ -189,6 +232,8 @@ export function ShareLinkList({
       toast.error(t("toast.revokeFailed"), {
         description: t("toast.revokeFailedDescription"),
       });
+    } finally {
+      setIsRevoking(false);
     }
   };
 
@@ -266,14 +311,18 @@ export function ShareLinkList({
     []
   );
 
-  const data = useMemo<ShareRow[]>(
-    () =>
-      (shares ?? []).map((share: any) => ({
-        ...share,
-        name: share.title ?? "",
-      })),
-    [shares]
-  );
+  const data = useMemo<ShareRow[]>(() => {
+    const live = new Set(liveLinkIds);
+    const asked = new Set(linkStatus?.asked);
+    const unavailable = new Set(linkStatus?.unavailable);
+    return (shares ?? []).map((share: any) => ({
+      ...share,
+      name: share.title ?? "",
+      isUnavailable: unavailable.has(share.id),
+      // Not Active until the server has answered for this link.
+      statusPending: live.has(share.id) && !asked.has(share.id),
+    }));
+  }, [shares, linkStatus, liveLinkIds]);
 
   const columns = useMemo<ColumnDef<ShareRow>[]>(() => {
     const cols: ColumnDef<ShareRow>[] = [];
@@ -500,7 +549,7 @@ export function ShareLinkList({
         accessorKey: "isRevoked",
         header: tCommon("actions.status"),
         enableSorting: false,
-        size: 100,
+        size: 120,
         cell: ({ row }) => {
           const share = row.original;
           const isExpired =
@@ -510,6 +559,12 @@ export function ShareLinkList({
           }
           if (isExpired) {
             return <Badge variant="secondary">{t("status.expired")}</Badge>;
+          }
+          if (share.statusPending) {
+            return <span className="text-muted-foreground">-</span>;
+          }
+          if (share.isUnavailable) {
+            return <Badge variant="secondary">{t("status.unavailable")}</Badge>;
           }
           // The fill is overridden, so the foreground has to be too: twMerge
           // drops `bg-primary` but keeps `text-primary-foreground`, which left
@@ -639,7 +694,7 @@ export function ShareLinkList({
     handleToggleNotifications,
   ]);
 
-  if (isLoading) {
+  if (isLoading || awaitingSession) {
     return (
       <div className="flex items-center justify-center py-8">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -681,7 +736,11 @@ export function ShareLinkList({
           <AlertDialogFooter>
             <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleRevoke}
+              onClick={(event) => {
+                // Stays open, and shows its progress, until the answer is in.
+                event.preventDefault();
+                void handleRevoke();
+              }}
               disabled={isRevoking}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -710,11 +769,14 @@ export function ShareLinkList({
           <AlertDialogFooter>
             <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
-              disabled={isRevoking}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDelete();
+              }}
+              disabled={isUpdating}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isRevoking ? (
+              {isUpdating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   {tCommon("actions.deleting")}

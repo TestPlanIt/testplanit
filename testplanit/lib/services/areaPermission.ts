@@ -123,12 +123,33 @@ export function permissionsForArea(
   };
 }
 
+/** The answer for a user or project that does not exist: nothing. */
+const UNRESOLVED_ACCESS: EffectiveProjectAccess = {
+  isSystemAdmin: false,
+  isSystemProjectAdmin: false,
+  isProjectAdmin: false,
+  accessDenied: false,
+  effectiveRole: null,
+  userAccessType: null,
+  groupAccessType: null,
+  groupSpecificRoles: [],
+  projectDeleted: false,
+  projectDefaultAccessType: null,
+  resolved: false,
+};
+
 /** Walks the precedence ladder documented at the top of this file. */
 export async function resolveEffectiveProjectAccess(
   userId: string,
   projectId: number,
   db: AreaPermissionDb = baseDb
 ): Promise<EffectiveProjectAccess> {
+  // The ids often come straight from a request: anything but one user id and
+  // one project id, a filter object included, names nobody and nothing.
+  if (typeof userId !== "string" || !Number.isInteger(projectId)) {
+    return { ...UNRESOLVED_ACCESS };
+  }
+
   const [user, project, userProjectPermission, assignment] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
@@ -152,19 +173,7 @@ export async function resolveEffectiveProjectAccess(
   ]);
 
   if (!user || !project) {
-    return {
-      isSystemAdmin: false,
-      isSystemProjectAdmin: false,
-      isProjectAdmin: false,
-      accessDenied: false,
-      effectiveRole: null,
-      userAccessType: null,
-      groupAccessType: null,
-      groupSpecificRoles: [],
-      projectDeleted: false,
-      projectDefaultAccessType: null,
-      resolved: false,
-    };
+    return { ...UNRESOLVED_ACCESS };
   }
 
   const access = (user as { access?: string }).access;
@@ -218,6 +227,7 @@ export async function resolveEffectiveProjectAccess(
       where: {
         projectId,
         groupId: { in: user.groups.map((g) => g.groupId) },
+        group: { isDeleted: false },
         accessType: { not: ProjectAccessType.DEFAULT },
       },
       include: { role: { include: { rolePermissions: true } } },

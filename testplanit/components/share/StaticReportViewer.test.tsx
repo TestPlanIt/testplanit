@@ -37,8 +37,10 @@ vi.mock("@/components/reports/ReportRenderer", () => ({
     reportType,
     readOnly,
     grouping,
+    metrics,
   }: any) => (
     <div data-testid="report-renderer">
+      <span data-testid="renderer-metrics">{JSON.stringify(metrics)}</span>
       <span data-testid="renderer-project-id">{String(projectId)}</span>
       <span data-testid="renderer-report-type">{reportType}</span>
       <span data-testid="renderer-read-only">{String(readOnly)}</span>
@@ -125,6 +127,41 @@ describe("StaticReportViewer", () => {
       grouping
     );
     expect(screen.getByTestId("renderer-grouping").textContent).toBe(grouping);
+  });
+
+  it("gives the table the label each metric's values are stored under", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...reportPayload,
+        metrics: [
+          { value: "testCaseCount", label: "Test Case Count" },
+          {
+            value: "resultField_12_avg",
+            label: "Score: Average",
+            resultField: { id: 12, name: "Score" },
+            figure: "avg",
+          },
+        ],
+      })
+    );
+
+    render(<StaticReportViewer shareData={shareData()} shareMode="PUBLIC" />);
+
+    const metrics = JSON.parse(
+      (await screen.findByTestId("renderer-metrics")).textContent ?? "[]"
+    );
+    expect(metrics).toEqual([
+      {
+        value: "testCaseCount",
+        label: "Test Case Count",
+        apiLabel: "Test Case Count",
+      },
+      expect.objectContaining({
+        value: "resultField_12_avg",
+        label: ".reports.resultFieldMetrics.avg",
+        apiLabel: "Score: Average",
+      }),
+    ]);
   });
 
   it("accepts a saved report share", async () => {

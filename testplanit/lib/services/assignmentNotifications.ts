@@ -36,8 +36,14 @@ export async function notifyRunCaseAssignment(
   }
 ): Promise<void> {
   if (args.testRunCaseIds.length === 0) return;
+  // Only the rows that now hold the assignee: a write that changed nothing
+  // announces nothing.
   const rows = await db.testRunCases.findMany({
-    where: { id: { in: args.testRunCaseIds }, isDeleted: false },
+    where: {
+      id: { in: args.testRunCaseIds },
+      isDeleted: false,
+      assignedToId: args.assignedToId,
+    },
     select: {
       id: true,
       repositoryCaseId: true,

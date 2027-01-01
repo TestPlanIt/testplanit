@@ -21,7 +21,13 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The projects the caller can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 
 import { POST } from "./route";
@@ -90,6 +96,7 @@ describe("Issues Counts Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (baseDb.issue.findMany as any).mockResolvedValue([]);
+    (resolveViewerProjectScope as any).mockResolvedValue(null);
   });
 
   describe("Authentication", () => {
@@ -273,10 +280,12 @@ describe("Issues Counts Route", () => {
       await POST(request);
 
       const { select } = findManyArg();
-      expect(select.caseIssues.where.case.projectId).toBe(99);
-      expect(select.sessions.where.projectId).toBe(99);
-      expect(select.testRuns.where.projectId).toBe(99);
-      expect(select.milestoneIssues.where.milestone.projectId).toBe(99);
+      expect(select.caseIssues.where.case.projectId).toEqual({ in: [99] });
+      expect(select.sessions.where.projectId).toEqual({ in: [99] });
+      expect(select.testRuns.where.projectId).toEqual({ in: [99] });
+      expect(select.milestoneIssues.where.milestone.projectId).toEqual({
+        in: [99],
+      });
     });
 
     it("does not add projectId filter when projectId not provided", async () => {
@@ -341,30 +350,64 @@ describe("Issues Counts Route", () => {
   });
 
   describe("Project access filtering", () => {
-    it("does not add project access filter for ADMIN users", async () => {
+    /** The project filter on every linked relation, in select order. */
+    const projectFilters = () => {
+      const { select } = findManyArg();
+      return [
+        select.caseIssues.where.case.projectId,
+        select.sessions.where.projectId,
+        select.sessionResults.where.session.projectId,
+        select.testRuns.where.projectId,
+        select.testRunResults.where.testRun.projectId,
+        select.testRunStepResults.where.testRunResult.testRun.projectId,
+        select.milestoneIssues.where.milestone.projectId,
+      ];
+    };
+
+    it("asks for the projects the signed-in user can open", async () => {
+      (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([3]);
+
+      await POST(createMockRequest({ issueIds: [1] }));
+
+      expect(resolveViewerProjectScope).toHaveBeenCalledWith("user-1");
+    });
+
+    it("does not limit the projects for a system admin", async () => {
       (getServerSession as any).mockResolvedValue(mockAdminSession);
 
       const request = createMockRequest({ issueIds: [1] });
       await POST(request);
 
-      const { select } = findManyArg();
-      expect(select.caseIssues.where.case).not.toHaveProperty("project");
-      expect(select.testRuns.where).not.toHaveProperty("project");
-      expect(select.milestoneIssues.where.milestone).not.toHaveProperty(
-        "project"
-      );
+      expect(projectFilters()).toEqual(Array(7).fill(undefined));
     });
 
-    it("adds project access filter for non-admin users", async () => {
+    it("counts links only in the projects the caller can open", async () => {
       (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([3, 5]);
 
       const request = createMockRequest({ issueIds: [1] });
       await POST(request);
 
-      const { select } = findManyArg();
-      expect(select.caseIssues.where.case).toHaveProperty("project");
-      expect(select.testRuns.where).toHaveProperty("project");
-      expect(select.milestoneIssues.where.milestone).toHaveProperty("project");
+      expect(projectFilters()).toEqual(Array(7).fill({ in: [3, 5] }));
+    });
+
+    it("counts nothing in a requested project the caller cannot open", async () => {
+      (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([5]);
+
+      await POST(createMockRequest({ issueIds: [1], projectId: 3 }));
+
+      expect(projectFilters()).toEqual(Array(7).fill({ in: [] }));
+    });
+
+    it("counts in a requested project the caller can open", async () => {
+      (getServerSession as any).mockResolvedValue(mockUserSession);
+      (resolveViewerProjectScope as any).mockResolvedValue([3, 5]);
+
+      await POST(createMockRequest({ issueIds: [1], projectId: 3 }));
+
+      expect(projectFilters()).toEqual(Array(7).fill({ in: [3] }));
     });
   });
 

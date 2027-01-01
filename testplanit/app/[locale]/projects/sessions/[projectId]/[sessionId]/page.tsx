@@ -128,6 +128,7 @@ import {
   buildConfigurationGroupWhere,
   isConfigurationGroupQueryEnabled,
 } from "~/lib/configurationGroupSwitcher";
+import { isRecordId } from "~/lib/recordKey";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { useExportSessionPdf } from "~/hooks/pdf/useExportSessionPdf";
 import SessionResultsSummary from "~/components/SessionResultsSummary";
@@ -871,6 +872,7 @@ export default function SessionPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { projectId, sessionId } = useParams();
+  const isValidSessionId = isRecordId(Number(sessionId));
   const safeProjectId = projectId?.toString() || "";
   const numericProjectId = useMemo(() => {
     const id = parseInt(safeProjectId, 10);
@@ -1042,6 +1044,10 @@ export default function SessionPage() {
     data: sessionData,
     refetch: refetchSession,
     isLoading: isLoadingSession,
+    isSuccess: isSessionLoaded,
+    isError: isSessionError,
+    isFetching: isSessionFetching,
+    isFetchedAfterMount: isSessionFetchedAfterMount,
   } = useClientQueries(schema).sessions.useFindFirst({
     where: {
       id: Number(sessionId),
@@ -1119,6 +1125,18 @@ export default function SessionPage() {
       },
     },
   });
+
+  // What a viewer may do on this page is decided for the project in the
+  // address, so a session is shown under its own project's address only.
+  const sessionProjectId = sessionData?.projectId;
+  const isUnderAnotherProject =
+    sessionProjectId != null && sessionProjectId !== numericProjectId;
+  useEffect(() => {
+    if (!isUnderAnotherProject) return;
+    router.replace(
+      `/projects/sessions/${sessionProjectId}/${sessionId}${window.location.search}${window.location.hash}`
+    );
+  }, [isUnderAnotherProject, sessionProjectId, sessionId, router]);
 
   // Fetch sibling sessions for multi-config groups
   type SiblingSession = {
@@ -1894,6 +1912,31 @@ export default function SessionPage() {
   const handleStatusColorChange = useCallback((color: string) => {
     setStatusColor(color);
   }, []);
+
+  if (isUnderAnotherProject) return <Loading />;
+  // The delete flow navigates by itself.
+  if (!isDeletingSession) {
+    // An answer cached by an earlier visit counts only once this visit has
+    // nothing newer on the way.
+    const isAnswerCurrent = isSessionFetchedAfterMount || !isSessionFetching;
+    if (
+      !isValidSessionId ||
+      (isSessionLoaded && !sessionData && isAnswerCurrent)
+    ) {
+      return (
+        <div className="p-4 text-center text-muted-foreground">
+          {t("notFound")}
+        </div>
+      );
+    }
+    if (isSessionError && !sessionData && isAnswerCurrent) {
+      return (
+        <div className="p-4 text-center text-muted-foreground">
+          {tCommon("errors.fetchFailed")}
+        </div>
+      );
+    }
+  }
 
   if (isLoading || !isFormInitialized || !initialValues) return <Loading />;
 

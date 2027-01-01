@@ -31,7 +31,9 @@ import {
   authenticateForgeIntegration,
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
+  mintForgeStreamToken,
   resolveForgeUser,
+  verifyForgeStreamToken,
 } from "./forge-jira-auth";
 
 const FORGE_KEY = "forge-secret-key-123";
@@ -335,6 +337,119 @@ describe("forge-jira-auth", () => {
         });
         expect(mockUserHasAreaPermission).not.toHaveBeenCalled();
       });
+    });
+
+    describe("for an endpoint that generates QuickScript", () => {
+      const request = () =>
+        mockHeaders({
+          "X-Forge-Api-Key": FORGE_KEY,
+          "X-Forge-User-Email": "ok@x.com",
+        });
+      const forScripts = { projectId: 42, generatesScripts: true };
+
+      beforeEach(() => {
+        mockDb.integration.findMany.mockResolvedValue([
+          { id: 3, forgeApiKey: FORGE_KEY },
+        ]);
+        mockDb.user.findFirst.mockResolvedValue({
+          id: "u9",
+          name: "Ok User",
+          email: "ok@x.com",
+          access: "USER",
+        });
+        mockUserHasProjectAccess.mockResolvedValue(true);
+        mockUserHasAreaPermission.mockResolvedValue(true);
+      });
+
+      it("403s a project member without Add/Edit on the Test Case Repository", async () => {
+        mockUserHasAreaPermission.mockResolvedValue(false);
+
+        const result = await authenticateForgeWrite(request(), forScripts);
+
+        expect(result).toEqual({
+          ok: false,
+          status: 403,
+          error:
+            "You don't have permission to generate QuickScript in the selected TestPlanIt project.",
+        });
+        expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+          "u9",
+          42,
+          "TestCaseRepository",
+          "canAddEdit"
+        );
+      });
+
+      it("lets a member with that permission through, whatever they may do with issues", async () => {
+        mockUserMayEditIssues.mockResolvedValue(false);
+
+        const result = await authenticateForgeWrite(request(), forScripts);
+
+        expect(result).toMatchObject({ ok: true, integrationId: 3 });
+        expect(mockUserMayEditIssues).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe("stream token", () => {
+    const claims = {
+      userId: "u9",
+      integrationId: 3,
+      projectId: 42,
+      issueKey: "ABC-1",
+      issueId: null,
+    };
+
+    it("opens the stream it was made for", () => {
+      const token = mintForgeStreamToken({ purpose: "quickscript", ...claims });
+
+      expect(verifyForgeStreamToken(token, "quickscript")).toMatchObject({
+        purpose: "quickscript",
+        ...claims,
+      });
+    });
+
+    it("does not open the other stream", () => {
+      expect(
+        verifyForgeStreamToken(
+          mintForgeStreamToken({ purpose: "quickscript", ...claims }),
+          "generate"
+        )
+      ).toBeNull();
+      expect(
+        verifyForgeStreamToken(
+          mintForgeStreamToken({ purpose: "generate", ...claims }),
+          "quickscript"
+        )
+      ).toBeNull();
+    });
+
+    it("refuses a token that names no stream, a changed one and an expired one", () => {
+      const unnamed = mintForgeStreamToken(claims as never);
+      expect(verifyForgeStreamToken(unnamed, "generate")).toBeNull();
+      expect(verifyForgeStreamToken(unnamed, "quickscript")).toBeNull();
+
+      const token = mintForgeStreamToken({ purpose: "generate", ...claims });
+      const [data, sig] = token.split(".");
+      const forged = Buffer.from(
+        JSON.stringify({
+          ...JSON.parse(Buffer.from(data, "base64url").toString("utf8")),
+          purpose: "quickscript",
+        })
+      ).toString("base64url");
+      expect(
+        verifyForgeStreamToken(`${forged}.${sig}`, "quickscript")
+      ).toBeNull();
+
+      vi.useFakeTimers();
+      try {
+        const old = mintForgeStreamToken({ purpose: "generate", ...claims });
+        vi.advanceTimersByTime(121_000);
+        expect(verifyForgeStreamToken(old, "generate")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(verifyForgeStreamToken(null, "generate")).toBeNull();
     });
   });
 });

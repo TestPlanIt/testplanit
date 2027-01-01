@@ -7,11 +7,13 @@ const {
   mockQueueIssueRefresh,
   mockPerformIssueRefresh,
   mockUserHasProjectAccess,
+  mockReadableIssueIds,
 } = vi.hoisted(() => ({
   mockFindUnique: vi.fn(),
   mockQueueIssueRefresh: vi.fn(),
   mockPerformIssueRefresh: vi.fn(),
   mockUserHasProjectAccess: vi.fn(),
+  mockReadableIssueIds: vi.fn(),
 }));
 
 // Mock dependencies before importing route handler
@@ -40,6 +42,7 @@ vi.mock("@/lib/integrations/services/SyncService", () => ({
 
 vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: mockUserHasProjectAccess,
+  readableIssueIds: mockReadableIssueIds,
 }));
 
 import { getServerSession } from "next-auth";
@@ -97,6 +100,27 @@ describe("POST /api/issues/[issueId]/sync", () => {
     mockQueueIssueRefresh.mockResolvedValue("job-abc");
     mockPerformIssueRefresh.mockResolvedValue({ success: true });
     mockUserHasProjectAccess.mockResolvedValue(true);
+    // Default: the Issue access rules let the caller read the issue.
+    mockReadableIssueIds.mockImplementation(
+      async (_user: unknown, ids: number[]) => ids
+    );
+  });
+
+  describe("Access", () => {
+    it("answers 404 and touches neither the issue nor the tracker when the caller cannot read the issue", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      mockReadableIssueIds.mockResolvedValue([]);
+
+      const response = await POST(createRequest(), params());
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data.error).toBe("Issue not found");
+      expect(mockReadableIssueIds).toHaveBeenCalledWith(mockSession.user, [1]);
+      expect(mockFindUnique).not.toHaveBeenCalled();
+      expect(mockQueueIssueRefresh).not.toHaveBeenCalled();
+      expect(mockPerformIssueRefresh).not.toHaveBeenCalled();
+    });
   });
 
   describe("Authentication", () => {

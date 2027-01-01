@@ -1,4 +1,4 @@
-import { getToken } from "next-auth/jwt";
+import { getToken, type JWT } from "next-auth/jwt";
 import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -121,6 +121,137 @@ function signInIncompleteResponse(): NextResponse {
   );
 }
 
+/**
+ * Where a session that still owes a sign-in step is sent instead of the page
+ * it asked for. Null when it owes none, or is on that step's page already.
+ */
+function signInStepRedirect(
+  request: NextRequest,
+  token: JWT,
+  pathWithoutLocale: string
+): NextResponse | null {
+  const pathname = request.nextUrl.pathname;
+  const locale = localeOfRequest(request);
+  const stepPage = (page: string) => {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = `/${locale}/auth/${page}`;
+    // The link's address and token stay out of the step page's URL, where
+    // the setup page reads a `token` of its own.
+    if (isConfirmationPage(pathname, pathWithoutLocale)) {
+      redirectUrl.search = "";
+    }
+    return redirectUrl;
+  };
+
+  // Check if 2FA verification is required for SSO users
+  if (token.twoFactorRequired && !token.twoFactorVerified) {
+    return NextResponse.redirect(stepPage("two-factor-verify"));
+  }
+
+  // Check if 2FA setup is required for SSO users who haven't set it up
+  if (token.twoFactorSetupRequired) {
+    const redirectUrl = stepPage("two-factor-setup");
+    redirectUrl.searchParams.set("sso", "true");
+    return NextResponse.redirect(redirectUrl);
+  }
+
+  // Check if password change is required (mirrors 2FA pattern)
+  if (token.mustChangePassword) {
+    // Don't redirect if already on the force-change page. Its API routes are
+    // answered in the API section and never come here.
+    const isForceChangePath =
+      pathWithoutLocale === "/auth/force-change-password" ||
+      pathWithoutLocale.startsWith("/auth/force-change-password/");
+
+    if (!isForceChangePath) {
+      return NextResponse.redirect(stepPage("force-change-password"));
+    }
+  }
+
+  return null;
+}
+
+/**
+ * The supported locale Accept-Language asks for first, by exact tag or by
+ * language. Null when the header names none.
+ */
+function localeFromAcceptLanguage(request: NextRequest): string | null {
+  const acceptLanguage = request.headers.get("accept-language");
+  if (!acceptLanguage) return null;
+  // Parse the Accept-Language header (e.g., "en-US,en;q=0.9,es;q=0.8")
+  const preferredLang = acceptLanguage.split(",")[0]?.split(";")[0]?.trim();
+  if (!preferredLang) return null;
+  // Check if the preferred language is in our supported locales
+  if (locales.includes(preferredLang as any)) return preferredLang;
+  // Try to match just the language code (e.g., "en" from "en-GB")
+  const langCode = preferredLang.split("-")[0];
+  return locales.find((loc) => loc.startsWith(langCode)) ?? null;
+}
+
+/**
+ * The locale a redirect from this request stays in: the path's own when it
+ * has one, else the visitor's, as a mailed link and a provider's return carry
+ * none.
+ */
+function localeOfRequest(request: NextRequest): string {
+  const first = request.nextUrl.pathname.split("/").filter(Boolean)[0];
+  if (locales.includes(first as any)) return first;
+  const cookieLocale = request.cookies.get("NEXT_LOCALE")?.value;
+  if (cookieLocale && locales.includes(cookieLocale as any)) {
+    return cookieLocale;
+  }
+  return localeFromAcceptLanguage(request) ?? defaultLocale;
+}
+
+/**
+ * A read of one of the files the app serves beside its pages: one path
+ * segment with an extension (public/ and the app icon), or the icons folder.
+ * Nothing else skips the proxy, and no other method does: a write to any
+ * page path can be a server action.
+ */
+function isStaticFileRequest(request: NextRequest): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const { pathname } = request.nextUrl;
+  // Next's development server answers this one itself, after the proxy.
+  if (
+    process.env.NODE_ENV === "development" &&
+    pathname === "/.well-known/appspecific/com.chrome.devtools.json"
+  ) {
+    return true;
+  }
+  return /^\/(?:icons\/)?[^/]+\.[^/]+$/.test(pathname);
+}
+
+/**
+ * The sign-in page for a session the server no longer honours. A confirmation
+ * link stays the way back; any other page is not returned to.
+ */
+function sessionEndedRedirect(
+  request: NextRequest,
+  pathWithoutLocale: string
+): NextResponse {
+  const { pathname, search } = request.nextUrl;
+  const first = pathname.split("/").filter(Boolean)[0];
+  const locale = locales.includes(first as any) ? first : defaultLocale;
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = `/${locale}/signin`;
+  redirectUrl.search = "";
+  redirectUrl.searchParams.set("error", "SessionEnded");
+  if (isConfirmationPage(pathname, pathWithoutLocale)) {
+    redirectUrl.searchParams.set("callbackUrl", `/verify-email${search}`);
+  }
+  redirectUrl.hash = "";
+  return NextResponse.redirect(redirectUrl);
+}
+
+/** The page that confirms an e-mail address, with or without its locale. */
+function isConfirmationPage(
+  pathname: string,
+  pathWithoutLocale: string
+): boolean {
+  return pathWithoutLocale === "/verify-email" || pathname === "/verify-email";
+}
+
 async function middlewareWithPreferences(request: NextRequest) {
   // request.nextUrl has Next's basePath already removed, so every path check
   // below sees the same paths at the root and under a prefix. Redirects are
@@ -177,35 +308,12 @@ async function middlewareWithPreferences(request: NextRequest) {
       secret: process.env.NEXTAUTH_SECRET,
     });
 
-    let targetLocale: string = defaultLocale;
-
-    if (token?.locale && typeof token.locale === "string") {
-      // Use authenticated user's preferred locale
-      targetLocale = token.locale;
-    } else {
-      // For anonymous users, detect from Accept-Language header
-      const acceptLanguage = request.headers.get("accept-language");
-      if (acceptLanguage) {
-        // Parse the Accept-Language header (e.g., "en-US,en;q=0.9,es;q=0.8")
-        const preferredLang = acceptLanguage
-          .split(",")[0]
-          ?.split(";")[0]
-          ?.trim();
-        // Check if the preferred language is in our supported locales
-        if (preferredLang && locales.includes(preferredLang as any)) {
-          targetLocale = preferredLang;
-        } else if (preferredLang) {
-          // Try to match just the language code (e.g., "en" from "en-GB")
-          const langCode = preferredLang.split("-")[0];
-          const matchingLocale = locales.find((loc) =>
-            loc.startsWith(langCode)
-          );
-          if (matchingLocale) {
-            targetLocale = matchingLocale;
-          }
-        }
-      }
-    }
+    // Use authenticated user's preferred locale; for anonymous users,
+    // detect from Accept-Language header
+    const targetLocale: string =
+      token?.locale && typeof token.locale === "string"
+        ? token.locale
+        : (localeFromAcceptLanguage(request) ?? defaultLocale);
 
     // Redirect to localized share URL
     const redirectUrl = request.nextUrl.clone();
@@ -435,12 +543,26 @@ async function middlewareWithPreferences(request: NextRequest) {
       const ended = cached === null || isSessionEnded(token, cached);
       if (ended && error !== "SessionEnded") {
         const redirectUrl = request.nextUrl.clone();
+        const callbackUrl = sanitizeCallbackUrl(
+          url.searchParams.get("callbackUrl")
+        );
         redirectUrl.search = "";
         redirectUrl.searchParams.set("error", "SessionEnded");
+        if (callbackUrl !== "/") {
+          redirectUrl.searchParams.set("callbackUrl", callbackUrl);
+        }
         redirectUrl.hash = "";
         return NextResponse.redirect(redirectUrl);
       }
       if (!ended) {
+        // Before the way back: a public page it leads to would send a
+        // session that owes a step here again.
+        const stepRedirect = signInStepRedirect(
+          request,
+          token,
+          pathWithoutLocale
+        );
+        if (stepRedirect) return stepRedirect;
         const target = sanitizeCallbackUrl(url.searchParams.get("callbackUrl"));
         return NextResponse.redirect(
           new URL(
@@ -457,6 +579,28 @@ async function middlewareWithPreferences(request: NextRequest) {
 
   // Check if this is a public route
   const isPublicRoute = isPublicPath(pathWithoutLocale);
+
+  // The confirmation page acts for the signed-in account through a server
+  // action, and every action of a session that still owes a sign-in step is
+  // refused above: a live one goes to its step first, as on a protected page.
+  if (pathWithoutLocale === "/verify-email") {
+    const signedIn = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (signedIn?.sub && getPendingSignInStep(signedIn)) {
+      const cached = await getCachedSessionUser(signedIn.sub);
+      if (cached === null || isSessionEnded(signedIn, cached)) {
+        return sessionEndedRedirect(request, pathWithoutLocale);
+      }
+      const stepRedirect = signInStepRedirect(
+        request,
+        signedIn,
+        pathWithoutLocale
+      );
+      if (stepRedirect) return stepRedirect;
+    }
+  }
 
   // Get the JWT token from the request for all protected routes
   let token = null;
@@ -528,65 +672,12 @@ async function middlewareWithPreferences(request: NextRequest) {
     if (token.sub) {
       const cached = await getCachedSessionUser(token.sub);
       if (cached === null || isSessionEnded(token, cached)) {
-        const first = pathname.split("/").filter(Boolean)[0];
-        const locale = locales.includes(first as any) ? first : defaultLocale;
-        const redirectUrl = request.nextUrl.clone();
-        redirectUrl.pathname = `/${locale}/signin`;
-        redirectUrl.search = "";
-        redirectUrl.searchParams.set("error", "SessionEnded");
-        redirectUrl.hash = "";
-        return NextResponse.redirect(redirectUrl);
+        return sessionEndedRedirect(request, pathWithoutLocale);
       }
     }
 
-    // Check if 2FA verification is required for SSO users
-    if (token.twoFactorRequired && !token.twoFactorVerified) {
-      const pathSegments = pathname.split("/").filter(Boolean);
-      const locale = pathSegments[0] || defaultLocale;
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = `/${locale}/auth/two-factor-verify`;
-      return NextResponse.redirect(redirectUrl);
-    }
-
-    // Check if 2FA setup is required for SSO users who haven't set it up
-    if (token.twoFactorSetupRequired) {
-      const pathSegments = pathname.split("/").filter(Boolean);
-      const locale = pathSegments[0] || defaultLocale;
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = `/${locale}/auth/two-factor-setup`;
-      redirectUrl.searchParams.set("sso", "true");
-      return NextResponse.redirect(redirectUrl);
-    }
-
-    // Check if password change is required (per D-04 — mirrors 2FA pattern)
-    if (token.mustChangePassword) {
-      // Don't redirect if already on the force-change page or its API
-      const isForceChangePath =
-        pathWithoutLocale === "/auth/force-change-password" ||
-        pathWithoutLocale.startsWith("/auth/force-change-password/");
-      const isForceChangeApi =
-        pathname.includes("/api/users/") &&
-        pathname.includes("/force-change-password");
-      // Allow the password-policy API (used by the force-change page to display requirements)
-      const isPasswordPolicyApi =
-        pathname.includes("/api/users/") &&
-        pathname.includes("/password-policy");
-      // Allow signout and all auth API routes
-      const isSignOutApi = pathname.includes("/api/auth/");
-
-      if (
-        !isForceChangePath &&
-        !isForceChangeApi &&
-        !isPasswordPolicyApi &&
-        !isSignOutApi
-      ) {
-        const pathSegments = pathname.split("/").filter(Boolean);
-        const locale = pathSegments[0] || defaultLocale;
-        const redirectUrl = request.nextUrl.clone();
-        redirectUrl.pathname = `/${locale}/auth/force-change-password`;
-        return NextResponse.redirect(redirectUrl);
-      }
-    }
+    const stepRedirect = signInStepRedirect(request, token, pathWithoutLocale);
+    if (stepRedirect) return stepRedirect;
   }
 
   // Check if this is an admin route
@@ -641,6 +732,7 @@ async function middlewareWithPreferences(request: NextRequest) {
  * finished policy goes on the response. API routes return JSON and get none.
  */
 export default async function proxy(request: NextRequest) {
+  if (isStaticFileRequest(request)) return NextResponse.next();
   const response = await proxyWithPolicy(request);
   pinReadsAfterServerAction(request, response);
   return response;
@@ -702,18 +794,10 @@ export const config = {
     "/",
     // Match all API routes (for external API access control)
     "/api/:path*",
-    // Match all internationalized pathnames (excluding static files and the
-    // SCIM 2.0 surface — `/scim/v2/*` is gated by its own bearer middleware
-    // at the route layer, not by the NextAuth session check this proxy
-    // enforces; otherwise the locale strip below treats "scim" as a locale
-    // and the request gets redirected to /signin).
-    "/((?!_next|.*\\..*|_vercel|favicon.ico|scim).*)",
-    // Server action calls on any page path, a dotted one included: the
-    // pattern above leaves dotted paths out as static files, and an action
-    // posted to one would otherwise skip the sign-in checks.
-    {
-      source: "/((?!_next|_vercel|favicon.ico|scim).*)",
-      has: [{ type: "header", key: "next-action" }],
-    },
+    // Every other path but Next's static folder and its image endpoint. The
+    // first segment of a page route is a parameter, so no prefix and no dot
+    // marks a path as a file, and a path left out here skips this proxy.
+    // proxy() passes reads of the app's static files through itself.
+    "/((?!_next/static/|_next/image$).*)",
   ],
 };

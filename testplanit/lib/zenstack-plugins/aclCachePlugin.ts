@@ -93,7 +93,7 @@ export const aclCachePlugin = definePlugin(schema, {
         loadBeforeMutationEntities,
       }) => {
         if (
-          (model === "Projects" || model === "Roles") &&
+          (model === "Projects" || model === "Roles" || model === "Groups") &&
           action === "update"
         ) {
           await loadBeforeMutationEntities();
@@ -111,7 +111,9 @@ export const aclCachePlugin = definePlugin(schema, {
           return;
         }
 
-        if (model !== "Projects" && model !== "Roles") return;
+        if (model !== "Projects" && model !== "Roles" && model !== "Groups") {
+          return;
+        }
         if (action !== "update") {
           // A new project can be open to everyone through its default; a
           // removed role or project takes its grants with it.

@@ -49,6 +49,8 @@ import {
 } from "../context-image-sources";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 async function handlePOST(request: NextRequest) {
   try {
@@ -123,8 +125,24 @@ async function handlePOST(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json(
-        { error: "Project not found or access denied" },
+        {
+          error: "Project not found or access denied",
+          code: "project_not_found",
+        },
         { status: 404 }
+      );
+    }
+    if (
+      !(await userCanAddEditArea(
+        session.user.id,
+        projectId,
+        ApplicationArea.TestCaseRepository
+      ))
+    ) {
+      // The wizard's text for this code covers a missing permission.
+      return NextResponse.json(
+        { error: "Forbidden", code: "project_not_found" },
+        { status: 403 }
       );
     }
 

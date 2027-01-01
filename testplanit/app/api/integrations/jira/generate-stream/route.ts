@@ -8,6 +8,7 @@ import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import {
   FORGE_CORS_HEADERS,
   forgeUserHasProjectAccess,
+  forgeUserMayGenerateCases,
   verifyForgeStreamToken,
 } from "@/lib/services/forge-jira-auth";
 import {
@@ -49,7 +50,10 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  * events so the panel doesn't need any JSON-extraction logic.
  */
 async function handlePOST(req: NextRequest) {
-  const payload = verifyForgeStreamToken(req.headers.get("X-Forge-Token"));
+  const payload = verifyForgeStreamToken(
+    req.headers.get("X-Forge-Token"),
+    "generate"
+  );
   if (!payload) {
     return NextResponse.json(
       { error: "Invalid or expired token" },
@@ -61,7 +65,16 @@ async function handlePOST(req: NextRequest) {
     where: { id: payload.userId, isActive: true, isDeleted: false },
     select: { id: true, name: true, email: true, access: true },
   });
-  if (!user || !(await forgeUserHasProjectAccess(user, payload.projectId))) {
+  if (
+    !user ||
+    !(await forgeUserHasProjectAccess(user, payload.projectId)) ||
+    !(await forgeUserMayGenerateCases(
+      user,
+      payload.projectId,
+      payload.integrationId,
+      { issueId: payload.issueId, issueKey: payload.issueKey }
+    ))
+  ) {
     return NextResponse.json(
       { error: "Access denied" },
       { status: 403, headers: FORGE_CORS_HEADERS }

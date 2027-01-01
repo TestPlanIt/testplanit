@@ -3,7 +3,11 @@ import { extractTextFromNode } from "~/utils/extractTextFromJson";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { ApplicationArea } from "~/zenstack/models";
 
-/** The reads the guard needs, on a client without plugins. */
+/**
+ * The reads the guard needs. The first runs the write's own `where`, so for a
+ * user's write they are made on the user's client, where they find only rows
+ * the user can read.
+ */
 export type RestrictedFieldReader = {
   caseFields: {
     findMany(args: {
@@ -307,7 +311,10 @@ export async function findRefusedRestrictedResultField(params: {
 export const restrictedResultFieldMessage = (displayName: string) =>
   `Result field '${displayName}' is restricted; you do not have permission to change it.`;
 
-/** The reads the session-result check needs, on a client without plugins. */
+/**
+ * The reads the session-result check needs. The first runs the write's own
+ * `where`, so for a user's write they are made on the user's client.
+ */
 export type SessionResultFieldReader = RestrictedResultFieldReader & {
   resultFieldValues: {
     findMany(args: {

@@ -33,7 +33,7 @@ vi.mock("~/lib/audit/auditedTransaction", () => ({
 }));
 vi.mock("~/lib/services/iterationFanOut", () => ({
   materializeIterations: mocks.materializeIterations,
-  WITHOUT_ITERATIONS: { iterations: { none: {} } },
+  WITHOUT_ITERATIONS: { iterations: { none: { isDeleted: false } } },
 }));
 vi.mock("~/lib/services/preflightCaseInputs", () => ({
   resolvePreflightCaseInputs: mocks.resolveInputs,
@@ -101,7 +101,7 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
       testRunId: 42,
       isDeleted: false,
       repositoryCase: { hasParameters: true, isDeleted: false },
-      iterations: { none: {} },
+      iterations: { none: { isDeleted: false } },
     });
   });
 
@@ -121,6 +121,28 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
       caseIds: [1],
       projectId: 7,
     });
+    expect(mocks.materializeIterations).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a completed run", { isCompleted: true }, "RUN_COMPLETED"],
+    [
+      "a run whose cases are locked",
+      { compositionLockedAt: new Date() },
+      "RUN_LOCKED",
+    ],
+  ])("generates nothing for %s", async (_name, state, code) => {
+    mocks.runFindFirst.mockResolvedValue({
+      id: 42,
+      projectId: 7,
+      configId: null,
+      ...state,
+    });
+
+    const res = await call();
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe(code);
     expect(mocks.materializeIterations).not.toHaveBeenCalled();
   });
 

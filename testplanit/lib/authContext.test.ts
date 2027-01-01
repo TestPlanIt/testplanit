@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * creator x 4 user-perm states x assignment x 4 group-grant states = 4096
  * combinations).
  *
- * The oracle is the raw @@allow read set. It deliberately does NOT apply the
- * model-level @@deny('all', auth().access == 'NONE'): that deny is retained on
- * each model and applied by the policy layer per model, so accessibleProjectIds
- * must equal the @@allow set alone. This is why NONE users are not special-cased
- * (ProjectIntegration, which lacks the NONE deny, relied on that).
+ * The oracle is the raw @@allow read set, with one addition: an account whose
+ * system access is NONE opens no project, whatever rows, groups or created
+ * projects it still has. The models carry their own
+ * @@deny('all', auth().access == 'NONE') as well; the list is empty so that
+ * code reading the list directly gets the same answer.
  */
 
 const mockProjectsFindMany = vi.fn();
@@ -78,10 +78,20 @@ interface ProjectCase {
 }
 
 /**
- * Reference oracle — the original per-row read predicate, transcribed branch for
- * branch. `accessible` == `@@allow` holds AND NOT `@@deny(NO_ACCESS userPerm)`.
+ * What a user can open: nothing for system access NONE, otherwise what their
+ * rows and the project default grant.
  */
 function oracleAccessible(user: UserForAuth, p: ProjectCase): boolean {
+  return user.access !== "NONE" && oracleGranted(user, p);
+}
+
+/**
+ * Reference oracle — the original per-row read predicate, transcribed branch for
+ * branch. `granted` == `@@allow` holds AND NOT `@@deny(NO_ACCESS userPerm)`.
+ * The directory lists a project's members by this, whatever their system
+ * access, so that an account set to NONE still shows where it has a row.
+ */
+function oracleGranted(user: UserForAuth, p: ProjectCase): boolean {
   const hasRole = user.roleId != null;
   const notNone = user.access !== "NONE";
 
@@ -609,7 +619,7 @@ describe("resolveCollaboratorScope — differential vs shared-project oracle", (
               const targetHas =
                 targetAccess === "ADMIN"
                   ? viewerHas
-                  : oracleAccessible(target, asCase(targetRel));
+                  : oracleGranted(target, asCase(targetRel));
               const expected = viewerHas && targetHas;
 
               if (visible !== expected) {
@@ -1522,7 +1532,17 @@ describe("resolveAccessibleProjectIds — Valkey cache", () => {
     await mod.resolveAccessibleProjectIds({ ...viewer, roleId: 9 });
     expect(mockProjectsFindMany).toHaveBeenCalledTimes(2);
 
-    await mod.resolveAccessibleProjectIds({ ...viewer, access: "NONE" });
+    await mod.resolveAccessibleProjectIds({
+      ...viewer,
+      access: "PROJECTADMIN",
+    });
+    expect(mockProjectsFindMany).toHaveBeenCalledTimes(3);
+
+    // An account set to NONE opens nothing at once: no cached list is served
+    // and nothing is read for it.
+    expect(
+      await mod.resolveAccessibleProjectIds({ ...viewer, access: "NONE" })
+    ).toEqual([]);
     expect(mockProjectsFindMany).toHaveBeenCalledTimes(3);
   });
 

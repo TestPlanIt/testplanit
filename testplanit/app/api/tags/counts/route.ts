@@ -1,6 +1,6 @@
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { resolveViewerProjectScope } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -20,60 +20,11 @@ async function handlePOST(request: Request) {
       return NextResponse.json({ counts: {} });
     }
 
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    // Build the where clause for project access
-    // This needs to account for all access paths: userPermissions, groupPermissions,
-    // assignedUsers, and project defaultAccessType (GLOBAL_ROLE)
-    const projectAccessWhere = isAdmin
-      ? {}
-      : {
-          project: {
-            OR: [
-              // Direct user permissions
-              {
-                userPermissions: {
-                  some: {
-                    userId: session.user.id,
-                    accessType: { not: ProjectAccessType.NO_ACCESS },
-                  },
-                },
-              },
-              // Group permissions
-              {
-                groupPermissions: {
-                  some: {
-                    group: {
-                      assignedUsers: {
-                        some: {
-                          userId: session.user.id,
-                        },
-                      },
-                    },
-                    accessType: { not: ProjectAccessType.NO_ACCESS },
-                  },
-                },
-              },
-              // Project default GLOBAL_ROLE (any authenticated user with a role)
-              {
-                defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-              },
-              // Direct assignment to project with PROJECTADMIN access
-              ...(isProjectAdmin
-                ? [
-                    {
-                      assignedUsers: {
-                        some: {
-                          userId: session.user.id,
-                        },
-                      },
-                    },
-                  ]
-                : []),
-            ],
-          },
-        };
+    // Links count only in projects the caller may open; a null scope opens
+    // every project.
+    const scope = await resolveViewerProjectScope(session.user.id);
+    const projectAccessWhere =
+      scope === null ? {} : { projectId: { in: scope } };
 
     // Fetch all requested tags with their linked entities in ONE tag-driven
     // query. Driving from the tag side (a small set of ids) makes the m2m

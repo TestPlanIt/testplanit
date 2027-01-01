@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Link, useRouter } from "~/lib/navigation";
 import { stripBasePath } from "~/lib/basePath";
+import { callbackPathInBrowser } from "~/lib/redirectPath";
 import { clientCookie } from "~/lib/auth/cookieScope";
 
 /**
@@ -34,11 +35,7 @@ export default function PasswordlessCompletePage() {
 
     const pendingId = searchParams.get("pid") ?? "";
     const linkToken = searchParams.get("token") ?? "";
-    const rawCallbackUrl = searchParams.get("callbackUrl") ?? "/";
-    const callbackUrl =
-      rawCallbackUrl.startsWith("/") && !rawCallbackUrl.startsWith("//")
-        ? rawCallbackUrl
-        : "/";
+    const callbackUrl = callbackPathInBrowser(searchParams.get("callbackUrl"));
 
     const finish = async () => {
       const session = await getSession();

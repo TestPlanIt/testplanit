@@ -1,6 +1,10 @@
 import { getEnhancedDb } from "@/lib/auth/utils";
-import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
 import {
+  ISSUE_OF_ANOTHER_PROJECT_MESSAGE,
+  ISSUES_NOT_PERMITTED_MESSAGE,
+} from "~/lib/issues/issuePermission";
+import {
+  issuesOfOtherProjects,
   projectOfIssueLinkEntity,
   userMayEditIssues,
 } from "~/lib/services/issueAccess";
@@ -49,20 +53,29 @@ async function handlePOST(
     // Attaching or detaching an issue takes Add/Edit on Issues where the
     // record lives; a requirement's links follow the record's own permission,
     // which the writes below ask for.
-    if (!issue.isRequirement) {
-      const projectId = await projectOfIssueLinkEntity(
-        entityType,
-        parseInt(entityId)
+    const projectId = await projectOfIssueLinkEntity(
+      entityType,
+      parseInt(entityId)
+    );
+    if (
+      !issue.isRequirement &&
+      projectId !== null &&
+      !(await userMayEditIssues(session.user.id, projectId))
+    ) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE },
+        { status: 403 }
       );
-      if (
-        projectId !== null &&
-        !(await userMayEditIssues(session.user.id, projectId))
-      ) {
-        return NextResponse.json(
-          { error: ISSUES_NOT_PERMITTED_MESSAGE },
-          { status: 403 }
-        );
-      }
+    }
+    if (
+      projectId !== null &&
+      session.user.access !== "ADMIN" &&
+      (await issuesOfOtherProjects(projectId, [issueId])).length > 0
+    ) {
+      return NextResponse.json(
+        { error: ISSUE_OF_ANOTHER_PROJECT_MESSAGE },
+        { status: 403 }
+      );
     }
 
     // Update the issue with the entity link

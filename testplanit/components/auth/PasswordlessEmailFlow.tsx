@@ -37,7 +37,7 @@ export interface PasswordlessEmailFlowProps {
   layout: "dialog" | "inline";
   /** An address with no account may register through this flow. */
   selfRegistration: boolean;
-  /** Where to go after signing in (unprefixed, as the page received it). */
+  /** The app path to go to after signing in: no install prefix, no locale. */
   callbackUrl: string;
   /** Sets the locale cookie and redirects once signed in. */
   onSignedIn: () => Promise<void>;

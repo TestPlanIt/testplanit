@@ -35,6 +35,10 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(async () => true),
+}));
+
 // captureAuditEvent is the call site under test. Mock and spy.
 const captureAuditEventMock = vi.fn();
 vi.mock("~/lib/services/auditLog", () => ({

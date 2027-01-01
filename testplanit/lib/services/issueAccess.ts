@@ -1,5 +1,6 @@
 import { resolveAreaAddEditProjectIds } from "~/lib/authContext";
 import { baseDb } from "~/lib/db";
+import { issueOfAnotherProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { ApplicationArea } from "~/zenstack/models";
 
@@ -40,9 +41,28 @@ export async function userMayLinkIssues(
   return requirements === ids.length;
 }
 
+/** The ids among `issueIds` that cannot be attached to a record of the project. */
+export async function issuesOfOtherProjects(
+  projectId: number,
+  issueIds: readonly number[]
+): Promise<number[]> {
+  const ids = [...new Set(issueIds)].filter((id) => Number.isInteger(id));
+  if (ids.length === 0) return [];
+  const rows = await baseDb.issue.findMany({
+    where: { id: { in: ids }, ...issueOfAnotherProjectWhere(projectId) },
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
+}
+
 /** What the issue link routes can attach an issue to, as they name it. */
 export type IssueLinkEntityType =
-  "testCase" | "session" | "testRun" | "testRunResult" | "testRunStepResult";
+  | "testCase"
+  | "session"
+  | "sessionResult"
+  | "testRun"
+  | "testRunResult"
+  | "testRunStepResult";
 
 /**
  * The project of what an issue link route is asked to attach an issue to, or
@@ -71,6 +91,15 @@ export async function projectOfIssueLinkEntity(
             select: { projectId: true },
           })
         )?.projectId ?? null
+      );
+    case "sessionResult":
+      return (
+        (
+          await baseDb.sessionResults.findUnique({
+            where: { id: entityId },
+            select: { session: { select: { projectId: true } } },
+          })
+        )?.session.projectId ?? null
       );
     case "testRun":
       return (

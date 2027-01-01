@@ -88,6 +88,28 @@ describe("editorMediaAttachments", () => {
       ).toBe("screenshot.png");
     });
 
+    it("strips the random part newer keys carry after the timestamp", () => {
+      const random = "d6e00cf82a014b3fbdf9b02ef21aa45a";
+      expect(
+        filenameForEditorMediaSrc(
+          `https://minio.example.com/test-bucket/uploads/document-images/5/screenshot.png_1753651200000_${random}`,
+          0
+        )
+      ).toBe("screenshot.png");
+      expect(
+        filenameForEditorMediaSrc(
+          `/api/storage/uploads/document-images/5/screenshot.png_1753651200000_${random}_screenshot.png`,
+          0
+        )
+      ).toBe("screenshot.png");
+      expect(
+        filenameForEditorMediaSrc(
+          `/api/storage/uploads/document-images/7_1753651200000_${random}_shot_1.png`,
+          0
+        )
+      ).toBe("shot_1.png");
+    });
+
     it("decodes URL-encoded names and passes plain names through", () => {
       expect(
         filenameForEditorMediaSrc(
@@ -299,6 +321,54 @@ describe("editorMediaAttachments", () => {
       });
     });
 
+    it("reads uploads addressed on the storage endpoint or the bucket's AWS host", async () => {
+      vi.stubEnv("AWS_PUBLIC_ENDPOINT_URL", "https://files.example.com");
+      mockS3Send
+        .mockResolvedValueOnce(s3Response("one"))
+        .mockResolvedValueOnce(s3Response("two"));
+
+      const result = await resolveFormAttachments(
+        [
+          {
+            url: "https://files.example.com/test-bucket/uploads/attachments/issue-form7user-1_1753651200000_0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+            name: "one.png",
+          },
+          {
+            url: "https://test-bucket.s3.us-east-1.amazonaws.com/uploads/attachments/issue-form7user-1_1753651200001_1f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+            name: "two.png",
+          },
+        ],
+        ownPrefix
+      );
+
+      expect(result.unreadable).toEqual([]);
+      expect(GetObjectCommand).toHaveBeenNthCalledWith(1, {
+        Bucket: "test-bucket",
+        Key: "uploads/attachments/issue-form7user-1_1753651200000_0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+      });
+      expect(GetObjectCommand).toHaveBeenNthCalledWith(2, {
+        Bucket: "test-bucket",
+        Key: "uploads/attachments/issue-form7user-1_1753651200001_1f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+      });
+    });
+
+    it("refuses an encoded climb out of the folder on an absolute address", async () => {
+      vi.stubEnv("AWS_PUBLIC_ENDPOINT_URL", "https://files.example.com");
+
+      const result = await resolveFormAttachments(
+        [
+          {
+            url: "https://files.example.com/test-bucket/uploads/attachments/issue-form7user-1_x%2F..%2F..%2Favatars%2Fsomeone.png",
+            name: "climbs.png",
+          },
+        ],
+        ownPrefix
+      );
+
+      expect(mockS3Send).not.toHaveBeenCalled();
+      expect(result.unreadable).toEqual(["climbs.png"]);
+    });
+
     it("refuses files outside the caller's own uploads without reading them", async () => {
       const result = await resolveFormAttachments(
         [
@@ -311,6 +381,14 @@ describe("editorMediaAttachments", () => {
             name: "other-folder.png",
           },
           { url: "https://evil.example.com/file.txt", name: "remote.txt" },
+          {
+            url: "/api/storage/uploads/attachments/issue-form7user-1_x/../../avatars/someone.png",
+            name: "climbs.png",
+          },
+          {
+            url: "/api/storage/uploads/attachments/issue-form7user-1_x/%2e%2e/%2e%2e/avatars/someone.png",
+            name: "climbs-encoded.png",
+          },
         ],
         ownPrefix
       );
@@ -318,7 +396,13 @@ describe("editorMediaAttachments", () => {
       expect(mockS3Send).not.toHaveBeenCalled();
       expect(result).toEqual({
         attachments: [],
-        unreadable: ["secret.pdf", "other-folder.png", "remote.txt"],
+        unreadable: [
+          "secret.pdf",
+          "other-folder.png",
+          "remote.txt",
+          "climbs.png",
+          "climbs-encoded.png",
+        ],
       });
     });
 
@@ -401,6 +485,31 @@ describe("editorMediaAttachments", () => {
       consoleError.mockRestore();
     });
 
+    it("removes uploads addressed on the storage endpoint, and no encoded climb", async () => {
+      vi.stubEnv("AWS_PUBLIC_ENDPOINT_URL", "https://files.example.com");
+      mockS3Send.mockResolvedValue({});
+
+      await discardFormUploads(
+        [
+          {
+            url: "https://files.example.com/test-bucket/uploads/attachments/issue-form7user-1_1753651200000_0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+            name: "one.png",
+          },
+          {
+            url: "https://files.example.com/test-bucket/uploads/attachments/issue-form7user-1_x%2F..%2F..%2Favatars%2Fsomeone.png",
+            name: "climbs.png",
+          },
+        ],
+        ownPrefix
+      );
+
+      expect(DeleteObjectCommand).toHaveBeenCalledTimes(1);
+      expect(DeleteObjectCommand).toHaveBeenCalledWith({
+        Bucket: "test-bucket",
+        Key: "uploads/attachments/issue-form7user-1_1753651200000_0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c",
+      });
+    });
+
     it("never removes a file outside the caller's own uploads", async () => {
       await discardFormUploads(
         [
@@ -413,6 +522,14 @@ describe("editorMediaAttachments", () => {
             name: "result.png",
           },
           { url: "https://evil.example.com/file.txt", name: "remote.txt" },
+          {
+            url: "/api/storage/uploads/attachments/issue-form7user-1_x/../../avatars/someone.png",
+            name: "climbs.png",
+          },
+          {
+            url: "/api/storage/uploads/attachments/issue-form7user-1_x/%2e%2e/%2e%2e/avatars/someone.png",
+            name: "climbs-encoded.png",
+          },
         ],
         ownPrefix
       );

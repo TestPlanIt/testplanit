@@ -194,6 +194,20 @@ test.describe("Public Share Flow", () => {
         timeout: 5000,
       });
 
+      // Verify each test case is counted once
+      for (const name of [
+        `Test Case 1 ${timestamp}`,
+        `Test Case 2 ${timestamp}`,
+      ]) {
+        await expect(
+          reportTable
+            .getByRole("row")
+            .filter({ hasText: name })
+            .getByRole("cell")
+            .last()
+        ).toHaveText("1");
+      }
+
       // Verify no authentication UI elements are present
       // (No nav bar, no project menu, etc.)
       const navBar = incognitoPage.locator('nav[role="navigation"]');

@@ -42,7 +42,10 @@ describe("POST /api/export/ai-stream", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
-    (baseDb.projects.findFirst as any).mockResolvedValue({ id: 10 });
+    (baseDb.projects.findFirst as any).mockResolvedValue({
+      id: 10,
+      quickScriptEnabled: true,
+    });
     (userHasAreaPermission as any).mockResolvedValue(true);
     (streamQuickScript as any).mockImplementation(async function* () {
       yield { type: "done" };
@@ -88,8 +91,21 @@ describe("POST /api/export/ai-stream", () => {
     expect(response.status).toBe(403);
     expect(baseDb.projects.findFirst).toHaveBeenCalledWith({
       where: { id: 99, isDeleted: false },
-      select: { id: true },
+      select: { id: true, quickScriptEnabled: true },
     });
+    expect(streamQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project with QuickScript switched off, before asking about the permission", async () => {
+    (baseDb.projects.findFirst as any).mockResolvedValue({
+      id: 10,
+      quickScriptEnabled: false,
+    });
+
+    const response = await POST(post(singleBody));
+
+    expect(response.status).toBe(403);
+    expect(userHasAreaPermission).not.toHaveBeenCalled();
     expect(streamQuickScript).not.toHaveBeenCalled();
   });
 

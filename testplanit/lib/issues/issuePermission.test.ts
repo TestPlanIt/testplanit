@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { changedIssueIds, writeMayReachIssues } from "./issuePermission";
+import {
+  addedIssueIds,
+  changedIssueIds,
+  writeMayReachIssues,
+} from "./issuePermission";
 
 describe("changedIssueIds", () => {
   it("is empty when the write does not touch the links", () => {
@@ -72,5 +76,17 @@ describe("writeMayReachIssues", () => {
         data: { name: "Regression" },
       })
     ).toBe(false);
+  });
+});
+
+describe("addedIssueIds", () => {
+  it("is nothing when the write leaves the links alone", () => {
+    expect(addedIssueIds([1, 2], undefined)).toEqual([]);
+  });
+
+  it("names the issues the write attaches, once each, and none it removes or keeps", () => {
+    expect(addedIssueIds([1, 2], [2, 3, 3, 4])).toEqual([3, 4]);
+    expect(addedIssueIds([1, 2], [])).toEqual([]);
+    expect(addedIssueIds([], [5])).toEqual([5]);
   });
 });

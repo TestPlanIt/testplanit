@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addressMayNameKey,
   isOnAnotherHost,
   isStorageKeyInFolder,
   storageKeyForSrc,
@@ -141,5 +142,74 @@ describe("isStorageKeyInFolder", () => {
     ]) {
       expect(isStorageKeyInFolder(key, "uploads/attachments")).toBe(false);
     }
+  });
+});
+
+describe("addressMayNameKey", () => {
+  const key = "uploads/attachments/7/abc_1700000000000_Report (1).pdf";
+
+  beforeEach(() => {
+    vi.stubEnv("AWS_BUCKET_NAME", "bucket");
+    vi.stubEnv("AWS_ENDPOINT_URL", "");
+    vi.stubEnv("AWS_PUBLIC_ENDPOINT_URL", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    `/api/storage/${key}`,
+    `/base/api/storage/${key}?download=1`,
+    "/api/storage/uploads/attachments/7/abc_1700000000000_Report%20(1).pdf#page=2",
+    "https://bucket.s3.eu-west-1.amazonaws.com/uploads/attachments/7/abc_1700000000000_Report%20%281%29.pdf",
+    "https://s3.us-east-1.amazonaws.com/bucket/uploads/attachments/7/abc_1700000000000_Report%20%281%29.pdf",
+    "https://bucket.s3.cn-north-1.amazonaws.com.cn/uploads/attachments/7/abc_1700000000000_Report%20%281%29.pdf",
+    "http://192.168.1.10:9000/testplanit/uploads/attachments/7/abc_1700000000000_Report%20(1).pdf?X-Amz-Signature=abc",
+    "/api/storage/UPLOADS/attachments/7/ABC_1700000000000_report (1).PDF",
+    "/api/storage/uploads/attachments/7/%61bc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments\\7\\abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments/./7/abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/x/../attachments/7/abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments/7/%2E/abc_1700000000000_Report (1).pdf",
+    "http://oldminio:9000/testplanit/uploads/attachments/./7/abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments/7/abc_1700000000000_Report (1).pdf ",
+    "/api/storage/uploads/attachments/7/abc_17000\t00000000_Report (1).pdf\n",
+    key,
+  ])("is true for %s", (address) => {
+    expect(addressMayNameKey(address, key)).toBe(true);
+  });
+
+  it("reads an address stored unencoded, where '#', '?' and '%' belong to the name", () => {
+    expect(
+      addressMayNameKey(
+        "/api/storage/uploads/attachments/junit_5_1_shot #2.png",
+        "uploads/attachments/junit_5_1_shot #2.png"
+      )
+    ).toBe(true);
+    expect(
+      addressMayNameKey(
+        "/api/storage/uploads/attachments/1_2_why?.png",
+        "uploads/attachments/1_2_why?.png"
+      )
+    ).toBe(true);
+    expect(
+      addressMayNameKey(
+        "/api/storage/uploads/attachments/1_2_My%20Report.pdf",
+        "uploads/attachments/1_2_My%20Report.pdf"
+      )
+    ).toBe(true);
+  });
+
+  it.each([
+    "/api/storage/uploads/attachments/8/abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments/7/abc_1700000000000_Report(1).pdf",
+    "/api/storage/uploads/attachments/7/xabc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/avatars/7/abc_1700000000000_Report (1).pdf",
+    "https://example.com/attachments/7/abc_1700000000000_Report (1).pdf",
+    "/api/storage/uploads/attachments/7/abc_1700000000000_Report (1).pdf.bak",
+    "",
+  ])("is false for %s", (address) => {
+    expect(addressMayNameKey(address, key)).toBe(false);
   });
 });

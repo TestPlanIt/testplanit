@@ -4,12 +4,15 @@ import {
   storageObjectQuerySchema,
 } from "~/lib/services/storageObjects";
 import { checkAdminAuth } from "../../../trash/shared";
+import { storageScanRefusal } from "../shared";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /** The objects the last storage scan found, paged, for Admin > Attachments. */
 async function handleGET(request: NextRequest) {
   const auth = await checkAdminAuth(request);
   if (auth.error) return auth.error;
+  const refusal = storageScanRefusal();
+  if (refusal) return refusal;
 
   const parsed = storageObjectQuerySchema.safeParse(
     Object.fromEntries(request.nextUrl.searchParams)

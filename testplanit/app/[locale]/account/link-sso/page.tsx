@@ -7,7 +7,7 @@ import { signIn, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { siApple, siGoogle } from "simple-icons";
+import { siGoogle } from "simple-icons";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -23,12 +23,6 @@ import { withBasePath } from "~/lib/basePath";
 const GoogleIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
     <path d={siGoogle.path} />
-  </svg>
-);
-
-const AppleIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-    <path d={siApple.path} />
   </svg>
 );
 
@@ -52,8 +46,10 @@ export default function LinkSSOPage() {
     where: { enabled: true },
     include: { samlConfig: true },
   });
-  // MAGIC_LINK is a login method, not a linkable identity provider
-  const ssoProviders = allProviders?.filter((p) => p.type !== "MAGIC_LINK");
+  // Magic Link only signs in, and an Apple return never links to a session.
+  const ssoProviders = allProviders?.filter(
+    (p) => p.type !== "MAGIC_LINK" && p.type !== "APPLE"
+  );
 
   const handleLinkProvider = async (provider: any) => {
     setLinking(provider.id);
@@ -63,10 +59,6 @@ export default function LinkSSOPage() {
       if (provider.type === "GOOGLE") {
         await signIn("google", {
           callbackUrl: withBasePath("/account/link-sso?linked=google"),
-        });
-      } else if (provider.type === "APPLE") {
-        await signIn("apple", {
-          callbackUrl: withBasePath("/account/link-sso?linked=apple"),
         });
       } else if (provider.type === "MICROSOFT") {
         await signIn("azure-ad", {
@@ -138,8 +130,6 @@ export default function LinkSSOPage() {
                   <div className="flex items-center gap-3">
                     {provider.type === "GOOGLE" ? (
                       <GoogleIcon className="h-6 w-6" />
-                    ) : provider.type === "APPLE" ? (
-                      <AppleIcon className="h-6 w-6" />
                     ) : provider.type === "MICROSOFT" ? (
                       <MicrosoftIcon className="h-6 w-6" />
                     ) : (

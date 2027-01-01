@@ -224,6 +224,37 @@ describeIntegration("ShareLink access policy", () => {
     ).toBe(true);
   });
 
+  it("keeps a link's password hash out of the change log that audit entries are built from", async () => {
+    const f = fixture!;
+    const passwordHash = `${TAG}-password-hash`;
+
+    const created = await db.shareLink.create({
+      data: {
+        ...shareData(f.projectId, f.member.id),
+        mode: "PASSWORD_PROTECTED",
+        passwordHash,
+      },
+      select: { id: true },
+    });
+    await db.shareLink.update({
+      where: { id: created.id },
+      data: { passwordHash: `${passwordHash}-changed`, description: TAG },
+    });
+
+    const rows = await db.$queryRaw<
+      Array<{ op: string; changed_cols: Record<string, unknown> | null }>
+    >`
+      SELECT op, changed_cols FROM "DataChangeLog"
+       WHERE "table" = 'ShareLink' AND pk = ${created.id}
+    `;
+
+    expect(rows.map((row) => row.op).sort()).toEqual(["I", "U"]);
+    expect(
+      rows.every((row) => !("passwordHash" in (row.changed_cols ?? {})))
+    ).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(passwordHash);
+  });
+
   it("keeps a link's owner fixed", async () => {
     const f = fixture!;
     const memberDb = (await getAuthDb(f.member)) as any;

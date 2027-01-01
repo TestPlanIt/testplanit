@@ -26,14 +26,24 @@ import {
   stripNestedClauses,
 } from "./searchQueryBuilder";
 
-// Mock the server/db module for buildElasticsearchQuery tests
-vi.mock("~/server/db", () => ({
-  db: {
-    projects: {
-      findMany: vi.fn().mockResolvedValue([{ id: 1 }, { id: 2 }]),
-    },
-  },
+const mocks = vi.hoisted(() => ({
+  scope: vi.fn(),
+  findProjects: vi.fn(),
 }));
+
+// The projects the user can open: null for a system admin, else their ids.
+vi.mock("~/lib/authContext", () => ({
+  resolveViewerProjectScope: mocks.scope,
+}));
+vi.mock("~/server/db", () => ({
+  db: { projects: { findMany: mocks.findProjects } },
+}));
+
+// Every query is built for an unrestricted user unless a test says otherwise.
+beforeEach(() => {
+  mocks.scope.mockReset().mockResolvedValue(null);
+  mocks.findProjects.mockReset().mockResolvedValue([]);
+});
 
 // ============================================================
 // getEntityTypeFromIndex
@@ -554,6 +564,23 @@ describe("buildSearchQueryParts", () => {
       })
     ).toBe("tags");
     expect(classify({ nested: { path: "steps" } })).toBeNull();
+  });
+
+  it("keeps the scope's project clause in the query, apart from the projects the user picks", async () => {
+    mocks.scope.mockResolvedValue([10, 20]);
+    mocks.findProjects.mockResolvedValue([{ id: 10 }, { id: 20 }]);
+
+    const { query, facetFilters } = await buildSearchQueryParts(
+      { query: "login", repositoryCase: { projectIds: [10, 99] } },
+      { access: "USER", id: "user-123" }
+    );
+
+    expect(query.bool.filter).toContainEqual({
+      terms: { projectId: [10, 20] },
+    });
+    expect(facetFilters).toEqual([
+      { facet: "projects", clause: { terms: { projectId: [10, 99] } } },
+    ]);
   });
 });
 
@@ -1435,122 +1462,97 @@ describe("buildElasticsearchQuery", () => {
     ).toBeDefined();
   });
 
-  it("admin user does not get project access restriction", async () => {
+  const projectClause = (query: any) =>
+    query.bool.filter.find((f: any) => f.terms?.projectId);
+
+  it("adds no project clause for an unrestricted scope", async () => {
+    mocks.scope.mockResolvedValue(null);
+
     const result = await buildElasticsearchQuery(
       { query: "test" },
-      { access: "ADMIN" }
+      { access: "ADMIN", id: "admin-1" }
     );
 
-    const projectFilter = result.bool.filter.find(
-      (f: any) => f.terms?.projectId
-    );
-    expect(projectFilter).toBeUndefined();
+    expect(projectClause(result)).toBeUndefined();
+    expect(mocks.findProjects).not.toHaveBeenCalled();
   });
 
-  it("non-admin user gets project ID filter from accessible projects", async () => {
-    const { db } = await import("~/server/db");
-    (db.projects.findMany as any).mockResolvedValue([{ id: 10 }, { id: 20 }]);
+  it("limits the search to the projects of the user's scope", async () => {
+    mocks.scope.mockResolvedValue([10, 20]);
+    mocks.findProjects.mockResolvedValue([{ id: 10 }, { id: 20 }]);
 
     const result = await buildElasticsearchQuery(
       { query: "test" },
       { access: "USER", id: "user-123" }
     );
 
-    const projectFilter = result.bool.filter.find(
-      (f: any) => f.terms?.projectId
-    );
-    expect(projectFilter).toEqual({ terms: { projectId: [10, 20] } });
+    expect(projectClause(result)).toEqual({ terms: { projectId: [10, 20] } });
   });
 
-  it("non-admin user with no accessible projects gets impossible filter", async () => {
-    const { db } = await import("~/server/db");
-    (db.projects.findMany as any).mockResolvedValue([]);
+  it("matches no project for an empty scope", async () => {
+    mocks.scope.mockResolvedValue([]);
 
     const result = await buildElasticsearchQuery(
       { query: "test" },
-      { access: "USER", id: "user-456" }
+      { access: "NONE", id: "user-none" }
     );
 
-    const projectFilter = result.bool.filter.find(
-      (f: any) => f.terms?.projectId
-    );
-    expect(projectFilter).toEqual({ terms: { projectId: [-1] } });
+    expect(projectClause(result)).toEqual({ terms: { projectId: [-1] } });
+    expect(mocks.findProjects).not.toHaveBeenCalled();
   });
 
-  it("queries projects using all four access paths for non-admin user", async () => {
-    const { db } = await import("~/server/db");
-    (db.projects.findMany as any).mockResolvedValue([{ id: 5 }]);
-
+  it("asks for the scope of the user the query is built for", async () => {
     await buildElasticsearchQuery(
       { query: "test" },
       { access: "USER", id: "user-789" }
     );
 
-    const callArgs = (db.projects.findMany as any).mock.calls[0][0];
-
-    // Must exclude projects where user has explicit NO_ACCESS
-    expect(callArgs.where.userPermissions).toMatchObject({
-      none: { userId: "user-789" },
-    });
-
-    // OR conditions must include all four paths
-    const orClauses = callArgs.where.OR;
-    expect(orClauses).toBeDefined();
-
-    // Path 1: direct assignment
-    expect(orClauses).toContainEqual(
-      expect.objectContaining({
-        assignedUsers: { some: { userId: "user-789" } },
-      })
-    );
-
-    // Path 2: explicit user permission (not NO_ACCESS)
-    expect(orClauses).toContainEqual(
-      expect.objectContaining({
-        userPermissions: {
-          some: expect.objectContaining({ userId: "user-789" }),
-        },
-      })
-    );
-
-    // Path 3: group-based permission
-    expect(orClauses).toContainEqual(
-      expect.objectContaining({
-        groupPermissions: {
-          some: expect.objectContaining({
-            group: { assignedUsers: { some: { userId: "user-789" } } },
-          }),
-        },
-      })
-    );
-
-    // Path 4: open default access type (GLOBAL_ROLE / SPECIFIC_ROLE / DEFAULT)
-    const defaultAccessClause = orClauses.find(
-      (c: any) => c.defaultAccessType?.in
-    );
-    expect(defaultAccessClause).toBeDefined();
-    expect(defaultAccessClause.defaultAccessType.in).toEqual(
-      expect.arrayContaining(["GLOBAL_ROLE", "SPECIFIC_ROLE", "DEFAULT"])
-    );
+    expect(mocks.scope).toHaveBeenCalledTimes(1);
+    expect(mocks.scope).toHaveBeenCalledWith("user-789");
   });
 
-  it("skips defaultAccessType OR clause for NONE-access users", async () => {
-    const { db } = await import("~/server/db");
-    (db.projects.findMany as any).mockResolvedValue([]);
-
-    await buildElasticsearchQuery(
+  it("follows the scope when the session's access level disagrees with it", async () => {
+    mocks.scope.mockResolvedValue([]);
+    const demoted = await buildElasticsearchQuery(
       { query: "test" },
-      { access: "NONE", id: "user-none" }
+      { access: "ADMIN", id: "user-1" }
+    );
+    expect(projectClause(demoted)).toEqual({ terms: { projectId: [-1] } });
+
+    mocks.scope.mockResolvedValue(null);
+    const promoted = await buildElasticsearchQuery(
+      { query: "test" },
+      { access: "USER", id: "user-2" }
+    );
+    expect(projectClause(promoted)).toBeUndefined();
+  });
+
+  it("leaves out the projects of the scope that are in the trash", async () => {
+    mocks.scope.mockResolvedValue([10, 20, 30]);
+    mocks.findProjects.mockResolvedValue([{ id: 10 }, { id: 30 }]);
+
+    const result = await buildElasticsearchQuery(
+      { query: "test" },
+      { access: "USER", id: "user-123" }
     );
 
-    const callArgs = (db.projects.findMany as any).mock.calls[0][0];
-    const orClauses = callArgs.where.OR;
+    expect(mocks.findProjects).toHaveBeenCalledWith({
+      where: { id: { in: [10, 20, 30] }, isDeleted: false },
+      select: { id: true },
+    });
+    expect(projectClause(result)).toEqual({ terms: { projectId: [10, 30] } });
+  });
 
-    // defaultAccessType check must NOT be present for NONE users
-    const defaultAccessClause = orClauses.find(
-      (c: any) => c.defaultAccessType?.in
+  it("matches no project when the whole scope is in the trash", async () => {
+    mocks.scope.mockResolvedValue([10, 20]);
+    mocks.findProjects.mockResolvedValue([]);
+
+    const result = await buildElasticsearchQuery(
+      { query: "test" },
+      { access: "USER", id: "user-123" }
     );
-    expect(defaultAccessClause).toBeUndefined();
+
+    expect(projectClause(result)).toEqual({ terms: { projectId: [-1] } });
   });
 
   it("always adds isDeleted filter for non-admin", async () => {
@@ -1749,5 +1751,88 @@ describe("isQueryStringParseError", () => {
     ).toBe(false);
     expect(isQueryStringParseError(new Error("ECONNREFUSED"))).toBe(false);
     expect(isQueryStringParseError(undefined)).toBe(false);
+  });
+});
+
+describe("list filters from the request", () => {
+  const BUILDERS: Array<
+    [string, (filter: any[], filters: any) => void, string[]]
+  > = [
+    [
+      "repository case",
+      addRepositoryCaseFilters,
+      [
+        "projectIds",
+        "repositoryIds",
+        "folderIds",
+        "templateIds",
+        "stateIds",
+        "creatorIds",
+        "source",
+        "tagIds",
+      ],
+    ],
+    [
+      "test run",
+      addTestRunFilters,
+      [
+        "projectIds",
+        "stateIds",
+        "configurationIds",
+        "milestoneIds",
+        "creatorIds",
+        "tagIds",
+      ],
+    ],
+    [
+      "session",
+      addSessionFilters,
+      [
+        "projectIds",
+        "templateIds",
+        "stateIds",
+        "assignedToIds",
+        "configurationIds",
+        "milestoneIds",
+        "creatorIds",
+        "tagIds",
+      ],
+    ],
+    ["shared step", addSharedStepFilters, ["projectIds", "creatorIds"]],
+    ["project", addProjectFilters, ["creatorIds"]],
+    [
+      "issue",
+      addIssueFilters,
+      ["projectIds", "issueIds", "externalIds", "creatorIds"],
+    ],
+    [
+      "milestone",
+      addMilestoneFilters,
+      ["projectIds", "milestoneTypeIds", "parentIds", "creatorIds"],
+    ],
+  ];
+  const lookup = { index: "another-index", id: "123", path: "createdById" };
+  const NOT_A_LIST: Array<[string, unknown]> = [
+    ["a lookup object", lookup],
+    ["a lookup object with a length", { ...lookup, length: 1 }],
+    ["a list holding an object", [1, lookup]],
+    ["text", "1,2"],
+    ["an empty list", []],
+  ];
+
+  describe.each(BUILDERS)("%s filters", (_name, add, keys) => {
+    it.each(keys)("take a list of plain values for %s", (key) => {
+      const filter: any[] = [];
+      add(filter, { [key]: [1, "two"] });
+      expect(JSON.stringify(filter)).toContain('[1,"two"]');
+    });
+
+    it.each(keys)("add nothing for %s that is not such a list", (key) => {
+      for (const [label, value] of NOT_A_LIST) {
+        const filter: any[] = [];
+        add(filter, { [key]: value });
+        expect(filter, label).toEqual([]);
+      }
+    });
   });
 });

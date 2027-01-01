@@ -141,6 +141,58 @@ describe("ParameterRenameDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it.each([
+    [
+      "the server's reason for a refused rename",
+      {
+        ok: false,
+        status: 403,
+        json: async () => ({ error: "It needs Read Sensitive.", code: "X" }),
+      },
+      ["editError", { description: "It needs Read Sensitive." }],
+    ],
+    [
+      "that the name is taken",
+      { ok: false, status: 409, json: async () => ({ error: "taken" }) },
+      ["nameInUse"],
+    ],
+  ])("shows %s", async (_what, refusal, shown) => {
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes("scan-references")
+          ? {
+              ok: true,
+              json: async () => ({
+                stepCount: 0,
+                expectedCount: 0,
+                rowCount: 0,
+              }),
+            }
+          : refusal
+      )
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const onOpenChange = vi.fn();
+
+    render(
+      wrap(
+        <ParameterRenameDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          caseId={10}
+          paramId={1}
+          oldName="password"
+          newName="pw"
+          currentCaseVersion={2}
+          onComplete={() => {}}
+        />
+      )
+    );
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(...shown));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
   it("clicking confirm fires PATCH with the new name", async () => {
     const calls: Array<{ url: string; method: string; body?: string }> = [];
     const fetchMock = vi.fn().mockImplementation((url: string, init: any) => {

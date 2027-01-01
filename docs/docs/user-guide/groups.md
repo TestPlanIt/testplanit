@@ -72,7 +72,7 @@ Because access follows group membership, a user added to the group picks up its 
 
 ## Deleting a Group
 
-Deleting a group marks it as inactive and removes all user assignments to this group. This is a soft delete; the group record is not permanently removed from the database but will be hidden from standard views.
+Deleting a group marks it as inactive: its members no longer get any project access through it. This is a soft delete; the group record is not permanently removed from the database but will be hidden from standard views.
 
 1. Locate the Group you wish to remove in the table.
 2. Click the **Delete** icon in the **Actions** column.

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteTestRunResult,
+  isIssueLinkRefusedSubmitResultError,
   isPermissionDeniedSubmitResultError,
   submitTestRunResult,
   TEST_RUN_ALL_CASES_COMPLETED_EVENT,
@@ -114,6 +115,32 @@ describe("deleteTestRunResult", () => {
     const error = await deleteTestRunResult(18).catch((e: unknown) => e);
 
     expect(isPermissionDeniedSubmitResultError(error)).toBe(true);
+  });
+
+  it("tells a refused issue link from a refused result", async () => {
+    for (const code of ["ISSUES_NOT_PERMITTED", "ISSUE_OF_ANOTHER_PROJECT"]) {
+      mockFetchResponse(
+        { error: "An issue of another project cannot be linked here.", code },
+        false,
+        403
+      );
+
+      const error = await submitTestRunResult(input).catch((e: unknown) => e);
+
+      expect(isIssueLinkRefusedSubmitResultError(error), code).toBe(true);
+      expect((error as Error).message).toBe(
+        "An issue of another project cannot be linked here."
+      );
+    }
+
+    mockFetchResponse(
+      { error: "Permission denied", code: "PERMISSION_DENIED" },
+      false,
+      403
+    );
+    const denied = await submitTestRunResult(input).catch((e: unknown) => e);
+    expect(isIssueLinkRefusedSubmitResultError(denied)).toBe(false);
+    expect(isIssueLinkRefusedSubmitResultError(null)).toBe(false);
   });
 
   it("still rejects a delete on a completed run", async () => {

@@ -1,6 +1,7 @@
-import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import { jobBelongsToCurrentTenant } from "~/lib/queueTenancy";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { withBullPrefix } from "~/lib/bullPrefix";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -42,9 +43,6 @@ async function handleGET(request: NextRequest) {
       queue.getJobs(["failed"], 0, 20),
     ]);
 
-    const currentTenantId = isMultiTenantMode()
-      ? getCurrentTenantId()
-      : undefined;
     const projectIdNum = Number(projectId);
 
     // Filter to current user + project + tenant, then sort by timestamp descending
@@ -53,9 +51,7 @@ async function handleGET(request: NextRequest) {
         if (!job?.data) return false;
         if (job.data.userId !== session.user!.id) return false;
         if (job.data.projectId !== projectIdNum) return false;
-        if (currentTenantId && job.data.tenantId !== currentTenantId)
-          return false;
-        return true;
+        return jobBelongsToCurrentTenant(job);
       })
       .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
       .slice(0, limit);
@@ -69,7 +65,7 @@ async function handleGET(request: NextRequest) {
         let testCaseCount = 0;
         if (state === "completed") {
           const raw = await connection.get(
-            `generate-from-url:generated:${job.id}`
+            withBullPrefix(`generate-from-url:generated:${job.id}`)
           );
           if (raw) {
             hasGeneratedResults = true;
@@ -83,8 +79,9 @@ async function handleGET(request: NextRequest) {
         }
         const hasPageContent =
           state === "completed" && !hasGeneratedResults
-            ? (await connection.get(`generate-from-url:pages:${job.id}`)) !==
-              null
+            ? (await connection.get(
+                withBullPrefix(`generate-from-url:pages:${job.id}`)
+              )) !== null
             : false;
 
         let result = null;

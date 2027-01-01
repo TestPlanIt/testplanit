@@ -10,6 +10,7 @@ const config = {
   reportType: "issue-tracking",
   requiresProjectId: true,
   requiresAdmin: false,
+  usesViewerScope: true,
   createDimensionRegistry: createIssueTrackingDimensionRegistry,
   createMetricRegistry: createIssueTrackingMetricRegistry,
 };

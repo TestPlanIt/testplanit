@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { providerLinkUpdate } from "~/lib/auth/emailVerification";
 import {
   checkRateLimit,
   consumeSamlRelayState,
@@ -350,10 +351,9 @@ async function handlePOST(request: NextRequest) {
       if (externalId && user.externalId !== externalId)
         updates.externalId = externalId;
 
-      // Update authMethod for existing users
-      if (user.authMethod === "INTERNAL") {
-        updates.authMethod = "BOTH";
-      }
+      // A password account becomes BOTH; one whose address was never
+      // confirmed loses its password to the sign-in that proved the address.
+      Object.assign(updates, providerLinkUpdate(user));
 
       // Authentication through SAML satisfies email verification — the IdP
       // already asserted control of the address. Without this, an existing

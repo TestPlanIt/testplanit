@@ -8,6 +8,7 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { isRecordId } from "~/lib/recordKey";
 import {
   sensitiveNamesByRunCase,
   withSensitiveNames,
@@ -36,9 +37,9 @@ import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAcc
  * snapshot (`TestRunCaseDataSetSnapshot.rowsJson`) is NEVER modified — it
  * remains the immutable audit trail of the iteration's original input.
  *
- * Audit emission is post-commit, fire-and-forget. Both `before` (the
- * snapshot row) and `after` (the new values) are redacted at the audit
- * boundary against the viewer's `canReadSensitive` permission.
+ * Audit emission is post-commit, fire-and-forget. `before` (the values of
+ * the snapshot row) and `after` (the new values) hold the mask for sensitive
+ * values, whoever makes the change.
  */
 
 const bodySchema = z.object({
@@ -63,6 +64,9 @@ async function resolveCanReadSensitive(
     area: "TestRunResultRestrictedFields",
   });
 }
+
+const isValues = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function parseSnapshotParameters(
   value: unknown
@@ -137,10 +141,10 @@ const handlePATCH = withAuditContext(
         caseId: caseIdParam,
         iterId: iterIdParam,
       } = await params;
-      const runId = parseInt(runIdParam, 10);
-      const caseId = parseInt(caseIdParam, 10);
-      const iterationId = parseInt(iterIdParam, 10);
-      if (isNaN(runId) || isNaN(caseId) || isNaN(iterationId)) {
+      const runId = Number(runIdParam);
+      const caseId = Number(caseIdParam);
+      const iterationId = Number(iterIdParam);
+      if (![runId, caseId, iterationId].every(isRecordId)) {
         return NextResponse.json(
           { error: "Invalid path parameter" },
           { status: 400 }
@@ -169,7 +173,8 @@ const handlePATCH = withAuditContext(
           isDeleted: false,
           testRunCase: {
             testRunId: runId,
-            testRun: { isDeleted: false },
+            isDeleted: false,
+            testRun: { isDeleted: false, project: { isDeleted: false } },
           },
         },
         select: {
@@ -242,7 +247,7 @@ const handlePATCH = withAuditContext(
       const snapshot = iteration.dataSetSnapshotId
         ? await db.testRunCaseDataSetSnapshot.findFirst({
             where: { id: iteration.dataSetSnapshotId, isDeleted: false },
-            select: { parametersJson: true, rowsJson: true },
+            select: { parametersJson: true, rowsJson: true, snapshotAt: true },
           })
         : null;
       if (!snapshot) {
@@ -265,14 +270,6 @@ const handlePATCH = withAuditContext(
         );
       }
 
-      // The stored values, read without the mask a viewer's own read of them
-      // carries: they are merged into what is written back.
-      const stored = await baseDb.testRunCaseIteration.findUnique({
-        where: { id: iterationId },
-        select: { valuesJson: true },
-      });
-      const beforeValues =
-        (stored?.valuesJson as Record<string, unknown> | null) ?? {};
       const viewerCanReadSensitive = await resolveCanReadSensitive(
         session.user.id,
         iteration.testRunCase.testRun.projectId
@@ -282,27 +279,58 @@ const handlePATCH = withAuditContext(
         : [];
       const snapshotRow = snapshotRows[iteration.rowIndex] ?? {};
 
-      // Merge: preserve any keys not in the payload (defensive against
-      // partial updates from older clients).
       // A viewer who was shown the mask sends it back for the values they
       // did not change; those keep what is stored.
-      const afterValues: Record<string, unknown> = {
-        ...beforeValues,
-        ...(viewerCanReadSensitive
-          ? valuesParsed.data
-          : withoutMaskedValues(valuesParsed.data as Record<string, unknown>)),
-      };
+      const entered = viewerCanReadSensitive
+        ? valuesParsed.data
+        : withoutMaskedValues(valuesParsed.data as Record<string, unknown>);
 
-      await auditedTransaction(async (tx) => {
+      // Locked and read again, without a viewer's mask: the row may have got
+      // a result, or other values, since the checks above.
+      const afterValues = await auditedTransaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "TestRunCaseIteration" WHERE id = ${iterationId} FOR UPDATE`;
+        const current = await tx.testRunCaseIteration.findUnique({
+          where: { id: iterationId },
+          select: {
+            valuesJson: true,
+            isDeleted: true,
+            statusId: true,
+            dataSetSnapshot: { select: { snapshotAt: true } },
+          },
+        });
+        if (
+          !current ||
+          current.isDeleted ||
+          current.statusId !== null ||
+          current.dataSetSnapshot?.snapshotAt.getTime() !==
+            snapshot.snapshotAt.getTime()
+        ) {
+          return null;
+        }
+        // Merge: preserve any keys not in the payload (defensive against
+        // partial updates from older clients).
+        const next: Record<string, unknown> = {
+          ...((current.valuesJson as Record<string, unknown> | null) ?? {}),
+          ...entered,
+        };
         await tx.testRunCaseIteration.update({
           where: { id: iterationId },
-          data: {
-            valuesJson: afterValues as unknown as JsonValue,
-          },
+          data: { valuesJson: next as unknown as JsonValue },
         });
         // PARAM-07: snapshot is immutable. Never touch
         // TestRunCaseDataSetSnapshot.rowsJson here.
+        return next;
       });
+      if (!afterValues) {
+        return NextResponse.json(
+          {
+            error:
+              "This iteration changed while its values were being saved. Reload it and try again.",
+            code: "ITERATION_CHANGED",
+          },
+          { status: 409 }
+        );
+      }
 
       // Post-commit audit emission. Best-effort — never block the response.
       // Sensitive values are masked in the audit entry whoever made the
@@ -322,7 +350,13 @@ const handlePATCH = withAuditContext(
         userId: session.user.id,
         metadata: {
           rowIndex: iteration.rowIndex,
-          before: redactValues(snapshotRow, auditSchema, false),
+          before: redactValues(
+            isValues(snapshotRow.valuesJson)
+              ? snapshotRow.valuesJson
+              : snapshotRow,
+            auditSchema,
+            false
+          ),
           after: redactValues(afterValues, auditSchema, false),
           testRunCaseId: caseId,
           testRunId: runId,

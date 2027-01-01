@@ -9,6 +9,7 @@ import { db } from "~/server/db";
 import { JOB_PROCESS_TESTMO_IMPORT } from "~/services/imports/testmo/constants";
 import { serializeImportJob } from "~/services/imports/testmo/jobPresenter";
 import type { TestmoImportJobPayload } from "~/services/imports/testmo/types";
+import { isTestmoUploadKey } from "~/services/imports/testmo/uploadFolder";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const bucketName = process.env.AWS_BUCKET_NAME;
@@ -49,6 +50,13 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
     if (!key || typeof key !== "string") {
       return NextResponse.json(
         { error: "S3 object key is required" },
+        { status: 400 }
+      );
+    }
+
+    if (!isTestmoUploadKey(key, getCurrentTenantId())) {
+      return NextResponse.json(
+        { error: "S3 object key is not a Testmo import upload" },
         { status: 400 }
       );
     }

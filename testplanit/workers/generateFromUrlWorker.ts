@@ -8,7 +8,7 @@ import {
 import { GENERATE_FROM_URL_QUEUE_NAME } from "../lib/queueNames";
 import { withTenantContext } from "../lib/tenantContext";
 import valkeyConnection from "../lib/valkey";
-import { BULLMQ_PREFIX } from "../lib/bullPrefix";
+import { BULLMQ_PREFIX, withBullPrefix } from "../lib/bullPrefix";
 import { ssrfSafeFetch, SsrfError } from "../lib/utils/ssrf";
 import {
   CrawlScreenshotter,
@@ -71,7 +71,7 @@ export interface GenerateFromUrlJobResult {
 // ---- Cancel key ----
 
 function cancelKey(jobId: string | undefined): string {
-  return `generate-from-url:cancel:${jobId}`;
+  return withBullPrefix(`generate-from-url:cancel:${jobId}`);
 }
 
 // ---- Internal types ----
@@ -293,7 +293,7 @@ export const processor = async (
     }));
 
     await redis.set(
-      `generate-from-url:pages:${job.id}`,
+      withBullPrefix(`generate-from-url:pages:${job.id}`),
       JSON.stringify(
         pages.map((p) => ({
           url: p.url,

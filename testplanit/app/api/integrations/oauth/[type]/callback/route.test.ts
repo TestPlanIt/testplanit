@@ -30,6 +30,11 @@ vi.mock("next-auth", () => ({
   getServerSession: getServerSessionMock,
 }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+// Whether the caller can open a project that uses the integration.
+const externalProjectScopeMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/projectAccess", () => ({
+  externalProjectScope: externalProjectScopeMock,
+}));
 vi.mock("@/lib/auth/utils", () => ({ getEnhancedDb: getEnhancedDbMock }));
 vi.mock("~/lib/integrations/AuthenticationService", () => ({
   AuthenticationService: {
@@ -59,6 +64,7 @@ describe("GET /api/integrations/oauth/[type]/callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getServerSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    externalProjectScopeMock.mockResolvedValue({ unrestricted: true });
     getEnhancedDbMock.mockResolvedValue({
       integration: {
         findMany: integrationFindManyMock,
@@ -139,6 +145,23 @@ describe("GET /api/integrations/oauth/[type]/callback", () => {
     expect(location).toContain("success=connected");
   });
 
+  it.each(["/\\evil.example", "/..//evil.example", "https://evil.example/"])(
+    "goes to the default page for a stored returnUrl that is no app path (%s)",
+    async (returnUrl) => {
+      verifyOAuthStateMock.mockResolvedValue({
+        valid: true,
+        userId: "user-1",
+        returnUrl,
+      });
+
+      const response = await GET(buildGet("?code=abc&state=xyz"), params);
+
+      const location = response.headers.get("location") ?? "";
+      expect(location).toContain("/admin/integrations?success=connected");
+      expect(location).not.toContain("evil.example");
+    }
+  );
+
   it("skips the integration status flip when the integration is already connected", async () => {
     // A regular project member re-authorizing: Integration updates are
     // ADMIN-only, so the flip must not even be attempted.
@@ -176,6 +199,17 @@ describe("GET /api/integrations/oauth/[type]/callback", () => {
       "success=connected"
     );
     expect(storeUserAuthMock).toHaveBeenCalled();
+  });
+
+  it("stores no token for a caller no project of theirs uses the integration", async () => {
+    externalProjectScopeMock.mockResolvedValue(null);
+
+    const response = await GET(buildGet("?code=abc&state=xyz"), params);
+
+    expect(response.headers.get("location")).toContain("error=invalid_state");
+    expect(externalProjectScopeMock).toHaveBeenCalledWith({ id: "user-1" }, 18);
+    expect(storeUserAuthMock).not.toHaveBeenCalled();
+    expect(getAdapterMock).not.toHaveBeenCalled();
   });
 
   it("redirects invalid state to the auth-complete page every user can view", async () => {

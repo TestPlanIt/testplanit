@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock dependencies
 vi.mock("next-auth", () => ({
@@ -182,5 +182,39 @@ describe("POST /api/repository/copy-move/cancel/[jobId]", () => {
       "1",
       { EX: 3600 }
     );
+  });
+
+  describe("under a worker group's queue prefix", () => {
+    afterEach(() => {
+      delete process.env.BULLMQ_PREFIX;
+      vi.resetModules();
+    });
+
+    it("sets the cancel flag under that prefix", async () => {
+      process.env.BULLMQ_PREFIX = "bull-a";
+      vi.resetModules();
+      const auth = await import("next-auth");
+      const queues = await import("~/lib/queues");
+      const route = await import("./route");
+      (auth.getServerSession as any).mockResolvedValue({
+        user: { id: "user-1" },
+      });
+      const mockConnection = createMockRedisConnection();
+      (queues.getCopyMoveQueue as any).mockReturnValue({
+        getJob: vi.fn().mockResolvedValue(createMockJob()),
+        getBackend: () => ({ client: Promise.resolve(mockConnection) }),
+      });
+
+      const response = await route.POST({} as Request, {
+        params: createMockParams("job-123"),
+      });
+
+      expect(response.status).toBe(200);
+      expect(mockConnection.set).toHaveBeenCalledWith(
+        "bull-a:copy-move:cancel:job-123",
+        "1",
+        { EX: 3600 }
+      );
+    });
   });
 });

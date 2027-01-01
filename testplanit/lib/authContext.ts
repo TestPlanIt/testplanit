@@ -259,6 +259,22 @@ async function computeScopes(
   scopes: ProjectScopes;
   areaProjectIds: Map<ApplicationArea, Set<number>>;
 }> {
+  // System access NONE opens no project, whatever rows, groups or created
+  // projects the account still has.
+  if (user.access === "NONE") {
+    return {
+      scopes: {
+        accessibleProjectIds: [],
+        adminProjectIds: [],
+        accessControlProjectIds: [],
+        createsTags: false,
+      },
+      areaProjectIds: new Map(
+        addEditAreas.map((area) => [area, new Set<number>()])
+      ),
+    };
+  }
+
   const hasGlobalRole = user.roleId != null;
   const notNoAccess = user.access !== "NONE";
   const isSystemProjectAdmin = user.access === "PROJECTADMIN";
@@ -279,7 +295,12 @@ async function computeScopes(
         select: { projectId: true, accessType: true, roleId: true },
       }),
       baseDb.groupProjectPermission.findMany({
-        where: { group: { assignedUsers: { some: { userId: user.id } } } },
+        where: {
+          group: {
+            isDeleted: false,
+            assignedUsers: { some: { userId: user.id } },
+          },
+        },
         select: { projectId: true, accessType: true, roleId: true },
       }),
       baseDb.projectAssignment.findMany({
@@ -622,7 +643,10 @@ async function computeCollaboratorScope(
       select: { userId: true, projectId: true, accessType: true },
     }),
     baseDb.groupProjectPermission.findMany({
-      where: { projectId: { in: accessibleProjectIds } },
+      where: {
+        projectId: { in: accessibleProjectIds },
+        group: { isDeleted: false },
+      },
       select: {
         projectId: true,
         accessType: true,
@@ -752,7 +776,7 @@ export async function resolveViewerProjectScope(
     where: { id: userId },
     select: { access: true, roleId: true },
   });
-  if (!viewer) return [];
+  if (!viewer || viewer.access === "NONE") return [];
   if (viewer.access === "ADMIN") return null;
   return resolveAccessibleProjectIds({
     id: userId,

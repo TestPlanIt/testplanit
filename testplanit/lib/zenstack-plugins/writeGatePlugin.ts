@@ -300,6 +300,7 @@ function updateIsChecked(
   const columns = updatedColumns(queryNode);
   if (columns === null) return true;
   if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
+  if (model === RESULT_MODEL && columns.has("isDeleted")) return true;
   if (gate.actorAccess === ADMIN_ACCESS) return false;
   if (STATE_CHECKED[model] && columns.has("stateId")) return true;
   if (VALUE_CHECKED[model]) {
@@ -1112,6 +1113,32 @@ async function checkResultEdits(
   }
 }
 
+/**
+ * A result does not come back onto rows it was not recorded on, whoever
+ * restores it.
+ */
+async function checkResultRestores(
+  gate: ModelApiWriteGate,
+  after: Row[],
+  before: Map<unknown, Row>,
+  tx: Tx
+): Promise<void> {
+  const restored = after
+    .filter(
+      (row) => row.isDeleted === false && before.get(row.id)?.isDeleted === true
+    )
+    .map((row) => ({
+      id: Number(row.id),
+      deletedAt: before.get(row.id)?.deletedAt,
+    }));
+  if (restored.length === 0) return;
+  const { RESULT_OF_EARLIER_ROWS, resultsOfEarlierRows } =
+    await import("~/lib/services/resultRestore");
+  if ((await resultsOfEarlierRows(tx, restored)).length > 0) {
+    throw rejectModelApiWrite(gate, { ...RESULT_OF_EARLIER_ROWS });
+  }
+}
+
 const SOFT_DELETE_FIELDS = new Set(["isDeleted", "deletedAt", "deletedById"]);
 
 /** A step result is part of its result: it follows the result's window. */
@@ -1216,6 +1243,10 @@ export async function checkModelApiWrite(params: {
   const completion = COMPLETION_CHECKED[model];
   if (completion && maySet("isCompleted")) {
     checkCompletion(gate, completion, action, after, before);
+  }
+
+  if (model === RESULT_MODEL && action === "update" && maySet("isDeleted")) {
+    await checkResultRestores(gate, after, before, tx);
   }
 
   // A system administrator may set any state and edit any result.
