@@ -444,7 +444,7 @@ describe("GenerateTestCasesWizard — error wording", () => {
       /if \(!outlineRes\.ok\) \{[\s\S]{0,400}?JSON\.stringify\(\{\s*\.\.\.errData,/
     );
     expect(src).toMatch(
-      /case "project_not_found":(?:\s*\/\/[^\n]*)*\s*message = t\(`\$\{baseKey\}\.projectNotFound\.message`/
+      /case "project_not_found":(?:\s*\/\/[^\n]*\n)*\s*message = t\(`\$\{baseKey\}\.projectNotFound\.message`/
     );
     expect(src).not.toContain("projectNotFound.title");
     expect(src).toMatch(

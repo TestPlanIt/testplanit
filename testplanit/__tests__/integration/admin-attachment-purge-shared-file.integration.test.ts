@@ -166,7 +166,11 @@ describeIntegration("attachment purge and shared files (live DB)", () => {
         `http://192.168.1.10:9000/testplanit/uploads/attachments/${sdkEscape(name)}?X-Amz-Signature=abc`,
     ],
     ["other letter case", (name: string) => proxy(name.toUpperCase())],
-    ["an escaped letter", (name: string) => proxy(name.replace("p", "%70"))],
+    [
+      "an escaped letter",
+      (name: string) =>
+        proxy(`%${name.charCodeAt(0).toString(16)}${name.slice(1)}`),
+    ],
     [
       "escaped slashes in lower case",
       (name: string) =>
