@@ -1,3 +1,9 @@
+## [1.3.5](https://github.com/TestPlanIt/testplanit/compare/v1.3.4...v1.3.5) (2027-01-01)
+
+### Bug Fixes
+
+* **security:** shut out accounts without access, enforce project access on routes and writes, protect sensitive parameter values, and tighten sign-in, share links and tenants ([#941](https://github.com/TestPlanIt/testplanit/issues/941)) ([e8f0163](https://github.com/TestPlanIt/testplanit/commit/e8f01639136ee21cd8a570becc2b4a49b85a2c72))
+
 ## [1.3.4](https://github.com/TestPlanIt/testplanit/compare/v1.3.3...v1.3.4) (2026-12-31)
 
 ### Enhancements
