@@ -207,16 +207,19 @@ const handlePOST = withAuditContext(
           versionNumber = bumped.currentVersion;
         }
 
-        // `creatorName` is @length(1) on the model, so an anonymous-ish actor
-        // (a token whose user has no name and no email) must fall through to
-        // the helper's own default — the case's creator — rather than write "".
+        // The version is credited to the caller unless the request names
+        // another author. The caller's name is only used for the caller: for
+        // a named author the helper reads the name from that user.
         const creatorName =
-          validatedData.creatorName || userName || userEmail || undefined;
+          validatedData.creatorName ||
+          (validatedData.creatorId === undefined
+            ? userName || userEmail
+            : undefined);
 
         return createTestCaseVersionInTransaction(tx, caseId, {
           ...(versionNumber !== undefined ? { version: versionNumber } : {}),
           creatorId: validatedData.creatorId ?? userId,
-          ...(creatorName !== undefined ? { creatorName } : {}),
+          ...(creatorName ? { creatorName } : {}),
           createdAt: validatedData.createdAt
             ? new Date(validatedData.createdAt)
             : new Date(),

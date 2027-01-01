@@ -36,6 +36,21 @@ vi.mock("@/components/issues/UnifiedIssueManager", () => ({
 }));
 vi.mock("@/components/ManageTags", () => ({ ManageTags: () => null }));
 vi.mock("@/components/UploadAttachments", () => ({ default: () => null }));
+vi.mock("@/components/CreationInfo", () => ({
+  CreationInfo: (props: {
+    userId?: string | null;
+    createdAt?: string | null;
+    variant?: "created" | "updated";
+  }) => (
+    <div
+      data-testid={
+        props.variant === "updated" ? "update-info" : "creation-info"
+      }
+    >
+      {`${props.userId} ${props.createdAt}`}
+    </div>
+  ),
+}));
 
 import TestCaseFormControls from "./TestCaseFormControl";
 
@@ -88,5 +103,78 @@ describe("TestCaseFormControls risk score", () => {
   it("omits the item when risk scoring is off for the project", () => {
     renderPanel({ riskScore: 72, riskScoringEnabled: false });
     expect(screen.queryByTestId("risk-score-badge")).toBeNull();
+  });
+});
+
+describe("TestCaseFormControls created and updated info", () => {
+  const renderWithVersions = (
+    versions: {
+      version: number;
+      creatorId: string;
+      createdAt: string;
+    }[],
+    currentVersion: number
+  ) =>
+    render(
+      <TestCaseFormControls
+        isEditMode={false}
+        isSubmitting={false}
+        testcase={{
+          id: 1,
+          automated: false,
+          caseTags: [],
+          caseIssues: [],
+          attachments: [],
+          creator: { id: "case-creator" },
+          creatorId: "case-creator",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          currentVersion,
+        }}
+        setSelectedFiles={vi.fn()}
+        selectedFiles={[]}
+        handleSelect={vi.fn()}
+        selectedAttachmentIndex={null}
+        selectedAttachments={[]}
+        handleClose={vi.fn()}
+        errors={{}}
+        canAddEdit={false}
+        versions={versions}
+      />
+    );
+
+  it("shows the first version's author as the creator and the current version's as the last updater", () => {
+    renderWithVersions(
+      [
+        { version: 2, creatorId: "editor", createdAt: "2026-02-01" },
+        { version: 1, creatorId: "author", createdAt: "2026-01-01" },
+      ],
+      2
+    );
+
+    expect(screen.getByTestId("creation-info")).toHaveTextContent(
+      "author 2026-01-01"
+    );
+    expect(screen.getByTestId("update-info")).toHaveTextContent(
+      "editor 2026-02-01"
+    );
+  });
+
+  it("shows only the creation while the case has just its first version", () => {
+    renderWithVersions(
+      [{ version: 1, creatorId: "author", createdAt: "2026-01-01" }],
+      1
+    );
+
+    expect(screen.getByTestId("creation-info")).toHaveTextContent("author");
+    expect(screen.queryByTestId("update-info")).toBeNull();
+  });
+
+  it("shows the case's own creator when it has no versions", () => {
+    renderWithVersions([], 1);
+
+    expect(screen.getByTestId("creation-info")).toHaveTextContent(
+      "case-creator 2026-01-01T00:00:00.000Z"
+    );
+    expect(screen.queryByTestId("update-info")).toBeNull();
   });
 });

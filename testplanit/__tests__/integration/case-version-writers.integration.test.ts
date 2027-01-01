@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { baseDb } from "~/lib/db";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { applyBulkCaseEdit } from "~/lib/services/bulkCaseEdit";
 import { persistGeneratedTestCases } from "~/lib/services/testCaseImport";
 import {
   createTestCaseVersionInTransaction,
@@ -128,6 +129,8 @@ async function readCaseSteps(
 
 describeIntegration("case version writers (live DB)", () => {
   let userId: string;
+  /** Someone other than the cases' creator, to tell the two apart. */
+  let editor: { id: string; name: string };
   let projectId: number;
   let repositoryId: number;
   let folderId: number;
@@ -151,6 +154,15 @@ describeIntegration("case version writers (live DB)", () => {
     if (!admin)
       throw new Error("Test prerequisite: no ADMIN user (run db/seed.ts)");
     userId = admin.id;
+    editor = await raw.user.create({
+      data: {
+        email: `${STAMP}-editor@example.test`,
+        name: `${STAMP} editor`,
+        access: "USER",
+        roleId: admin.roleId,
+      },
+      select: { id: true, name: true },
+    });
 
     const fieldIdBySystemName = async (systemName: string) => {
       const field = await raw.caseFields.findUnique({ where: { systemName } });
@@ -232,6 +244,7 @@ describeIntegration("case version writers (live DB)", () => {
       await raw.repositoryCases.deleteMany({ where: { id: caseId } });
     }
     if (tagId) await raw.tags.deleteMany({ where: { id: tagId } });
+    if (editor) await raw.user.deleteMany({ where: { id: editor.id } });
     await raw.$disconnect();
   });
 
@@ -391,6 +404,7 @@ describeIntegration("case version writers (live DB)", () => {
       data: { currentVersion: 2 },
     });
     await createTestCaseVersionInTransaction(baseDb, caseId, {
+      creatorId: userId,
       copyFieldValues: true,
     });
 
@@ -455,6 +469,7 @@ describeIntegration("case version writers (live DB)", () => {
       data: { currentVersion: 2 },
     });
     await createTestCaseVersionInTransaction(baseDb, caseId, {
+      creatorId: userId,
       copyFieldValues: true,
     });
 
@@ -494,6 +509,85 @@ describeIntegration("case version writers (live DB)", () => {
       const { versionId, ...snapshot } = await readSnapshot(caseId);
       expect(versionId).toBe(versionIds.get(caseId));
       expect(snapshot).toEqual(expected);
+    }
+  });
+
+  // ── Who a version is credited to, and when ───────────────────────────────
+  // `creatorId` on a version is the user who made that version. The writers
+  // used to copy the case's creator into it, so the history credited every
+  // edit to whoever created the case.
+  async function readAuthors(caseId: number) {
+    return raw.$queryRawUnsafe<
+      Array<{
+        version: number;
+        creatorId: string;
+        creatorName: string;
+        createdAt: Date;
+      }>
+    >(
+      `SELECT version, "creatorId", "creatorName", "createdAt"
+         FROM "RepositoryCaseVersions"
+        WHERE "repositoryCaseId" = $1 ORDER BY version`,
+      caseId
+    );
+  }
+
+  it("a version for an edit is credited to the editor, not to the case's creator", async () => {
+    const caseId = await addCaseWrite();
+
+    await baseDb.repositoryCases.update({
+      where: { id: caseId },
+      data: { currentVersion: { increment: 1 } },
+    });
+    await createTestCaseVersionInTransaction(baseDb, caseId, {
+      creatorId: editor.id,
+      copyFieldValues: true,
+    });
+
+    const authors = await readAuthors(caseId);
+    expect(authors.map((v) => [v.version, v.creatorId, v.creatorName])).toEqual(
+      [
+        [1, userId, "Integration Runner"],
+        [2, editor.id, editor.name],
+      ]
+    );
+    // The case itself still names its creator.
+    const testCase = await raw.repositoryCases.findUnique({
+      where: { id: caseId },
+      select: { creatorId: true },
+    });
+    expect(testCase?.creatorId).toBe(userId);
+  });
+
+  it("a bulk edit credits its versions to the editor and dates them at the edit", async () => {
+    const caseIds = [await addCaseWrite(), await addCaseWrite()];
+    // Cases made long before the edit: their versions used to take this date.
+    const longAgo = new Date("2020-01-01T00:00:00Z");
+    await raw.repositoryCases.updateMany({
+      where: { id: { in: caseIds } },
+      data: { createdAt: longAgo },
+    });
+
+    const startedAt = Date.now();
+    const outcome = await baseDb.$transaction((tx) =>
+      applyBulkCaseEdit(tx, {
+        projectId,
+        caseIds,
+        updates: { estimate: 60 },
+        createVersions: true,
+        userId: editor.id,
+        userAccess: "ADMIN",
+      })
+    );
+    expect(outcome.result.versionsCreated).toBe(2);
+
+    for (const caseId of caseIds) {
+      const [, edited] = await readAuthors(caseId);
+      expect(edited.version).toBe(2);
+      expect(edited.creatorId).toBe(editor.id);
+      expect(edited.creatorName).toBe(editor.name);
+      // A second of slack for a clock that differs between here and Postgres.
+      expect(edited.createdAt.getTime()).toBeGreaterThan(startedAt - 1000);
     }
   });
 });

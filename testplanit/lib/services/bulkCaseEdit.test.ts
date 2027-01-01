@@ -166,6 +166,7 @@ const editOf = (
   caseIds,
   updates: {},
   createVersions: true,
+  userId: "editor-1",
   userAccess: "USER",
   ...overrides,
 });
@@ -752,7 +753,7 @@ describe("applyBulkCaseEdit", () => {
   });
 
   describe("versions", () => {
-    it("snapshots every case, with its field values, dated from the case", async () => {
+    it("snapshots every case, with its field values, credited to the editor and dated now", async () => {
       const cases = [caseRow(1), caseRow(2)];
       const { tx } = makeTx(cases);
 
@@ -765,8 +766,9 @@ describe("applyBulkCaseEdit", () => {
       const [client, ids, options] = mocks.createVersions.mock.calls[0];
       expect(client).toBe(tx);
       expect(ids).toEqual([1, 2]);
-      expect(options.copyFieldValues).toBe(true);
-      expect(options.createdAtFor(cases[1])).toBe(cases[1].createdAt);
+      // No date of its own: the writer dates the versions at the edit, not
+      // at each case's creation.
+      expect(options).toEqual({ creatorId: "editor-1", copyFieldValues: true });
       expect(outcome.result.versionsCreated).toBe(2);
     });
 

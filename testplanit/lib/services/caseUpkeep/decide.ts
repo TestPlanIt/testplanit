@@ -135,6 +135,7 @@ export async function decideSuggestion(
       steps: proposed.data.steps,
     },
     fieldMappings: loaded.fieldMappings,
+    authorId: userId,
     lockRestrictedFields: !params.mayEditRestrictedFields,
   });
   if (!written.ok) {

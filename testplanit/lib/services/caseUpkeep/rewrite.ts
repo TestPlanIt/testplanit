@@ -40,6 +40,8 @@ export async function rewriteCase(
     expectedVersion: number;
     proposed: UpkeepCaseText;
     fieldMappings: FieldMapping[];
+    /** Who the new version is credited to. */
+    authorId: string;
     /**
      * Leave restricted fields as they are: the user applying the proposal
      * may not edit them. Unset for the system's own rewrites.
@@ -168,6 +170,7 @@ export async function rewriteCase(
   }
 
   await createTestCaseVersionInTransaction(tx, caseId, {
+    creatorId: params.authorId,
     copyFieldValues: true,
   });
   return { ok: true, version, skippedFields, restrictedFields };

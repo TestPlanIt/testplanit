@@ -3,7 +3,10 @@ import { writeFileSync } from "node:fs";
 
 import type { TxClient } from "~/lib/zenstack";
 import { createRawDbClient } from "~/lib/rawDbClient";
-import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
+import {
+  createTestCaseVersionInTransaction,
+  unattendedVersionAuthorId,
+} from "~/lib/services/testCaseVersionService";
 
 /**
  * backfillAutomatedVersions.ts — repair the manual→automated transitions that
@@ -214,12 +217,11 @@ async function main(): Promise<void> {
         const created = await createTestCaseVersionInTransaction(tx, c.id, {
           createdAt: c.flippedAt,
           // Attribute to the account that performed the flip when it still
-          // exists (e.g. the Jenkins service user); otherwise let the service
-          // fall back to the case's original creator. `__system__` script
-          // actors are not User rows and would violate the creatorId FK.
+          // exists (e.g. the Jenkins service user); otherwise to the System
+          // user. `__system__` script actors are not User rows.
           ...(c.actorId
             ? { creatorId: c.actorId, creatorName: c.actorName ?? "" }
-            : {}),
+            : { creatorId: await unattendedVersionAuthorId(tx, c.id) }),
           // No `overrides.automated`: the case row already reads true, and the
           // service snapshots it — along with current steps/tags/issues/params.
         });

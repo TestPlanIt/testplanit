@@ -423,6 +423,8 @@
       "multipleValuesCount": "Birden Çok Değer ({count, number})",
       "provider": "Sağlayıcı",
       "updatedAt": "Güncellenme Tarihi:",
+      "lastUpdatedBy": "Son Güncelleyen",
+      "lastUpdatedAt": "Son Güncelleme Zamanı",
       "tools": "Aletler",
       "codeRepository": "Kod Deposu",
       "configKeys": {

@@ -423,6 +423,8 @@
       "multipleValuesCount": "Wiele wartości ({count, number})",
       "provider": "Dostawca",
       "updatedAt": "Zaktualizowano w",
+      "lastUpdatedBy": "Ostatnio zaktualizowane przez",
+      "lastUpdatedAt": "Ostatnio zaktualizowane",
       "tools": "Narzędzia",
       "codeRepository": "Repozytorium kodu",
       "configKeys": {

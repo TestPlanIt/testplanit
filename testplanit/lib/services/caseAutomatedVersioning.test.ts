@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/services/testCaseVersionService", () => ({
   createTestCaseVersionInTransaction: vi.fn(() => Promise.resolve({ id: 900 })),
+  unattendedVersionAuthorId: vi.fn(() =>
+    Promise.resolve("system-automation-user")
+  ),
 }));
 
-import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
+import { SYSTEM_ACTOR_ID } from "~/lib/auditContextConstants";
+import {
+  createTestCaseVersionInTransaction,
+  unattendedVersionAuthorId,
+} from "~/lib/services/testCaseVersionService";
 import {
   type AutomatedVersioningClient,
   setCaseAutomated,
@@ -28,7 +35,8 @@ describe("caseAutomatedVersioning", () => {
       const tx = fakeTx({ automated: true });
       await snapshotAutomatedFlip(
         tx as unknown as AutomatedVersioningClient,
-        42
+        42,
+        "user-2"
       );
 
       expect(tx.repositoryCases.update).toHaveBeenCalledWith({
@@ -36,13 +44,34 @@ describe("caseAutomatedVersioning", () => {
         data: { currentVersion: { increment: 1 } },
       });
       expect(createTestCaseVersionInTransaction).toHaveBeenCalledWith(tx, 42, {
+        creatorId: "user-2",
         copyFieldValues: true,
       });
+      expect(unattendedVersionAuthorId).not.toHaveBeenCalled();
       const bumpOrder = tx.repositoryCases.update.mock.invocationCallOrder[0];
       const snapshotOrder = (createTestCaseVersionInTransaction as any).mock
         .invocationCallOrder[0];
       expect(bumpOrder).toBeLessThan(snapshotOrder);
     });
+
+    it.each([undefined, null, SYSTEM_ACTOR_ID])(
+      "credits a flip nobody is signed in for (actor %s) to the System user",
+      async (actorId) => {
+        const tx = fakeTx({ automated: true });
+        await snapshotAutomatedFlip(
+          tx as unknown as AutomatedVersioningClient,
+          42,
+          actorId
+        );
+
+        expect(unattendedVersionAuthorId).toHaveBeenCalledWith(tx, 42);
+        expect(createTestCaseVersionInTransaction).toHaveBeenCalledWith(
+          tx,
+          42,
+          { creatorId: "system-automation-user", copyFieldValues: true }
+        );
+      }
+    );
   });
 
   describe("setCaseAutomated", () => {
@@ -52,6 +81,7 @@ describe("caseAutomatedVersioning", () => {
         tx as unknown as AutomatedVersioningClient,
         7,
         true,
+        "user-2",
         { isDeleted: false }
       );
 
@@ -65,6 +95,7 @@ describe("caseAutomatedVersioning", () => {
         },
       });
       expect(createTestCaseVersionInTransaction).toHaveBeenCalledWith(tx, 7, {
+        creatorId: "user-2",
         copyFieldValues: true,
       });
     });
@@ -75,7 +106,8 @@ describe("caseAutomatedVersioning", () => {
         await setCaseAutomated(
           tx as unknown as AutomatedVersioningClient,
           7,
-          false
+          false,
+          "user-2"
         )
       ).toBe(true);
       expect(createTestCaseVersionInTransaction).toHaveBeenCalledTimes(1);
@@ -87,6 +119,7 @@ describe("caseAutomatedVersioning", () => {
         tx as unknown as AutomatedVersioningClient,
         7,
         true,
+        "user-2",
         {
           isArchived: false,
         }
@@ -103,7 +136,12 @@ describe("caseAutomatedVersioning", () => {
     it("throws when the case does not exist", async () => {
       const tx = fakeTx(null);
       await expect(
-        setCaseAutomated(tx as unknown as AutomatedVersioningClient, 99, true)
+        setCaseAutomated(
+          tx as unknown as AutomatedVersioningClient,
+          99,
+          true,
+          "user-2"
+        )
       ).rejects.toThrow("Test case 99 not found");
       expect(tx.repositoryCases.update).not.toHaveBeenCalled();
     });

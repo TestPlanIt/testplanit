@@ -223,6 +223,7 @@ const handlePOST = withAuditContext(
           customFieldUpdates: validatedData.customFieldUpdates,
           stepsUpdates: validatedData.stepsUpdates,
           createVersions: validatedData.createVersions,
+          userId: session.user.id,
           userAccess: session.user.access,
         })
       );

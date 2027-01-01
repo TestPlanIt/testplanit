@@ -423,6 +423,8 @@
       "multipleValuesCount": "여러 값 ({count, number})",
       "provider": "공급자",
       "updatedAt": "업데이트됨",
+      "lastUpdatedBy": "마지막 업데이트한 사용자",
+      "lastUpdatedAt": "마지막 업데이트 시간",
       "tools": "도구",
       "codeRepository": "코드 저장소",
       "configKeys": {

@@ -788,12 +788,26 @@ export function TestCaseDetailsView({
       }
     );
 
-  const { data: versions } = useClientQueries(
+  const { data: versions, refetch: refetchVersions } = useClientQueries(
     schema
   ).repositoryCaseVersions.useFindMany({
     where: { repositoryCaseId: Number(caseId) },
     orderBy: { version: "desc" },
   });
+
+  // Saves made elsewhere on this page (suggested changes, parameters) write a
+  // version on the server and refetch only the case: reload the versions
+  // when the case's current version moves.
+  const currentVersionNumber = data?.currentVersion;
+  const seenCurrentVersionRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (currentVersionNumber == null) return;
+    const previous = seenCurrentVersionRef.current;
+    seenCurrentVersionRef.current = currentVersionNumber;
+    if (previous !== null && previous !== currentVersionNumber) {
+      void refetchVersions();
+    }
+  }, [currentVersionNumber, refetchVersions]);
 
   const { data: templates } = useClientQueries(schema).templates.useFindMany({
     where: {
@@ -2336,10 +2350,8 @@ export function TestCaseDetailsView({
           },
           body: JSON.stringify({
             // No version specified - will use currentVersion (already incremented and refetched)
-            // Preserve original creator metadata
-            creatorId: updatedTestCase.creatorId,
-            creatorName: updatedTestCase.creator.name,
-            // Don't pass createdAt - let it default to current time for edits
+            // No creator or createdAt either: the version is credited to the
+            // signed-in user and dated now.
             overrides: {
               name: data.name as string,
               stateId: data.workflowId as number,
@@ -2367,6 +2379,9 @@ export function TestCaseDetailsView({
       }
 
       const { version: newCaseVersion } = await versionResponse.json();
+      void queryClient.invalidateQueries({
+        queryKey: ["zenstack", "RepositoryCaseVersions"],
+      });
 
       const formFields = Object.entries(data)
         .filter(
@@ -3697,6 +3712,7 @@ export function TestCaseDetailsView({
                     onAttachmentPendingChanges={setPendingAttachmentChanges}
                     compact={headerCompact}
                     riskScoringEnabled={riskScoringEnabled}
+                    versions={versions}
                   />
                 </div>
               </ResizablePanel>

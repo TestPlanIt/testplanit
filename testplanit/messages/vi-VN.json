@@ -423,6 +423,8 @@
       "multipleValuesCount": "Nhiều giá trị ({count, number})",
       "provider": "Nhà cung cấp",
       "updatedAt": "Đã cập nhật lúc",
+      "lastUpdatedBy": "Cập Nhật Lần Cuối Bởi",
+      "lastUpdatedAt": "Cập Nhật Lần Cuối Vào",
       "tools": "Công cụ",
       "codeRepository": "Kho mã nguồn",
       "configKeys": {

@@ -28,6 +28,7 @@ vi.mock("~/lib/services/caseAutomatedVersioning", () => ({
   snapshotAutomatedFlip: vi.fn(() => Promise.resolve()),
 }));
 
+import { runWithAuditContext } from "~/lib/auditContext";
 import { snapshotAutomatedFlip } from "~/lib/services/caseAutomatedVersioning";
 import { sideEffectsPlugin } from "./sideEffectsPlugin";
 
@@ -71,7 +72,25 @@ describe("sideEffectsPlugin — automated flag version snapshots", () => {
 
     expect(hookClient.$unuseAll).toHaveBeenCalledTimes(1);
     expect(snapshotAutomatedFlip).toHaveBeenCalledTimes(1);
-    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(plainClient, 1);
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      1,
+      undefined
+    );
+  });
+
+  it("names the user who made the write as the one to credit", async () => {
+    await runWithAuditContext({ userId: "user-2" }, () =>
+      caseUpdate(
+        [caseRow({ automated: false })],
+        [caseRow({ automated: true })]
+      )
+    );
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      1,
+      "user-2"
+    );
   });
 
   it("snapshots a revert (automated→manual)", async () => {
@@ -79,7 +98,11 @@ describe("sideEffectsPlugin — automated flag version snapshots", () => {
       [caseRow({ automated: true })],
       [caseRow({ automated: false })]
     );
-    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(plainClient, 1);
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      1,
+      undefined
+    );
   });
 
   it("does nothing when the flag did not change", async () => {
@@ -120,7 +143,11 @@ describe("sideEffectsPlugin — automated flag version snapshots", () => {
       ]
     );
     expect(snapshotAutomatedFlip).toHaveBeenCalledTimes(1);
-    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(plainClient, 2);
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      2,
+      undefined
+    );
   });
 
   it("snapshots every flipped row of an updateMany", async () => {
@@ -132,7 +159,15 @@ describe("sideEffectsPlugin — automated flag version snapshots", () => {
       [caseRow({ id: 1, automated: true }), caseRow({ id: 2, automated: true })]
     );
     expect(snapshotAutomatedFlip).toHaveBeenCalledTimes(2);
-    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(plainClient, 1);
-    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(plainClient, 2);
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      1,
+      undefined
+    );
+    expect(snapshotAutomatedFlip).toHaveBeenCalledWith(
+      plainClient,
+      2,
+      undefined
+    );
   });
 });

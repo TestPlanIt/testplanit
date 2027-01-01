@@ -423,6 +423,8 @@
       "multipleValuesCount": "Více hodnot ({count, number})",
       "provider": "Poskytovatel",
       "updatedAt": "Aktualizováno",
+      "lastUpdatedBy": "Poslední aktualizace od",
+      "lastUpdatedAt": "Poslední aktualizace v",
       "tools": "Nástroje",
       "codeRepository": "Úložiště kódu",
       "configKeys": {

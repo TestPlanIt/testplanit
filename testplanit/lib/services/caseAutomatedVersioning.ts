@@ -1,5 +1,9 @@
 import type { TxClient } from "~/lib/zenstack";
-import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
+import { SYSTEM_ACTOR_ID } from "~/lib/auditContextConstants";
+import {
+  createTestCaseVersionInTransaction,
+  unattendedVersionAuthorId,
+} from "~/lib/services/testCaseVersionService";
 
 /**
  * Version snapshots for changes to `RepositoryCases.automated`.
@@ -26,6 +30,10 @@ import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersi
  * `copyFieldValues` is always on: without it the snapshot carries no
  * `CaseFieldVersionValues` and the history UI renders every custom field as
  * deleted at the flip.
+ *
+ * Both take `actorId`, the user who made the write, and credit the snapshot
+ * to them. A write with nobody behind it (no id, or the audit log's system
+ * actor, which is not a user) is credited to the System user.
  */
 
 /** The transaction client the helpers run on (the version service needs the full client). */
@@ -38,15 +46,27 @@ export type AutomatedVersioningClient = TxClient;
  */
 export async function snapshotAutomatedFlip(
   tx: AutomatedVersioningClient,
-  caseId: number
+  caseId: number,
+  actorId: string | null | undefined
 ): Promise<void> {
   await tx.repositoryCases.update({
     where: { id: caseId },
     data: { currentVersion: { increment: 1 } },
   });
   await createTestCaseVersionInTransaction(tx, caseId, {
+    creatorId: await flipAuthorId(tx, caseId, actorId),
     copyFieldValues: true,
   });
+}
+
+async function flipAuthorId(
+  tx: AutomatedVersioningClient,
+  caseId: number,
+  actorId: string | null | undefined
+): Promise<string> {
+  return actorId && actorId !== SYSTEM_ACTOR_ID
+    ? actorId
+    : unattendedVersionAuthorId(tx, caseId);
 }
 
 /**
@@ -61,6 +81,7 @@ export async function setCaseAutomated(
   tx: AutomatedVersioningClient,
   caseId: number,
   automated: boolean,
+  actorId: string | null | undefined,
   extraData: Record<string, unknown> = {}
 ): Promise<boolean> {
   const current = await tx.repositoryCases.findUnique({
@@ -81,6 +102,7 @@ export async function setCaseAutomated(
   });
   if (flips) {
     await createTestCaseVersionInTransaction(tx, caseId, {
+      creatorId: await flipAuthorId(tx, caseId, actorId),
       copyFieldValues: true,
     });
   }

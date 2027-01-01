@@ -457,6 +457,7 @@ export const importAutomationCases = async (
           });
           if (flipsToAutomated) {
             await createTestCaseVersionInTransaction(tx, repositoryCase.id, {
+              creatorId: repositoryCase.creatorId,
               copyFieldValues: true,
             });
           }

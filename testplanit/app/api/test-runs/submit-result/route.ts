@@ -728,6 +728,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         // CaseFieldVersionValues and the history UI shows every custom field
         // as deleted at the flip.
         await createTestCaseVersionInTransaction(tx, runCase.repositoryCaseId, {
+          creatorId: authenticatedUserId,
           copyFieldValues: true,
         });
       }

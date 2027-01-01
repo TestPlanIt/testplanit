@@ -161,6 +161,7 @@ describe("decideSuggestion", () => {
       // Only the case after the change is written, not what it was shown against.
       proposed: proposedText,
       fieldMappings: mappings,
+      authorId: "u1",
       lockRestrictedFields: false,
     });
     expect(tx.repositoryCases.update).toHaveBeenCalledWith({

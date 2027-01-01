@@ -713,7 +713,8 @@ describe("Submit Result API Route", () => {
       expect(createTestCaseVersionInTransaction).toHaveBeenCalledWith(
         expect.anything(),
         55,
-        { copyFieldValues: true }
+        // Credited to the user who submitted the result.
+        { creatorId: "user-1", copyFieldValues: true }
       );
     });
 
@@ -793,7 +794,8 @@ describe("Submit Result API Route", () => {
       expect(createTestCaseVersionInTransaction).toHaveBeenCalledWith(
         expect.anything(),
         55,
-        { copyFieldValues: true }
+        // Credited to the user who submitted the result.
+        { creatorId: "user-1", copyFieldValues: true }
       );
     });
   });

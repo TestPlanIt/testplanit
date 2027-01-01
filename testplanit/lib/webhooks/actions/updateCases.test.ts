@@ -785,6 +785,7 @@ describe("runUpdateCases: acting on the answer", () => {
       expectedVersion: 1,
       proposed,
       fieldMappings: template().fieldMappings,
+      authorId: "system-automation-user",
     });
     expect(mocks.tx.repositoryCases.update).toHaveBeenCalledWith({
       where: { id: 12 },
