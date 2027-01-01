@@ -1,3 +1,9 @@
+## [1.3.6](https://github.com/TestPlanIt/testplanit/compare/v1.3.5...v1.3.6) (2027-01-01)
+
+### Bug Fixes
+
+* **repository:** credit each case version to the user who saved it and show who last updated a case ([#942](https://github.com/TestPlanIt/testplanit/issues/942)) ([d42b1e2](https://github.com/TestPlanIt/testplanit/commit/d42b1e29329eebb8cf6c84c3735e308f71f6137e))
+
 ## [1.3.5](https://github.com/TestPlanIt/testplanit/compare/v1.3.4...v1.3.5) (2027-01-01)
 
 ### Bug Fixes
