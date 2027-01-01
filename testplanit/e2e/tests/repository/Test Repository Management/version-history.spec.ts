@@ -1,5 +1,7 @@
-import { expect, test } from "../../../fixtures";
+import { expect, stubBellSSE, test } from "../../../fixtures";
 import { RepositoryPage } from "../../../page-objects/repository/repository.page";
+import { clickOverflowAction } from "../../../utils/action-overflow";
+import { uniqueEmail } from "../../../utils/unique-email";
 
 /**
  * Version History Tests
@@ -322,6 +324,175 @@ test.describe("Version History", () => {
         .locator("text=/Version.*Created/i")
         .first();
       await expect(versionCreatedText).toBeVisible({ timeout: 10000 });
+    });
+  });
+
+  // A version belongs to whoever made it. The case editor used to send the
+  // case's creator as the author of every version, so the history credited
+  // each edit to the person who first created the case.
+  test("Case and Version Pages Credit an Edit to the User Who Made It", async ({
+    api,
+    page,
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const uniqueId = Date.now();
+    const editorName = `Version Editor ${uniqueId}`;
+    const email = uniqueEmail("version-editor");
+    const password = "testpassword123";
+
+    let projectId: number | undefined;
+    let testCaseId: number | undefined;
+    let editorId: string | undefined;
+
+    await test.step("Create a case as the admin and a second user who can edit it", async () => {
+      projectId = await getTestProjectId(api);
+      const folderId = await api.createFolder(
+        projectId,
+        `Version Author Folder ${uniqueId}`
+      );
+      testCaseId = await api.createTestCase(
+        projectId,
+        folderId,
+        `Version Author Case ${uniqueId}`
+      );
+
+      const roleId = await api.createRole(`version_editor_${uniqueId}`);
+      await api.setRolePermission({
+        roleId,
+        area: "TestCaseRepository",
+        canAddEdit: true,
+      });
+      const editor = await api.createUser({
+        name: editorName,
+        email,
+        password,
+        access: "USER",
+        roleId,
+      });
+      editorId = editor.data.id;
+      await api.giveUserProjectAccess({
+        userId: editorId,
+        projectId,
+        accessType: "GLOBAL_ROLE",
+      });
+      await api.updateUserPreferences({
+        userId: editorId,
+        hasCompletedWelcomeTour: true,
+      });
+    });
+
+    const editorContext = await browser.newContext();
+    // The project's storageState seeds every new context with the admin
+    // session, and a signed-in browser is sent away from /signin.
+    await editorContext.clearCookies();
+    try {
+      const editorPage = await editorContext.newPage();
+
+      await test.step("Sign in as the second user", async () => {
+        await stubBellSSE(editorPage);
+        await editorPage.goto(`${baseURL}/en-US/signin`);
+        await editorPage.waitForLoadState("networkidle");
+        await editorPage.getByTestId("email-input").fill(email);
+        await editorPage.getByTestId("password-input").fill(password);
+        await editorPage.getByTestId("signin-button").click();
+        await editorPage.waitForURL(/\/en-US\/?$/, { timeout: 30000 });
+      });
+
+      await test.step("Rename the case in the editor and save", async () => {
+        await editorPage.goto(
+          `${baseURL}/en-US/projects/repository/${projectId}/${testCaseId}`
+        );
+        await editorPage.waitForLoadState("networkidle");
+        await clickOverflowAction(
+          editorPage,
+          "edit-test-case-button",
+          "case-actions-menu"
+        );
+
+        // The case name is the first textarea of the form in edit mode.
+        const nameTextarea = editorPage.locator("textarea").first();
+        await expect(nameTextarea).toBeVisible({ timeout: 10000 });
+        await nameTextarea.fill(`Version Author Case Renamed ${uniqueId}`);
+
+        const versionSaved = editorPage.waitForResponse(
+          (response) =>
+            response
+              .url()
+              .endsWith(`/api/repository/cases/${testCaseId}/versions`) &&
+            response.request().method() === "POST"
+        );
+        await editorPage.locator('button[type="submit"]').first().click();
+        expect((await versionSaved).ok()).toBeTruthy();
+      });
+
+      await test.step("The saved case names the second user as its last updater", async () => {
+        await expect(editorPage.getByTestId("update-info")).toContainText(
+          editorName,
+          { timeout: 10000 }
+        );
+        await expect(editorPage.getByTestId("creation-info")).not.toContainText(
+          editorName
+        );
+      });
+    } finally {
+      await editorContext.close();
+    }
+
+    await test.step("Version 2 is recorded under the second user, the case under its creator", async () => {
+      const read = async (model: string, query: unknown) => {
+        const response = await request.get(
+          `${baseURL}/api/model/${model}/findFirst?q=${encodeURIComponent(
+            JSON.stringify(query)
+          )}`
+        );
+        expect(response.ok()).toBeTruthy();
+        return (await response.json()).data;
+      };
+
+      const version = await read("repositoryCaseVersions", {
+        where: { repositoryCaseId: testCaseId, version: 2 },
+        select: { creatorId: true, creatorName: true },
+      });
+      expect(version).toEqual({
+        creatorId: editorId,
+        creatorName: editorName,
+      });
+
+      const testCase = await read("repositoryCases", {
+        where: { id: testCaseId },
+        select: { creatorId: true },
+      });
+      expect(testCase.creatorId).not.toBe(editorId);
+    });
+
+    await test.step("The version page names the second user as the one who made version 2", async () => {
+      await page.goto(
+        `/en-US/projects/repository/${projectId}/${testCaseId}/2`
+      );
+      await page.waitForLoadState("networkidle");
+
+      await expect(
+        page.locator("text=/Version.*Created/i").first()
+      ).toBeVisible({ timeout: 10000 });
+      // The second user appears nowhere else on this page: they did not
+      // create the case.
+      await expect(page.getByText(editorName).first()).toBeVisible({
+        timeout: 10000,
+      });
+    });
+
+    await test.step("The case page keeps its creator and names the second user as its last updater", async () => {
+      await page.goto(`/en-US/projects/repository/${projectId}/${testCaseId}`);
+      await page.waitForLoadState("networkidle");
+
+      const created = page.getByTestId("creation-info");
+      await expect(created).toBeVisible({ timeout: 10000 });
+      await expect(created).not.toContainText(editorName);
+      await expect(page.getByTestId("update-info")).toContainText(editorName, {
+        timeout: 10000,
+      });
     });
   });
 

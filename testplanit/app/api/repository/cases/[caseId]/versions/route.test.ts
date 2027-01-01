@@ -270,4 +270,49 @@ describe("POST /api/repository/cases/[caseId]/versions", () => {
       })
     );
   });
+
+  // The case editor sends no author: an edit is credited to whoever is
+  // signed in, not to the case's creator.
+  it("credits the version to the signed-in user when the request names no author", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: {
+        id: "user-123",
+        name: "Test User",
+        email: "test@example.com",
+        access: "USER",
+      },
+    });
+
+    const response = await POST(
+      ...createRequest({ overrides: { name: "Renamed" } })
+    );
+
+    expect(response.status).toBe(200);
+    expect(createVersionMock).toHaveBeenCalledWith(
+      txStub,
+      42,
+      expect.objectContaining({
+        creatorId: "user-123",
+        creatorName: "Test User",
+      })
+    );
+  });
+
+  it("leaves the name of an author named by id alone to the version writer", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: {
+        id: "user-123",
+        name: "Test User",
+        email: "test@example.com",
+        access: "ADMIN",
+      },
+    });
+
+    await POST(...createRequest({ creatorId: "original-author" }));
+
+    const options = createVersionMock.mock.calls[0][2];
+    expect(options.creatorId).toBe("original-author");
+    // Not the caller's name: the writer reads the author's own.
+    expect(options).not.toHaveProperty("creatorName");
+  });
 });

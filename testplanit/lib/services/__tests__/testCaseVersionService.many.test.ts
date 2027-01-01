@@ -102,6 +102,13 @@ function makeTx(caseIds: number[]) {
       }),
     },
     caseFieldVersionValues: { createMany: vi.fn(async () => ({ count: 0 })) },
+    user: {
+      findUnique: vi.fn(async ({ where: { id } }: any) =>
+        id === "copier-1"
+          ? { name: "Cora Copier", email: "cora@example.com" }
+          : null
+      ),
+    },
   };
   return tx;
 }
@@ -143,31 +150,21 @@ describe("createTestCaseVersionsInTransaction", () => {
     });
   });
 
-  it("dates each version from its case when asked to, as a writer that passes each case's own date to the single writer", async () => {
-    const dateOf = (id: number) => new Date(Date.UTC(2026, 0, id));
+  it("credits every version to the one author, whose name it reads once", async () => {
+    const tx = makeTx([1, 2, 3]);
 
-    const single = makeTx([1, 2]);
-    for (const id of [1, 2]) {
-      await createTestCaseVersionInTransaction(single as never, id, {
-        createdAt: dateOf(id),
-        copyFieldValues: true,
-      });
-    }
-
-    const many = makeTx([1, 2]);
-    await createTestCaseVersionsInTransaction(many as never, [1, 2], {
-      copyFieldValues: true,
-      createdAtFor: (testCase) => dateOf(testCase.id),
+    await createTestCaseVersionsInTransaction(tx as never, [1, 2, 3], {
+      creatorId: "copier-1",
     });
 
-    const [bulkCall] =
-      many.repositoryCaseVersions.createManyAndReturn.mock.calls;
-    expect(bulkCall[0].data).toEqual(
-      single.repositoryCaseVersions.create.mock.calls.map(([args]) => args.data)
+    const [[{ data }]] = tx.repositoryCaseVersions.createManyAndReturn.mock
+      .calls as unknown as [
+      [{ data: Array<{ creatorId: string; creatorName: string }> }],
+    ];
+    expect(data.map((row) => [row.creatorId, row.creatorName])).toEqual(
+      Array.from({ length: 3 }, () => ["copier-1", "Cora Copier"])
     );
-    expect(
-      bulkCall[0].data.map((row: { createdAt: Date }) => row.createdAt)
-    ).toEqual([dateOf(1), dateOf(2)]);
+    expect(tx.user.findUnique).toHaveBeenCalledTimes(1);
   });
 
   it("writes the versions and their field values with one statement each", async () => {
@@ -206,6 +203,7 @@ describe("createTestCaseVersionsInTransaction", () => {
 
     await createTestCaseVersionsInTransaction(tx as never, [1, 2], {
       version: 1,
+      creatorId: "copier-1",
     });
 
     const [[{ data }]] = tx.repositoryCaseVersions.createManyAndReturn.mock
@@ -217,7 +215,10 @@ describe("createTestCaseVersionsInTransaction", () => {
   it("leaves the field values alone unless asked to copy them", async () => {
     const tx = makeTx([1]);
 
-    await createTestCaseVersionsInTransaction(tx as never, [1], { version: 1 });
+    await createTestCaseVersionsInTransaction(tx as never, [1], {
+      version: 1,
+      creatorId: "copier-1",
+    });
 
     expect(tx.caseFieldValues.findMany).not.toHaveBeenCalled();
     expect(tx.caseFieldVersionValues.createMany).not.toHaveBeenCalled();
@@ -230,7 +231,7 @@ describe("createTestCaseVersionsInTransaction", () => {
     const versionIds = await createTestCaseVersionsInTransaction(
       tx as never,
       caseIds,
-      { version: 1 }
+      { version: 1, creatorId: "copier-1" }
     );
 
     expect(versionIds.size).toBe(450);
@@ -245,7 +246,10 @@ describe("createTestCaseVersionsInTransaction", () => {
     const tx = makeTx([1]);
 
     await expect(
-      createTestCaseVersionsInTransaction(tx as never, [1, 99], { version: 1 })
+      createTestCaseVersionsInTransaction(tx as never, [1, 99], {
+        version: 1,
+        creatorId: "copier-1",
+      })
     ).rejects.toThrow("Test case 99 not found");
     expect(
       tx.repositoryCaseVersions.createManyAndReturn
@@ -256,8 +260,13 @@ describe("createTestCaseVersionsInTransaction", () => {
     const tx = makeTx([]);
 
     expect(
-      (await createTestCaseVersionsInTransaction(tx as never, [], {})).size
+      (
+        await createTestCaseVersionsInTransaction(tx as never, [], {
+          creatorId: "copier-1",
+        })
+      ).size
     ).toBe(0);
     expect(tx.repositoryCases.findMany).not.toHaveBeenCalled();
+    expect(tx.user.findUnique).not.toHaveBeenCalled();
   });
 });

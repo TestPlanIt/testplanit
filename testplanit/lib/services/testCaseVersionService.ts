@@ -3,6 +3,7 @@ import type { User } from "next-auth";
 
 import { DbNull, JsonNull, type JsonValue } from "@zenstackhq/orm";
 import { getAppUrl } from "~/lib/appUrl";
+import { SYSTEM_AUTOMATION_USER_ID } from "~/lib/automationUser";
 
 /**
  * Service for creating test case versions.
@@ -22,10 +23,21 @@ export interface CreateVersionOptions {
   version?: number;
 
   /**
-   * Optional: override creator metadata (for imports)
+   * Who made this version: the user whose write it records, which is not the
+   * case's creator unless they made the write. An import passes the author
+   * its source names.
    */
-  creatorId?: string;
+  creatorId: string;
+
+  /**
+   * The author's name as the version keeps it. Read from the user when left
+   * out.
+   */
   creatorName?: string;
+
+  /**
+   * Optional: when the version was made (for imports). Now when left out.
+   */
   createdAt?: Date;
 
   /**
@@ -136,7 +148,6 @@ const VERSION_SOURCE_INCLUDE = {
   folder: true,
   template: true,
   state: true,
-  creator: true,
   caseTags: { select: { tag: { select: { name: true } } } },
   caseIssues: {
     select: {
@@ -189,16 +200,15 @@ const VERSION_SOURCE_INCLUDE = {
  */
 function buildVersionData(
   testCase: any,
-  options: Omit<CreateVersionOptions, "caseId">
+  options: Omit<CreateVersionOptions, "caseId">,
+  creatorName: string
 ) {
   // Calculate version number
   // Use the currentVersion from the test case (which should already be updated by the caller)
   // or allow explicit version override for imports
   const versionNumber = options.version ?? testCase.currentVersion;
 
-  // Determine creator
-  const creatorId = options.creatorId ?? testCase.creatorId;
-  const creatorName = options.creatorName ?? testCase.creator.name ?? "";
+  const creatorId = options.creatorId;
   // Use provided createdAt (for imports), otherwise use current time (for new versions)
   const createdAt = options.createdAt ?? new Date();
 
@@ -339,6 +349,47 @@ function buildVersionData(
   return versionData;
 }
 
+/**
+ * The name a version keeps for its author: the one the writer gave, or the
+ * user's own. `creatorName` may not be empty, so a user without a name is
+ * kept by email.
+ */
+async function versionAuthorName(
+  tx: TxClient,
+  options: Pick<CreateVersionOptions, "creatorId" | "creatorName">
+): Promise<string> {
+  if (options.creatorName) return options.creatorName;
+  const author = await tx.user.findUnique({
+    where: { id: options.creatorId },
+    select: { name: true, email: true },
+  });
+  return author?.name || author?.email || options.creatorId;
+}
+
+/**
+ * The author of a version that no signed-in user made, such as one an
+ * unattended job writes: the seeded System user, or the case's creator on a
+ * database the seed has not reached.
+ */
+export async function unattendedVersionAuthorId(
+  tx: TxClient,
+  caseId: number
+): Promise<string> {
+  const system = await tx.user.findUnique({
+    where: { id: SYSTEM_AUTOMATION_USER_ID },
+    select: { id: true },
+  });
+  if (system) return system.id;
+  const testCase = await tx.repositoryCases.findUnique({
+    where: { id: caseId },
+    select: { creatorId: true },
+  });
+  if (!testCase) {
+    throw new Error(`Test case ${caseId} not found`);
+  }
+  return testCase.creatorId;
+}
+
 /** How many field values one insert statement carries. */
 const FIELD_VALUE_INSERT_CHUNK = 1000;
 
@@ -419,7 +470,11 @@ export async function createTestCaseVersionInTransaction(
     throw new Error(`Test case ${caseId} not found`);
   }
 
-  const versionData = buildVersionData(testCase, options);
+  const versionData = buildVersionData(
+    testCase,
+    options,
+    await versionAuthorName(tx, options)
+  );
 
   // Create the version snapshot. The caller is responsible for having already
   // updated currentVersion AND for choosing a free version number before
@@ -455,29 +510,26 @@ const VERSION_BATCH = 200;
  * cases instead of several per case. For a writer that has just created or
  * changed a long list of cases in one transaction, such as a bulk copy.
  *
- * The options apply to every case; there are no per-case overrides, apart
- * from `createdAtFor`, which dates each version from its case. As with the
- * single writer, the caller has already set each case's currentVersion.
+ * The options apply to every case; there are no per-case overrides. As with
+ * the single writer, the caller has already set each case's currentVersion.
  * Throws when a case does not exist. Resolves to the new version id of each
  * case.
  */
 export async function createTestCaseVersionsInTransaction(
   tx: TxClient,
   caseIds: readonly number[],
-  options: Omit<CreateVersionOptions, "caseId" | "overrides"> & {
-    /** The `createdAt` of a case's version, in place of `createdAt`. */
-    createdAtFor?: (testCase: { id: number; createdAt: Date }) => Date;
-  }
+  options: Omit<CreateVersionOptions, "caseId" | "overrides">
 ): Promise<Map<number, number>> {
   const versionIdByCaseId = new Map<number, number>();
   const ids = Array.from(new Set(caseIds));
+  if (ids.length === 0) return versionIdByCaseId;
   // One timestamp for the batch, where the single writer takes the time of
   // each call.
-  const { createdAtFor, ...shared } = options;
   const batchOptions = {
-    ...shared,
+    ...options,
     createdAt: options.createdAt ?? new Date(),
   };
+  const creatorName = await versionAuthorName(tx, options);
 
   for (let start = 0; start < ids.length; start += VERSION_BATCH) {
     const batchIds = ids.slice(start, start + VERSION_BATCH);
@@ -496,12 +548,7 @@ export async function createTestCaseVersionsInTransaction(
     const created: Array<{ id: number; repositoryCaseId: number }> =
       await tx.repositoryCaseVersions.createManyAndReturn({
         data: testCases.map((testCase: any) =>
-          buildVersionData(
-            testCase,
-            createdAtFor
-              ? { ...batchOptions, createdAt: createdAtFor(testCase) }
-              : batchOptions
-          )
+          buildVersionData(testCase, batchOptions, creatorName)
         ),
         select: { id: true, repositoryCaseId: true },
       });

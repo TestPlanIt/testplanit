@@ -58,6 +58,8 @@ export interface BulkCaseEdit {
     }>;
   };
   createVersions: boolean;
+  /** The acting user, credited with the versions the edit writes. */
+  userId: string;
   /** The acting user's `User.access`; `"ADMIN"` passes the review gate. */
   userAccess?: string | null;
 }
@@ -248,10 +250,7 @@ export async function applyBulkCaseEdit(
     const versions = await createTestCaseVersionsInTransaction(
       tx,
       versionedIds,
-      {
-        copyFieldValues: true,
-        createdAtFor: (testCase) => testCase.createdAt,
-      }
+      { creatorId: edit.userId, copyFieldValues: true }
     );
     result.versionsCreated = versions.size;
   }

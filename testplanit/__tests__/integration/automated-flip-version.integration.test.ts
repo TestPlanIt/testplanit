@@ -15,6 +15,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { runWithAuditContext } from "~/lib/auditContext";
+import { SYSTEM_AUTOMATION_USER_ID } from "~/lib/automationUser";
 import { baseDb } from "~/lib/db";
 import { createRawDbClient } from "~/lib/rawDbClient";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
@@ -31,6 +33,8 @@ const STAMP = `afv-${Date.now()}`;
 
 describeIntegration("automated flag version snapshots (live DB)", () => {
   let admin: { id: string; email: string; access: string };
+  /** Someone other than the cases' creator, to tell the two apart. */
+  let editor: { id: string; name: string };
   let projectId: number;
   let repositoryId: number;
   let folderId: number;
@@ -54,6 +58,15 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
     if (!adminRow)
       throw new Error("Test prerequisite: no ADMIN user (run db/seed.ts)");
     admin = adminRow as typeof admin;
+    editor = await raw.user.create({
+      data: {
+        email: `${STAMP}-editor@example.test`,
+        name: `${STAMP} editor`,
+        access: "USER",
+        roleId: adminRow.roleId,
+      },
+      select: { id: true, name: true },
+    });
 
     const template = await raw.templates.findUnique({
       where: { templateName: "Default Template" },
@@ -120,6 +133,7 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
       await raw.caseFieldValues.deleteMany({ where: { testCaseId: caseId } });
       await raw.repositoryCases.deleteMany({ where: { id: caseId } });
     }
+    if (editor) await raw.user.deleteMany({ where: { id: editor.id } });
     await raw.$disconnect();
   });
 
@@ -147,6 +161,7 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
       },
     });
     await createTestCaseVersionInTransaction(raw, created.id, {
+      creatorId: admin.id,
       copyFieldValues: true,
     });
     return created.id;
@@ -162,6 +177,7 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
         automated: true,
         createdAt: true,
         creatorId: true,
+        creatorName: true,
         caseFieldVersionValues: { select: { field: true, value: true } },
       },
     });
@@ -196,7 +212,39 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
     expect(versions[1].caseFieldVersionValues).toEqual([
       { field: "Priority", value: priorityOptionId },
     ]);
-    expect(versions[1].creatorId).toBe(admin.id);
+  });
+
+  it("credits the flip to the user who made the write, not to the case's creator", async () => {
+    const caseId = await createManualCase("flip by another user");
+
+    // The frame /api/model opens for a signed-in user or an API token. The
+    // query is awaited inside it: an ORM call only runs once it is awaited.
+    await runWithAuditContext({ userId: editor.id }, async () => {
+      await baseDb.repositoryCases.update({
+        where: { id: caseId },
+        data: { automated: true },
+      });
+    });
+
+    const versions = await versionsOf(caseId);
+    expect(versions.map((v) => [v.version, v.creatorId])).toEqual([
+      [1, admin.id],
+      [2, editor.id],
+    ]);
+    expect(versions[1].creatorName).toBe(editor.name);
+  });
+
+  it("credits a flip nobody is signed in for to the System user", async () => {
+    const caseId = await createManualCase("unattended flip");
+
+    await baseDb.repositoryCases.update({
+      where: { id: caseId },
+      data: { automated: true },
+    });
+
+    const versions = await versionsOf(caseId);
+    expect(versions[1].creatorId).toBe(SYSTEM_AUTOMATION_USER_ID);
+    expect(versions[1].creatorName).toBe("System");
   });
 
   it("the same update again is a no-op for versions", async () => {
@@ -245,6 +293,7 @@ describeIntegration("automated flag version snapshots (live DB)", () => {
         data: { automated: true, currentVersion: { increment: 1 } },
       });
       await createTestCaseVersionInTransaction(tx, caseId, {
+        creatorId: admin.id,
         copyFieldValues: true,
       });
     });

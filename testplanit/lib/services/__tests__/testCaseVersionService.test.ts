@@ -70,17 +70,73 @@ function buildTx(testCase: ReturnType<typeof buildTestCaseFixture>) {
       include: Record<string, unknown>;
     }) => Promise<unknown>
   >(async () => testCase);
+  const findUser = vi.fn<
+    (args: {
+      where: { id: string };
+    }) => Promise<{ name: string; email: string } | null>
+  >(async ({ where }) =>
+    where.id === "user-2"
+      ? { name: "Edith Editor", email: "edith@example.com" }
+      : null
+  );
   return {
     tx: {
       repositoryCases: { findUnique },
       repositoryCaseVersions: { create },
+      user: { findUnique: findUser },
     } as unknown as TxClient,
     findUnique,
+    findUser,
     create,
   };
 }
 
+/** Who makes the version: not the fixture case's creator, "user-1". */
+const AUTHOR = { creatorId: "user-2" };
+
 describe("createTestCaseVersionInTransaction", () => {
+  it("credits the version to the author it is given, not to the case's creator", async () => {
+    const { tx, create } = buildTx(buildTestCaseFixture());
+
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
+
+    const data = create.mock.calls[0]![0]!.data as Record<string, unknown>;
+    expect(data.creatorId).toBe("user-2");
+    expect(data.creatorName).toBe("Edith Editor");
+  });
+
+  it("keeps the author name it is given, without reading the user", async () => {
+    const { tx, create, findUser } = buildTx(buildTestCaseFixture());
+
+    await createTestCaseVersionInTransaction(tx, 1, {
+      creatorId: "imported-9",
+      creatorName: "Ines Imported",
+    });
+
+    const data = create.mock.calls[0]![0]!.data as Record<string, unknown>;
+    expect(data.creatorId).toBe("imported-9");
+    expect(data.creatorName).toBe("Ines Imported");
+    expect(findUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps an author without a name by email", async () => {
+    const { tx, create, findUser } = buildTx(buildTestCaseFixture());
+    findUser.mockResolvedValueOnce({ name: "", email: "edith@example.com" });
+
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
+
+    const data = create.mock.calls[0]![0]!.data as Record<string, unknown>;
+    expect(data.creatorName).toBe("edith@example.com");
+  });
+
+  it("does not read the case's creator for the snapshot", async () => {
+    const { tx, findUnique } = buildTx(buildTestCaseFixture());
+
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
+
+    expect(findUnique.mock.calls[0]![0]!.include).not.toHaveProperty("creator");
+  });
+
   it("snapshots the parameters array on the version when parameters exist", async () => {
     const fixture = buildTestCaseFixture({
       parameters: [
@@ -112,7 +168,7 @@ describe("createTestCaseVersionInTransaction", () => {
     });
     const { tx, create, findUnique } = buildTx(fixture);
 
-    await createTestCaseVersionInTransaction(tx, 1, {});
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
 
     // The findUnique include must request parameters with the canonical filter/order/select.
     const includeArg = findUnique.mock.calls[0]![0]!.include;
@@ -157,7 +213,7 @@ describe("createTestCaseVersionInTransaction", () => {
     const fixture = buildTestCaseFixture();
     const { tx, create } = buildTx(fixture);
 
-    await createTestCaseVersionInTransaction(tx, 1, {});
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
 
     const data = create.mock.calls[0]![0]!.data as Record<string, unknown>;
     expect(Array.isArray(data.parameters)).toBe(true);
@@ -185,7 +241,7 @@ describe("createTestCaseVersionInTransaction", () => {
     });
     const { tx, findUnique, create } = buildTx(fixture);
 
-    await createTestCaseVersionInTransaction(tx, 1, {});
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
 
     const include = findUnique.mock.calls[0]![0]!.include as {
       parameters: { where: { isDeleted: boolean } };
@@ -202,7 +258,7 @@ describe("createTestCaseVersionInTransaction", () => {
     const fixture = buildTestCaseFixture();
     const { tx, create } = buildTx(fixture);
 
-    await createTestCaseVersionInTransaction(tx, 1, {});
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
 
     const data = create.mock.calls[0]![0]!.data as Record<string, unknown>;
     // Existing fields must remain present and unchanged.
@@ -256,7 +312,7 @@ describe("createTestCaseVersionInTransaction", () => {
     });
     const { tx, create, findUnique } = buildTx(fixture);
 
-    await createTestCaseVersionInTransaction(tx, 1, {});
+    await createTestCaseVersionInTransaction(tx, 1, AUTHOR);
 
     // Soft-deleted attachments must not leak into the snapshot.
     const include = findUnique.mock.calls[0]![0]!.include as {
@@ -317,6 +373,7 @@ describe("createTestCaseVersionInTransaction", () => {
     };
 
     await createTestCaseVersionInTransaction(tx as any, 1, {
+      ...AUTHOR,
       copyFieldValues: true,
     });
 
@@ -348,6 +405,7 @@ describe("createTestCaseVersionInTransaction", () => {
     };
 
     await createTestCaseVersionInTransaction(tx as any, 1, {
+      ...AUTHOR,
       copyFieldValues: true,
     });
 
@@ -374,6 +432,7 @@ describe("createTestCaseVersionInTransaction", () => {
     const { tx, create } = buildTx(fixture);
 
     await createTestCaseVersionInTransaction(tx, 1, {
+      ...AUTHOR,
       overrides: { attachments: [] },
     });
 
@@ -397,7 +456,7 @@ describe("createTestCaseVersionInTransaction", () => {
     create.mockRejectedValueOnce(uniqueErr);
 
     await expect(
-      createTestCaseVersionInTransaction(tx, 1, { version: 1 })
+      createTestCaseVersionInTransaction(tx, 1, { ...AUTHOR, version: 1 })
     ).rejects.toBe(uniqueErr);
 
     // Exactly one fetch (the initial snapshot read) and one insert attempt —

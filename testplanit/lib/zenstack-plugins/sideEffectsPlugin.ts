@@ -423,8 +423,9 @@ async function cancelReviewsForHardDeleted(
  * transaction (the hook client is transaction-bound) but drops the plugins,
  * so the bump cannot re-enter this hook and, when the write arrived through
  * the policy client, the snapshot is not subject to the acting user's read
- * policy on the case's creator/project relations. The audit GUC set in
- * beforeEntityMutation still attributes the version row to the actor.
+ * policy on the case's project relations. The audit GUC set in
+ * beforeEntityMutation still attributes the version row to the actor, and
+ * the version itself is credited to the same user.
  */
 async function snapshotAutomatedFlips(
   client: { $unuseAll(): unknown },
@@ -447,8 +448,9 @@ async function snapshotAutomatedFlips(
   if (flipped.length === 0) return;
 
   const plain = client.$unuseAll() as unknown as TxClient;
+  const actorId = getAuditContext()?.userId;
   for (const caseId of flipped) {
-    await snapshotAutomatedFlip(plain, caseId);
+    await snapshotAutomatedFlip(plain, caseId, actorId);
   }
 }
 

@@ -106,6 +106,7 @@ const run = (
     expectedVersion,
     proposed,
     fieldMappings: mappings,
+    authorId: "u1",
   });
 
 beforeEach(() => {
@@ -155,6 +156,7 @@ describe("rewriteCase", () => {
     expect(tx.steps.create).not.toHaveBeenCalled();
     expect(tx.steps.updateMany).not.toHaveBeenCalled();
     expect(mocks.createVersion).toHaveBeenCalledWith(tx, 12, {
+      creatorId: "u1",
       copyFieldValues: true,
     });
   });
@@ -224,6 +226,7 @@ describe("rewriteCase", () => {
           ? { ...mapping, isRestricted: true }
           : mapping
       ),
+      authorId: "u1",
       lockRestrictedFields: true,
     });
 
@@ -249,6 +252,7 @@ describe("rewriteCase", () => {
         ...mapping,
         isRestricted: true,
       })),
+      authorId: "system-automation-user",
     });
 
     expect(result).toMatchObject({ ok: true, restrictedFields: [] });

@@ -26,11 +26,12 @@ import UploadAttachments, {
 import type { Attachments, Tags } from "~/zenstack/models";
 import { RiskScoreCell } from "@/components/risk/RiskScoreCell";
 import { useLocale, useTranslations } from "next-intl";
-import React from "react";
+import React, { useMemo } from "react";
 import { CommentsSection } from "~/components/comments/CommentsSection";
 import { ForecastDisplay } from "~/components/ForecastDisplay";
 import { toHumanReadable } from "~/utils/duration";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
+import { caseAuthorship, type VersionAuthor } from "./caseAuthorship";
 
 interface TestCaseFormControlsProps {
   isEditMode: boolean;
@@ -58,6 +59,8 @@ interface TestCaseFormControlsProps {
   /** Project-level Risk Score switch. The read-only Risk Score item renders
    * only when this is on and the case has actually been scored. */
   riskScoringEnabled?: boolean;
+  /** The case's versions: who created the case and who last updated it. */
+  versions?: readonly VersionAuthor[];
 }
 
 const TestCaseFormControls: React.FC<TestCaseFormControlsProps> = ({
@@ -80,9 +83,14 @@ const TestCaseFormControls: React.FC<TestCaseFormControlsProps> = ({
   onAttachmentPendingChanges,
   compact = false,
   riskScoringEnabled = false,
+  versions,
 }) => {
   const t = useTranslations();
   const locale = useLocale();
+  const authorship = useMemo(
+    () => caseAuthorship(testcase ?? {}, versions),
+    [testcase, versions]
+  );
 
   const testcaseTags: Tags[] = (testcase?.caseTags ?? []).map(
     (ct: any) => ct.tag
@@ -446,13 +454,21 @@ const TestCaseFormControls: React.FC<TestCaseFormControlsProps> = ({
             )}
             {!isEditMode &&
               !isSubmitting &&
-              (testcase.creator || testcase.createdAt) && (
+              (authorship.created.userId || authorship.created.at) && (
                 <li className="mt-3">
                   <CreationInfo
-                    userId={testcase.creator?.id}
-                    createdAt={testcase.createdAt}
+                    userId={authorship.created.userId}
+                    createdAt={authorship.created.at}
                     stagedAt={testcase.stagedAt}
                   />
+                  {authorship.updated && (
+                    <CreationInfo
+                      variant="updated"
+                      className="mt-3"
+                      userId={authorship.updated.userId}
+                      createdAt={authorship.updated.at}
+                    />
+                  )}
                   <Separator
                     orientation="horizontal"
                     className="mt-4 bg-primary/30"

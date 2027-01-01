@@ -345,6 +345,7 @@ describe("POST /api/projects/[projectId]/cases/bulk-edit", () => {
       expect(mocks.applyBulkCaseEdit).toHaveBeenCalledWith(TX, {
         projectId: 7,
         ...body,
+        userId: "user-1",
         userAccess: "USER",
       });
     });

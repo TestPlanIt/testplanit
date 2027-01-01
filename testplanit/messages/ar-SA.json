@@ -423,6 +423,8 @@
       "multipleValuesCount": "قيم متعددة ({count, number})",
       "provider": "المزود",
       "updatedAt": "تاريخ التحديث",
+      "lastUpdatedBy": "آخر تحديث من قبل",
+      "lastUpdatedAt": "آخر تحديث في",
       "tools": "الأدوات",
       "codeRepository": "مستودع الكود",
       "configKeys": {

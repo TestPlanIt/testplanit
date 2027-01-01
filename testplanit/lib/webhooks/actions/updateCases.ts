@@ -480,6 +480,7 @@ export async function runUpdateCases(
           expectedVersion: fresh.currentVersion,
           proposed: decision.proposed,
           fieldMappings,
+          authorId: actorId,
         });
         if (!written.ok) {
           problems.push(`case ${row.id} could not be rewritten`);

@@ -423,6 +423,8 @@
       "multipleValuesCount": "Mehrere Werte ({count, number})",
       "provider": "Anbieter",
       "updatedAt": "Aktualisiert am",
+      "lastUpdatedBy": "Zuletzt aktualisiert von",
+      "lastUpdatedAt": "Zuletzt aktualisiert am",
       "tools": "Werkzeuge",
       "codeRepository": "Code-Repository",
       "configKeys": {

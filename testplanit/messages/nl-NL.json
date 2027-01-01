@@ -423,6 +423,8 @@
       "multipleValuesCount": "Meerdere waarden ({count, number})",
       "provider": "Aanbieder",
       "updatedAt": "Bijgewerkt op",
+      "lastUpdatedBy": "Laatst bijgewerkt door",
+      "lastUpdatedAt": "Laatst bijgewerkt op",
       "tools": "Hulpmiddelen",
       "codeRepository": "Coderepo",
       "configKeys": {

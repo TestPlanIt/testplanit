@@ -423,6 +423,8 @@
       "multipleValuesCount": "複数の値 ({count, number})",
       "provider": "プロバイダー",
       "updatedAt": "更新日時",
+      "lastUpdatedBy": "最後に更新した者",
+      "lastUpdatedAt": "最後に更新した日時",
       "tools": "ツール",
       "codeRepository": "コードリポジトリ",
       "configKeys": {

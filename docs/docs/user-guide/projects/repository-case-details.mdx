@@ -29,8 +29,8 @@ The main section displays key details about the test case:
 - **Risk Score:** A maintained 0-100 score of how much attention the case deserves, shown only where [Risk Scoring](../risk-scores.md) is on for the project and the case has been scored. Click it for the breakdown behind the number. Read-only.
 - **Priority:** The priority level assigned to the test case.
 - **Tags:** Any tags associated with the test case for organization and filtering.
-- **Created:** Timestamp indicating when the test case was created.
-- **Updated:** Timestamp indicating the last time the test case was modified.
+- **Created By / Created At:** The user who created the test case and when, taken from its first [version](./repository-case-versions.md).
+- **Last Updated By / Last Updated At:** The user who saved the current version and when. Shown once the case has changed since it was created. A change made without a signed-in user, such as a webhook action, shows the **System** user.
 - **Custom Fields:** Any additional fields defined by the selected template will be displayed here.
 - **Steps:** Each step is numbered, with its expected result underneath. The layout icon at the top right of the steps list switches to a side-by-side view, step on the left and expected result on the right, so more steps fit on a wide screen. The choice is saved to your profile and applies wherever steps appear: case details, the case editor, version comparisons, shared steps, and run execution. When the panel is too narrow for two readable columns, steps stack regardless and the icon is hidden.
 

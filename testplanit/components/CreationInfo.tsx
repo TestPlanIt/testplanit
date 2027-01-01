@@ -9,7 +9,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { CalendarClock, NotebookPen, User } from "lucide-react";
+import {
+  CalendarClock,
+  History,
+  NotebookPen,
+  User,
+  UserPen,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import React, { useCallback, useRef, useState } from "react";
@@ -20,6 +26,8 @@ export interface CreationInfoProps {
   createdAt?: Date | string | null;
   /** When the record was staged before it was created, if it was. */
   stagedAt?: Date | string | null;
+  /** "updated": the user and date of the last update, not of the creation. */
+  variant?: "created" | "updated";
   className?: ClassValue;
 }
 
@@ -27,6 +35,7 @@ export const CreationInfo: React.FC<CreationInfoProps> = ({
   userId,
   createdAt,
   stagedAt,
+  variant = "created",
   className,
 }) => {
   const t = useTranslations();
@@ -62,8 +71,15 @@ export const CreationInfo: React.FC<CreationInfoProps> = ({
     return null;
   }
 
-  const createdByLabel = t("common.fields.createdBy");
-  const createdAtLabel = t("common.fields.createdAt");
+  const updated = variant === "updated";
+  const createdByLabel = t(
+    updated ? "common.fields.lastUpdatedBy" : "common.fields.createdBy"
+  );
+  const createdAtLabel = t(
+    updated ? "common.fields.lastUpdatedAt" : "common.fields.createdAt"
+  );
+  const UserIcon = updated ? UserPen : User;
+  const DateIcon = updated ? History : CalendarClock;
   const stagedAtLabel = t("common.fields.stagedAt");
   const dateFormat =
     (session?.user.preferences?.dateFormat || "MM-dd-yyyy") +
@@ -71,13 +87,17 @@ export const CreationInfo: React.FC<CreationInfoProps> = ({
     (session?.user.preferences?.timeFormat || "HH:mm");
 
   return (
-    <div ref={setRootRef} className={cn("w-full space-y-2", className)}>
+    <div
+      ref={setRootRef}
+      className={cn("w-full space-y-2", className)}
+      data-testid={updated ? "update-info" : "creation-info"}
+    >
       {userId && user?.name && (
         <div className="flex w-full min-w-0 items-center gap-2 text-sm">
           {narrow && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <User
+                <UserIcon
                   className="h-4 w-4 shrink-0 text-muted-foreground"
                   aria-label={createdByLabel}
                 />
@@ -99,7 +119,7 @@ export const CreationInfo: React.FC<CreationInfoProps> = ({
           {narrow ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <CalendarClock
+                <DateIcon
                   className="h-4 w-4 shrink-0"
                   aria-label={createdAtLabel}
                 />

@@ -40,7 +40,7 @@ The versions page does not change the test case. To bring an earlier version bac
 
 The right panel also displays metadata specific to the version being viewed:
 
-- **Version _N_**: **Created At** is the date and time the version being viewed was saved.
+- **Version _N_**: **Created By** is the user who saved the version being viewed, and **Created At** is the date and time they saved it.
 - **Version _N_ (Latest)**: For context, the same details for the most recent version, with a link to it.
 
-**Created By** shows the user who created the test case, not the person who saved that version. To see who made a change, use the project's [Audit Log](./audit-log.md).
+A version saved by an unattended change, such as a webhook action, shows the **System** user.

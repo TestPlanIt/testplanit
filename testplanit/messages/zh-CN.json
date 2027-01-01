@@ -423,6 +423,8 @@
       "multipleValuesCount": "多个值（{count, number}）",
       "provider": "提供者",
       "updatedAt": "更新于",
+      "lastUpdatedBy": "最后更新者",
+      "lastUpdatedAt": "最后更新于",
       "tools": "工具",
       "codeRepository": "代码库",
       "configKeys": {

@@ -423,6 +423,8 @@
       "multipleValuesCount": "Множественные значения ({count, number})",
       "provider": "Поставщик",
       "updatedAt": "Обновлено в",
+      "lastUpdatedBy": "Последнее обновление: автор",
+      "lastUpdatedAt": "Последнее обновление: дата",
       "tools": "Инструменты",
       "codeRepository": "Репозиторий кода",
       "configKeys": {
