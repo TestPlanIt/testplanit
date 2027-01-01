@@ -10429,7 +10429,7 @@
       "intro": "Ein TestPlanIt-Konto hat angefordert, seine E-Mail-Adresse in diese zu ändern. Melden Sie sich bei diesem Konto an und klicken Sie dann auf die Schaltfläche unten, um die Änderung zu bestätigen:",
       "confirmButton": "E-Mail-Adresse bestätigen",
       "expiryNotice": "Dieser Link läuft in {hours} Stunden ab.",
-      "textBody": "Bestätigen Sie Ihre neue E-Mail-Adresse\n\nEin TestPlanIt-Konto hat angefordert, seine E-Mail-Adresse in diese zu ändern. Melden Sie sich bei diesem Konto an und öffnen Sie dann den folgenden Link, um die Änderung zu bestätigen:\n{url}\n\nDieser Link läuft in {hours} Stunden ab.\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie ignorieren."
+      "textBody": "Bestätigen Sie Ihre neue E-Mail-Adresse\n\nEin TestPlanIt-Konto hat angefordert, seine E-Mail-Adresse in diese zu ändern. Melden Sie sich bei diesem Konto an und öffnen Sie dann den Link unten, um die Änderung zu bestätigen:\n{url}\n\nDieser Link läuft in {hours} Stunden ab.\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie getrost ignorieren."
     }
   },
   "comments": {

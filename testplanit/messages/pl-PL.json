@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "Masz problemy z zalogowaniem?",
       "contactAdmin": "Skontaktuj się z administratorem systemu",
-      "confirmEmailChange": "Zaloguj się na bieżące konto e-mail, aby potwierdzić nowy adres.",
+      "confirmEmailChange": "Zaloguj się na bieżące konto e-mail, aby potwierdzić nowe.",
       "ldap": {
         "description": "Zaloguj się za pomocą nazwy użytkownika i hasła {name}.",
         "unavailable": "Katalog nie jest dostępny. Skontaktuj się z administratorem.",
@@ -1280,7 +1280,7 @@
       "error": "Nie udało się zweryfikować adresu e-mail",
       "expired": "Link weryfikacyjny wygasł",
       "invalid": "Nieprawidłowy link weryfikacyjny",
-      "otherAccount": "Ten link należy do innego konta. Wyloguj się, a następnie zaloguj się na konto, które żądało zmiany.",
+      "otherAccount": "Ten link należy do innego konta. Wyloguj się, a następnie zaloguj na konto, które zażądało zmiany.",
       "toast": {
         "verifySuccess": {
           "description": "Możesz teraz zalogować się na swoje konto."
@@ -10426,10 +10426,10 @@
     "emailChange": {
       "subject": "Potwierdź nowy adres e-mail TestPlanIt",
       "heading": "Potwierdź nowy adres e-mail",
-      "intro": "Konto TestPlanIt zażądało zmiany adresu e-mail na ten. Zaloguj się na to konto, a następnie kliknij poniższy przycisk, aby potwierdzić zmianę:",
+      "intro": "Konto TestPlanIt poprosiło o zmianę adresu e-mail na ten. Zaloguj się na to konto, a następnie kliknij poniższy przycisk, aby potwierdzić zmianę:",
       "confirmButton": "Potwierdź adres e-mail",
-      "expiryNotice": "Ten link wygaśnie za {hours} godzin.",
-      "textBody": "Potwierdź nowy adres e-mail\n\nKonto TestPlanIt zażądało zmiany adresu e-mail na ten. Zaloguj się na to konto, a następnie otwórz poniższy link, aby potwierdzić zmianę:\n{url}\n\nTen link wygaśnie za {hours} godzin.\n\nJeśli nie żądałeś tego e-maila, możesz go bezpiecznie zignorować."
+      "expiryNotice": "Ten link wygasa za {hours} godzin.",
+      "textBody": "Potwierdź nowy adres e-mail\n\nKonto TestPlanIt poprosiło o zmianę adresu e-mail na ten. Zaloguj się na to konto, a następnie otwórz poniższy link, aby potwierdzić zmianę:\n{url}\n\nTen link wygasa za {hours} godzin.\n\nJeśli nie żądałeś tej wiadomości e-mail, możesz ją bezpiecznie zignorować."
     }
   },
   "comments": {

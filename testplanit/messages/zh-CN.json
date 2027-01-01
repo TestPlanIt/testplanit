@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "登录遇到问题？",
       "contactAdmin": "请联系系统管理员",
-      "confirmEmailChange": "使用您当前的电子邮件地址登录以确认新地址。",
+      "confirmEmailChange": "使用您的当前电子邮件地址登录以确认新地址。",
       "ldap": {
         "description": "使用您的 {name} 用户名和密码登录。",
         "unavailable": "目前无法访问该目录。请联系您的管理员。",
@@ -1280,7 +1280,7 @@
       "error": "电子邮件验证失败",
       "expired": "验证链接已过期",
       "invalid": "无效的验证链接",
-      "otherAccount": "此链接属于另一个账户。请登出，然后登入请求进行此更改的账户。",
+      "otherAccount": "此链接属于另一个账户。注销后，登录请求进行更改的账户。",
       "toast": {
         "verifySuccess": {
           "description": "您现在可以登录您的账户了。"
@@ -10426,10 +10426,10 @@
     "emailChange": {
       "subject": "确认您的新 TestPlanIt 电子邮件地址",
       "heading": "确认您的新电子邮件地址",
-      "intro": "一个 TestPlanIt 账户请求将其电子邮件地址更改为此地址。登入该账户，然后点击下方按钮以确认更改：",
+      "intro": "TestPlanIt 账户要求将其电子邮件地址更改为此地址。登录该账户，然后单击下面的按钮以确认更改：",
       "confirmButton": "确认电子邮件地址",
       "expiryNotice": "此链接将在 {hours} 小时后过期。",
-      "textBody": "确认您的新电子邮件地址\n\n一个 TestPlanIt 账户请求将其电子邮件地址更改为此地址。登入该账户，然后打开下方链接以确认更改：\n{url}\n\n此链接将在 {hours} 小时后过期。\n\n如果您未请求此电子邮件，您可以安全地忽略它。"
+      "textBody": "确认您的新电子邮件地址\n\nTestPlanIt 账户要求将其电子邮件地址更改为此地址。登录该账户，然后打开下面的链接以确认更改：\n{url}\n\n此链接将在 {hours} 小时后过期。\n\n如果您没有请求此电子邮件，可以安全地忽略它。"
     }
   },
   "comments": {

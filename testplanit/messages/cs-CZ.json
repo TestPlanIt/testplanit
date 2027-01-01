@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "Problémy s přihlášením?",
       "contactAdmin": "Kontaktujte systémového administrátora",
-      "confirmEmailChange": "Přihlaste se pomocí své stávající e-mailové adresy, abyste potvrdili novou.",
+      "confirmEmailChange": "Přihlaste se pomocí své aktuální e-mailové adresy, abyste potvrdili novou.",
       "ldap": {
         "description": "Přihlaste se pomocí svého uživatelského jména a hesla: {name}.",
         "unavailable": "Na adresář se právě teď nelze připojit. Kontaktujte prosím správce.",
@@ -1280,7 +1280,7 @@
       "error": "Nepodařilo se ověřit e-mail",
       "expired": "Platnost ověřovacího odkazu vypršela",
       "invalid": "Neplatný ověřovací odkaz",
-      "otherAccount": "Tento odkaz patří jinému účtu. Odhlaste se a poté se přihlaste k účtu, který požadoval změnu.",
+      "otherAccount": "Tento odkaz patří jinému účtu. Odhlaste se a poté se přihlaste k účtu, který požádal o změnu.",
       "toast": {
         "verifySuccess": {
           "description": "Nyní se můžete přihlásit do svého účtu."
@@ -9959,7 +9959,7 @@
         "status": {
           "revoked": "Zrušeno",
           "expired": "Vypršelo",
-          "unavailable": "Není dostupné"
+          "unavailable": "Nedostupné"
         },
         "notifications": {
           "disabled": "Vypnuto"
@@ -10424,12 +10424,12 @@
       "newAddressTextBody": "Přihlášení do TestPlanIt\n\nKliknutím na odkaz níže se přihlaste:\n{url}\n\nOtevíráte to na jiném zařízení? Zadejte tento kód na přihlašovací obrazovce, kde jste si vyžádali odkaz: {code}\n\nNěkdo se pokusil přihlásit k TestPlanIt pomocí této e-mailové adresy. Pokud to nebyli vy, ignorujte tento e-mail: nebyl vytvořen žádný účet."
     },
     "emailChange": {
-      "subject": "Potvrzení vaší nové e-mailové adresy TestPlanIt",
-      "heading": "Potvrzení vaší nové e-mailové adresy",
-      "intro": "Účet TestPlanIt požádal o změnu své e-mailové adresy na tuto. Přihlaste se k tomuto účtu a poté klikněte na tlačítko níže, abyste potvrdili změnu:",
+      "subject": "Potvrďte svou novou e-mailovou adresu TestPlanIt",
+      "heading": "Potvrďte svou novou e-mailovou adresu",
+      "intro": "Účet TestPlanIt požádal o změnu své e-mailové adresy na tuto. Přihlaste se k tomuto účtu a poté kliknutím na tlačítko níže potvrďte změnu:",
       "confirmButton": "Potvrdit e-mailovou adresu",
       "expiryNotice": "Tento odkaz vyprší za {hours} hodin.",
-      "textBody": "Potvrzení vaší nové e-mailové adresy\n\nÚčet TestPlanIt požádal o změnu své e-mailové adresy na tuto. Přihlaste se k tomuto účtu a poté otevřete odkaz níže, abyste potvrdili změnu:\n{url}\n\nTento odkaz vyprší za {hours} hodin.\n\nPokud jste si tuto e-mail nevyžádali, můžete ji bezpečně ignorovat."
+      "textBody": "Potvrďte svou novou e-mailovou adresu\n\nÚčet TestPlanIt požádal o změnu své e-mailové adresy na tuto. Přihlaste se k tomuto účtu a poté otevřete odkaz níže, abyste potvrdili změnu:\n{url}\n\nTento odkaz vyprší za {hours} hodin.\n\nPokud jste si tuto e-mailovou zprávu nevyžádali, můžete ji bezpečně ignorovat."
     }
   },
   "comments": {

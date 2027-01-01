@@ -10424,12 +10424,12 @@
       "newAddressTextBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om u aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link hebt aangevraagd: {code}\n\nIemand heeft gevraagd om zich bij TestPlanIt aan te melden met dit e-mailadres. Als u dat niet bent, negeer deze e-mail: er is geen account aangemaakt."
     },
     "emailChange": {
-      "subject": "Bevestig uw nieuwe TestPlanIt e-mailadres",
+      "subject": "Bevestig uw nieuwe TestPlanIt-e-mailadres",
       "heading": "Bevestig uw nieuwe e-mailadres",
-      "intro": "Een TestPlanIt-account heeft gevraagd om zijn e-mailadres naar dit adres te wijzigen. Meld u aan bij dat account en klik op de knop hieronder om de wijziging te bevestigen:",
+      "intro": "Een TestPlanIt-account heeft gevraagd het e-mailadres ervan in dit adres te wijzigen. Meld u aan bij dat account en klik vervolgens op de onderstaande knop om de wijziging te bevestigen:",
       "confirmButton": "E-mailadres bevestigen",
       "expiryNotice": "Deze koppeling verloopt over {hours} uur.",
-      "textBody": "Bevestig uw nieuwe e-mailadres\n\nEen TestPlanIt-account heeft gevraagd om zijn e-mailadres naar dit adres te wijzigen. Meld u aan bij dat account en open de onderstaande koppeling om de wijziging te bevestigen:\n{url}\n\nDeze koppeling verloopt over {hours} uur.\n\nAls u deze e-mail niet hebt aangevraagd, kunt u deze veilig negeren."
+      "textBody": "Bevestig uw nieuwe e-mailadres\n\nEen TestPlanIt-account heeft gevraagd het e-mailadres ervan in dit adres te wijzigen. Meld u aan bij dat account en open vervolgens de onderstaande koppeling om de wijziging te bevestigen:\n{url}\n\nDeze koppeling verloopt over {hours} uur.\n\nAls u deze e-mail niet hebt aangevraagd, kunt u deze veilig negeren."
     }
   },
   "comments": {

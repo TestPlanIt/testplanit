@@ -9959,7 +9959,7 @@
         "status": {
           "revoked": "Đã bị thu hồi",
           "expired": "Hết hạn",
-          "unavailable": "Không khả dụng"
+          "unavailable": "Không có sẵn"
         },
         "notifications": {
           "disabled": "Tắt"
@@ -10429,7 +10429,7 @@
       "intro": "Một tài khoản TestPlanIt đã yêu cầu thay đổi địa chỉ email của nó thành cái này. Đăng nhập vào tài khoản đó, sau đó nhấp vào nút bên dưới để xác nhận thay đổi:",
       "confirmButton": "Xác nhận địa chỉ email",
       "expiryNotice": "Liên kết này hết hạn trong {hours} giờ.",
-      "textBody": "Xác nhận địa chỉ email mới của bạn\n\nMột tài khoản TestPlanIt đã yêu cầu thay đổi địa chỉ email của nó thành cái này. Đăng nhập vào tài khoản đó, sau đó mở liên kết bên dưới để xác nhận thay đổi:\n{url}\n\nLinh kết này hết hạn trong {hours} giờ.\n\nNếu bạn không yêu cầu email này, bạn có thể bỏ qua nó một cách an toàn."
+      "textBody": "Xác nhận địa chỉ email mới của bạn\n\nMột tài khoản TestPlanIt đã yêu cầu thay đổi địa chỉ email của nó thành cái này. Đăng nhập vào tài khoản đó, sau đó mở liên kết bên dưới để xác nhận thay đổi:\n{url}\n\nLiên kết này hết hạn trong {hours} giờ.\n\nNếu bạn không yêu cầu email này, bạn có thể bỏ qua nó một cách an toàn."
     }
   },
   "comments": {

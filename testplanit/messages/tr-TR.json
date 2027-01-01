@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "Giriş yaparken sorun mu yaşıyorsunuz?",
       "contactAdmin": "Sistem yöneticisiyle iletişime geçin.",
-      "confirmEmailChange": "Yeni e-posta adresinizi onaylamak için mevcut e-posta adresinizle oturum açın.",
+      "confirmEmailChange": "Yeni e-posta adresini doğrulamak için mevcut e-posta adresinizle oturum açın.",
       "ldap": {
         "description": "{name} kullanıcı adı ve şifrenizle oturum açın.",
         "unavailable": "Dizine şu anda erişilemiyor. Lütfen yöneticinize başvurun.",
@@ -1280,7 +1280,7 @@
       "error": "E-posta doğrulama başarısız oldu.",
       "expired": "Doğrulama bağlantısının süresi doldu.",
       "invalid": "Geçersiz doğrulama bağlantısı",
-      "otherAccount": "Bu bağlantı başka bir hesaba aittir. Oturum kapatın, ardından değişiklik isteyen hesaba oturum açın.",
+      "otherAccount": "Bu bağlantı başka bir hesaba aittir. Oturum kapatın, ardından değişikliği talep eden hesaba oturum açın.",
       "toast": {
         "verifySuccess": {
           "description": "Artık hesabınıza giriş yapabilirsiniz."
@@ -10424,12 +10424,12 @@
       "newAddressTextBody": "TestPlanIt'e Oturum Açın\n\nOturum açmak için aşağıdaki bağlantıyı tıklayın:\n{url}\n\nBunu başka bir cihazda açıyor musunuz? Bağlantıyı istediğiniz oturum açma ekranında bu kodu girin: {code}\n\nBirisi bu e-posta adresiyle TestPlanIt'e oturum açmak istedi. Siz değilseniz, bu e-postayı yoksayın: hiç hesap oluşturulmamıştır."
     },
     "emailChange": {
-      "subject": "Yeni TestPlanIt e-posta adresinizi onaylayın",
-      "heading": "Yeni e-posta adresinizi onaylayın",
-      "intro": "Bir TestPlanIt hesabı e-posta adresini bununla değiştirmeyi istedi. Bu hesaba oturum açın, ardından değişikliği onaylamak için aşağıdaki düğmeyi tıklayın:",
-      "confirmButton": "E-posta Adresini Onayla",
-      "expiryNotice": "Bu bağlantının geçerlilik süresi {hours} saattir.",
-      "textBody": "Yeni e-posta adresinizi onaylayın\n\nBir TestPlanIt hesabı e-posta adresini bununla değiştirmeyi istedi. Bu hesaba oturum açın, ardından değişikliği onaylamak için aşağıdaki bağlantıyı açın:\n{url}\n\nBu bağlantının geçerlilik süresi {hours} saattir.\n\nEğer bu e-postayı talep etmediyseniz, güvenle yok sayabilirsiniz."
+      "subject": "Yeni TestPlanIt e-posta adresinizi doğrulayın",
+      "heading": "Yeni e-posta adresinizi doğrulayın",
+      "intro": "Bir TestPlanIt hesabı e-posta adresini bununla değiştirmek istedi. Bu hesaba oturum açın, ardından değişikliği doğrulamak için aşağıdaki düğmeyi tıklayın:",
+      "confirmButton": "E-posta Adresini Doğrula",
+      "expiryNotice": "Bu bağlantının süresi {hours} saat içinde doluyor.",
+      "textBody": "Yeni e-posta adresinizi doğrulayın\n\nBir TestPlanIt hesabı e-posta adresini bununla değiştirmek istedi. Bu hesaba oturum açın, ardından değişikliği doğrulamak için aşağıdaki bağlantıyı açın:\n{url}\n\nBu bağlantının süresi {hours} saat içinde doluyor.\n\nBu e-postayı talep etmediyseniz, güvenle göz ardı edebilirsiniz."
     }
   },
   "comments": {

@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "Problemas com o login?",
       "contactAdmin": "Contate o administrador do sistema.",
-      "confirmEmailChange": "Faça login com seu endereço de email atual para confirmar o novo.",
+      "confirmEmailChange": "Entre com seu endereço de email atual para confirmar o novo.",
       "ldap": {
         "description": "Faça login com seu nome de usuário e senha de {name}.",
         "unavailable": "O diretório não pode ser alcançado no momento. Entre em contato com seu administrador.",
@@ -1280,7 +1280,7 @@
       "error": "Falha na verificação do e-mail",
       "expired": "O link de verificação expirou.",
       "invalid": "Link de verificação inválido",
-      "otherAccount": "Este link pertence a outra conta. Faça logout e, em seguida, faça login na conta que solicitou a alteração.",
+      "otherAccount": "Este link pertence a outra conta. Saia e entre na conta que solicitou a alteração.",
       "toast": {
         "verifySuccess": {
           "description": "Agora você pode acessar sua conta."
@@ -10424,12 +10424,12 @@
       "newAddressTextBody": "Faça login no TestPlanIt\n\nClique no link abaixo para fazer login:\n{url}\n\nAbrindo em um dispositivo diferente? Digite este código na tela de login onde você solicitou o link: {code}\n\nAlguém pediu para fazer login no TestPlanIt com este endereço de email. Se não foi você, ignore este email: nenhuma conta foi criada."
     },
     "emailChange": {
-      "subject": "Confirme seu novo endereço de email do TestPlanIt",
+      "subject": "Confirme seu novo endereço de email TestPlanIt",
       "heading": "Confirme seu novo endereço de email",
-      "intro": "Uma conta do TestPlanIt solicitou alterar seu endereço de email para este. Faça login nessa conta e clique no botão abaixo para confirmar a alteração:",
+      "intro": "Uma conta TestPlanIt solicitou alterar seu endereço de email para este. Entre nessa conta e clique no botão abaixo para confirmar a alteração:",
       "confirmButton": "Confirmar Endereço de Email",
       "expiryNotice": "Este link expira em {hours} horas.",
-      "textBody": "Confirme seu novo endereço de email\n\nUma conta do TestPlanIt solicitou alterar seu endereço de email para este. Faça login nessa conta e abra o link abaixo para confirmar a alteração:\n{url}\n\nEste link expira em {hours} horas.\n\nSe você não solicitou este email, pode ignorá-lo com segurança."
+      "textBody": "Confirme seu novo endereço de email\n\nUma conta TestPlanIt solicitou alterar seu endereço de email para este. Entre nessa conta e abra o link abaixo para confirmar a alteração:\n{url}\n\nEste link expira em {hours} horas.\n\nSe você não solicitou este email, pode ignorá-lo com segurança."
     }
   },
   "comments": {

@@ -10426,10 +10426,10 @@
     "emailChange": {
       "subject": "Confirma tu nueva dirección de correo electrónico de TestPlanIt",
       "heading": "Confirma tu nueva dirección de correo electrónico",
-      "intro": "Una cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y luego haz clic en el botón siguiente para confirmar el cambio:",
+      "intro": "Una cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y haz clic en el botón de abajo para confirmar el cambio:",
       "confirmButton": "Confirmar dirección de correo electrónico",
       "expiryNotice": "Este enlace expira en {hours} horas.",
-      "textBody": "Confirma tu nueva dirección de correo electrónico\n\nUna cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y luego abre el enlace siguiente para confirmar el cambio:\n{url}\n\nEste enlace expira en {hours} horas.\n\nSi no solicitaste este correo electrónico, puedes ignorarlo sin problema."
+      "textBody": "Confirma tu nueva dirección de correo electrónico\n\nUna cuenta de TestPlanIt solicitó cambiar su dirección de correo electrónico a esta. Inicia sesión en esa cuenta y abre el enlace de abajo para confirmar el cambio:\n{url}\n\nEste enlace expira en {hours} horas.\n\nSi no solicitaste este correo electrónico, puedes ignorarlo de forma segura."
     }
   },
   "comments": {

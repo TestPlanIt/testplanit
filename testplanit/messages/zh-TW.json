@@ -1280,7 +1280,7 @@
       "error": "電子郵件驗證失敗",
       "expired": "驗證連結已過期",
       "invalid": "無效的驗證鏈接",
-      "otherAccount": "此連結屬於另一個帳戶。請登出，然後登入要求進行變更的帳戶。",
+      "otherAccount": "此連結屬於另一個帳戶。請登出，然後登入要求進行此變更的帳戶。",
       "toast": {
         "verifySuccess": {
           "description": "您現在可以登入您的帳戶了。"
@@ -9959,7 +9959,7 @@
         "status": {
           "revoked": "撤銷",
           "expired": "已到期",
-          "unavailable": "不可用"
+          "unavailable": "無法使用"
         },
         "notifications": {
           "disabled": "離開"
@@ -10426,10 +10426,10 @@
     "emailChange": {
       "subject": "確認您的新 TestPlanIt 電子郵件地址",
       "heading": "確認您的新電子郵件地址",
-      "intro": "一個 TestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後按一下下方按鈕以確認變更：",
+      "intro": "TestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後按下方按鈕以確認變更：",
       "confirmButton": "確認電子郵件地址",
       "expiryNotice": "此連結將在 {hours} 小時後過期。",
-      "textBody": "確認您的新電子郵件地址\n\n一個 TestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後開啟下方連結以確認變更：\n{url}\n\n此連結將在 {hours} 小時後過期。\n\n如果您未要求此電子郵件，可以放心忽略它。"
+      "textBody": "確認您的新電子郵件地址\n\nTestPlanIt 帳戶要求將其電子郵件地址變更為此地址。登入該帳戶，然後開啟下方連結以確認變更：\n{url}\n\n此連結將在 {hours} 小時後過期。\n\n如果您未要求收到此電子郵件，可以放心忽略。"
     }
   },
   "comments": {

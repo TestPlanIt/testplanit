@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "Problemi di accesso?",
       "contactAdmin": "Contattare l'amministratore di sistema",
-      "confirmEmailChange": "Accedi con l'indirizzo email attuale per confermarne uno nuovo.",
+      "confirmEmailChange": "Accedi con il tuo indirizzo email attuale per confermarne uno nuovo.",
       "ldap": {
         "description": "Accedi con il tuo nome utente e password {name}.",
         "unavailable": "La directory non è raggiungibile in questo momento. Contatta l'amministratore.",
@@ -10426,10 +10426,10 @@
     "emailChange": {
       "subject": "Conferma il tuo nuovo indirizzo email TestPlanIt",
       "heading": "Conferma il tuo nuovo indirizzo email",
-      "intro": "Un account TestPlanIt ha richiesto di modificare il proprio indirizzo email a questo. Accedi a quell'account, quindi fai clic sul pulsante di seguito per confermare la modifica:",
+      "intro": "Un account TestPlanIt ha chiesto di cambiare il suo indirizzo email con questo. Accedi a quell'account, quindi fai clic sul pulsante sottostante per confermare la modifica:",
       "confirmButton": "Conferma indirizzo email",
       "expiryNotice": "Questo link scade tra {hours} ore.",
-      "textBody": "Conferma il tuo nuovo indirizzo email\n\nUn account TestPlanIt ha richiesto di modificare il proprio indirizzo email a questo. Accedi a quell'account, quindi apri il link di seguito per confermare la modifica:\n{url}\n\nQuesto link scade tra {hours} ore.\n\nSe non hai richiesto questa email, puoi tranquillamente ignorarla."
+      "textBody": "Conferma il tuo nuovo indirizzo email\n\nUn account TestPlanIt ha chiesto di cambiare il suo indirizzo email con questo. Accedi a quell'account, quindi apri il link sottostante per confermare la modifica:\n{url}\n\nQuesto link scade tra {hours} ore.\n\nSe non hai richiesto questa email, puoi tranquillamente ignorarla."
     }
   },
   "comments": {

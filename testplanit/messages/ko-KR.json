@@ -1233,7 +1233,7 @@
       },
       "troubleSigningIn": "로그인에 문제가 있으신가요?",
       "contactAdmin": "시스템 관리자에게 문의하십시오.",
-      "confirmEmailChange": "현재 이메일 주소로 로그인하여 새 이메일 주소를 확인하세요.",
+      "confirmEmailChange": "새 이메일 주소를 확인하려면 현재 이메일 주소로 로그인하세요.",
       "ldap": {
         "description": "{name} 사용자 이름과 비밀번호로 로그인하세요.",
         "unavailable": "현재 디렉토리에 연결할 수 없습니다. 관리자에게 문의하세요.",
@@ -10424,12 +10424,12 @@
       "newAddressTextBody": "TestPlanIt에 로그인\n\n아래의 링크를 클릭하여 로그인하세요:\n{url}\n\n다른 기기에서 이 작업을 수행하시나요? 링크를 요청한 로그인 화면에서 이 코드를 입력하세요: {code}\n\n누군가 이 이메일 주소로 TestPlanIt에 로그인하려고 했습니다. 본인이 아니라면 이 이메일을 무시하세요. 계정이 생성되지 않습니다."
     },
     "emailChange": {
-      "subject": "새로운 TestPlanIt 이메일 주소 확인",
+      "subject": "새 TestPlanIt 이메일 주소 확인",
       "heading": "새 이메일 주소 확인",
-      "intro": "TestPlanIt 계정이 이메일 주소를 이 주소로 변경하도록 요청했습니다. 해당 계정으로 로그인한 후 아래 버튼을 클릭하여 변경을 확인하세요:",
+      "intro": "TestPlanIt 계정이 이메일 주소를 이것으로 변경하도록 요청했습니다. 해당 계정에 로그인한 후 아래 버튼을 클릭하여 변경을 확인하세요:",
       "confirmButton": "이메일 주소 확인",
-      "expiryNotice": "이 링크는 {hours}시간 후 만료됩니다.",
-      "textBody": "새 이메일 주소 확인\n\nTestPlanIt 계정이 이메일 주소를 이 주소로 변경하도록 요청했습니다. 해당 계정으로 로그인한 후 아래 링크를 열어 변경을 확인하세요:\n{url}\n\n이 링크는 {hours}시간 후 만료됩니다.\n\n이 이메일을 요청하지 않았다면 안전하게 무시할 수 있습니다."
+      "expiryNotice": "이 링크는 {hours}시간 후에 만료됩니다.",
+      "textBody": "새 이메일 주소 확인\n\nTestPlanIt 계정이 이메일 주소를 이것으로 변경하도록 요청했습니다. 해당 계정에 로그인한 후 아래 링크를 열어 변경을 확인하세요:\n{url}\n\n이 링크는 {hours}시간 후에 만료됩니다.\n\n이 이메일을 요청하지 않으셨다면 안전하게 무시하셔도 됩니다."
     }
   },
   "comments": {
